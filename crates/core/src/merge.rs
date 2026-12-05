@@ -78,8 +78,15 @@ fn lines(s: &str) -> Vec<String> {
     s.split_inclusive('\n').map(str::to_string).collect()
 }
 
+fn with_eol(s: &str) -> String {
+    if s.is_empty() || s.ends_with('\n') { s.to_string() } else { format!("{s}\n") }
+}
+
 /// diffy ile 3 yollu metin birleştirme; çakışma işaretlerini segmentlere ayrıştırır.
+/// Girdiler satır sonuyla bitmezse diffy işaretleri içeriğe yapıştırır; bu yüzden önce normalize edilir.
 fn text_segments(base: &str, ours: &str, theirs: &str) -> Vec<Segment> {
+    let (base, ours, theirs) = (with_eol(base), with_eol(ours), with_eol(theirs));
+    let (base, ours, theirs) = (base.as_str(), ours.as_str(), theirs.as_str());
     let mut opts = diffy::MergeOptions::new();
     opts.set_conflict_style(diffy::ConflictStyle::Diff3);
     let merged = match opts.merge(base, ours, theirs) {
@@ -216,7 +223,13 @@ impl Store {
             (Some(o), Some(t)) => {
                 let b = base.as_deref().map(|b| String::from_utf8_lossy(b).into_owned()).unwrap_or_default();
                 segs = text_segments(&b, &String::from_utf8_lossy(o), &String::from_utf8_lossy(t));
-                ConflictKind::Text
+                if segs.iter().any(|s| matches!(s, Segment::Hunk(_))) {
+                    ConflictKind::Text
+                } else {
+                    // Parça bulunamadıysa satır seçimi sunulmaz; dosya bütün olarak seçilir (ikisini sakla dahil).
+                    segs.clear();
+                    ConflictKind::Binary
+                }
             }
             (None, None) => ConflictKind::DeleteModify { deleted_by_us: true },
         };
@@ -315,7 +328,11 @@ impl Store {
                     if c.kind != ConflictKind::Text {
                         anyhow::bail!("{}: metin çözümü bu çakışma türüne uygulanamaz", r.path.display());
                     }
-                    let content = render(&segs, choices)?;
+                    let mut content = render(&segs, choices)?;
+                    let no_eol = |b: &Option<Vec<u8>>| b.as_ref().is_some_and(|v| !v.is_empty() && !v.ends_with(b"\n"));
+                    if no_eol(&c.ours) && no_eol(&c.theirs) && content.ends_with('\n') {
+                        content.pop();
+                    }
                     put(&mut index, &gp, content.as_bytes())?;
                 }
                 Resolution::KeepOurs => {

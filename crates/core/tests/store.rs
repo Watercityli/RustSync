@@ -225,3 +225,18 @@ fn history_has_line_stats_and_merge_attribution() {
     assert_eq!(theirs_entry.author, "arkadas");
     assert_eq!(theirs_entry.changed[0].path, std::path::PathBuf::from("b.txt"));
 }
+
+#[test]
+fn full_scan_sees_same_size_edit_in_same_second() {
+    let mut fx = Fx::new();
+    fx.write("a.txt", "aaaa");
+    fx.store.commit_full_scan(&fx.ign, "t").unwrap().unwrap();
+    // Aynı boyut, aynı mtime (kaba zaman damgalı dosya sistemlerini taklit eder).
+    let mt = std::fs::metadata(fx.work.join("a.txt")).unwrap().modified().unwrap();
+    fx.write("a.txt", "bbbb");
+    let f = std::fs::File::options().write(true).open(fx.work.join("a.txt")).unwrap();
+    f.set_modified(mt).unwrap();
+    drop(f);
+    let id = fx.store.commit_full_scan(&fx.ign, "t").unwrap();
+    assert!(id.is_some(), "aynı saniyedeki düzenleme kaçmamalı");
+}

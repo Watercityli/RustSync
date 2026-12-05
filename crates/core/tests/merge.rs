@@ -185,3 +185,44 @@ fn resolve_rejects_changed_conflicts() {
     let r = fx.store.resolve_expecting(theirs, &c, &[("f.txt".into(), Resolution::Text(vec![(id, HunkChoice::Theirs)]))], "t");
     assert!(r.is_err());
 }
+
+#[test]
+fn conflict_on_last_line_without_newline_keeps_everything() {
+    let mut fx = Fx::new();
+    fx.write("f.txt", "l1\nq");
+    let base = fx.commit(&["f.txt"]).unwrap();
+    let theirs = fake_commit(&fx.store, Some(base), &[("f.txt", Some(b"l1\ny"))]);
+    fx.write("f.txt", "l1\nx");
+    fx.commit(&["f.txt"]).unwrap();
+    let c = match fx.store.merge_with(theirs, "t").unwrap() {
+        MergeOutcome::Conflicted(c) => c,
+        o => panic!("{o:?}"),
+    };
+    assert_eq!(c[0].hunks.len(), 1, "son satırdaki çakışma bir hunk olmalı: {:?}", c[0]);
+    let id = c[0].hunks[0].id;
+    let m = fx.store.resolve(theirs, &[("f.txt".into(), Resolution::Text(vec![(id, HunkChoice::Both)]))], "t").unwrap();
+    assert_eq!(tree_file(&fx, m, "f.txt").unwrap(), "l1\nx\ny");
+}
+
+#[test]
+fn add_add_without_newline_keeps_both() {
+    let mut fx = Fx::new();
+    fx.write("z.txt", "1");
+    let base = fx.commit(&["z.txt"]).unwrap();
+    let theirs = fake_commit(&fx.store, Some(base), &[("n.json", Some(b"{\"a\":2}"))]);
+    fx.write("n.json", "{\"a\":1}");
+    fx.commit(&["n.json"]).unwrap();
+    let c = match fx.store.merge_with(theirs, "t").unwrap() {
+        MergeOutcome::Conflicted(c) => c,
+        o => panic!("{o:?}"),
+    };
+    assert!(!c[0].hunks.is_empty() || c[0].kind == ConflictKind::Binary, "çözülebilir olmalı: {:?}", c[0]);
+    let res = if c[0].hunks.is_empty() {
+        Resolution::KeepBoth
+    } else {
+        Resolution::Text(c[0].hunks.iter().map(|h| (h.id, HunkChoice::Both)).collect())
+    };
+    let m = fx.store.resolve(theirs, &[("n.json".into(), res)], "t").unwrap();
+    let all: String = ["n.json", "n (arkadaş).json"].iter().filter_map(|f| tree_file(&fx, m, f)).collect();
+    assert!(all.contains("\"a\":1") && all.contains("\"a\":2"), "iki içerik de korunmalı: {all:?}");
+}

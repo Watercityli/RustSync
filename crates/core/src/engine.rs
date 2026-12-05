@@ -326,7 +326,7 @@ impl Inner {
                 let mut g = self.peers.lock().unwrap();
                 let e = g.entry(peer).or_default();
                 let newly = folders.iter().filter(|f| !e.folders.contains(f)).copied().collect();
-                e.online = Some(true);
+                // Çevrim içi durumu burada değil, `set_peer_online`da değişir (yoksa "yeni geldi" tetiği kaybolur).
                 e.name = Some(crate::net::sanitize_name(&name));
                 e.folders = folders;
                 e.working =
@@ -358,6 +358,8 @@ impl Inner {
             e.online = Some(online);
             if !online {
                 e.working.clear();
+                // Geri gelince durum yeniden öğrenilir; eski klasör listesi "yeni katıldı" tetiğini bastırmasın.
+                e.folders.clear();
             }
             (came, changed)
         };
@@ -371,6 +373,19 @@ impl Inner {
             self.emit(EngineEvent::PeerOnline { online: any });
         }
         came
+    }
+
+    /// Bir üye yeniden çevrim içi oldu: otomatik senkronlu tüm klasörler onunla senkronlansın
+    /// (çevrim dışıyken kaçırdıklarını alsın, bizde bekleyenler gitsin).
+    fn on_came_online(&self) {
+        for f in self.all_folders() {
+            let mut st = f.st.lock().unwrap();
+            if st.cfg.auto_sync {
+                st.manual = true;
+                drop(st);
+                f.wake.notify_one();
+            }
+        }
     }
 
     /// Bu klasör için senkronlanacak üyeler: çevrim dışı olduğu bilinmeyen ve klasöre katıldığı bilinen (ya da henüz bilinmeyen).
@@ -1183,16 +1198,13 @@ async fn presence_loop(inner: Arc<Inner>) {
         for p in inner.net.peers() {
             let inner2 = inner.clone();
             tokio::spawn(async move {
-                let ok = exchange_presence(&inner2, p.node_id).await;
-                if inner2.set_peer_online(p.node_id, ok) {
-                    // Yeni çevrim içi: bekleyenler gönderilsin, karşının yenilikleri alınsın.
-                    for f in inner2.all_folders() {
-                        let auto = f.st.lock().unwrap().cfg.auto_sync;
-                        if auto {
-                            f.st.lock().unwrap().manual = true;
-                            f.wake.notify_one();
-                        }
-                    }
+                let reply = exchange_presence(&inner2, p.node_id).await;
+                let came = inner2.set_peer_online(p.node_id, reply.is_some());
+                if let Some(m) = reply {
+                    inner2.apply_presence(p.node_id, m);
+                }
+                if came {
+                    inner2.on_came_online();
                 }
             });
         }
@@ -1203,7 +1215,7 @@ async fn presence_loop(inner: Arc<Inner>) {
     }
 }
 
-async fn exchange_presence(inner: &Inner, peer: [u8; 32]) -> bool {
+async fn exchange_presence(inner: &Inner, peer: [u8; 32]) -> Option<Msg> {
     let res = tokio::time::timeout(Duration::from_secs(15), async {
         let mut s = inner.net.connect_to(&peer, Uuid::nil(), "").await?;
         send(&mut s, &inner.my_presence()).await?;
@@ -1213,11 +1225,8 @@ async fn exchange_presence(inner: &Inner, peer: [u8; 32]) -> bool {
     })
     .await;
     match res {
-        Ok(Ok(m)) => {
-            inner.apply_presence(peer, m);
-            true
-        }
-        _ => false,
+        Ok(Ok(m)) => Some(m),
+        _ => None,
     }
 }
 
@@ -1272,7 +1281,9 @@ async fn sync_out(inner: &Arc<Inner>, f: &Arc<Folder>, wants: bool) {
                 continue;
             }
         };
-        inner.set_peer_online(peer, true);
+        if inner.set_peer_online(peer, true) {
+            inner.on_came_online();
+        }
         let (state, ok) = {
             let mut store = f.store.lock().await;
             run_and_handle(inner, f, &mut store, stream, wants, false).await
@@ -1352,12 +1363,23 @@ fn handle_outcome(inner: &Inner, f: &Folder, store: &mut Store, out: Result<Sess
         Ok(SessionOutcome::Conflicted { theirs, conflicts }) if f.internal => {
             // Takım alanı: kayıpsız otomatik çözüm, sonra tekrar gönder.
             let res = lossless_resolution(&conflicts);
-            if let Ok(m) = store.resolve(theirs, &res, &inner.author()) {
-                let _ = checkout(store, m, &f.sw);
-            }
+            let applied = store
+                .resolve(theirs, &res, &inner.author())
+                .and_then(|m| checkout(store, m, &f.sw))
+                .map(|r| r == ApplyResult::Done)
+                .unwrap_or(false);
             let mut st = f.st.lock().unwrap();
             st.dirty = true;
-            st.retry_at = Some(now + ABORT_RETRY);
+            if applied {
+                st.retry_at = Some(now + ABORT_RETRY);
+            } else {
+                // Disk HEAD'den farklı (ör. yarım kalmış bir yazma): önce diskteki hâli kaydet, sonra artan beklemeyle dene.
+                st.rescan = true;
+                st.manual = true;
+                let jitter = Duration::from_millis(rand::random::<u64>() % 1500);
+                st.retry_at = Some(now + st.backoff + jitter);
+                st.backoff = (st.backoff * 2).min(MAX_BACKOFF);
+            }
             FolderState::Syncing
         }
         Ok(SessionOutcome::Conflicted { theirs, conflicts }) => {
@@ -1433,7 +1455,9 @@ async fn accept_loop(inner: Arc<Inner>) {
         let Ok((peer, folder, name, stream)) = inner.net.accept_from().await else { return };
         let inner = inner.clone();
         tokio::spawn(async move {
-            inner.set_peer_online(peer, true);
+            if inner.set_peer_online(peer, true) {
+                inner.on_came_online();
+            }
             if folder.is_nil() {
                 // Durum alışverişi.
                 let mut stream = stream;

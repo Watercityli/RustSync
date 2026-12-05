@@ -104,7 +104,7 @@ impl Store {
     fn stage_file(&self, index: &mut git2::Index, rel: &Path, meta: &std::fs::Metadata) -> Result<()> {
         let gp = git_path(rel);
         if let Some(e) = index.get_path(Path::new(&gp), 0) {
-            if same_stat(&e, meta) {
+            if same_stat(&e, meta, self.racy_cutoff()) {
                 return Ok(());
             }
         }
@@ -114,8 +114,14 @@ impl Store {
     /// Dosyayı bayt bayt (eol/ident/filtre dönüşümü olmadan) index'e ekler.
     /// `index.add_path` kullanıcının `.gitattributes`'ını uygulayıp içeriği değiştirebilirdi.
     fn add_raw(&self, index: &mut git2::Index, rel: &Path, meta: &std::fs::Metadata) -> Result<()> {
-        let data = std::fs::read(self.root.join(rel))?;
-        let id = self.repo.blob(&data)?;
+        // Akıtarak yaz (büyük dosyada bellek sınırlı); yol ipucu verilmez ki .gitattributes filtresi uygulanmasın.
+        let id = {
+            let mut f = std::fs::File::open(self.root.join(rel))?;
+            let mut w = self.repo.blob_writer(None)?;
+            std::io::copy(&mut f, &mut w)?;
+            w.commit()?
+        };
+        let size = meta.len();
         let (secs, nanos) = meta
             .modified()
             .ok()
@@ -131,7 +137,7 @@ impl Store {
             mode: 0o100644,
             uid: 0,
             gid: 0,
-            file_size: data.len() as u32,
+            file_size: size.min(u32::MAX as u64) as u32,
             id,
             flags: 0,
             flags_extended: 0,
@@ -451,8 +457,24 @@ impl Store {
     }
 }
 
-fn same_stat(e: &IndexEntry, m: &std::fs::Metadata) -> bool {
+/// Index dosyasının son yazılma zamanı (sn). Bu ana ya da sonrasına ait mtime'lar "belki değişti" sayılır
+/// (kaba zaman damgalı dosya sistemlerinde aynı saniyede aynı boyutlu düzenleme kaçmasın).
+impl Store {
+    fn racy_cutoff(&self) -> i64 {
+        std::fs::metadata(self.repo.path().join("index"))
+            .and_then(|m| m.modified())
+            .ok()
+            .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+            .map(|d| d.as_secs() as i64)
+            .unwrap_or(i64::MAX)
+    }
+}
+
+fn same_stat(e: &IndexEntry, m: &std::fs::Metadata, racy_cutoff: i64) -> bool {
     use std::time::UNIX_EPOCH;
+    if e.mtime.seconds() as i64 >= racy_cutoff {
+        return false;
+    }
     if e.file_size as u64 != m.len() {
         return false;
     }

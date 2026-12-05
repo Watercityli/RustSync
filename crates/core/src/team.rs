@@ -134,7 +134,9 @@ pub fn write_name(root: &Path, name: &str) -> Result<PathBuf> {
 }
 
 pub fn write_member(root: &Path, m: &Member) -> Result<PathBuf> {
-    put(root, &format!("members/{}.json", hex(&m.node)), &serde_json::to_vec_pretty(m)?)
+    let mut v = serde_json::to_vec_pretty(m)?;
+    v.push(b'\n');
+    put(root, &format!("members/{}.json", hex(&m.node)), &v)
 }
 
 pub fn write_removed(root: &Path, node: [u8; 32], by: [u8; 32]) -> Result<PathBuf> {
@@ -142,7 +144,9 @@ pub fn write_removed(root: &Path, node: [u8; 32], by: [u8; 32]) -> Result<PathBu
 }
 
 pub fn write_folder(root: &Path, f: &SharedFolder) -> Result<PathBuf> {
-    put(root, &format!("folders/{}.json", f.id), &serde_json::to_vec_pretty(f)?)
+    let mut v = serde_json::to_vec_pretty(f)?;
+    v.push(b'\n');
+    put(root, &format!("folders/{}.json", f.id), &v)
 }
 
 /// Kendi sohbet dosyasına bir mesaj ekler.

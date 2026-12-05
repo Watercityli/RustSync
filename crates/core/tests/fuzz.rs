@@ -94,7 +94,10 @@ fn new_content(rng: &mut Rng, old: Option<&[u8]>, name: &str, who: usize, step: 
         }
     }
     let mut s = lines.join("\n");
-    s.push('\n');
+    // Bazı dosyalar satır sonu olmadan biter (son satır çakışmalarını da sına).
+    if rng.chance(70) {
+        s.push('\n');
+    }
     s.into_bytes()
 }
 
