@@ -1,0 +1,39 @@
+mod common;
+use common::*;
+
+#[test]
+fn pack_transfers_only_missing() {
+    let mut a = Fx::new();
+    let b = Fx::new();
+    let mut big = String::new();
+    for i in 0..2000 {
+        big.push_str(&format!("satir {i}\n"));
+    }
+    a.write("big.txt", &big);
+    let base = a.commit(&["big.txt"]).unwrap();
+    // B tabana sahip
+    let full = a.store.build_pack(&[], base).unwrap();
+    b.store.ingest_pack(&full).unwrap();
+    assert!(b.store.repo().find_commit(base).is_ok());
+    a.write("small.txt", "yeni");
+    let tip = a.commit(&["small.txt"]).unwrap();
+    let have = b.store.ancestry(base, 1000).unwrap();
+    assert_eq!(have, vec![base]);
+    let delta = a.store.build_pack(&have, tip).unwrap();
+    assert!(delta.len() < full.len() / 2, "delta {} full {}", delta.len(), full.len());
+    b.store.ingest_pack(&delta).unwrap();
+    let c = b.store.repo().find_commit(tip).unwrap();
+    assert_eq!(c.parent_id(0).unwrap(), base);
+    assert!(b.store.file_at(tip, p("small.txt")).unwrap().is_some());
+}
+
+#[test]
+fn build_pack_ignores_unknown_haves() {
+    let mut a = Fx::new();
+    a.write("x.txt", "1");
+    let tip = a.commit(&["x.txt"]).unwrap();
+    let unknown = git2::Oid::from_bytes(&[7; 20]).unwrap();
+    let b = Fx::new();
+    b.store.ingest_pack(&a.store.build_pack(&[unknown], tip).unwrap()).unwrap();
+    assert!(b.store.repo().find_commit(tip).is_ok());
+}
