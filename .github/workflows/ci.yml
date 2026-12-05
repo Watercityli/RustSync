@@ -1,0 +1,38 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  core-linux:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo test -p otonomsync-core
+
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Motor testleri (Windows'a özel testler dahil)
+        run: cargo test -p otonomsync-core
+      - name: Arayüz kontrolü
+        working-directory: apps/desktop
+        run: |
+          npm ci
+          npm run check
+      - name: Kurulum dosyası
+        working-directory: apps/desktop
+        run: npx tauri build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: OtonomSync-kurulum
+          path: target/release/bundle/nsis/*.exe
