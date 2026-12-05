@@ -66,7 +66,7 @@ otonomsync/
 
 ---
 
-### Görev 1: Workspace, ayarlar ve hariç tutma
+### Task 1: Workspace, ayarlar ve hariç tutma
 
 **Dosyalar:**
 - Oluştur: `Cargo.toml`, `crates/core/Cargo.toml`, `crates/core/src/{lib.rs,config.rs,ignore.rs}`, `.gitignore`
@@ -92,7 +92,7 @@ otonomsync/
 - [ ] **Adım 5:** Testler PASS.
 - [ ] **Adım 6: Commit** `feat(core): workspace, ayarlar ve hariç tutma`
 
-### Görev 2: Debouncer (20 sn sessizlik, 2 dk tavan)
+### Task 2: Debouncer (20 sn sessizlik, 2 dk tavan)
 
 **Dosyalar:** Oluştur: `crates/core/src/debounce.rs`
 
@@ -112,7 +112,7 @@ otonomsync/
 - [ ] **Adım 2:** FAIL. **Adım 3:** Uygula. **Adım 4:** PASS.
 - [ ] **Adım 5: Commit** `feat(core): debounce (20 sn sessizlik, 2 dk tavan)`
 
-### Görev 3: Store — ayrı git-dir, commit, geçmiş
+### Task 3: Store — ayrı git-dir, commit, geçmiş
 
 **Dosyalar:** Oluştur: `crates/core/src/store.rs`. Test: `crates/core/tests/store.rs`
 
@@ -139,7 +139,7 @@ otonomsync/
 - [ ] **Adım 2:** FAIL. **Adım 3:** Uygula. **Adım 4:** PASS.
 - [ ] **Adım 5: Commit** `feat(core): ayrı git-dir ile sürüm deposu`
 
-### Görev 4: Üç yollu birleştirme ve çakışmalar
+### Task 4: Üç yollu birleştirme ve çakışmalar
 
 **Dosyalar:** Oluştur: `crates/core/src/merge.rs`. Test: `crates/core/tests/merge.rs`
 
@@ -166,7 +166,7 @@ otonomsync/
 - [ ] **Adım 2:** FAIL. **Adım 3:** Uygula. **Adım 4:** PASS.
 - [ ] **Adım 5: Commit** `feat(core): üç yollu birleştirme ve çakışma çözümü`
 
-### Görev 5: Güvenli diske yazma
+### Task 5: Güvenli diske yazma
 
 **Dosyalar:** Oluştur: `crates/core/src/writer.rs`. Test: `crates/core/tests/writer.rs`
 
@@ -189,7 +189,7 @@ otonomsync/
 - [ ] **Adım 2:** FAIL. **Adım 3:** Uygula. **Adım 4:** PASS (Linux'ta; Windows testleri Görev 13'te).
 - [ ] **Adım 5: Commit** `feat(core): atomik ve korumalı diske yazma`
 
-### Görev 6: Geri yükleme (restore)
+### Task 6: Geri yükleme (restore)
 
 **Dosyalar:** Değiştir: `crates/core/src/store.rs`. Test: `crates/core/tests/store.rs`
 
@@ -200,7 +200,7 @@ otonomsync/
 - [ ] **Adım 2–4:** FAIL → uygula → PASS.
 - [ ] **Adım 5: Commit** `feat(core): dosya ve klasör geri yükleme`
 
-### Görev 7: Protokol
+### Task 7: Protokol
 
 **Dosyalar:** Oluştur: `crates/core/src/protocol.rs`
 
@@ -215,7 +215,7 @@ otonomsync/
 - [ ] **Adım 2–4:** FAIL → uygula → PASS.
 - [ ] **Adım 5: Commit** `feat(core): senkron protokolü ve pack aktarımı`
 
-### Görev 8: Senkron oturumu (kilit + birleştirme)
+### Task 8: Senkron oturumu (kilit + birleştirme)
 
 **Dosyalar:** Oluştur: `crates/core/src/session.rs`. Test: `crates/core/tests/session.rs`
 
@@ -241,7 +241,7 @@ otonomsync/
 - [ ] **Adım 2:** FAIL. **Adım 3:** Uygula. **Adım 4:** PASS.
 - [ ] **Adım 5: Commit** `feat(core): kilitli senkron oturumu`
 
-### Görev 9: Ağ ve eşleşme (iroh)
+### Task 9: Ağ ve eşleşme (iroh)
 
 **Dosyalar:** Oluştur: `crates/core/src/net.rs`. Test: `crates/core/tests/net.rs`
 
@@ -258,7 +258,7 @@ otonomsync/
 - [ ] **Adım 2–4:** FAIL → uygula → PASS.
 - [ ] **Adım 5: Commit** `feat(core): iroh ile eşleşme ve bağlantı`
 
-### Görev 10: İzleyici ve Engine
+### Task 10: İzleyici ve Engine
 
 **Dosyalar:** Oluştur: `crates/core/src/watcher.rs`, `crates/core/src/engine.rs`. Test: `crates/core/tests/engine.rs`
 
@@ -282,7 +282,7 @@ otonomsync/
 - [ ] **Adım 2–4:** FAIL → uygula → PASS.
 - [ ] **Adım 5: Commit** `feat(core): izleyici ve senkron motoru`
 
-### Görev 11: Tauri kabuğu ve tepsi
+### Task 11: Tauri kabuğu ve tepsi
 
 **Dosyalar:** Oluştur: `apps/desktop/src-tauri/{Cargo.toml,tauri.conf.json,build.rs}`, `src/main.rs`, `src/commands.rs`
 
@@ -295,7 +295,7 @@ otonomsync/
 - [ ] **Adım 2:** Pencereyi kapat → süreç çalışmaya devam ediyor, WebView2 alt süreçleri sonlanmış (Görev Yöneticisi'nde `msedgewebview2.exe` yok).
 - [ ] **Adım 3: Commit** `feat(desktop): Tauri kabuğu ve sistem tepsisi`
 
-### Görev 12: Arayüz (Svelte)
+### Task 12: Arayüz (Svelte)
 
 **Dosyalar:** `apps/desktop/src/{App.svelte, lib/api.ts, lib/stores.ts, routes/Pano.svelte, routes/Gecmis.svelte, routes/Cakisma.svelte, routes/Ayarlar.svelte, routes/Eslesme.svelte, app.css}`
 
@@ -312,7 +312,7 @@ otonomsync/
 - [ ] **Adım 2: Elle doğrula** (`cargo tauri dev`, iki ayrı veri klasörüyle iki örnek: `OTONOMSYNC_DATA_DIR` ortam değişkeni): eşleş → klasör ekle → dosya değiştir → geri sayım görünür → karşıda dosya → aynı satırı iki tarafta değiştir → çakışma ekranı → çözüm → geçmişte görünür → geri yükle.
 - [ ] **Adım 3: Commit** `feat(desktop): arayüz ekranları`
 
-### Görev 13: Windows doğrulama ve sürüm paketi
+### Task 13: Windows doğrulama ve sürüm paketi
 
 **Dosyalar:** `.github/workflows/ci.yml` (ubuntu: core testleri. windows-latest: core testleri + `cargo tauri build`), `README.md` (Türkçe kurulum ve eşleşme anlatımı)
 
