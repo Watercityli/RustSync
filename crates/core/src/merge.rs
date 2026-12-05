@@ -2,6 +2,7 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
 use git2::{Index, IndexEntry, Oid};
+use serde::{Deserialize, Serialize};
 
 use crate::store::{git_path, Store};
 use crate::Result;
@@ -16,14 +17,15 @@ pub enum MergeOutcome {
     Conflicted(Vec<Conflict>),
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "type")]
 pub enum ConflictKind {
     Text,
     Binary,
     DeleteModify { deleted_by_us: bool },
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Hunk {
     pub id: usize,
     pub ours: Vec<String>,
@@ -31,7 +33,7 @@ pub struct Hunk {
     pub base: Vec<String>,
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Conflict {
     pub path: PathBuf,
     pub kind: ConflictKind,
@@ -41,7 +43,8 @@ pub struct Conflict {
     pub hunks: Vec<Hunk>,
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(tag = "type", content = "text")]
 pub enum HunkChoice {
     Ours,
     Theirs,
@@ -49,7 +52,8 @@ pub enum HunkChoice {
     Custom(String),
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(tag = "type", content = "choices")]
 pub enum Resolution {
     Text(Vec<(usize, HunkChoice)>),
     KeepOurs,

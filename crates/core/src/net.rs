@@ -93,7 +93,7 @@ pub struct Net {
     peer: Arc<Mutex<Option<PeerInfo>>>,
     hints: Arc<Mutex<HashMap<EndpointId, EndpointAddr>>>,
     pair_rx: Arc<AsyncMutex<mpsc::Receiver<Connection>>>,
-    sync_rx: Arc<AsyncMutex<mpsc::Receiver<(Uuid, NetStreamParts)>>>,
+    sync_rx: Arc<AsyncMutex<mpsc::Receiver<(Uuid, String, NetStreamParts)>>>,
 }
 
 type NetStreamParts = (Connection, SendStream, RecvStream);
@@ -139,11 +139,17 @@ impl Net {
                         return;
                     }
                     let Ok((s, mut r)) = conn.accept_bi().await else { return };
-                    let mut id = [0u8; 16];
-                    if r.read_exact(&mut id).await.is_err() {
+                    let mut head = [0u8; 17];
+                    if r.read_exact(&mut head).await.is_err() {
                         return;
                     }
-                    let _ = sync_tx.send((Uuid::from_bytes(id), (conn, s, r))).await;
+                    let mut name = vec![0u8; head[16] as usize];
+                    if r.read_exact(&mut name).await.is_err() {
+                        return;
+                    }
+                    let id = Uuid::from_bytes(head[..16].try_into().unwrap());
+                    let name = String::from_utf8_lossy(&name).into_owned();
+                    let _ = sync_tx.send((id, name, (conn, s, r))).await;
                 });
             }
         });
@@ -215,22 +221,26 @@ impl Net {
         }
     }
 
-    /// Eşleşmiş cihaza bir klasör için senkron akışı açar.
-    pub async fn connect(&self, folder: Uuid) -> Result<NetStream> {
+    /// Eşleşmiş cihaza bir klasör için senkron akışı açar. `name` karşı tarafta klasör tanımıyorsa gösterilir.
+    pub async fn connect(&self, folder: Uuid, name: &str) -> Result<NetStream> {
         let peer = self.peer().ok_or_else(|| anyhow::anyhow!("eşleşmiş cihaz yok"))?;
         let id = EndpointId::from_bytes(&peer.node_id)?;
         let addr = self.hints.lock().unwrap().get(&id).cloned().unwrap_or_else(|| EndpointAddr::new(id));
         let conn = tokio::time::timeout(CONNECT_TIMEOUT, self.ep.connect(addr, ALPN)).await??;
         let (mut s, r) = conn.open_bi().await?;
-        s.write_all(folder.as_bytes()).await?;
+        let name: String = name.chars().take(60).collect();
+        let mut head = folder.as_bytes().to_vec();
+        head.push(name.len() as u8);
+        head.extend_from_slice(name.as_bytes());
+        s.write_all(&head).await?;
         Ok(NetStream { conn, io: tokio::io::join(r, s) })
     }
 
     /// Eşleşmiş cihazdan gelen bir sonraki senkron akışı.
-    pub async fn accept(&self) -> Result<(Uuid, NetStream)> {
-        let (folder, (conn, s, r)) =
+    pub async fn accept(&self) -> Result<(Uuid, String, NetStream)> {
+        let (folder, name, (conn, s, r)) =
             self.sync_rx.lock().await.recv().await.ok_or_else(|| anyhow::anyhow!("ağ kapandı"))?;
-        Ok((folder, NetStream { conn, io: tokio::io::join(r, s) }))
+        Ok((folder, name, NetStream { conn, io: tokio::io::join(r, s) }))
     }
 
     pub async fn shutdown(&self) {

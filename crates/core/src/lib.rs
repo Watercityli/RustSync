@@ -1,11 +1,13 @@
 pub mod config;
 pub mod debounce;
+pub mod engine;
 pub mod ignore;
 pub mod merge;
 pub mod net;
 pub mod protocol;
 pub mod session;
 mod restore;
+pub mod watcher;
 pub mod writer;
 pub mod store;
 

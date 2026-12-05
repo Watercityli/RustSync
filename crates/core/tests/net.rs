@@ -30,9 +30,10 @@ async fn paired() -> (Net, Net) {
 async fn pair_then_connect() {
     let (a, b) = paired().await;
     let folder = uuid::Uuid::new_v4();
-    let (conn, acc) = tokio::join!(b.connect(folder), a.accept());
-    let (mut sb, (f, mut sa)) = (conn.unwrap(), acc.unwrap());
+    let (conn, acc) = tokio::join!(b.connect(folder, "proje"), a.accept());
+    let (mut sb, (f, n, mut sa)) = (conn.unwrap(), acc.unwrap());
     assert_eq!(f, folder);
+    assert_eq!(n, "proje");
     otonomsync_core::protocol::send(&mut sb, &otonomsync_core::protocol::Msg::Done).await.unwrap();
     assert_eq!(otonomsync_core::protocol::recv(&mut sa).await.unwrap(), otonomsync_core::protocol::Msg::Done);
 }
@@ -62,7 +63,7 @@ async fn rejects_unpaired_node() {
         let r = tokio::time::timeout(Duration::from_secs(3), a.accept()).await;
         (r.is_ok(), a)
     });
-    let _ = c.connect(folder).await;
+    let _ = c.connect(folder, "x").await;
     let (got, _a) = accepted.await.unwrap();
     assert!(!got, "eşleşmemiş cihaz kabul edilmemeli");
     drop(b);
@@ -76,8 +77,8 @@ async fn session_over_iroh() {
     fb.write("x.txt", "iroh");
     fb.commit(&["x.txt"]).unwrap();
     let folder = uuid::Uuid::new_v4();
-    let (conn, acc) = tokio::join!(b.connect(folder), a.accept());
-    let (mut sb, (_f, mut sa)) = (conn.unwrap(), acc.unwrap());
+    let (conn, acc) = tokio::join!(b.connect(folder, "proje"), a.accept());
+    let (mut sb, (_f, _n, mut sa)) = (conn.unwrap(), acc.unwrap());
     let swa = SelfWrites::default();
     let swb = SelfWrites::default();
     let (ra, rb) = tokio::join!(

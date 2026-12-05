@@ -64,6 +64,11 @@ impl SelfWrites {
         self.record(path, [0u8; 32]);
     }
 
+    /// Bu yol için yakın zamanda kayıt var mı (hash hesaplamadan önce ucuz kontrol).
+    pub fn contains(&self, path: &Path) -> bool {
+        matches!(self.0.lock().unwrap().get(path), Some((_, t)) if t.elapsed() < SELF_WRITE_TTL)
+    }
+
     pub fn is_self(&self, path: &Path, current_hash: &[u8; 32]) -> bool {
         let m = self.0.lock().unwrap();
         matches!(m.get(path), Some((h, t)) if h == current_hash && t.elapsed() < SELF_WRITE_TTL)
