@@ -83,12 +83,12 @@ async fn session_over_iroh() {
     let swb = SelfWrites::default();
     let (ra, rb) = tokio::join!(
         async {
-            let r = run_session(Side { store: &mut fa.store, folder, node: a.node_id(), wants_sync: false, author: "A".into(), self_writes: &swa, paused_for_conflict: false }, &mut sa).await;
+            let r = run_session(Side { store: &mut fa.store, folder, node: a.node_id(), wants_sync: false, author: "A".into(), self_writes: &swa, paused_for_conflict: false, manual_paused: false }, &mut sa).await;
             sa.close().await;
             r
         },
         async {
-            let r = run_session(Side { store: &mut fb.store, folder, node: b.node_id(), wants_sync: true, author: "B".into(), self_writes: &swb, paused_for_conflict: false }, &mut sb).await;
+            let r = run_session(Side { store: &mut fb.store, folder, node: b.node_id(), wants_sync: true, author: "B".into(), self_writes: &swb, paused_for_conflict: false, manual_paused: false }, &mut sb).await;
             sb.close().await;
             r
         }
@@ -198,4 +198,35 @@ async fn peer_name_is_sanitized() {
     let name = pa.unwrap().name;
     assert!(name.chars().count() <= 64, "{}", name.len());
     assert!(!name.chars().any(|c| c.is_control()), "{name:?}");
+}
+
+#[tokio::test]
+async fn invite_carries_team_and_multiple_members_connect() {
+    use otonomsync_core::net::TeamInfo;
+    let (a, b) = two().await;
+    let c = Net::start([3; 32], NetMode::LocalOnly).await.unwrap();
+    let team = TeamInfo { id: uuid::Uuid::new_v4(), name: "Otonom".into() };
+    let code = new_pairing_code();
+    let ticket = a.pairing_ticket(&code);
+    let (pa, jb) = tokio::join!(a.pair_accept_team(&code, "A", Some(team.clone())), b.pair_join_team(&ticket, "B"));
+    a.add_peer(pa.unwrap());
+    let (pa_info, t) = jb.unwrap();
+    assert_eq!(t, Some(team));
+    b.add_peer(pa_info);
+    // A'nın ikinci üyesi C
+    let code2 = new_pairing_code();
+    let ticket2 = a.pairing_ticket(&code2);
+    let (pc, jc) = tokio::join!(a.pair_accept(&code2, "A"), c.pair_join(&ticket2, "C"));
+    a.add_peer(pc.unwrap());
+    c.add_peer(jc.unwrap());
+    assert_eq!(a.peers().len(), 2);
+    let folder = uuid::Uuid::new_v4();
+    for (who, from) in [(&b, b.node_id()), (&c, c.node_id())] {
+        let aid = a.node_id();
+        let (conn, acc) = tokio::join!(who.connect_to(&aid, folder, "p"), a.accept_from());
+        let (peer, f, _n, _s) = acc.unwrap();
+        assert_eq!(peer, from);
+        assert_eq!(f, folder);
+        drop(conn);
+    }
 }

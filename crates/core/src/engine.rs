@@ -1,3 +1,5 @@
+//! Motor: klasör döngüleri, takım alanı, üyeler, gelen bağlantılar ve durum alışverişi.
+
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -9,25 +11,28 @@ use serde::Serialize;
 use tokio::sync::{mpsc, Mutex as AsyncMutex, Notify};
 use uuid::Uuid;
 
-use crate::config::{FolderConfig, PeerInfo, Settings};
+use crate::config::{FolderConfig, PeerInfo, Settings, TeamConfig};
 use crate::debounce::Debouncer;
 use crate::ignore::{IgnoreMatcher, IGNORE_FILE};
-use crate::merge::{Conflict, Resolution};
-use crate::net::{new_pairing_code, Net, NetMode, NetStream};
+use crate::merge::{Conflict, ConflictKind, HunkChoice, MergeOutcome, Resolution};
+use crate::net::{new_pairing_code, Net, NetMode, NetStream, TeamInfo};
+use crate::protocol::{recv, send, Msg};
 use crate::session::{checkout, run_session, SessionOutcome, Side};
 use crate::store::{CommitInfo, Store};
+use crate::team::{self, ChatMessage, Member, SharedFolder};
 use crate::watcher::{watch, FolderWatcher};
 use crate::writer::{ApplyResult, SelfWrites};
 use crate::Result;
 
 /// Bu boyutun üstündeki dosyalar için uyarı.
 pub const LARGE_FILE_BYTES: u64 = 50 * 1024 * 1024;
-/// Karşı tarafı kontrol etme / bekleyen senkronu yeniden deneme aralığı.
 /// Bekleyen yerel değişiklik varken yeniden deneme aralığı.
 const PERIODIC: Duration = Duration::from_secs(30);
-/// Karşı tarafın varlık kontrolü (tüm klasörler için tek, hafif bağlantı).
+/// Üyelerin varlık/durum kontrolü.
 const PRESENCE_EVERY: Duration = Duration::from_secs(60);
-const PAIRING_TTL: Duration = Duration::from_secs(600);
+/// Durum değişince en erken bu kadar sonra yayınlanır.
+const PRESENCE_MIN_GAP: Duration = Duration::from_secs(5);
+pub const INVITE_TTL: Duration = Duration::from_secs(600);
 const ABORT_RETRY: Duration = Duration::from_secs(2);
 const PENDING_RETRY: Duration = Duration::from_secs(30);
 const SESSION_TIMEOUT: Duration = Duration::from_secs(30 * 60);
@@ -36,6 +41,7 @@ const NOISY_WINDOW: Duration = Duration::from_secs(120);
 const NOISY_COUNT: u32 = 30;
 const MAINTENANCE_IDLE: Duration = Duration::from_secs(600);
 const MAINTENANCE_EVERY: Duration = Duration::from_secs(7 * 24 * 3600);
+const WORKING_LIMIT: usize = 20;
 
 #[derive(Debug, Clone, Serialize)]
 #[serde(tag = "type")]
@@ -47,8 +53,58 @@ pub enum FolderState {
     Conflict { conflicts: Vec<Conflict> },
     PeerOffline,
     PeerConflict,
+    /// Otomatik senkron kapalı; bekleyen değişiklik var mı.
+    Manual { pending: bool },
     Pending { paths: Vec<PathBuf> },
     Error { message: String },
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct WorkingOn {
+    pub folder: Uuid,
+    pub paths: Vec<String>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct MemberDto {
+    pub id: String,
+    pub name: String,
+    pub me: bool,
+    pub online: Option<bool>,
+    pub working: Vec<WorkingOn>,
+    pub folders: Vec<Uuid>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct TeamFolderDto {
+    pub id: Uuid,
+    pub name: String,
+    pub shared_by: String,
+    pub joined: bool,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct TeamDto {
+    pub id: Uuid,
+    pub name: String,
+    pub members: Vec<MemberDto>,
+    pub folders: Vec<TeamFolderDto>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct ChatDto {
+    pub id: String,
+    pub from: String,
+    pub name: String,
+    pub mine: bool,
+    pub at: i64,
+    pub text: String,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct Invite {
+    pub ticket: String,
+    pub expires_at: i64,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -58,8 +114,12 @@ pub enum EngineEvent {
     LargeFile { folder: Uuid, path: PathBuf },
     NoisyFile { folder: Uuid, path: PathBuf },
     PeerOnline { online: bool },
-    Paired(PeerInfo),
-    /// Karşı taraf bu bilgisayarda olmayan bir klasörü paylaşmak istiyor.
+    /// Takım üyeleri, adı ya da paylaşılan klasörler değişti, ya da bir üyenin durumu değişti.
+    TeamChanged,
+    Chat(ChatDto),
+    InviteAccepted { name: String },
+    InviteClosed { reason: String },
+    /// Eski sürümle eşleşmiş cihaz bu bilgisayarda olmayan bir klasörü paylaşmak istiyor.
     FolderOffered { folder: Uuid, name: String },
     Error { message: String },
 }
@@ -68,6 +128,8 @@ struct FState {
     cfg: FolderConfig,
     debounce: Debouncer,
     pending: HashSet<PathBuf>,
+    /// Commit'lenmiş ama henüz gönderilmemiş değişen yollar (üyelere "üzerinde çalışıyor" olarak gösterilir).
+    unsynced: HashSet<PathBuf>,
     counts: HashMap<PathBuf, (u32, Instant)>,
     noisy_reported: HashSet<PathBuf>,
     conflict: Option<(Oid, Vec<Conflict>)>,
@@ -77,7 +139,6 @@ struct FState {
     last_attempt: Option<Instant>,
     last_activity: Instant,
     last_maintenance: Instant,
-    /// Hata sonrası bekleme; her ardışık hatada ikiye katlanır, başarıda sıfırlanır.
     backoff: Duration,
     aborts_in_row: u32,
     rescan: bool,
@@ -87,6 +148,8 @@ struct Folder {
     id: Uuid,
     root: PathBuf,
     name: String,
+    /// Takım alanı: uygulama yazar, izleyici yok, çakışmalar kendiliğinden ve kayıpsız çözülür.
+    internal: bool,
     store: AsyncMutex<Store>,
     ign: Mutex<IgnoreMatcher>,
     sw: SelfWrites,
@@ -96,14 +159,26 @@ struct Folder {
     _watcher: Mutex<Option<FolderWatcher>>,
 }
 
+#[derive(Default, Clone)]
+struct PeerState {
+    online: Option<bool>,
+    name: Option<String>,
+    folders: Vec<Uuid>,
+    working: Vec<(Uuid, Vec<String>)>,
+}
+
 struct Inner {
     data_dir: PathBuf,
     settings: Mutex<Settings>,
     net: Net,
     events: mpsc::Sender<EngineEvent>,
     folders: Mutex<HashMap<Uuid, Arc<Folder>>>,
-    pairing: Mutex<Option<tokio::task::JoinHandle<()>>>,
-    peer_online: Mutex<Option<bool>>,
+    team: Mutex<Option<Arc<Folder>>>,
+    invite: Mutex<Option<tokio::task::JoinHandle<()>>>,
+    peers: Mutex<HashMap<[u8; 32], PeerState>>,
+    any_online: Mutex<Option<bool>>,
+    chat_seen: Mutex<HashSet<String>>,
+    presence_wake: Notify,
 }
 
 #[derive(Clone)]
@@ -119,17 +194,56 @@ fn dir_is_empty(p: &Path) -> bool {
     std::fs::read_dir(p).map(|mut r| r.next().is_none()).unwrap_or(true)
 }
 
+/// Eski 2 kişilik kurulumdan geçişte iki tarafın da aynı takım kimliğini bulması için.
+fn legacy_team_id(a: &[u8; 32], b: &[u8; 32]) -> Uuid {
+    let (x, y) = if a < b { (a, b) } else { (b, a) };
+    let mut h = blake3::Hasher::new();
+    h.update(b"otonomsync-legacy-team");
+    h.update(x);
+    h.update(y);
+    let mut id = [0u8; 16];
+    id.copy_from_slice(&h.finalize().as_bytes()[..16]);
+    uuid::Builder::from_random_bytes(id).into_uuid()
+}
+
+/// Veri kaybetmeyen otomatik çözüm (takım alanı için): metinde ikisi de, diğerlerinde değişen/ikisi.
+fn lossless_resolution(conflicts: &[Conflict]) -> Vec<(PathBuf, Resolution)> {
+    conflicts
+        .iter()
+        .map(|c| {
+            let r = match &c.kind {
+                ConflictKind::Text => Resolution::Text(c.hunks.iter().map(|h| (h.id, HunkChoice::Both)).collect()),
+                ConflictKind::Binary => Resolution::KeepBoth,
+                ConflictKind::DeleteModify { deleted_by_us } => {
+                    if *deleted_by_us {
+                        Resolution::KeepTheirs
+                    } else {
+                        Resolution::KeepOurs
+                    }
+                }
+            };
+            (c.path.clone(), r)
+        })
+        .collect()
+}
+
 impl Inner {
     fn emit(&self, e: EngineEvent) {
         let _ = self.events.try_send(e);
     }
 
     fn set_state(&self, f: &Folder, state: FolderState) {
-        self.emit(EngineEvent::State { folder: f.id, state });
+        if !f.internal {
+            self.emit(EngineEvent::State { folder: f.id, state });
+        }
     }
 
     fn author(&self) -> String {
         self.settings.lock().unwrap().device_name.clone()
+    }
+
+    fn me(&self) -> [u8; 32] {
+        self.net.node_id()
     }
 
     fn save_settings(&self) -> Result<()> {
@@ -139,6 +253,141 @@ impl Inner {
     fn folder(&self, id: Uuid) -> Result<Arc<Folder>> {
         self.folders.lock().unwrap().get(&id).cloned().ok_or_else(|| anyhow::anyhow!("klasör bulunamadı"))
     }
+
+    fn team_folder(&self) -> Option<Arc<Folder>> {
+        self.team.lock().unwrap().clone()
+    }
+
+    fn team_view(&self) -> Option<team::TeamView> {
+        self.team_folder().map(|t| team::read_view(&t.root))
+    }
+
+    /// İzinli cihazları takım listesinden (ve takım listesi gelene kadar davet edenden) yeniden kurar.
+    fn refresh_peers(&self) {
+        let me = self.me();
+        let view = self.team_view();
+        let bootstrap = self.settings.lock().unwrap().peer.clone();
+        let mut list: Vec<PeerInfo> = Vec::new();
+        if let Some(v) = &view {
+            for m in &v.members {
+                if m.node != me {
+                    list.push(PeerInfo { node_id: m.node, name: m.name.clone() });
+                }
+            }
+        }
+        if let Some(b) = bootstrap {
+            let removed = view.as_ref().is_some_and(|v| v.removed.contains(&b.node_id));
+            if !removed && !list.iter().any(|p| p.node_id == b.node_id) {
+                list.push(b);
+            }
+        }
+        self.net.set_peers(list);
+    }
+
+    fn all_folders(&self) -> Vec<Arc<Folder>> {
+        let mut v: Vec<_> = self.folders.lock().unwrap().values().cloned().collect();
+        if let Some(t) = self.team_folder() {
+            v.push(t);
+        }
+        v
+    }
+
+    /// Bu cihazın durumu: katıldığı klasörler ve gönderilmemiş değişiklikleri.
+    fn my_presence(&self) -> Msg {
+        let mut folders = Vec::new();
+        let mut working = Vec::new();
+        for f in self.folders.lock().unwrap().values() {
+            folders.push(f.id);
+            let st = f.st.lock().unwrap();
+            let mut paths: Vec<String> = st
+                .pending
+                .iter()
+                .chain(st.unsynced.iter())
+                .map(|p| crate::store::git_path(p))
+                .collect::<HashSet<_>>()
+                .into_iter()
+                .collect();
+            paths.sort();
+            paths.truncate(WORKING_LIMIT);
+            if !paths.is_empty() {
+                working.push((f.id, paths));
+            }
+        }
+        if let Some(t) = self.team_folder() {
+            folders.push(t.id);
+        }
+        Msg::Presence { name: self.author(), folders, working, addrs: self.net.known_addrs() }
+    }
+
+    fn apply_presence(&self, peer: [u8; 32], msg: Msg) {
+        if let Msg::Presence { name, folders, working, addrs } = msg {
+            self.net.learn_addrs(&addrs);
+            let newly: Vec<Uuid> = {
+                let mut g = self.peers.lock().unwrap();
+                let e = g.entry(peer).or_default();
+                let newly = folders.iter().filter(|f| !e.folders.contains(f)).copied().collect();
+                e.online = Some(true);
+                e.name = Some(crate::net::sanitize_name(&name));
+                e.folders = folders;
+                e.working =
+                    working.into_iter().take(64).map(|(f, p)| (f, p.into_iter().take(WORKING_LIMIT).collect())).collect();
+                newly
+            };
+            // Üye bizdeki bir klasöre yeni katıldıysa hemen senkronla.
+            let local: Vec<Arc<Folder>> =
+                self.folders.lock().unwrap().values().filter(|f| newly.contains(&f.id)).cloned().collect();
+            for f in local {
+                let mut st = f.st.lock().unwrap();
+                if st.cfg.auto_sync {
+                    st.manual = true;
+                    drop(st);
+                    f.wake.notify_one();
+                }
+            }
+        }
+        self.emit(EngineEvent::TeamChanged);
+    }
+
+    /// Bir üyenin çevrim içi durumunu günceller; yeni çevrim içi olduysa `true`.
+    fn set_peer_online(&self, peer: [u8; 32], online: bool) -> bool {
+        let (came, changed) = {
+            let mut g = self.peers.lock().unwrap();
+            let e = g.entry(peer).or_default();
+            let came = online && e.online != Some(true);
+            let changed = e.online != Some(online);
+            e.online = Some(online);
+            if !online {
+                e.working.clear();
+            }
+            (came, changed)
+        };
+        if changed {
+            self.emit(EngineEvent::TeamChanged);
+        }
+        let any = self.peers.lock().unwrap().values().any(|p| p.online == Some(true));
+        let mut a = self.any_online.lock().unwrap();
+        if *a != Some(any) {
+            *a = Some(any);
+            self.emit(EngineEvent::PeerOnline { online: any });
+        }
+        came
+    }
+
+    /// Bu klasör için senkronlanacak üyeler: çevrim dışı olduğu bilinmeyen ve klasöre katıldığı bilinen (ya da henüz bilinmeyen).
+    fn targets(&self, f: &Folder) -> Vec<[u8; 32]> {
+        let g = self.peers.lock().unwrap();
+        self.net
+            .peers()
+            .into_iter()
+            .map(|p| p.node_id)
+            .filter(|id| match g.get(id) {
+                None => true,
+                Some(s) => {
+                    s.online != Some(false) && (s.name.is_none() || f.internal || s.folders.contains(&f.id))
+                }
+            })
+            .collect()
+    }
 }
 
 impl Engine {
@@ -146,7 +395,6 @@ impl Engine {
         std::fs::create_dir_all(&data_dir)?;
         let settings = Settings::load_or_create(&data_dir)?;
         let net = Net::start(settings.secret_key, mode).await?;
-        net.set_peer(settings.peer.clone());
         let (tx, rx) = mpsc::channel(1024);
         let folders_cfg = settings.folders.clone();
         let inner = Arc::new(Inner {
@@ -155,10 +403,20 @@ impl Engine {
             net,
             events: tx,
             folders: Mutex::new(HashMap::new()),
-            pairing: Mutex::new(None),
-            peer_online: Mutex::new(None),
+            team: Mutex::new(None),
+            invite: Mutex::new(None),
+            peers: Mutex::new(HashMap::new()),
+            any_online: Mutex::new(None),
+            chat_seen: Mutex::new(HashSet::new()),
+            presence_wake: Notify::new(),
         });
         let engine = Engine { inner: inner.clone() };
+        engine.migrate_legacy()?;
+        let team_cfg = inner.settings.lock().unwrap().team.clone();
+        if let Some(t) = team_cfg {
+            engine.open_team(t.id)?;
+        }
+        inner.refresh_peers();
         for cfg in folders_cfg {
             if let Err(e) = engine.open_folder(cfg.clone(), true).await {
                 inner.emit(EngineEvent::Error { message: format!("{} açılamadı: {e}", cfg.path.display()) });
@@ -167,6 +425,71 @@ impl Engine {
         tokio::spawn(accept_loop(inner.clone()));
         tokio::spawn(presence_loop(inner));
         Ok((engine, rx))
+    }
+
+    /// Eski 2 kişilik kurulum: aynı takım kimliğiyle takım alanı açılır, eşleşilen cihaz güvenilir kalır.
+    fn migrate_legacy(&self) -> Result<()> {
+        let me = self.inner.net.node_id();
+        let mut s = self.inner.settings.lock().unwrap();
+        if s.team.is_none() {
+            if let Some(p) = &s.peer {
+                s.team = Some(TeamConfig { id: legacy_team_id(&me, &p.node_id) });
+                s.save(&self.inner.data_dir)?;
+            }
+        }
+        Ok(())
+    }
+
+    fn team_root(&self, id: Uuid) -> PathBuf {
+        self.inner.data_dir.join("team").join(id.to_string())
+    }
+
+    /// Takım alanını açar.
+    fn open_team(&self, id: Uuid) -> Result<()> {
+        let root = self.team_root(id);
+        std::fs::create_dir_all(&root)?;
+        let git_dir = self.inner.data_dir.join("repos").join(format!("{id}.git"));
+        let mut store = Store::open_or_init(&git_dir, &root)?;
+        let ign = IgnoreMatcher::new(&root)?;
+        store.commit_full_scan(&ign, &self.inner.author())?;
+        let cfg = FolderConfig { id, path: root.clone(), debounce_secs: 1, max_wait_secs: 5, auto_sync: true };
+        let f = Arc::new(new_folder(cfg, store, ign, true, "takım".into()));
+        *self.inner.team.lock().unwrap() = Some(f.clone());
+        // Mevcut sohbetler bildirim olarak tekrar gösterilmesin.
+        let seen: HashSet<String> = team::read_chat(&root, usize::MAX).into_iter().map(|m| m.id).collect();
+        *self.inner.chat_seen.lock().unwrap() = seen;
+        tokio::spawn(folder_loop(self.inner.clone(), f));
+        Ok(())
+    }
+
+    /// Takım alanına yazılan dosyaları commit'leyip üyelere gönderir.
+    async fn team_commit(&self, paths: Vec<PathBuf>) -> Result<()> {
+        let t = self.inner.team_folder().ok_or_else(|| anyhow::anyhow!("bir ekipte değilsin"))?;
+        {
+            let mut store = t.store.lock().await;
+            let ign = t.ign.lock().unwrap();
+            store.commit_paths(&paths, &ign, &self.inner.author())?;
+        }
+        {
+            let mut st = t.st.lock().unwrap();
+            st.dirty = true;
+            st.manual = true;
+        }
+        t.wake.notify_one();
+        self.inner.refresh_peers();
+        self.inner.emit(EngineEvent::TeamChanged);
+        Ok(())
+    }
+
+    fn ensure_self_member(&self, root: &Path) -> Result<Option<PathBuf>> {
+        let me = self.inner.me();
+        if team::read_view(root).member(&me).is_some() {
+            return Ok(None);
+        }
+        Ok(Some(team::write_member(
+            root,
+            &Member { node: me, name: self.inner.author(), invited_by: None, joined_at: now_secs() },
+        )?))
     }
 
     pub fn node_id(&self) -> [u8; 32] {
@@ -182,50 +505,20 @@ impl Engine {
         let git_dir = self.inner.data_dir.join("repos").join(format!("{id}.git"));
         let mut store = Store::open_or_init(&git_dir, &cfg.path)?;
         let ign = IgnoreMatcher::new(&cfg.path)?;
-        // Kapalıyken olan değişiklikleri yakala.
         let committed = store.commit_full_scan(&ign, &self.inner.author())?.is_some();
         let name = cfg.path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_else(|| "klasör".into());
-        let folder = Arc::new(Folder {
-            id,
-            root: cfg.path.clone(),
-            name,
-            store: AsyncMutex::new(store),
-            ign: Mutex::new(ign),
-            sw: SelfWrites::default(),
-            st: Mutex::new(FState {
-                debounce: Debouncer::new(
-                    Duration::from_secs(cfg.debounce_secs),
-                    Duration::from_secs(cfg.max_wait_secs),
-                ),
-                cfg: cfg.clone(),
-                pending: HashSet::new(),
-                counts: HashMap::new(),
-                noisy_reported: HashSet::new(),
-                conflict: None,
-                dirty: dirty || committed,
-                manual: false,
-                retry_at: None,
-                last_attempt: None,
-                last_activity: Instant::now(),
-                last_maintenance: Instant::now(),
-                backoff: ABORT_RETRY,
-                aborts_in_row: 0,
-                rescan: false,
-            }),
-            wake: Notify::new(),
-            alive: AtomicBool::new(true),
-            _watcher: Mutex::new(None),
-        });
+        let f = Arc::new(new_folder(cfg.clone(), store, ign, false, name));
+        f.st.lock().unwrap().dirty = dirty || committed;
         let (wtx, wrx) = mpsc::unbounded_channel();
-        *folder._watcher.lock().unwrap() = Some(watch(&cfg.path, wtx)?);
-        self.inner.folders.lock().unwrap().insert(id, folder.clone());
-        tokio::spawn(watch_loop(self.inner.clone(), folder.clone(), wrx));
-        tokio::spawn(folder_loop(self.inner.clone(), folder.clone()));
-        self.inner.set_state(&folder, FolderState::Idle);
+        *f._watcher.lock().unwrap() = Some(watch(&cfg.path, wtx)?);
+        self.inner.folders.lock().unwrap().insert(id, f.clone());
+        tokio::spawn(watch_loop(self.inner.clone(), f.clone(), wrx));
+        tokio::spawn(folder_loop(self.inner.clone(), f.clone()));
+        self.inner.set_state(&f, if cfg.auto_sync { FolderState::Idle } else { FolderState::Manual { pending: false } });
         Ok(id)
     }
 
-    /// `as_source`: bu bilgisayar klasörün kaynağı. Değilse klasör boş olmalı ve `id` karşıdan gelen kimliktir.
+    /// `as_source`: bu bilgisayar klasörün kaynağı (takıma paylaşılır). Değilse klasör boş olmalı ve `id` takımdaki kimliktir.
     pub async fn add_folder(&self, path: PathBuf, as_source: bool, id: Option<Uuid>) -> Result<Uuid> {
         std::fs::create_dir_all(&path)?;
         if !as_source && !dir_is_empty(&path) {
@@ -237,8 +530,11 @@ impl Engine {
         }
         {
             let s = self.inner.settings.lock().unwrap();
-            if s.folders.iter().any(|f| f.id == cfg.id || f.path == path) {
+            if s.folders.iter().any(|f| f.id == cfg.id) {
                 anyhow::bail!("bu klasör zaten ekli");
+            }
+            if s.folders.iter().any(|f| f.path == path) {
+                anyhow::bail!("bu klasör zaten senkronlanıyor");
             }
         }
         if !as_source {
@@ -248,6 +544,14 @@ impl Engine {
         self.inner.settings.lock().unwrap().folders.push(cfg.clone());
         self.inner.save_settings()?;
         let id = self.open_folder(cfg, true).await?;
+        if as_source {
+            if let Some(t) = self.inner.team_folder() {
+                let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_else(|| "klasör".into());
+                let rel = team::write_folder(&t.root, &SharedFolder { id, name, shared_by: self.inner.me(), at: now_secs() })?;
+                self.team_commit(vec![rel]).await?;
+            }
+        }
+        self.inner.presence_wake.notify_one();
         self.sync_now(id).await;
         Ok(id)
     }
@@ -273,6 +577,7 @@ impl Engine {
             self.retire_repo(id)?;
         }
         self.inner.settings.lock().unwrap().folders.retain(|f| f.id != id);
+        self.inner.presence_wake.notify_one();
         self.inner.save_settings()
     }
 
@@ -291,10 +596,36 @@ impl Engine {
             st.cfg.max_wait_secs = max_wait_secs;
             st.debounce = Debouncer::new(Duration::from_secs(quiet_secs), Duration::from_secs(max_wait_secs));
         }
-        let mut s = self.inner.settings.lock().unwrap();
-        if let Some(c) = s.folders.iter_mut().find(|c| c.id == id) {
+        self.update_cfg(id, |c| {
             c.debounce_secs = quiet_secs;
             c.max_wait_secs = max_wait_secs;
+        })
+    }
+
+    /// Otomatik senkronu açar/kapatır. Kapalıyken hiçbir şey kendiliğinden gitmez ya da gelmez.
+    pub async fn set_auto_sync(&self, id: Uuid, on: bool) -> Result<()> {
+        let f = self.inner.folder(id)?;
+        let pending = {
+            let mut st = f.st.lock().unwrap();
+            st.cfg.auto_sync = on;
+            if on {
+                st.manual = true;
+            }
+            st.dirty || !st.pending.is_empty()
+        };
+        self.update_cfg(id, |c| c.auto_sync = on)?;
+        if on {
+            f.wake.notify_one();
+        } else {
+            self.inner.set_state(&f, FolderState::Manual { pending });
+        }
+        Ok(())
+    }
+
+    fn update_cfg(&self, id: Uuid, change: impl FnOnce(&mut FolderConfig)) -> Result<()> {
+        let mut s = self.inner.settings.lock().unwrap();
+        if let Some(c) = s.folders.iter_mut().find(|c| c.id == id) {
+            change(c);
         }
         s.save(&self.inner.data_dir)
     }
@@ -342,14 +673,12 @@ impl Engine {
     pub async fn resolve(&self, id: Uuid, res: Vec<(PathBuf, Resolution)>) -> Result<()> {
         let f = self.inner.folder(id)?;
         commit_pending(&self.inner, &f).await;
-        let (theirs, shown) =
-            f.st.lock().unwrap().conflict.clone().ok_or_else(|| anyhow::anyhow!("çakışma yok"))?;
+        let (theirs, shown) = f.st.lock().unwrap().conflict.clone().ok_or_else(|| anyhow::anyhow!("çakışma yok"))?;
         let store = f.store.lock().await;
         let merged = match store.resolve_expecting(theirs, &shown, &res, &self.inner.author()) {
             Ok(m) => m,
             Err(e) => {
-                // Güncel çakışmaları arayüze gönder.
-                if let Ok(crate::merge::MergeOutcome::Conflicted(now)) = store.merge_with(theirs, &self.inner.author()) {
+                if let Ok(MergeOutcome::Conflicted(now)) = store.merge_with(theirs, &self.inner.author()) {
                     f.st.lock().unwrap().conflict = Some((theirs, now.clone()));
                     self.inner.set_state(&f, FolderState::Conflict { conflicts: now });
                 }
@@ -358,9 +687,7 @@ impl Engine {
         };
         match checkout(&store, merged, &f.sw)? {
             ApplyResult::Done => {}
-            ApplyResult::Aborted { changed } => {
-                anyhow::bail!("{} az önce değişti, tekrar dene", changed.display())
-            }
+            ApplyResult::Aborted { changed } => anyhow::bail!("{} az önce değişti, tekrar dene", changed.display()),
             ApplyResult::Pending(p) => anyhow::bail!("kilitli dosyalar: {p:?}"),
         }
         drop(store);
@@ -401,42 +728,291 @@ impl Engine {
         Ok(())
     }
 
-    /// Diğer bilgisayara verilecek bileti üretir ve arka planda eşleşmeyi bekler.
-    pub async fn pairing_ticket(&self) -> Result<String> {
-        let code = new_pairing_code();
-        let ticket = self.inner.net.pairing_ticket(&code);
-        let inner = self.inner.clone();
-        // Aynı anda tek eşleşme penceresi: yeni kod eskisini geçersiz kılar.
-        if let Some(old) = self.inner.pairing.lock().unwrap().take() {
-            old.abort();
+    // ---------------- Ekip ----------------
+
+    pub fn team(&self) -> Option<TeamDto> {
+        let t = self.inner.team_folder()?;
+        let view = team::read_view(&t.root);
+        let me = self.inner.me();
+        let peers = self.inner.peers.lock().unwrap().clone();
+        let local: HashSet<Uuid> = self.inner.folders.lock().unwrap().keys().copied().collect();
+        let (my_folders, my_working) = match self.inner.my_presence() {
+            Msg::Presence { folders, working, .. } => (folders, working),
+            _ => (vec![], vec![]),
+        };
+        let to_working = |w: Vec<(Uuid, Vec<String>)>| w.into_iter().map(|(folder, paths)| WorkingOn { folder, paths }).collect();
+        let mut members: Vec<MemberDto> = view
+            .members
+            .iter()
+            .map(|m| {
+                let ps = peers.get(&m.node).cloned().unwrap_or_default();
+                let mine = m.node == me;
+                MemberDto {
+                    id: team::hex(&m.node),
+                    name: m.name.clone(),
+                    me: mine,
+                    online: if mine { Some(true) } else { ps.online },
+                    working: if mine { to_working(my_working.clone()) } else { to_working(ps.working) },
+                    folders: if mine { my_folders.clone() } else { ps.folders },
+                }
+            })
+            .collect();
+        // Takım listesi henüz gelmediyse davet eden ve bu cihaz da görünsün.
+        if !members.iter().any(|m| m.me) {
+            members.insert(
+                0,
+                MemberDto {
+                    id: team::hex(&me),
+                    name: self.inner.author(),
+                    me: true,
+                    online: Some(true),
+                    working: to_working(my_working),
+                    folders: my_folders,
+                },
+            );
         }
-        let handle = tokio::spawn(async move {
-            let name = inner.author();
-            match tokio::time::timeout(PAIRING_TTL, inner.net.pair_accept(&code, &name)).await {
-                Ok(Ok(peer)) => set_peer(&inner, peer),
-                Ok(Err(e)) => inner.emit(EngineEvent::Error { message: format!("eşleşme başarısız: {e}") }),
-                Err(_) => inner.emit(EngineEvent::Error { message: "eşleşme kodunun süresi doldu; yeni kod oluştur".into() }),
+        for p in self.inner.net.peers() {
+            if !members.iter().any(|m| m.id == team::hex(&p.node_id)) {
+                let ps = peers.get(&p.node_id).cloned().unwrap_or_default();
+                members.push(MemberDto {
+                    id: team::hex(&p.node_id),
+                    name: ps.name.clone().unwrap_or(p.name),
+                    me: false,
+                    online: ps.online,
+                    working: to_working(ps.working),
+                    folders: ps.folders,
+                });
             }
-        });
-        *self.inner.pairing.lock().unwrap() = Some(handle);
-        Ok(ticket)
+        }
+        let name_of = |n: &[u8; 32]| view.member(n).map(|m| m.name.clone()).unwrap_or_else(|| "Bir üye".into());
+        let folders = view
+            .folders
+            .iter()
+            .map(|f| TeamFolderDto { id: f.id, name: f.name.clone(), shared_by: name_of(&f.shared_by), joined: local.contains(&f.id) })
+            .collect();
+        Some(TeamDto { id: t.id, name: view.name, members, folders })
     }
 
-    pub async fn pair_join(&self, ticket: &str) -> Result<()> {
-        let peer = self.inner.net.pair_join(ticket, &self.inner.author()).await?;
-        set_peer(&self.inner, peer);
+    /// Yeni bir ekip kurar (bu cihaz ilk üye olur). Zaten senkronlanan klasörler ekibe paylaşılır.
+    pub async fn create_team(&self, name: &str) -> Result<Uuid> {
+        if self.inner.team_folder().is_some() {
+            anyhow::bail!("zaten bir ekiptesin");
+        }
+        let id = Uuid::new_v4();
+        self.inner.settings.lock().unwrap().team = Some(TeamConfig { id });
+        self.inner.save_settings()?;
+        self.open_team(id)?;
+        let root = self.team_root(id);
+        let mut paths = vec![team::write_name(&root, if name.trim().is_empty() { "Ekip" } else { name })?];
+        paths.extend(self.ensure_self_member(&root)?);
+        let me = self.inner.me();
+        let existing: Vec<(Uuid, String)> = self.inner.folders.lock().unwrap().values().map(|f| (f.id, f.name.clone())).collect();
+        for (fid, fname) in existing {
+            paths.push(team::write_folder(&root, &SharedFolder { id: fid, name: fname, shared_by: me, at: now_secs() })?);
+        }
+        self.team_commit(paths).await?;
+        Ok(id)
+    }
+
+    pub async fn rename_team(&self, name: &str) -> Result<()> {
+        let t = self.inner.team_folder().ok_or_else(|| anyhow::anyhow!("bir ekipte değilsin"))?;
+        let rel = team::write_name(&t.root, name)?;
+        self.team_commit(vec![rel]).await
+    }
+
+    /// Ekibe davet kodu üretir (ekip yoksa kurar). Aynı anda tek davet geçerlidir; yeni kod eskisini kapatır.
+    pub async fn create_invite(&self) -> Result<Invite> {
+        if self.inner.team_folder().is_none() {
+            let name = format!("{} ekibi", self.inner.author());
+            self.create_team(&name).await?;
+        }
+        let t = self.inner.team_folder().unwrap();
+        // Eski sürümden geçişte kendi kaydımız yoksa yaz.
+        if let Some(rel) = self.ensure_self_member(&t.root)? {
+            self.team_commit(vec![rel]).await?;
+        }
+        let team = TeamInfo { id: t.id, name: team::read_view(&t.root).name };
+        let code = new_pairing_code();
+        let ticket = self.inner.net.pairing_ticket(&code);
+        let expires_at = now_secs() + INVITE_TTL.as_secs() as i64;
+        if let Some(old) = self.inner.invite.lock().unwrap().take() {
+            old.abort();
+        }
+        let engine = self.clone();
+        let handle = tokio::spawn(async move {
+            let inner = engine.inner.clone();
+            let name = inner.author();
+            match tokio::time::timeout(INVITE_TTL, inner.net.pair_accept_team(&code, &name, Some(team))).await {
+                Ok(Ok(peer)) => {
+                    if let Some(t) = inner.team_folder() {
+                        let m = Member { node: peer.node_id, name: peer.name.clone(), invited_by: Some(inner.me()), joined_at: now_secs() };
+                        match team::write_member(&t.root, &m) {
+                            Ok(rel) => {
+                                inner.net.add_peer(peer.clone());
+                                let _ = engine.team_commit(vec![rel]).await;
+                            }
+                            Err(e) => inner.emit(EngineEvent::Error { message: format!("üye kaydedilemedi: {e}") }),
+                        }
+                    }
+                    inner.presence_wake.notify_one();
+                    inner.emit(EngineEvent::InviteAccepted { name: peer.name });
+                    inner.emit(EngineEvent::InviteClosed { reason: "used".into() });
+                }
+                Ok(Err(e)) => inner.emit(EngineEvent::InviteClosed { reason: format!("failed: {e}") }),
+                Err(_) => inner.emit(EngineEvent::InviteClosed { reason: "expired".into() }),
+            }
+            inner.invite.lock().unwrap().take();
+        });
+        *self.inner.invite.lock().unwrap() = Some(handle);
+        Ok(Invite { ticket, expires_at })
+    }
+
+    pub fn cancel_invite(&self) {
+        if let Some(h) = self.inner.invite.lock().unwrap().take() {
+            h.abort();
+            self.inner.emit(EngineEvent::InviteClosed { reason: "cancelled".into() });
+        }
+    }
+
+    /// Davet koduyla ekibe katılır.
+    pub async fn join(&self, ticket: &str) -> Result<()> {
+        let (peer, team) = self.inner.net.pair_join_team(ticket, &self.inner.author()).await?;
+        let current = self.inner.settings.lock().unwrap().team.clone();
+        if let (Some(t), Some(c)) = (&team, &current) {
+            if t.id != c.id {
+                anyhow::bail!("zaten başka bir ekiptesin; katılmak için önce ekipten ayrıl");
+            }
+        }
+        let me = self.inner.me();
+        {
+            let mut s = self.inner.settings.lock().unwrap();
+            s.peer = Some(peer.clone());
+            if let Some(t) = &team {
+                s.team = Some(TeamConfig { id: t.id });
+            } else if s.team.is_none() {
+                // Davet eden eski sürüm: iki kişilik takım.
+                s.team = Some(TeamConfig { id: legacy_team_id(&me, &peer.node_id) });
+            }
+            s.save(&self.inner.data_dir)?;
+        }
+        if self.inner.team_folder().is_none() {
+            let id = self.inner.settings.lock().unwrap().team.clone().unwrap().id;
+            self.open_team(id)?;
+        }
+        self.inner.net.add_peer(peer.clone());
+        self.inner.refresh_peers();
+        self.inner.emit(EngineEvent::TeamChanged);
+        for f in self.inner.all_folders() {
+            f.st.lock().unwrap().manual = true;
+            f.wake.notify_one();
+        }
+        self.inner.presence_wake.notify_one();
         Ok(())
+    }
+
+    /// Bir üyeyi ekipten çıkarır; artık bu cihazlara bağlanamaz.
+    pub async fn remove_member(&self, node_hex: &str) -> Result<()> {
+        let node = team::unhex(node_hex).ok_or_else(|| anyhow::anyhow!("geçersiz üye"))?;
+        if node == self.inner.me() {
+            anyhow::bail!("kendini çıkaramazsın; ekipten ayrılmayı kullan");
+        }
+        let t = self.inner.team_folder().ok_or_else(|| anyhow::anyhow!("bir ekipte değilsin"))?;
+        let rel = team::write_removed(&t.root, node, self.inner.me())?;
+        {
+            let mut s = self.inner.settings.lock().unwrap();
+            if s.peer.as_ref().is_some_and(|p| p.node_id == node) {
+                s.peer = None;
+            }
+            s.save(&self.inner.data_dir)?;
+        }
+        self.team_commit(vec![rel]).await?;
+        self.inner.peers.lock().unwrap().remove(&node);
+        Ok(())
+    }
+
+    /// Ekipten ayrılır. Klasörler ve geçmişleri bu bilgisayarda kalır, sadece senkron durur.
+    pub async fn leave_team(&self) -> Result<()> {
+        self.cancel_invite();
+        let t = self.inner.team.lock().unwrap().take();
+        if let Some(t) = t {
+            t.alive.store(false, Ordering::SeqCst);
+            t.wake.notify_one();
+            let _s = t.store.lock().await;
+            self.retire_repo(t.id)?;
+            let _ = std::fs::rename(&t.root, t.root.with_file_name(format!("ayrildi-{}-{}", t.id, now_secs())));
+        }
+        {
+            let mut s = self.inner.settings.lock().unwrap();
+            s.team = None;
+            s.peer = None;
+            s.save(&self.inner.data_dir)?;
+        }
+        self.inner.net.set_peers(vec![]);
+        self.inner.peers.lock().unwrap().clear();
+        self.inner.emit(EngineEvent::TeamChanged);
+        Ok(())
+    }
+
+    pub async fn send_chat(&self, text: &str) -> Result<ChatDto> {
+        let t = self.inner.team_folder().ok_or_else(|| anyhow::anyhow!("bir ekipte değilsin"))?;
+        let (rel, msg) = team::append_chat(&t.root, self.inner.me(), text, now_secs())?;
+        self.inner.chat_seen.lock().unwrap().insert(msg.id.clone());
+        self.team_commit(vec![rel]).await?;
+        Ok(chat_dto(&self.inner, &team::read_view(&t.root), msg))
+    }
+
+    pub fn chat(&self, limit: usize) -> Vec<ChatDto> {
+        let Some(t) = self.inner.team_folder() else { return vec![] };
+        let view = team::read_view(&t.root);
+        team::read_chat(&t.root, limit).into_iter().map(|m| chat_dto(&self.inner, &view, m)).collect()
+    }
+
+    /// Eski API: davet kodu.
+    pub async fn pairing_ticket(&self) -> Result<String> {
+        Ok(self.create_invite().await?.ticket)
+    }
+
+    /// Eski API: davet koduyla katıl.
+    pub async fn pair_join(&self, ticket: &str) -> Result<()> {
+        self.join(ticket).await
     }
 }
 
-fn set_peer(inner: &Inner, peer: PeerInfo) {
-    inner.net.set_peer(Some(peer.clone()));
-    inner.settings.lock().unwrap().peer = Some(peer.clone());
-    let _ = inner.save_settings();
-    inner.emit(EngineEvent::Paired(peer));
-    for f in inner.folders.lock().unwrap().values() {
-        f.st.lock().unwrap().manual = true;
-        f.wake.notify_one();
+fn chat_dto(inner: &Inner, view: &team::TeamView, m: ChatMessage) -> ChatDto {
+    let name = view.member(&m.from).map(|x| x.name.clone()).unwrap_or_else(|| "Bir üye".into());
+    ChatDto { id: m.id, from: team::hex(&m.from), name, mine: m.from == inner.me(), at: m.at, text: m.text }
+}
+
+fn new_folder(cfg: FolderConfig, store: Store, ign: IgnoreMatcher, internal: bool, name: String) -> Folder {
+    Folder {
+        id: cfg.id,
+        root: cfg.path.clone(),
+        name,
+        internal,
+        store: AsyncMutex::new(store),
+        ign: Mutex::new(ign),
+        sw: SelfWrites::default(),
+        st: Mutex::new(FState {
+            debounce: Debouncer::new(Duration::from_secs(cfg.debounce_secs), Duration::from_secs(cfg.max_wait_secs)),
+            cfg,
+            pending: HashSet::new(),
+            unsynced: HashSet::new(),
+            counts: HashMap::new(),
+            noisy_reported: HashSet::new(),
+            conflict: None,
+            dirty: true,
+            manual: false,
+            retry_at: None,
+            last_attempt: None,
+            last_activity: Instant::now(),
+            last_maintenance: Instant::now(),
+            backoff: ABORT_RETRY,
+            aborts_in_row: 0,
+            rescan: false,
+        }),
+        wake: Notify::new(),
+        alive: AtomicBool::new(true),
+        _watcher: Mutex::new(None),
     }
 }
 
@@ -478,8 +1054,9 @@ async fn watch_loop(inner: Arc<Inner>, f: Arc<Folder>, mut rx: mpsc::UnboundedRe
             }
         }
         let now = Instant::now();
-        let noisy = {
+        let (noisy, first_change) = {
             let mut st = f.st.lock().unwrap();
+            let first = st.pending.is_empty();
             st.pending.insert(rel.clone());
             st.debounce.on_change(now);
             st.last_activity = now;
@@ -488,10 +1065,15 @@ async fn watch_loop(inner: Arc<Inner>, f: Arc<Folder>, mut rx: mpsc::UnboundedRe
                 *e = (0, now);
             }
             e.0 += 1;
-            e.0 >= NOISY_COUNT && st.noisy_reported.insert(rel.clone())
+            let noisy = e.0 >= NOISY_COUNT;
+            (noisy && st.noisy_reported.insert(rel.clone()), first)
         };
         if noisy {
             inner.emit(EngineEvent::NoisyFile { folder: f.id, path: rel });
+        }
+        if first_change {
+            // Üyeler "üzerinde çalışıyor" bilgisini erken görsün.
+            inner.presence_wake.notify_one();
         }
         f.wake.notify_one();
     }
@@ -516,7 +1098,11 @@ async fn commit_pending(inner: &Inner, f: &Folder) {
     };
     match res {
         Ok(Some(_)) => {
-            f.st.lock().unwrap().dirty = true;
+            {
+                let mut st = f.st.lock().unwrap();
+                st.dirty = true;
+                st.unsynced.extend(paths.iter().cloned());
+            }
             for p in store.large_files(&paths, LARGE_FILE_BYTES) {
                 inner.emit(EngineEvent::LargeFile { folder: f.id, path: p });
             }
@@ -524,10 +1110,11 @@ async fn commit_pending(inner: &Inner, f: &Folder) {
         Ok(None) => {}
         Err(e) => {
             // Yolları kaybetme; bir sonraki turda tekrar denenir.
-            let mut st = f.st.lock().unwrap();
-            st.pending.extend(paths);
-            st.rescan |= rescan;
-            drop(st);
+            {
+                let mut st = f.st.lock().unwrap();
+                st.pending.extend(paths);
+                st.rescan |= rescan;
+            }
             inner.set_state(f, FolderState::Error { message: format!("kayıt hatası: {e}") });
         }
     }
@@ -542,8 +1129,9 @@ async fn folder_loop(inner: Arc<Inner>, f: Arc<Folder>) {
         // Boştayken (bekleyen değişiklik yok) hiçbir zamanlayıcı kurulmaz: sadece olay ya da uyandırma beklenir.
         let wake_at = {
             let st = f.st.lock().unwrap();
-            let periodic = st.dirty.then(|| st.last_attempt.map(|t| t + PERIODIC).unwrap_or(now));
-            [st.debounce.deadline(), st.retry_at, periodic].into_iter().flatten().min()
+            let auto = st.cfg.auto_sync;
+            let periodic = (st.dirty && auto).then(|| st.last_attempt.map(|t| t + PERIODIC).unwrap_or(now));
+            [st.debounce.deadline(), st.retry_at.filter(|_| auto), periodic].into_iter().flatten().min()
         };
         match wake_at {
             Some(at) => tokio::select! {
@@ -552,8 +1140,11 @@ async fn folder_loop(inner: Arc<Inner>, f: Arc<Folder>) {
             },
             None => f.wake.notified().await,
         }
+        if !f.alive.load(Ordering::SeqCst) {
+            return;
+        }
         let now = Instant::now();
-        let (fire, manual, periodic_due, retry_due, remaining) = {
+        let (fire, manual, periodic_due, retry_due, remaining, auto) = {
             let mut st = f.st.lock().unwrap();
             let fire = st.debounce.poll(now);
             let manual = std::mem::take(&mut st.manual);
@@ -562,55 +1153,71 @@ async fn folder_loop(inner: Arc<Inner>, f: Arc<Folder>) {
             if retry_due {
                 st.retry_at = None;
             }
-            (fire, manual, periodic_due, retry_due, st.debounce.remaining(now))
+            (fire, manual, periodic_due, retry_due, st.debounce.remaining(now), st.cfg.auto_sync)
         };
-        if !f.alive.load(Ordering::SeqCst) {
-            return;
-        }
         if fire || manual {
             commit_pending(&inner, &f).await;
         }
         let dirty = f.st.lock().unwrap().dirty;
-        if manual || periodic_due || (dirty && (fire || retry_due)) {
+        if manual || (auto && (periodic_due || (dirty && (fire || retry_due)))) {
             sync_out(&inner, &f, dirty || manual).await;
         } else if let Some(r) = remaining {
             inner.set_state(&f, FolderState::Waiting { remaining_secs: r.as_secs() });
+        } else if !auto {
+            let pending = dirty || !f.st.lock().unwrap().pending.is_empty();
+            inner.set_state(&f, FolderState::Manual { pending });
         }
         maybe_maintain(&f).await;
     }
 }
 
-fn set_online(inner: &Inner, online: bool) -> bool {
-    let mut g = inner.peer_online.lock().unwrap();
-    let came_online = online && *g != Some(true);
-    if *g != Some(online) {
-        *g = Some(online);
-        inner.emit(EngineEvent::PeerOnline { online });
-    }
-    came_online
-}
-
-/// Tüm klasörler için tek, hafif varlık kontrolü. Karşı taraf çevrim içi olunca klasörler bir kez senkronlanır.
+/// Üyelerin durumu: her dakika ve kendi durumumuz değişince (en sık 5 sn'de bir).
 async fn presence_loop(inner: Arc<Inner>) {
+    let mut last = Instant::now() - PRESENCE_EVERY;
     loop {
-        if inner.net.peer().is_some() {
-            let online = inner.net.ping(Duration::from_secs(10)).await;
-            if set_online(&inner, online) {
-                let folders: Vec<Arc<Folder>> = inner.folders.lock().unwrap().values().cloned().collect();
-                for f in folders {
-                    f.st.lock().unwrap().manual = true;
-                    f.wake.notify_one();
-                }
-            } else if !online {
-                let folders: Vec<Arc<Folder>> = inner.folders.lock().unwrap().values().cloned().collect();
-                for f in folders {
-                    if f.st.lock().unwrap().conflict.is_none() {
-                        inner.set_state(&f, FolderState::PeerOffline);
+        let gap = last.elapsed();
+        if gap < PRESENCE_MIN_GAP {
+            tokio::time::sleep(PRESENCE_MIN_GAP - gap).await;
+        }
+        last = Instant::now();
+        for p in inner.net.peers() {
+            let inner2 = inner.clone();
+            tokio::spawn(async move {
+                let ok = exchange_presence(&inner2, p.node_id).await;
+                if inner2.set_peer_online(p.node_id, ok) {
+                    // Yeni çevrim içi: bekleyenler gönderilsin, karşının yenilikleri alınsın.
+                    for f in inner2.all_folders() {
+                        let auto = f.st.lock().unwrap().cfg.auto_sync;
+                        if auto {
+                            f.st.lock().unwrap().manual = true;
+                            f.wake.notify_one();
+                        }
                     }
                 }
-            }
+            });
         }
-        tokio::time::sleep(PRESENCE_EVERY).await;
+        tokio::select! {
+            _ = tokio::time::sleep(PRESENCE_EVERY) => {}
+            _ = inner.presence_wake.notified() => {}
+        }
+    }
+}
+
+async fn exchange_presence(inner: &Inner, peer: [u8; 32]) -> bool {
+    let res = tokio::time::timeout(Duration::from_secs(15), async {
+        let mut s = inner.net.connect_to(&peer, Uuid::nil(), "").await?;
+        send(&mut s, &inner.my_presence()).await?;
+        let reply = recv(&mut s).await?;
+        s.close().await;
+        anyhow::Ok(reply)
+    })
+    .await;
+    match res {
+        Ok(Ok(m)) => {
+            inner.apply_presence(peer, m);
+            true
+        }
+        _ => false,
     }
 }
 
@@ -627,69 +1234,148 @@ async fn maybe_maintain(f: &Folder) {
     }
 }
 
-async fn sync_out(inner: &Arc<Inner>, f: &Arc<Folder>, wants: bool) {
-    f.st.lock().unwrap().last_attempt = Some(Instant::now());
-    if inner.net.peer().is_none() {
-        inner.set_state(f, FolderState::PeerOffline);
-        return;
+/// Sonuçları birleştirmek için öncelik (büyük olan kazanır).
+fn rank(s: &FolderState) -> u8 {
+    match s {
+        FolderState::Conflict { .. } => 9,
+        FolderState::Pending { .. } => 8,
+        FolderState::Error { .. } => 7,
+        FolderState::Waiting { .. } => 6,
+        FolderState::PeerConflict => 5,
+        FolderState::Manual { .. } => 4,
+        FolderState::Synced { .. } => 3,
+        FolderState::Syncing => 2,
+        FolderState::PeerOffline => 1,
+        FolderState::Idle => 0,
     }
-    let stream = match inner.net.connect(f.id, &f.name).await {
-        Ok(s) => s,
-        Err(_) => {
-            set_online(inner, false);
-            if f.st.lock().unwrap().conflict.is_none() {
-                inner.set_state(f, FolderState::PeerOffline);
-            }
-            return;
-        }
-    };
-    set_online(inner, true);
-    let mut store = f.store.lock().await;
-    run_and_handle(inner, f, &mut store, stream, wants).await;
 }
 
-async fn run_and_handle(inner: &Arc<Inner>, f: &Arc<Folder>, store: &mut Store, mut stream: NetStream, wants: bool) {
-    let paused = f.st.lock().unwrap().conflict.is_some();
+async fn sync_out(inner: &Arc<Inner>, f: &Arc<Folder>, wants: bool) {
+    f.st.lock().unwrap().last_attempt = Some(Instant::now());
+    let targets = inner.targets(f);
+    if targets.is_empty() {
+        let any_peer = !inner.net.peers().is_empty();
+        let no_conflict = f.st.lock().unwrap().conflict.is_none();
+        if no_conflict {
+            inner.set_state(f, if any_peer { FolderState::PeerOffline } else { FolderState::Idle });
+        }
+        return;
+    }
+    let mut best: Option<FolderState> = None;
+    let mut all_ok = true;
+    for peer in targets {
+        let stream = match inner.net.connect_to(&peer, f.id, &f.name).await {
+            Ok(s) => s,
+            Err(_) => {
+                inner.set_peer_online(peer, false);
+                all_ok = false;
+                continue;
+            }
+        };
+        inner.set_peer_online(peer, true);
+        let (state, ok) = {
+            let mut store = f.store.lock().await;
+            run_and_handle(inner, f, &mut store, stream, wants, false).await
+        };
+        all_ok &= ok;
+        if best.as_ref().is_none_or(|b| rank(&state) > rank(b)) {
+            best = Some(state);
+        }
+    }
+    if all_ok {
+        let mut st = f.st.lock().unwrap();
+        st.dirty = false;
+        st.unsynced.clear();
+        st.backoff = ABORT_RETRY;
+        st.aborts_in_row = 0;
+    }
+    let (no_conflict, auto) = {
+        let st = f.st.lock().unwrap();
+        (st.conflict.is_none(), st.cfg.auto_sync)
+    };
+    let state = match best {
+        Some(FolderState::Synced { .. }) if !auto => FolderState::Manual { pending: false },
+        Some(s) => s,
+        None if no_conflict => FolderState::PeerOffline,
+        None => return,
+    };
+    inner.set_state(f, state);
+    inner.presence_wake.notify_one();
+}
+
+/// Bir oturumu çalıştırır ve sonucu klasör durumuna yansıtır. (durum, başarılı mı) döner.
+async fn run_and_handle(
+    inner: &Arc<Inner>,
+    f: &Arc<Folder>,
+    store: &mut Store,
+    mut stream: NetStream,
+    wants: bool,
+    incoming: bool,
+) -> (FolderState, bool) {
+    let (paused, auto) = {
+        let st = f.st.lock().unwrap();
+        (st.conflict.is_some(), st.cfg.auto_sync)
+    };
     if !paused {
         inner.set_state(f, FolderState::Syncing);
     }
-    let side = Side {
-        store,
-        folder: f.id,
-        node: inner.net.node_id(),
-        wants_sync: wants,
-        author: inner.author(),
-        self_writes: &f.sw,
-        paused_for_conflict: paused,
+    let res = {
+        let side = Side {
+            store: &mut *store,
+            folder: f.id,
+            node: inner.net.node_id(),
+            wants_sync: wants,
+            author: inner.author(),
+            self_writes: &f.sw,
+            paused_for_conflict: paused,
+            // Otomatik senkron kapalıysa dışarıdan başlatılan oturum hiçbir şey değiştiremez.
+            manual_paused: incoming && !auto,
+        };
+        tokio::time::timeout(SESSION_TIMEOUT, run_session(side, &mut stream)).await
     };
-    let res = tokio::time::timeout(SESSION_TIMEOUT, run_session(side, &mut stream)).await;
     stream.close().await;
     let out = match res {
         Ok(r) => r,
         Err(_) => Err(anyhow::anyhow!("senkron zaman aşımına uğradı")),
     };
-    handle_outcome(inner, f, out);
+    handle_outcome(inner, f, store, out)
 }
 
-fn handle_outcome(inner: &Inner, f: &Folder, out: Result<SessionOutcome>) {
+fn handle_outcome(inner: &Inner, f: &Folder, store: &mut Store, out: Result<SessionOutcome>) -> (FolderState, bool) {
     let now = Instant::now();
-    let mut st = f.st.lock().unwrap();
+    let ok = matches!(
+        out,
+        Ok(SessionOutcome::Synced { .. }) | Ok(SessionOutcome::NothingToDo) | Ok(SessionOutcome::PeerManual)
+    );
     let state = match out {
-        Ok(SessionOutcome::Synced { .. }) | Ok(SessionOutcome::NothingToDo) => {
-            st.dirty = false;
-            st.backoff = ABORT_RETRY;
-            st.aborts_in_row = 0;
-            FolderState::Synced { at: now_secs() }
+        Ok(SessionOutcome::Synced { .. }) | Ok(SessionOutcome::NothingToDo) => FolderState::Synced { at: now_secs() },
+        Ok(SessionOutcome::Conflicted { theirs, conflicts }) if f.internal => {
+            // Takım alanı: kayıpsız otomatik çözüm, sonra tekrar gönder.
+            let res = lossless_resolution(&conflicts);
+            if let Ok(m) = store.resolve(theirs, &res, &inner.author()) {
+                let _ = checkout(store, m, &f.sw);
+            }
+            let mut st = f.st.lock().unwrap();
+            st.dirty = true;
+            st.retry_at = Some(now + ABORT_RETRY);
+            FolderState::Syncing
         }
         Ok(SessionOutcome::Conflicted { theirs, conflicts }) => {
-            st.conflict = Some((theirs, conflicts.clone()));
+            f.st.lock().unwrap().conflict = Some((theirs, conflicts.clone()));
             FolderState::Conflict { conflicts }
         }
-        Ok(SessionOutcome::Paused) => FolderState::Conflict {
-            conflicts: st.conflict.as_ref().map(|(_, c)| c.clone()).unwrap_or_default(),
-        },
+        Ok(SessionOutcome::Paused) => {
+            let st = f.st.lock().unwrap();
+            match &st.conflict {
+                Some((_, c)) => FolderState::Conflict { conflicts: c.clone() },
+                None => FolderState::Manual { pending: st.dirty },
+            }
+        }
         Ok(SessionOutcome::PeerPaused) => FolderState::PeerConflict,
+        // Karşıda otomatik senkron kapalı: bu üye kendisi senkronlayınca alacak.
+        Ok(SessionOutcome::PeerManual) => FolderState::Synced { at: now_secs() },
         Ok(SessionOutcome::Aborted { .. }) => {
+            let mut st = f.st.lock().unwrap();
             st.dirty = true;
             st.retry_at = Some(now + ABORT_RETRY);
             st.aborts_in_row += 1;
@@ -705,11 +1391,13 @@ fn handle_outcome(inner: &Inner, f: &Folder, out: Result<SessionOutcome>) {
             }
         }
         Ok(SessionOutcome::Pending(paths)) => {
+            let mut st = f.st.lock().unwrap();
             st.dirty = true;
             st.retry_at = Some(now + PENDING_RETRY);
             FolderState::Pending { paths }
         }
         Err(e) => {
+            let mut st = f.st.lock().unwrap();
             // Çakışan eşzamanlı bağlantılar burada biter; kısa ve rastgele bir gecikmeyle tekrar dene.
             let jitter = Duration::from_millis(rand::random::<u64>() % 1500);
             st.retry_at = Some(now + st.backoff + jitter);
@@ -718,28 +1406,109 @@ fn handle_outcome(inner: &Inner, f: &Folder, out: Result<SessionOutcome>) {
             FolderState::Error { message: e.to_string() }
         }
     };
-    drop(st);
-    inner.set_state(f, state);
+    if f.internal {
+        after_team_sync(inner);
+    }
+    (state, ok)
+}
+
+/// Takım alanı değiştiyse: izinli cihazlar, arayüz ve yeni sohbet mesajları.
+fn after_team_sync(inner: &Inner) {
+    inner.refresh_peers();
+    inner.emit(EngineEvent::TeamChanged);
+    let Some(t) = inner.team_folder() else { return };
+    let view = team::read_view(&t.root);
+    let me = inner.me();
+    let fresh: Vec<ChatMessage> = {
+        let mut seen = inner.chat_seen.lock().unwrap();
+        team::read_chat(&t.root, 200).into_iter().filter(|m| seen.insert(m.id.clone()) && m.from != me).collect()
+    };
+    for m in fresh {
+        inner.emit(EngineEvent::Chat(chat_dto(inner, &view, m)));
+    }
 }
 
 async fn accept_loop(inner: Arc<Inner>) {
     loop {
-        let Ok((folder, name, stream)) = inner.net.accept().await else { return };
-        let f = inner.folders.lock().unwrap().get(&folder).cloned();
-        let Some(f) = f else {
-            inner.emit(EngineEvent::FolderOffered { folder, name });
-            tokio::spawn(stream.close());
-            continue;
-        };
+        let Ok((peer, folder, name, stream)) = inner.net.accept_from().await else { return };
         let inner = inner.clone();
         tokio::spawn(async move {
+            inner.set_peer_online(peer, true);
+            if folder.is_nil() {
+                // Durum alışverişi.
+                let mut stream = stream;
+                if let Ok(Ok(m)) = tokio::time::timeout(Duration::from_secs(10), recv(&mut stream)).await {
+                    let _ = send(&mut stream, &inner.my_presence()).await;
+                    inner.apply_presence(peer, m);
+                }
+                stream.close().await;
+                return;
+            }
+            let team = inner.team_folder().filter(|t| t.id == folder);
+            let f = team.or_else(|| inner.folders.lock().unwrap().get(&folder).cloned());
+            let Some(f) = f else {
+                // Takımda paylaşılan ama bu bilgisayarda katılınmamış klasör: arayüz takım listesinden gösterir.
+                let listed = inner.team_view().is_some_and(|v| v.folders.iter().any(|x| x.id == folder));
+                if !listed {
+                    inner.emit(EngineEvent::FolderOffered { folder, name });
+                }
+                stream.close().await;
+                return;
+            };
             // Bu klasörde zaten bir senkron sürüyorsa bağlantıyı bırak; karşı taraf tekrar dener.
             let Ok(mut store) = f.store.try_lock() else {
                 drop(stream);
                 return;
             };
-            set_online(&inner, true);
-            run_and_handle(&inner, &f, &mut store, stream, false).await;
+            let before = store.head();
+            let (state, ok) = run_and_handle(&inner, &f, &mut store, stream, false, true).await;
+            let advanced = store.head() != before;
+            drop(store);
+            let others = inner.net.peers().len() > 1;
+            let auto = {
+                let mut st = f.st.lock().unwrap();
+                if ok && !others {
+                    // Tek diğer üye varsa gönderilmemiş değişiklik kalmadı.
+                    st.dirty = false;
+                    st.unsynced.clear();
+                } else if ok && advanced && others {
+                    // Gelen değişikliği diğer üyelere de ilet (o üyeyle doğrudan bağlantısı olmayanlar için).
+                    st.dirty = true;
+                    if st.cfg.auto_sync {
+                        st.manual = true;
+                    }
+                }
+                st.cfg.auto_sync
+            };
+            if ok && advanced && others {
+                f.wake.notify_one();
+            }
+            let state = match state {
+                FolderState::Synced { .. } if !auto => FolderState::Manual { pending: false },
+                s => s,
+            };
+            inner.set_state(&f, state);
         });
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn legacy_team_id_is_same_on_both_sides() {
+        let a = [7u8; 32];
+        let b = [9u8; 32];
+        assert_eq!(legacy_team_id(&a, &b), legacy_team_id(&b, &a));
+        assert_ne!(legacy_team_id(&a, &b), legacy_team_id(&a, &[8u8; 32]));
+    }
+
+    #[test]
+    fn lossless_resolution_keeps_everything() {
+        let c = |kind| Conflict { path: "x".into(), kind, ours: None, theirs: None, base: None, hunks: vec![] };
+        let r = lossless_resolution(&[c(ConflictKind::Binary), c(ConflictKind::DeleteModify { deleted_by_us: true })]);
+        assert!(matches!(r[0].1, Resolution::KeepBoth));
+        assert!(matches!(r[1].1, Resolution::KeepTheirs));
     }
 }

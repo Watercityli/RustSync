@@ -12,11 +12,23 @@ pub struct FolderConfig {
     pub path: PathBuf,
     pub debounce_secs: u64,
     pub max_wait_secs: u64,
+    /// Kapalıyken hiçbir şey kendiliğinden gitmez ya da gelmez; sadece "Senkronla" ile.
+    #[serde(default = "yes")]
+    pub auto_sync: bool,
+}
+
+fn yes() -> bool {
+    true
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TeamConfig {
+    pub id: Uuid,
 }
 
 impl FolderConfig {
     pub fn new(path: PathBuf) -> Self {
-        Self { id: Uuid::new_v4(), path, debounce_secs: 20, max_wait_secs: 120 }
+        Self { id: Uuid::new_v4(), path, debounce_secs: 20, max_wait_secs: 120, auto_sync: true }
     }
 }
 
@@ -30,8 +42,11 @@ pub struct PeerInfo {
 pub struct Settings {
     pub device_name: String,
     pub secret_key: [u8; 32],
+    /// Davet eden ya da (eski sürümde) eşleşilen cihaz; takım listesi gelene kadar güvenilir.
     pub peer: Option<PeerInfo>,
     pub folders: Vec<FolderConfig>,
+    #[serde(default)]
+    pub team: Option<TeamConfig>,
 }
 
 impl Settings {
@@ -45,7 +60,7 @@ impl Settings {
         let device_name = std::env::var("COMPUTERNAME")
             .or_else(|_| std::env::var("HOSTNAME"))
             .unwrap_or_else(|_| "bilgisayar".into());
-        let s = Settings { device_name, secret_key, peer: None, folders: vec![] };
+        let s = Settings { device_name, secret_key, peer: None, folders: vec![], team: None };
         s.save(dir)?;
         Ok(s)
     }

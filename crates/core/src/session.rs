@@ -21,6 +21,8 @@ pub struct Side<'a> {
     pub author: String,
     pub self_writes: &'a SelfWrites,
     pub paused_for_conflict: bool,
+    /// Bu klasörde otomatik senkron kapalı ve kullanıcı senkron istemedi: gelen değişiklik kabul edilmez.
+    pub manual_paused: bool,
 }
 
 #[derive(Debug, Clone)]
@@ -32,6 +34,8 @@ pub enum SessionOutcome {
     /// Bu tarafta çözülmemiş çakışma var, ağ senkronu yapılmadı.
     Paused,
     PeerPaused,
+    /// Karşı tarafta bu klasörün otomatik senkronu kapalı.
+    PeerManual,
     /// Kullanıcı bu dosyayı değiştirmiş (ya da commit'lenmemiş değişiklik var); hiçbir şey ezilmedi.
     Aborted { changed: PathBuf },
     Pending(Vec<PathBuf>),
@@ -86,7 +90,7 @@ fn outcome_of(r: ApplyResult, head: Oid) -> SessionOutcome {
 }
 
 pub async fn run_session<S: AsyncRead + AsyncWrite + Unpin>(side: Side<'_>, mut stream: S) -> Result<SessionOutcome> {
-    let Side { store, folder, node, wants_sync, author, self_writes, paused_for_conflict } = side;
+    let Side { store, folder, node, wants_sync, author, self_writes, paused_for_conflict, manual_paused } = side;
     let my_head = store.head();
 
     // 1) Tanışma
@@ -100,8 +104,12 @@ pub async fn run_session<S: AsyncRead + AsyncWrite + Unpin>(side: Side<'_>, mut 
         anyhow::bail!("klasör eşleşmiyor");
     }
     // Hello'lar simetrik olduğu için iki taraf da aynı kararı verir; ek mesaj gerekmez.
-    if paused_for_conflict {
-        let _ = send(&mut stream, &Msg::Error("paused".into())).await;
+    if paused_for_conflict || manual_paused {
+        let reason = if paused_for_conflict { "paused" } else { "manual" };
+        let _ = send(&mut stream, &Msg::Error(reason.into())).await;
+        // Karşının bir sonraki mesajını bekle: hemen kapatırsak onun gönderimi "bağlantı koptu" ile biter
+        // ve nedeni (Error) hiç okuyamaz.
+        let _ = tokio::time::timeout(std::time::Duration::from_secs(5), recv(&mut stream)).await;
         return Ok(SessionOutcome::Paused);
     }
     if my_head == peer_head {
@@ -117,6 +125,7 @@ pub async fn run_session<S: AsyncRead + AsyncWrite + Unpin>(side: Side<'_>, mut 
     let peer_have: Vec<Oid> = match recv(&mut stream).await? {
         Msg::Have { commits } => commits.iter().map(to_oid).collect(),
         Msg::Error(e) if e == "paused" => return Ok(SessionOutcome::PeerPaused),
+        Msg::Error(e) if e == "manual" => return Ok(SessionOutcome::PeerManual),
         m => anyhow::bail!("beklenmeyen mesaj: {m:?}"),
     };
 

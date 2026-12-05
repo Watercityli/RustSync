@@ -13,11 +13,11 @@ async fn sync(a: &mut Fx, a_wants: bool, b: &mut Fx, b_wants: bool) -> (SessionO
     let swa = SelfWrites::default();
     let swb = SelfWrites::default();
     let fa = run_session(
-        Side { store: &mut a.store, folder: uuid::Uuid::nil(), node: NA, wants_sync: a_wants, author: "A".into(), self_writes: &swa, paused_for_conflict: false },
+        Side { store: &mut a.store, folder: uuid::Uuid::nil(), node: NA, wants_sync: a_wants, author: "A".into(), self_writes: &swa, paused_for_conflict: false, manual_paused: false },
         sa,
     );
     let fb = run_session(
-        Side { store: &mut b.store, folder: uuid::Uuid::nil(), node: NB, wants_sync: b_wants, author: "B".into(), self_writes: &swb, paused_for_conflict: false },
+        Side { store: &mut b.store, folder: uuid::Uuid::nil(), node: NB, wants_sync: b_wants, author: "B".into(), self_writes: &swb, paused_for_conflict: false, manual_paused: false },
         sb,
     );
     let (ra, rb) = tokio::join!(fa, fb);
@@ -141,8 +141,8 @@ async fn paused_peer_skips_sync() {
     b.commit(&["n.txt"]).unwrap();
     let (sa, sb) = tokio::io::duplex(1 << 20);
     let sw = SelfWrites::default();
-    let fa = run_session(Side { store: &mut a.store, folder: uuid::Uuid::nil(), node: NA, wants_sync: false, author: "A".into(), self_writes: &sw, paused_for_conflict: true }, sa);
-    let fb = run_session(Side { store: &mut b.store, folder: uuid::Uuid::nil(), node: NB, wants_sync: true, author: "B".into(), self_writes: &sw, paused_for_conflict: false }, sb);
+    let fa = run_session(Side { store: &mut a.store, folder: uuid::Uuid::nil(), node: NA, wants_sync: false, author: "A".into(), self_writes: &sw, paused_for_conflict: true, manual_paused: false }, sa);
+    let fb = run_session(Side { store: &mut b.store, folder: uuid::Uuid::nil(), node: NB, wants_sync: true, author: "B".into(), self_writes: &sw, paused_for_conflict: false, manual_paused: false }, sb);
     let (ra, rb) = tokio::join!(fa, fb);
     assert!(matches!(ra.unwrap(), SessionOutcome::Paused));
     assert!(matches!(rb.unwrap(), SessionOutcome::PeerPaused));
@@ -172,7 +172,7 @@ async fn interrupted_session_recovers_on_next_sync() {
         send(&mut sb, &pack_msg).await.unwrap();
         drop(sb);
     };
-    let fa = run_session(Side { store: &mut a.store, folder: uuid::Uuid::nil(), node: NA, wants_sync: true, author: "A".into(), self_writes: &sw, paused_for_conflict: false }, sa);
+    let fa = run_session(Side { store: &mut a.store, folder: uuid::Uuid::nil(), node: NA, wants_sync: true, author: "A".into(), self_writes: &sw, paused_for_conflict: false, manual_paused: false }, sa);
     let (_ra, ()) = tokio::join!(fa, fake_b);
     // İki taraf da kendi HEAD'iyle tutarlı
     for fx in [&a, &b] {
@@ -224,4 +224,19 @@ async fn ignore_change_does_not_delete_on_peer() {
     sync(&mut a, true, &mut b, false).await;
     assert_eq!(a.store.head(), b.store.head());
     assert_eq!(b.read("x.log").unwrap(), "a-log", "hariç tutmak karşıdaki dosyayı silmemeli");
+}
+
+#[tokio::test]
+async fn manual_peer_rejects_incoming() {
+    let (mut a, mut b) = based().await;
+    a.write("n.txt", "x");
+    a.commit(&["n.txt"]).unwrap();
+    let (sa, sb) = tokio::io::duplex(1 << 20);
+    let sw = SelfWrites::default();
+    let fa = run_session(Side { store: &mut a.store, folder: uuid::Uuid::nil(), node: NA, wants_sync: true, author: "A".into(), self_writes: &sw, paused_for_conflict: false, manual_paused: false }, sa);
+    let fb = run_session(Side { store: &mut b.store, folder: uuid::Uuid::nil(), node: NB, wants_sync: false, author: "B".into(), self_writes: &sw, paused_for_conflict: false, manual_paused: true }, sb);
+    let (ra, rb) = tokio::join!(fa, fb);
+    assert!(matches!(ra.unwrap(), SessionOutcome::PeerManual));
+    assert!(matches!(rb.unwrap(), SessionOutcome::Paused));
+    assert!(b.read("n.txt").is_none(), "elle modda gelen değişiklik uygulanmamalı");
 }

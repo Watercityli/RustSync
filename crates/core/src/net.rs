@@ -73,10 +73,17 @@ impl NetStream {
     }
 }
 
+/// Davetle katılana gönderilen takım bilgisi.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TeamInfo {
+    pub id: Uuid,
+    pub name: String,
+}
+
 #[derive(Serialize, Deserialize)]
 enum PairMsg {
     Join { code: String, name: String, addr: EndpointAddr },
-    Ok { name: String },
+    Ok { name: String, team: Option<TeamInfo> },
     Rejected,
 }
 
@@ -111,11 +118,12 @@ fn ct_eq(a: &str, b: &str) -> bool {
 #[derive(Clone)]
 pub struct Net {
     ep: Endpoint,
-    peer: Arc<Mutex<Option<PeerInfo>>>,
+    /// Bağlanmasına izin verilen cihazlar (takım üyeleri).
+    peers: Arc<Mutex<HashMap<[u8; 32], PeerInfo>>>,
     pairing_open: Arc<AtomicBool>,
     hints: Arc<Mutex<HashMap<EndpointId, EndpointAddr>>>,
     pair_rx: Arc<AsyncMutex<mpsc::Receiver<Connection>>>,
-    sync_rx: Arc<AsyncMutex<mpsc::Receiver<(Uuid, String, NetStreamParts)>>>,
+    sync_rx: Arc<AsyncMutex<mpsc::Receiver<([u8; 32], Uuid, String, NetStreamParts)>>>,
 }
 
 type NetStreamParts = (Connection, SendStream, RecvStream);
@@ -137,19 +145,19 @@ impl Net {
         let (sync_tx, sync_rx) = mpsc::channel(16);
         let net = Net {
             ep: ep.clone(),
-            peer: Arc::new(Mutex::new(None)),
+            peers: Arc::new(Mutex::new(HashMap::new())),
             pairing_open: Arc::new(AtomicBool::new(false)),
             hints: Arc::new(Mutex::new(HashMap::new())),
             pair_rx: Arc::new(AsyncMutex::new(pair_rx)),
             sync_rx: Arc::new(AsyncMutex::new(sync_rx)),
         };
-        let peer = net.peer.clone();
+        let peers = net.peers.clone();
         let pairing_open = net.pairing_open.clone();
         tokio::spawn(async move {
             while let Some(incoming) = ep.accept().await {
                 let pair_tx = pair_tx.clone();
                 let sync_tx = sync_tx.clone();
-                let peer = peer.clone();
+                let peers = peers.clone();
                 let pairing_open = pairing_open.clone();
                 tokio::spawn(async move {
                     let Ok(conn) = incoming.await else { return };
@@ -162,9 +170,9 @@ impl Net {
                         }
                         return;
                     }
-                    // Sadece eşleşmiş cihaz.
-                    let allowed = peer.lock().unwrap().as_ref().map(|p| p.node_id);
-                    if allowed != Some(*conn.remote_id().as_bytes()) {
+                    // Sadece takım üyeleri.
+                    let remote = *conn.remote_id().as_bytes();
+                    if !peers.lock().unwrap().contains_key(&remote) {
                         conn.close(1u32.into(), b"eslesmemis");
                         return;
                     }
@@ -178,13 +186,9 @@ impl Net {
                         return;
                     }
                     let id = Uuid::from_bytes(head[..16].try_into().unwrap());
-                    if id.is_nil() {
-                        // Varlık kontrolü (ping): bağlantının kurulması yeterli.
-                        conn.close(0u32.into(), b"pong");
-                        return;
-                    }
                     let name = String::from_utf8_lossy(&name).into_owned();
-                    let _ = sync_tx.send((id, name, (conn, s, r))).await;
+                    // Boş (nil) klasör kimliği = varlık/durum alışverişi; motor ele alır.
+                    let _ = sync_tx.send((remote, id, name, (conn, s, r))).await;
                 });
             }
         });
@@ -199,16 +203,61 @@ impl Net {
         self.ep.addr()
     }
 
+    /// Bu cihazın ve bildiği üyelerin adresleri (durum mesajıyla paylaşılır).
+    pub fn known_addrs(&self) -> Vec<Vec<u8>> {
+        let mut v = vec![postcard::to_allocvec(&self.ep.addr()).unwrap_or_default()];
+        let peers = self.peers.lock().unwrap();
+        for (id, a) in self.hints.lock().unwrap().iter() {
+            if peers.contains_key(id.as_bytes()) {
+                v.push(postcard::to_allocvec(a).unwrap_or_default());
+            }
+        }
+        v
+    }
+
+    /// Üyelerin adreslerini öğrenir (sadece izinli cihazlar için).
+    pub fn learn_addrs(&self, addrs: &[Vec<u8>]) {
+        let me = self.node_id();
+        for b in addrs.iter().take(64) {
+            if let Ok(a) = postcard::from_bytes::<EndpointAddr>(b) {
+                let id = *a.id.as_bytes();
+                if id != me && self.peers.lock().unwrap().contains_key(&id) {
+                    self.hints.lock().unwrap().entry(a.id).or_insert(a);
+                }
+            }
+        }
+    }
+
     pub fn add_addr_hint(&self, addr: EndpointAddr) {
         self.hints.lock().unwrap().insert(addr.id, addr);
     }
 
-    pub fn set_peer(&self, p: Option<PeerInfo>) {
-        *self.peer.lock().unwrap() = p;
+    /// İzinli cihaz listesini değiştirir.
+    pub fn set_peers(&self, list: Vec<PeerInfo>) {
+        let me = self.node_id();
+        *self.peers.lock().unwrap() = list.into_iter().filter(|p| p.node_id != me).map(|p| (p.node_id, p)).collect();
     }
 
+    pub fn add_peer(&self, p: PeerInfo) {
+        if p.node_id != self.node_id() {
+            self.peers.lock().unwrap().insert(p.node_id, p);
+        }
+    }
+
+    /// Tek eşli kullanım ve testler için.
+    pub fn set_peer(&self, p: Option<PeerInfo>) {
+        self.set_peers(p.into_iter().collect());
+    }
+
+    pub fn peers(&self) -> Vec<PeerInfo> {
+        let mut v: Vec<_> = self.peers.lock().unwrap().values().cloned().collect();
+        v.sort_by_key(|p| p.node_id);
+        v
+    }
+
+    /// İlk izinli cihaz (tek eşli testler için).
     pub fn peer(&self) -> Option<PeerInfo> {
-        self.peer.lock().unwrap().clone()
+        self.peers().into_iter().next()
     }
 
     /// Diğer bilgisayara verilecek tek kullanımlık eşleşme bileti: `<adres>-<6 haneli kod>`.
@@ -220,6 +269,11 @@ impl Net {
     /// Bir eşleşme isteği bekler; kod doğruysa karşı tarafın bilgisini döner.
     /// Yanlış kodlar meşru eşleşmeyi bozmaz, ama `MAX_PAIR_FAILURES` denemeden sonra pencere kapanır.
     pub async fn pair_accept(&self, expected_code: &str, my_name: &str) -> Result<PeerInfo> {
+        self.pair_accept_team(expected_code, my_name, None).await
+    }
+
+    /// Takım bilgisini de ileterek davet kabul eder.
+    pub async fn pair_accept_team(&self, expected_code: &str, my_name: &str, team: Option<TeamInfo>) -> Result<PeerInfo> {
         let mut rx = self.pair_rx.lock().await;
         while let Ok(stale) = rx.try_recv() {
             stale.close(2u32.into(), b"eski");
@@ -229,7 +283,7 @@ impl Net {
         let mut failures = 0;
         loop {
             let conn = rx.recv().await.ok_or_else(|| anyhow::anyhow!("ağ kapandı"))?;
-            match self.handle_pair(&conn, expected_code, my_name).await {
+            match self.handle_pair(&conn, expected_code, my_name, team.clone()).await {
                 Ok(peer) => return Ok(peer),
                 Err(e) => {
                     failures += 1;
@@ -241,7 +295,7 @@ impl Net {
         }
     }
 
-    async fn handle_pair(&self, conn: &Connection, expected_code: &str, my_name: &str) -> Result<PeerInfo> {
+    async fn handle_pair(&self, conn: &Connection, expected_code: &str, my_name: &str, team: Option<TeamInfo>) -> Result<PeerInfo> {
         let (mut s, mut r) = tokio::time::timeout(CONNECT_TIMEOUT, conn.accept_bi()).await??;
         let msg: PairMsg = postcard::from_bytes(&tokio::time::timeout(CONNECT_TIMEOUT, read_frame(&mut r)).await??)?;
         let PairMsg::Join { code, name, addr } = msg else { anyhow::bail!("geçersiz eşleşme mesajı") };
@@ -256,7 +310,7 @@ impl Net {
             let _ = tokio::time::timeout(Duration::from_secs(2), conn.closed()).await;
             anyhow::bail!("eşleşme kodu yanlış");
         }
-        write_frame(&mut s, &postcard::to_allocvec(&PairMsg::Ok { name: sanitize_name(my_name) })?).await?;
+        write_frame(&mut s, &postcard::to_allocvec(&PairMsg::Ok { name: sanitize_name(my_name), team })?).await?;
         let _ = s.finish();
         let _ = tokio::time::timeout(CLOSE_TIMEOUT, conn.closed()).await;
         self.add_addr_hint(addr);
@@ -264,6 +318,11 @@ impl Net {
     }
 
     pub async fn pair_join(&self, ticket: &str, my_name: &str) -> Result<PeerInfo> {
+        Ok(self.pair_join_team(ticket, my_name).await?.0)
+    }
+
+    /// Davet koduyla katılır; davet edenin bilgisini ve (varsa) takım bilgisini döner.
+    pub async fn pair_join_team(&self, ticket: &str, my_name: &str) -> Result<(PeerInfo, Option<TeamInfo>)> {
         let (enc, code) = ticket.trim().rsplit_once('-').ok_or_else(|| anyhow::anyhow!("bilet biçimi hatalı"))?;
         let addr: EndpointAddr = postcard::from_bytes(
             &data_encoding::BASE32_NOPAD.decode(enc.as_bytes()).map_err(|_| anyhow::anyhow!("bilet biçimi hatalı"))?,
@@ -276,18 +335,27 @@ impl Net {
         let reply: PairMsg = postcard::from_bytes(&reply)?;
         conn.close(0u32.into(), b"bitti");
         match reply {
-            PairMsg::Ok { name } => {
+            PairMsg::Ok { name, team } => {
                 self.add_addr_hint(addr.clone());
-                Ok(PeerInfo { node_id: *addr.id.as_bytes(), name: sanitize_name(&name) })
+                let team = team.map(|t| TeamInfo { id: t.id, name: sanitize_name(&t.name) });
+                Ok((PeerInfo { node_id: *addr.id.as_bytes(), name: sanitize_name(&name) }, team))
             }
             _ => anyhow::bail!("eşleşme kodu reddedildi"),
         }
     }
 
-    /// Eşleşmiş cihaza bir klasör için senkron akışı açar. `name` karşı tarafta klasör tanımıyorsa gösterilir.
+    /// İlk izinli cihaza bağlanır (tek eşli kullanım ve testler).
     pub async fn connect(&self, folder: Uuid, name: &str) -> Result<NetStream> {
         let peer = self.peer().ok_or_else(|| anyhow::anyhow!("eşleşmiş cihaz yok"))?;
-        let id = EndpointId::from_bytes(&peer.node_id)?;
+        self.connect_to(&peer.node_id, folder, name).await
+    }
+
+    /// Bir takım üyesine bir klasör için akış açar. `name` karşı tarafta klasör tanımıyorsa gösterilir.
+    pub async fn connect_to(&self, peer: &[u8; 32], folder: Uuid, name: &str) -> Result<NetStream> {
+        if !self.peers.lock().unwrap().contains_key(peer) {
+            anyhow::bail!("takım üyesi değil");
+        }
+        let id = EndpointId::from_bytes(peer)?;
         let addr = self.hints.lock().unwrap().get(&id).cloned().unwrap_or_else(|| EndpointAddr::new(id));
         let conn = tokio::time::timeout(CONNECT_TIMEOUT, self.ep.connect(addr, ALPN)).await??;
         let (mut s, r) = conn.open_bi().await?;
@@ -300,17 +368,35 @@ impl Net {
         Ok(NetStream { conn, io: tokio::io::join(r, s) })
     }
 
-    /// Eşleşmiş cihazdan gelen bir sonraki senkron akışı.
-    pub async fn accept(&self) -> Result<(Uuid, String, NetStream)> {
-        let (folder, name, (conn, s, r)) =
+    /// Bir takım üyesinden gelen bir sonraki akış (varlık alışverişleri dahil).
+    pub async fn accept_from(&self) -> Result<([u8; 32], Uuid, String, NetStream)> {
+        let (peer, folder, name, (conn, s, r)) =
             self.sync_rx.lock().await.recv().await.ok_or_else(|| anyhow::anyhow!("ağ kapandı"))?;
-        Ok((folder, name, NetStream { conn, io: tokio::io::join(r, s) }))
+        Ok((peer, folder, name, NetStream { conn, io: tokio::io::join(r, s) }))
     }
 
-    /// Eşleşmiş cihaz şu an ulaşılabilir mi (hafif bağlantı denemesi).
+    /// Bir sonraki klasör senkron akışı (varlık alışverişleri atlanır; testler için).
+    pub async fn accept(&self) -> Result<(Uuid, String, NetStream)> {
+        loop {
+            let (_, folder, name, s) = self.accept_from().await?;
+            if !folder.is_nil() {
+                return Ok((folder, name, s));
+            }
+        }
+    }
+
+    /// İlk izinli cihaz şu an ulaşılabilir mi (testler için).
     pub async fn ping(&self, timeout: Duration) -> bool {
+        match self.peer() {
+            Some(p) => self.ping_peer(&p.node_id, timeout).await,
+            None => false,
+        }
+    }
+
+    /// Cihaz şu an ulaşılabilir mi (hafif bağlantı denemesi).
+    pub async fn ping_peer(&self, peer: &[u8; 32], timeout: Duration) -> bool {
         tokio::time::timeout(timeout, async {
-            let s = self.connect(Uuid::nil(), "").await?;
+            let s = self.connect_to(peer, Uuid::nil(), "").await?;
             let _ = tokio::time::timeout(Duration::from_secs(2), s.conn.closed()).await;
             anyhow::Ok(())
         })

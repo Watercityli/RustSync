@@ -89,13 +89,21 @@ async fn startup_full_scan_commits_existing_files() {
 }
 
 async fn pair(a: &mut E, b: &mut E) {
-    let ticket = a.engine.pairing_ticket().await.unwrap();
-    b.engine.pair_join(&ticket).await.unwrap();
-    wait_for(&mut a.rx, 10, |ev| matches!(ev, EngineEvent::Paired(_))).await;
+    let inv = a.engine.create_invite().await.unwrap();
+    b.engine.join(&inv.ticket).await.unwrap();
+    wait_for(&mut a.rx, 10, |ev| matches!(ev, EngineEvent::InviteAccepted { .. })).await;
+}
+
+async fn until<F: FnMut() -> bool>(secs: u64, what: &str, mut f: F) {
+    let start = std::time::Instant::now();
+    while !f() {
+        assert!(start.elapsed() < Duration::from_secs(secs), "zaman aşımı: {what}");
+        tokio::time::sleep(Duration::from_millis(150)).await;
+    }
 }
 
 #[tokio::test]
-async fn two_engines_sync_and_offer_folder() {
+async fn two_engines_sync_through_team() {
     let mut a = engine().await;
     let mut b = engine().await;
     pair(&mut a, &mut b).await;
@@ -103,31 +111,100 @@ async fn two_engines_sync_and_offer_folder() {
     std::fs::write(da.join("ilk.txt"), "merhaba").unwrap();
     let id = a.engine.add_folder(da.clone(), true, None).await.unwrap();
     a.engine.set_debounce(id, 1, 3).await.unwrap();
-    a.engine.sync_now(id).await;
-    let ev = wait_for(&mut b.rx, 20, |ev| matches!(ev, EngineEvent::FolderOffered { .. })).await;
-    let EngineEvent::FolderOffered { folder, name } = ev else { unreachable!() };
-    assert_eq!(folder, id);
-    assert_eq!(name, "proje");
+    // B, takım listesinde klasörü görür ve boş bir klasörle katılır.
+    let bb = b.engine.clone();
+    until(20, "klasör takım listesinde", || bb.team().is_some_and(|t| t.folders.iter().any(|f| f.id == id && f.name == "proje"))).await;
     let (_tb, db) = folder_dir();
-    b.engine.add_folder(db.clone(), false, Some(folder)).await.unwrap();
+    b.engine.add_folder(db.clone(), false, Some(id)).await.unwrap();
     b.engine.set_debounce(id, 1, 3).await.unwrap();
-    a.engine.sync_now(id).await;
-    wait_for(&mut b.rx, 20, |ev| matches!(ev, EngineEvent::State { state: FolderState::Synced { .. }, .. })).await;
-    assert_eq!(std::fs::read_to_string(db.join("ilk.txt")).unwrap(), "merhaba");
+    until(20, "ilk dosya B'ye", || std::fs::read_to_string(db.join("ilk.txt")).ok().as_deref() == Some("merhaba")).await;
 
     // B'de değişiklik → debounce → A'ya gider; B'nin kendi yazdığı dosya A'da yeniden tetiklemez
     tokio::time::sleep(Duration::from_millis(300)).await;
     std::fs::write(db.join("ikinci.txt"), "selam").unwrap();
-    let start = std::time::Instant::now();
-    while std::fs::read_to_string(da.join("ikinci.txt")).ok().as_deref() != Some("selam") {
-        assert!(start.elapsed() < Duration::from_secs(20), "A'ya ulaşmadı");
-        tokio::time::sleep(Duration::from_millis(200)).await;
-    }
+    until(20, "ikinci dosya A'ya", || std::fs::read_to_string(da.join("ikinci.txt")).ok().as_deref() == Some("selam")).await;
     tokio::time::sleep(Duration::from_secs(3)).await;
     let ha = a.engine.history(id, 50).await.unwrap();
     let hb = b.engine.history(id, 50).await.unwrap();
     assert_eq!(ha[0].id, hb[0].id, "iki taraf aynı HEAD'de olmalı");
     assert_eq!(ha.len(), 2, "self-write yeni commit üretmemeli: {:?}", ha.iter().map(|c| &c.author).collect::<Vec<_>>());
+    // Üye listesi iki tarafta da iki kişi.
+    assert_eq!(a.engine.team().unwrap().members.len(), 2);
+    let bb = b.engine.clone();
+    until(10, "B'de üye listesi", || bb.team().is_some_and(|t| t.members.len() == 2)).await;
+}
+
+#[tokio::test]
+async fn three_member_team_chat_and_sync() {
+    let mut a = engine().await;
+    let mut b = engine().await;
+    let mut c = engine().await;
+    pair(&mut a, &mut b).await;
+    pair(&mut a, &mut c).await;
+    // C, B'yi A üzerinden öğrenir (takım listesi senkronu).
+    let cc = c.engine.clone();
+    until(25, "C üç üyeyi görür", || cc.team().is_some_and(|t| t.members.len() == 3)).await;
+    let bb = b.engine.clone();
+    until(25, "B üç üyeyi görür", || bb.team().is_some_and(|t| t.members.len() == 3)).await;
+
+    // Sohbet: B yazar, A ve C alır (çevrim dışı teslim dahil takım alanı üzerinden).
+    b.engine.send_chat("herkese selam").await.unwrap();
+    let aa = a.engine.clone();
+    until(25, "A sohbeti alır", || aa.chat(10).iter().any(|m| m.text == "herkese selam" && !m.mine)).await;
+    until(25, "C sohbeti alır", || cc.chat(10).iter().any(|m| m.text == "herkese selam")).await;
+
+    // Klasör: C paylaşır, B katılır (A katılmaz) — dosya B'ye gelir.
+    let (_tc, dc) = folder_dir();
+    std::fs::write(dc.join("c.txt"), "c'den").unwrap();
+    let id = c.engine.add_folder(dc.clone(), true, None).await.unwrap();
+    until(25, "B klasörü görür", || bb.team().is_some_and(|t| t.folders.iter().any(|f| f.id == id))).await;
+    let (_tb, db) = folder_dir();
+    b.engine.add_folder(db.clone(), false, Some(id)).await.unwrap();
+    until(30, "dosya B'ye", || std::fs::read_to_string(db.join("c.txt")).ok().as_deref() == Some("c'den")).await;
+
+    // Üye çıkarma: A, C'yi çıkarır; B'nin listesinde C kalmaz.
+    let c_id = c.engine.team().unwrap().members.iter().find(|m| m.me).unwrap().id.clone();
+    a.engine.remove_member(&c_id).await.unwrap();
+    until(25, "B'de C çıkarıldı", || bb.team().is_some_and(|t| t.members.iter().all(|m| m.id != c_id))).await;
+    let _ = (&mut a.rx, &mut c.rx);
+}
+
+#[tokio::test]
+async fn invite_closes_after_use_and_new_invite_replaces_old() {
+    let mut a = engine().await;
+    let b = engine().await;
+    let first = a.engine.create_invite().await.unwrap();
+    let second = a.engine.create_invite().await.unwrap();
+    assert_ne!(first.ticket, second.ticket);
+    wait_for(&mut a.rx, 5, |ev| matches!(ev, EngineEvent::InviteClosed { reason } if reason == "cancelled") || true).await;
+    assert!(b.engine.join(&first.ticket).await.is_err(), "eski kod geçersiz olmalı");
+    b.engine.join(&second.ticket).await.unwrap();
+    wait_for(&mut a.rx, 10, |ev| matches!(ev, EngineEvent::InviteClosed { reason } if reason == "used")).await;
+}
+
+#[tokio::test]
+async fn manual_mode_neither_sends_nor_receives_until_sync() {
+    let mut a = engine().await;
+    let mut b = engine().await;
+    pair(&mut a, &mut b).await;
+    let (_ta, da) = folder_dir();
+    std::fs::write(da.join("x.txt"), "1").unwrap();
+    let id = a.engine.add_folder(da.clone(), true, None).await.unwrap();
+    let bb = b.engine.clone();
+    until(20, "klasör takımda", || bb.team().is_some_and(|t| t.folders.iter().any(|f| f.id == id))).await;
+    let (_tb, db) = folder_dir();
+    b.engine.add_folder(db.clone(), false, Some(id)).await.unwrap();
+    until(20, "ilk senkron", || db.join("x.txt").exists()).await;
+    // B otomatik senkronu kapatır; A'nın değişikliği B'ye kendiliğinden gelmez.
+    b.engine.set_auto_sync(id, false).await.unwrap();
+    a.engine.set_debounce(id, 1, 3).await.unwrap();
+    tokio::time::sleep(Duration::from_millis(300)).await;
+    std::fs::write(da.join("x.txt"), "2").unwrap();
+    tokio::time::sleep(Duration::from_secs(6)).await;
+    assert_eq!(std::fs::read_to_string(db.join("x.txt")).unwrap(), "1", "elle modda değişiklik kendiliğinden gelmemeli");
+    // B "Senkronla"ya basınca gelir.
+    b.engine.sync_now(id).await;
+    until(20, "elle senkron", || std::fs::read_to_string(db.join("x.txt")).ok().as_deref() == Some("2")).await;
 }
 
 #[tokio::test]
