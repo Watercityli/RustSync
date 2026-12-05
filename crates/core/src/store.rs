@@ -40,7 +40,7 @@ pub struct Store {
 }
 
 /// Git yollarını her zaman `/` ile yazar.
-pub(crate) fn git_path(rel: &Path) -> String {
+pub fn git_path(rel: &Path) -> String {
     rel.components()
         .map(|c| c.as_os_str().to_string_lossy().into_owned())
         .collect::<Vec<_>>()
@@ -85,7 +85,7 @@ impl Store {
         Ok(())
     }
 
-    pub(crate) fn signature(author: &str) -> Result<Signature<'static>> {
+    pub fn signature(author: &str) -> Result<Signature<'static>> {
         let email: String = author.chars().filter(|c| c.is_ascii_alphanumeric()).collect();
         Ok(Signature::now(author, &format!("{}@otonomsync", if email.is_empty() { "x".into() } else { email }))?)
     }
