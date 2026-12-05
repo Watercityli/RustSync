@@ -165,12 +165,36 @@ impl Store {
     }
 
     pub fn ingest_pack_file(&self, path: &std::path::Path) -> Result<()> {
+        // Pack dosyasının adı içeriğinin özeti (son 20 bayt). Aynı pack zaten varsa yeniden yazma:
+        // Windows'ta var olan dosyanın üzerine yeniden adlandırma başarısız olur.
+        let existing = self.pack_already_present(path);
+        if existing {
+            return Ok(());
+        }
         let odb = self.repo.odb()?;
         let mut w = odb.packwriter().context("packwriter açma")?;
         let mut f = std::fs::File::open(path).context("gelen pack açma")?;
         std::io::copy(&mut f, &mut w).context("pack kopyalama")?;
-        w.commit().context("pack kaydetme")?;
+        if let Err(e) = w.commit() {
+            // Başka bir oturum aynı pack'i az önce yazmış olabilir.
+            if self.pack_already_present(path) {
+                return Ok(());
+            }
+            return Err(anyhow::Error::from(e).context("pack kaydetme"));
+        }
         Ok(())
+    }
+
+    fn pack_already_present(&self, pack: &std::path::Path) -> bool {
+        use std::io::{Read, Seek, SeekFrom};
+        let Ok(mut f) = std::fs::File::open(pack) else { return false };
+        let mut trailer = [0u8; 20];
+        if f.seek(SeekFrom::End(-20)).is_err() || f.read_exact(&mut trailer).is_err() {
+            return false;
+        }
+        let name = format!("pack-{}", data_encoding::HEXLOWER.encode(&trailer));
+        let dir = self.repo.path().join("objects").join("pack");
+        dir.join(format!("{name}.pack")).exists() && dir.join(format!("{name}.idx")).exists()
     }
 
     pub fn ingest_pack(&self, data: &[u8]) -> Result<()> {

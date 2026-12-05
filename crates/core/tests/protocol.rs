@@ -58,3 +58,25 @@ async fn large_pack_streams_in_chunks() {
     got.unwrap();
     assert_eq!(b.store.file_at(tip, p("buyuk.bin")).unwrap().unwrap(), data);
 }
+
+#[test]
+fn same_pack_ingested_twice_is_fine() {
+    let mut a = Fx::new();
+    let b = Fx::new();
+    a.write("x.txt", "1");
+    let tip = a.commit(&["x.txt"]).unwrap();
+    let pack = a.store.build_pack(&[], tip).unwrap();
+    let tmp = tempfile::NamedTempFile::new().unwrap();
+    std::fs::write(tmp.path(), &pack).unwrap();
+    b.store.ingest_pack_file(tmp.path()).unwrap();
+    // libgit2 pack'i içerik özetiyle adlandırır; aynı ad zaten var olmalı.
+    let packs: Vec<_> = std::fs::read_dir(b.store.repo().path().join("objects/pack")).unwrap().flatten().collect();
+    let trailer = data_encoding::HEXLOWER.encode(&pack[pack.len() - 20..]);
+    assert!(
+        packs.iter().any(|e| e.file_name().to_string_lossy() == format!("pack-{trailer}.pack")),
+        "pack adı içerik özetinden gelmeli: {:?}",
+        packs.iter().map(|e| e.file_name()).collect::<Vec<_>>()
+    );
+    b.store.ingest_pack_file(tmp.path()).unwrap();
+    assert!(b.store.repo().find_commit(tip).is_ok());
+}
