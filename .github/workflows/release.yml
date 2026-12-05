@@ -1,13 +1,16 @@
 name: Release
 
-# Actions sekmesinden elle çalıştırılır: verilen sürüm etiketiyle (ör. v0.2.0) Windows kurulum
-# dosyasını Windows üzerinde üretip GitHub Releases'e yükler.
+# v ile başlayan bir etiket gönderildiğinde (git tag v0.2.0 && git push origin v0.2.0) ya da
+# Actions sekmesinden elle çalıştırıldığında Windows kurulum dosyasını Windows üzerinde üretip
+# GitHub Releases'e yükler.
 on:
+  push:
+    tags: ["v*"]
   workflow_dispatch:
     inputs:
       tag:
         description: "Sürüm etiketi (ör. v0.2.0)"
-        required: true
+        required: false
 
 permissions:
   contents: write
@@ -30,8 +33,8 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
           projectPath: apps/desktop
-          tagName: ${{ inputs.tag }}
-          releaseName: OtonomSync ${{ inputs.tag }}
+          tagName: ${{ inputs.tag || github.ref_name }}
+          releaseName: OtonomSync ${{ inputs.tag || github.ref_name }}
           releaseBody: Windows kurulum dosyası aşağıda. İmzasız olduğu için ilk çalıştırmada SmartScreen uyarısı çıkarsa "Ek bilgi" → "Yine de çalıştır".
           releaseDraft: false
           args: --bundles nsis
