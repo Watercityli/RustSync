@@ -129,3 +129,44 @@ async fn two_engines_sync_and_offer_folder() {
     assert_eq!(ha[0].id, hb[0].id, "iki taraf aynı HEAD'de olmalı");
     assert_eq!(ha.len(), 2, "self-write yeni commit üretmemeli: {:?}", ha.iter().map(|c| &c.author).collect::<Vec<_>>());
 }
+
+#[tokio::test]
+async fn file_diff_returns_before_and_after() {
+    let e = engine().await;
+    let (_t, dir) = folder_dir();
+    std::fs::write(dir.join("a.txt"), "eski").unwrap();
+    let id = e.engine.add_folder(dir.clone(), true, None).await.unwrap();
+    e.engine.set_debounce(id, 1, 3).await.unwrap();
+    tokio::time::sleep(Duration::from_millis(300)).await;
+    std::fs::write(dir.join("a.txt"), "yeni").unwrap();
+    let start = std::time::Instant::now();
+    while e.engine.history(id, 10).await.unwrap().len() < 2 {
+        assert!(start.elapsed() < Duration::from_secs(10));
+        tokio::time::sleep(Duration::from_millis(100)).await;
+    }
+    let h = e.engine.history(id, 10).await.unwrap();
+    let (before, after) = e.engine.file_diff(id, h[0].id, std::path::Path::new("a.txt")).await.unwrap();
+    assert_eq!(before.as_deref(), Some(&b"eski"[..]));
+    assert_eq!(after.as_deref(), Some(&b"yeni"[..]));
+    assert_eq!(e.engine.folder_root(id).unwrap(), dir);
+}
+
+#[tokio::test]
+async fn restore_deleted_file_from_deleting_commit() {
+    let e = engine().await;
+    let (_t, dir) = folder_dir();
+    std::fs::write(dir.join("a.txt"), "icerik").unwrap();
+    let id = e.engine.add_folder(dir.clone(), true, None).await.unwrap();
+    e.engine.set_debounce(id, 1, 3).await.unwrap();
+    tokio::time::sleep(Duration::from_millis(300)).await;
+    std::fs::remove_file(dir.join("a.txt")).unwrap();
+    let start = std::time::Instant::now();
+    while e.engine.history(id, 10).await.unwrap().len() < 2 {
+        assert!(start.elapsed() < Duration::from_secs(10));
+        tokio::time::sleep(Duration::from_millis(100)).await;
+    }
+    let del = e.engine.history(id, 10).await.unwrap()[0].id;
+    // Silme commit'i seçildiğinde dosya, silinmeden önceki hâliyle geri gelmeli.
+    e.engine.restore(id, del, Some("a.txt".into())).await.unwrap();
+    assert_eq!(std::fs::read_to_string(dir.join("a.txt")).unwrap(), "icerik");
+}

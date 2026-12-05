@@ -1,0 +1,22 @@
+[package]
+name = "otonomsync"
+version = "0.1.0"
+edition = "2021"
+description = "OtonomSync — iki bilgisayar arasında klasör senkronu"
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+otonomsync-core = { path = "../../../crates/core" }
+tauri = { version = "2", features = ["tray-icon", "image-png"] }
+tauri-plugin-single-instance = "2"
+tauri-plugin-autostart = "2"
+tauri-plugin-dialog = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tokio = { version = "1", features = ["full"] }
+anyhow = "1"
+uuid = "1"
+git2 = { version = "0.20", features = ["vendored-libgit2"] }
+dirs = "6"

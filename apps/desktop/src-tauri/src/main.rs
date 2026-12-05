@@ -1,0 +1,172 @@
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+
+mod commands;
+
+use std::collections::HashMap;
+use std::path::PathBuf;
+use std::sync::Mutex;
+
+use otonomsync_core::engine::{Engine, EngineEvent, FolderState};
+use otonomsync_core::net::NetMode;
+use tauri::image::Image;
+use tauri::menu::{Menu, MenuItem};
+use tauri::tray::{MouseButton, MouseButtonState, TrayIcon, TrayIconBuilder, TrayIconEvent};
+use tauri::{AppHandle, Emitter, Manager, RunEvent, WebviewUrl, WebviewWindowBuilder};
+
+const TRAY_SYNCED: &[u8] = include_bytes!("../icons/tray-synced.png");
+const TRAY_BUSY: &[u8] = include_bytes!("../icons/tray-busy.png");
+const TRAY_CONFLICT: &[u8] = include_bytes!("../icons/tray-conflict.png");
+const TRAY_OFFLINE: &[u8] = include_bytes!("../icons/tray-offline.png");
+
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+enum TrayLevel {
+    Synced,
+    Offline,
+    Busy,
+    Conflict,
+}
+
+struct TrayState {
+    icon: TrayIcon,
+    per_folder: Mutex<HashMap<String, TrayLevel>>,
+}
+
+fn data_dir() -> PathBuf {
+    if let Ok(d) = std::env::var("OTONOMSYNC_DATA_DIR") {
+        return PathBuf::from(d);
+    }
+    dirs::data_dir().unwrap_or_else(|| PathBuf::from(".")).join("OtonomSync")
+}
+
+/// Pencereyi gösterir; kapatılmışsa (WebView yok edilmişse) yeniden oluşturur.
+fn show_window(app: &AppHandle) {
+    if let Some(w) = app.get_webview_window("main") {
+        let _ = w.unminimize();
+        let _ = w.show();
+        let _ = w.set_focus();
+        return;
+    }
+    let conf = app.config().app.windows.iter().find(|w| w.label == "main").cloned();
+    if let Some(conf) = conf {
+        if let Ok(b) = WebviewWindowBuilder::from_config(app, &conf) {
+            let _ = b.build();
+        }
+    } else {
+        let _ = WebviewWindowBuilder::new(app, "main", WebviewUrl::default()).build();
+    }
+}
+
+fn level_of(s: &FolderState) -> Option<TrayLevel> {
+    Some(match s {
+        FolderState::Synced { .. } | FolderState::Idle => TrayLevel::Synced,
+        FolderState::Waiting { .. } | FolderState::Syncing | FolderState::Pending { .. } => TrayLevel::Busy,
+        FolderState::Conflict { .. } | FolderState::PeerConflict | FolderState::Error { .. } => TrayLevel::Conflict,
+        FolderState::PeerOffline => TrayLevel::Offline,
+    })
+}
+
+fn update_tray(app: &AppHandle, ev: &EngineEvent) {
+    let Some(tray) = app.try_state::<TrayState>() else { return };
+    let EngineEvent::State { folder, state } = ev else { return };
+    let Some(l) = level_of(state) else { return };
+    let worst = {
+        let mut m = tray.per_folder.lock().unwrap();
+        m.insert(folder.to_string(), l);
+        m.values().copied().max().unwrap_or(TrayLevel::Synced)
+    };
+    let (bytes, tip) = match worst {
+        TrayLevel::Synced => (TRAY_SYNCED, "OtonomSync — senkron"),
+        TrayLevel::Busy => (TRAY_BUSY, "OtonomSync — senkronlanıyor"),
+        TrayLevel::Conflict => (TRAY_CONFLICT, "OtonomSync — dikkat gerekiyor"),
+        TrayLevel::Offline => (TRAY_OFFLINE, "OtonomSync — arkadaşın çevrim dışı"),
+    };
+    if let Ok(img) = Image::from_bytes(bytes) {
+        let _ = tray.icon.set_icon(Some(img));
+    }
+    let _ = tray.icon.set_tooltip(Some(tip));
+}
+
+fn main() {
+    let app = tauri::Builder::default()
+        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| show_window(app)))
+        .plugin(tauri_plugin_autostart::init(tauri_plugin_autostart::MacosLauncher::LaunchAgent, Some(vec!["--hidden"])))
+        .plugin(tauri_plugin_dialog::init())
+        .setup(|app| {
+            let (engine, mut rx) =
+                tauri::async_runtime::block_on(Engine::start(data_dir(), NetMode::Internet)).map_err(|e| e.to_string())?;
+            app.manage(engine.clone());
+
+            let open = MenuItem::with_id(app, "open", "Aç", true, None::<&str>)?;
+            let sync = MenuItem::with_id(app, "sync", "Şimdi senkronla", true, None::<&str>)?;
+            let quit = MenuItem::with_id(app, "quit", "Çıkış", true, None::<&str>)?;
+            let menu = Menu::with_items(app, &[&open, &sync, &quit])?;
+            let eng = engine.clone();
+            let icon = TrayIconBuilder::with_id("tray")
+                .icon(Image::from_bytes(TRAY_OFFLINE)?)
+                .tooltip("OtonomSync")
+                .menu(&menu)
+                .show_menu_on_left_click(false)
+                .on_menu_event(move |app, ev| match ev.id().as_ref() {
+                    "open" => show_window(app),
+                    "sync" => {
+                        let eng = eng.clone();
+                        tauri::async_runtime::spawn(async move {
+                            for f in eng.settings().folders {
+                                eng.sync_now(f.id).await;
+                            }
+                        });
+                    }
+                    "quit" => app.exit(0),
+                    _ => {}
+                })
+                .on_tray_icon_event(|tray, ev| {
+                    if let TrayIconEvent::Click { button: MouseButton::Left, button_state: MouseButtonState::Up, .. } = ev {
+                        show_window(tray.app_handle());
+                    }
+                })
+                .build(app)?;
+            app.manage(TrayState { icon, per_folder: Mutex::new(HashMap::new()) });
+
+            // Windows açılışında --hidden ile başlarsa pencere hiç oluşturulmaz (WebView yok = düşük RAM).
+            if std::env::args().any(|a| a == "--hidden") {
+                if let Some(w) = app.get_webview_window("main") {
+                    let _ = w.destroy();
+                }
+            }
+
+            let handle = app.handle().clone();
+            tauri::async_runtime::spawn(async move {
+                while let Some(ev) = rx.recv().await {
+                    update_tray(&handle, &ev);
+                    let _ = handle.emit("engine-event", &ev);
+                }
+            });
+            Ok(())
+        })
+        .invoke_handler(tauri::generate_handler![
+            commands::get_settings,
+            commands::sync_now,
+            commands::add_folder,
+            commands::remove_folder,
+            commands::get_history,
+            commands::get_file_diff,
+            commands::get_conflicts,
+            commands::resolve_conflicts,
+            commands::restore,
+            commands::get_pairing_code,
+            commands::pair_join,
+            commands::set_debounce,
+            commands::get_ignore,
+            commands::set_ignore,
+            commands::get_repo_size,
+        ])
+        .build(tauri::generate_context!())
+        .expect("OtonomSync başlatılamadı");
+
+    app.run(|_app, ev| {
+        // Pencere kapanınca uygulama tepside yaşamaya devam eder; pencere (ve WebView) yok edilir.
+        if let RunEvent::ExitRequested { api, code: None, .. } = ev {
+            api.prevent_exit();
+        }
+    });
+}

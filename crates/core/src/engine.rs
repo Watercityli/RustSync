@@ -269,6 +269,22 @@ impl Engine {
         store.file_at(commit, path)
     }
 
+    /// Bir commit'teki dosyanın önceki (ilk ebeveyn) ve sonraki içeriği.
+    pub async fn file_diff(&self, id: Uuid, commit: Oid, path: &Path) -> Result<(Option<Vec<u8>>, Option<Vec<u8>>)> {
+        let f = self.inner.folder(id)?;
+        let store = f.store.lock().await;
+        let c = store.repo().find_commit(commit)?;
+        let before = match c.parent_ids().next() {
+            Some(p) => store.file_at(p, path)?,
+            None => None,
+        };
+        Ok((before, store.file_at(commit, path)?))
+    }
+
+    pub fn folder_root(&self, id: Uuid) -> Result<PathBuf> {
+        Ok(self.inner.folder(id)?.root.clone())
+    }
+
     pub async fn repo_size(&self, id: Uuid) -> Result<u64> {
         let f = self.inner.folder(id)?;
         let store = f.store.lock().await;
@@ -312,7 +328,14 @@ impl Engine {
         {
             let mut store = f.store.lock().await;
             match path {
-                Some(p) => store.restore_file(commit, &p, &author, &f.sw)?,
+                Some(p) => {
+                    // Seçilen sürümde dosya yoksa (silindiği commit), silinmeden önceki hâli geri gelir.
+                    let src = match store.file_at(commit, &p)? {
+                        Some(_) => commit,
+                        None => store.repo().find_commit(commit)?.parent_id(0).unwrap_or(commit),
+                    };
+                    store.restore_file(src, &p, &author, &f.sw)?
+                }
                 None => store.restore_all(commit, &author, &f.sw)?,
             };
         }

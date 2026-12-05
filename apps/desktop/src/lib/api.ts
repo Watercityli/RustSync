@@ -1,0 +1,84 @@
+import { invoke } from "@tauri-apps/api/core";
+
+export type FolderState =
+  | { type: "Idle" }
+  | { type: "Waiting"; remaining_secs: number }
+  | { type: "Syncing" }
+  | { type: "Synced"; at: number }
+  | { type: "Conflict"; conflicts: Conflict[] }
+  | { type: "PeerOffline" }
+  | { type: "PeerConflict" }
+  | { type: "Pending"; paths: string[] }
+  | { type: "Error"; message: string };
+
+export type EngineEvent =
+  | { type: "State"; folder: string; state: FolderState }
+  | { type: "LargeFile"; folder: string; path: string }
+  | { type: "NoisyFile"; folder: string; path: string }
+  | { type: "PeerOnline"; online: boolean }
+  | { type: "Paired"; name: string }
+  | { type: "FolderOffered"; folder: string; name: string }
+  | { type: "Error"; message: string };
+
+export type ConflictKind = { type: "Text" } | { type: "Binary" } | { type: "DeleteModify"; deleted_by_us: boolean };
+export type Hunk = { id: number; ours: string[]; theirs: string[]; base: string[] };
+export type Conflict = {
+  path: string;
+  kind: ConflictKind;
+  ours: number[] | null;
+  theirs: number[] | null;
+  base: number[] | null;
+  hunks: Hunk[];
+};
+export type HunkChoice = { type: "Ours" } | { type: "Theirs" } | { type: "Both" } | { type: "Custom"; text: string };
+export type Resolution =
+  | { type: "Text"; choices: [number, HunkChoice][] }
+  | { type: "KeepOurs" }
+  | { type: "KeepTheirs" }
+  | { type: "KeepBoth" };
+
+export type Folder = { id: string; path: string; name: string; debounce_secs: number };
+export type Settings = { device_name: string; peer_name: string | null; folders: Folder[] };
+export type Change = { path: string; kind: "added" | "modified" | "deleted" | "renamed"; from: string | null };
+export type Commit = { id: string; author: string; time: number; merge: boolean; changed: Change[] };
+export type Diff = { before: string | null; after: string | null; binary: boolean };
+
+export const api = {
+  settings: () => invoke<Settings>("get_settings"),
+  syncNow: (folderId: string) => invoke<void>("sync_now", { folderId }),
+  addFolder: (path: string, asSource: boolean, id?: string) => invoke<string>("add_folder", { path, asSource, id }),
+  removeFolder: (folderId: string) => invoke<void>("remove_folder", { folderId }),
+  history: (folderId: string, limit = 200) => invoke<Commit[]>("get_history", { folderId, limit }),
+  fileDiff: (folderId: string, commitId: string, path: string) =>
+    invoke<Diff>("get_file_diff", { folderId, commitId, path }),
+  conflicts: (folderId: string) => invoke<Conflict[]>("get_conflicts", { folderId }),
+  resolve: (folderId: string, resolutions: [string, Resolution][]) =>
+    invoke<void>("resolve_conflicts", { folderId, resolutions }),
+  restore: (folderId: string, commitId: string, path?: string) => invoke<void>("restore", { folderId, commitId, path }),
+  pairingCode: () => invoke<string>("get_pairing_code"),
+  pairJoin: (code: string) => invoke<void>("pair_join", { code }),
+  setDebounce: (folderId: string, secs: number) => invoke<void>("set_debounce", { folderId, secs }),
+  getIgnore: (folderId: string) => invoke<string>("get_ignore", { folderId }),
+  setIgnore: (folderId: string, text: string) => invoke<void>("set_ignore", { folderId, text }),
+  repoSize: (folderId: string) => invoke<number>("get_repo_size", { folderId }),
+};
+
+export function decode(b: number[] | null): string {
+  return b ? new TextDecoder().decode(new Uint8Array(b)) : "";
+}
+
+export function ago(unix: number): string {
+  const s = Math.max(0, Math.round(Date.now() / 1000 - unix));
+  if (s < 10) return "az önce";
+  if (s < 60) return `${s} sn önce`;
+  if (s < 3600) return `${Math.floor(s / 60)} dk önce`;
+  if (s < 86400) return `${Math.floor(s / 3600)} saat önce`;
+  return new Date(unix * 1000).toLocaleDateString("tr-TR", { day: "numeric", month: "long" });
+}
+
+export function bytes(n: number): string {
+  if (n < 1024) return `${n} B`;
+  if (n < 1024 ** 2) return `${(n / 1024).toFixed(0)} KB`;
+  if (n < 1024 ** 3) return `${(n / 1024 ** 2).toFixed(1)} MB`;
+  return `${(n / 1024 ** 3).toFixed(2)} GB`;
+}

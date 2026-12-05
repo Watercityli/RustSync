@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["crates/core"]
+members = ["crates/core", "apps/desktop/src-tauri"]
 
 [profile.release]
 lto = true
