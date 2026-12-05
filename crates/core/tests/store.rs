@@ -186,3 +186,42 @@ fn ignoring_tracked_file_keeps_it_tracked() {
     // Takipteki dosya, sonradan hariç tutulsa bile geçmişte silme olarak görünmemeli.
     assert!(fx.store.file_at(id, p("x.log")).unwrap().is_some());
 }
+
+#[test]
+fn gitattributes_do_not_alter_content() {
+    // Kullanıcının projesindeki .gitattributes (eol dönüşümü, filtreler) içeriği değiştirmemeli.
+    let mut fx = Fx::new();
+    fx.write(".gitattributes", "* text=auto eol=lf\n*.txt ident\n");
+    fx.write("w.txt", "a\r\nb $Id$\r\n");
+    let id = fx.commit(&[".gitattributes", "w.txt"]).unwrap();
+    assert_eq!(fx.store.file_at(id, p("w.txt")).unwrap().unwrap(), b"a\r\nb $Id$\r\n");
+    let id2 = fx.store.commit_full_scan(&fx.ign, "t").unwrap();
+    assert!(id2.is_none(), "tam tarama içerik farkı görmemeli");
+}
+
+#[test]
+fn history_has_line_stats_and_merge_attribution() {
+    let mut fx = Fx::new();
+    fx.write("a.txt", "1\n2\n3\n");
+    fx.write("b.txt", "x\n");
+    let base = fx.commit(&["a.txt", "b.txt"]).unwrap();
+    fx.write("a.txt", "1\nIKI\n3\n4\n5\n");
+    fx.commit(&["a.txt"]).unwrap();
+    let h = fx.store.history(10).unwrap();
+    let ch = &h[0].changed[0];
+    assert_eq!((ch.additions, ch.deletions), (Some(3), Some(1)));
+    assert!(!h[0].merge);
+    // Karşı taraf b.txt'yi değiştirdi; birleştirme commit'i bu değişikliği birleştirene yazmamalı.
+    let theirs = fake_commit(&fx.store, Some(base), &[("b.txt", Some(b"y\n"))]);
+    let m = match fx.store.merge_with(theirs, "t").unwrap() {
+        otonomsync_core::merge::MergeOutcome::Clean(m) => m,
+        o => panic!("{o:?}"),
+    };
+    fx.store.set_head(m).unwrap();
+    let h = fx.store.history(10).unwrap();
+    assert!(h[0].merge);
+    assert!(h[0].changed.is_empty(), "temiz birleştirmede elle değişen dosya yok: {:?}", h[0].changed);
+    let theirs_entry = h.iter().find(|c| c.id == theirs).unwrap();
+    assert_eq!(theirs_entry.author, "arkadas");
+    assert_eq!(theirs_entry.changed[0].path, std::path::PathBuf::from("b.txt"));
+}

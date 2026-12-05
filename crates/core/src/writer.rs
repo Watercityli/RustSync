@@ -59,8 +59,14 @@ pub struct SwInner {
     prune_at: usize,
 }
 
+/// Yolu ayırıcıdan bağımsız tek biçime getirir (Windows izleyicisi `\`, git `/` kullanır).
+fn key(path: &Path) -> PathBuf {
+    PathBuf::from(git_path(path))
+}
+
 impl SelfWrites {
     pub fn record(&self, path: &Path, hash: [u8; 32]) {
+        let path = &key(path);
         let mut g = self.0.lock().unwrap();
         let now = Instant::now();
         if g.map.len() >= g.prune_at.max(64) {
@@ -76,12 +82,12 @@ impl SelfWrites {
 
     /// Bu yol için yakın zamanda kayıt var mı (hash hesaplamadan önce ucuz kontrol).
     pub fn contains(&self, path: &Path) -> bool {
-        matches!(self.0.lock().unwrap().map.get(path), Some((_, t)) if t.elapsed() < SELF_WRITE_TTL)
+        matches!(self.0.lock().unwrap().map.get(&key(path)), Some((_, t)) if t.elapsed() < SELF_WRITE_TTL)
     }
 
     pub fn is_self(&self, path: &Path, current_hash: &[u8; 32]) -> bool {
         let m = self.0.lock().unwrap();
-        matches!(m.map.get(path), Some((h, t)) if h == current_hash && t.elapsed() < SELF_WRITE_TTL)
+        matches!(m.map.get(&key(path)), Some((h, t)) if h == current_hash && t.elapsed() < SELF_WRITE_TTL)
     }
 
     /// Dosya artık yoksa ve silme bizdense.

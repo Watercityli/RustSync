@@ -23,6 +23,9 @@ pub enum ChangeKind {
 pub struct FileChange {
     pub path: PathBuf,
     pub kind: ChangeKind,
+    /// Eklenen/silinen satır sayısı (ikili dosyada `None`).
+    pub additions: Option<usize>,
+    pub deletions: Option<usize>,
 }
 
 #[derive(Debug, Clone)]
@@ -30,6 +33,8 @@ pub struct CommitInfo {
     pub id: Oid,
     pub author: String,
     pub time: i64,
+    /// İki taraflı birleştirme. `changed` sadece birleştirmede elle çözülen (iki ebeveynden de farklı) dosyaları içerir.
+    pub merge: bool,
     pub changed: Vec<FileChange>,
 }
 
@@ -103,7 +108,35 @@ impl Store {
                 return Ok(());
             }
         }
-        index.add_path(Path::new(&gp))?;
+        self.add_raw(index, rel, meta)
+    }
+
+    /// Dosyayı bayt bayt (eol/ident/filtre dönüşümü olmadan) index'e ekler.
+    /// `index.add_path` kullanıcının `.gitattributes`'ını uygulayıp içeriği değiştirebilirdi.
+    fn add_raw(&self, index: &mut git2::Index, rel: &Path, meta: &std::fs::Metadata) -> Result<()> {
+        let data = std::fs::read(self.root.join(rel))?;
+        let id = self.repo.blob(&data)?;
+        let (secs, nanos) = meta
+            .modified()
+            .ok()
+            .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+            .map(|d| (d.as_secs() as i32, d.subsec_nanos()))
+            .unwrap_or((0, 0));
+        let t = git2::IndexTime::new(secs, nanos);
+        index.add(&IndexEntry {
+            ctime: t,
+            mtime: t,
+            dev: 0,
+            ino: 0,
+            mode: 0o100644,
+            uid: 0,
+            gid: 0,
+            file_size: data.len() as u32,
+            id,
+            flags: 0,
+            flags_extended: 0,
+            path: git_path(rel).into_bytes(),
+        })?;
         Ok(())
     }
 
@@ -135,7 +168,7 @@ impl Store {
                     return Ok(());
                 }
                 // Açıkça değiştiği bildirilen dosya: stat önbelleğine güvenme (aynı saniyede aynı boyutlu düzenleme).
-                index.add_path(Path::new(&git_path(rel)))?;
+                self.add_raw(index, rel, &m)?;
             }
             _ => {
                 // Silinmiş (dosya ya da dizin). Hariç tutulan ama takipte olan yollar dokunulmadan kalır:
@@ -241,11 +274,13 @@ impl Store {
         walk.push(head)?;
         for id in walk.take(limit) {
             let c = self.repo.find_commit(id?)?;
-            let changed = self.changes_of(&c)?;
+            let merge = c.parent_count() > 1;
+            let changed = if merge { self.merge_resolutions(&c)? } else { self.changes_of(&c)? };
             out.push(CommitInfo {
                 id: c.id(),
                 author: c.author().name().unwrap_or("").to_string(),
                 time: c.time().seconds(),
+                merge,
                 changed,
             });
         }
@@ -253,13 +288,17 @@ impl Store {
     }
 
     pub fn changes_between(&self, old: Option<&git2::Tree>, new: &git2::Tree) -> Result<Vec<FileChange>> {
+        self.changes_between_opt(old, new, false)
+    }
+
+    fn changes_between_opt(&self, old: Option<&git2::Tree>, new: &git2::Tree, stats: bool) -> Result<Vec<FileChange>> {
         let mut o = DiffOptions::new();
         let mut diff = self.repo.diff_tree_to_tree(old, Some(new), Some(&mut o))?;
         let mut f = DiffFindOptions::new();
         f.renames(true);
         diff.find_similar(Some(&mut f))?;
         let mut v = Vec::new();
-        for d in diff.deltas() {
+        for (i, d) in diff.deltas().enumerate() {
             let newp = d.new_file().path().map(Path::to_path_buf);
             let oldp = d.old_file().path().map(Path::to_path_buf);
             let (path, kind) = match d.status() {
@@ -268,14 +307,39 @@ impl Store {
                 git2::Delta::Renamed => (newp.unwrap(), ChangeKind::Renamed { from: oldp.unwrap() }),
                 _ => (newp.unwrap(), ChangeKind::Modified),
             };
-            v.push(FileChange { path, kind });
+            let (additions, deletions) = if stats {
+                match git2::Patch::from_diff(&diff, i)? {
+                    Some(p) if !d.flags().is_binary() => {
+                        let (_, a, del) = p.line_stats()?;
+                        (Some(a), Some(del))
+                    }
+                    _ => (None, None),
+                }
+            } else {
+                (None, None)
+            };
+            v.push(FileChange { path, kind, additions, deletions });
         }
         Ok(v)
     }
 
     fn changes_of(&self, c: &git2::Commit) -> Result<Vec<FileChange>> {
         let parent_tree = if c.parent_count() > 0 { Some(c.parent(0)?.tree()?) } else { None };
-        self.changes_between(parent_tree.as_ref(), &c.tree()?)
+        self.changes_between_opt(parent_tree.as_ref(), &c.tree()?, true)
+    }
+
+    /// Birleştirmede iki ebeveynden de farklı olan dosyalar (elle çözülen çakışmalar), ilk ebeveyne göre.
+    fn merge_resolutions(&self, c: &git2::Commit) -> Result<Vec<FileChange>> {
+        let tree = c.tree()?;
+        let p1 = c.parent(1)?.tree()?;
+        let vs_theirs: std::collections::HashSet<PathBuf> =
+            self.changes_between(Some(&p1), &tree)?.into_iter().map(|ch| ch.path).collect();
+        let p0 = c.parent(0)?.tree()?;
+        Ok(self
+            .changes_between_opt(Some(&p0), &tree, true)?
+            .into_iter()
+            .filter(|ch| vs_theirs.contains(&ch.path))
+            .collect())
     }
 
     pub fn file_at(&self, commit: Oid, path: &Path) -> Result<Option<Vec<u8>>> {

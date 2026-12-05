@@ -159,3 +159,12 @@ fn self_writes_scales_to_large_checkouts() {
     assert!(t.elapsed() < std::time::Duration::from_secs(2), "{:?}", t.elapsed());
     assert!(sw.is_self(p("d/59999.txt"), &[1; 32]));
 }
+
+#[test]
+fn self_writes_match_any_separator() {
+    let sw = SelfWrites::default();
+    sw.record(p("d/e.txt"), [2; 32]);
+    let native: PathBuf = ["d", "e.txt"].iter().collect();
+    assert!(sw.contains(&native));
+    assert!(sw.is_self(&native, &[2; 32]));
+}
