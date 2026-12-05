@@ -5,6 +5,7 @@ use uuid::Uuid;
 
 use crate::store::Store;
 use crate::Result;
+use anyhow::Context;
 
 pub const ALPN: &[u8] = b"otonomsync/1";
 /// Tek mesaj üst sınırı. Büyük veriler `PackChunk` parçalarıyla gider.
@@ -138,8 +139,8 @@ impl Store {
             }
         }
         let mut pb = self.repo.packbuilder()?;
-        pb.insert_walk(&mut walk)?;
-        pb.write(dir, 0o644)?;
+        pb.insert_walk(&mut walk).context("pack yürüyüşü")?;
+        pb.write(dir, 0o644).context("pack dosyası yazma")?;
         std::fs::read_dir(dir)?
             .flatten()
             .map(|e| e.path())
@@ -165,10 +166,10 @@ impl Store {
 
     pub fn ingest_pack_file(&self, path: &std::path::Path) -> Result<()> {
         let odb = self.repo.odb()?;
-        let mut w = odb.packwriter()?;
-        let mut f = std::fs::File::open(path)?;
-        std::io::copy(&mut f, &mut w)?;
-        w.commit()?;
+        let mut w = odb.packwriter().context("packwriter açma")?;
+        let mut f = std::fs::File::open(path).context("gelen pack açma")?;
+        std::io::copy(&mut f, &mut w).context("pack kopyalama")?;
+        w.commit().context("pack kaydetme")?;
         Ok(())
     }
 

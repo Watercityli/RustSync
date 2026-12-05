@@ -9,6 +9,7 @@ use crate::protocol::{oid_bytes, recv, recv_pack, send, send_pack, to_oid, Msg};
 use crate::store::Store;
 use crate::writer::{apply_tree, snapshot, ApplyResult, SelfWrites};
 use crate::Result;
+use anyhow::Context;
 
 /// Karşı tarafa "sahip olduklarım" olarak gönderilen en fazla commit sayısı.
 pub const HAVE_LIMIT: usize = 1000;
@@ -74,9 +75,9 @@ pub fn checkout(store: &Store, to: Oid, sw: &SelfWrites) -> Result<ApplyResult> 
         }
     }
     let snap = snapshot(store.root(), &paths)?;
-    let r = apply_tree(store, from, to, &snap, sw)?;
+    let r = apply_tree(store, from, to, &snap, sw).context("diske uygulama")?;
     if r == ApplyResult::Done {
-        store.set_head(to)?;
+        store.set_head(to).context("HEAD ilerletme")?;
     }
     Ok(r)
 }
@@ -130,8 +131,8 @@ pub async fn run_session<S: AsyncRead + AsyncWrite + Unpin>(side: Side<'_>, mut 
     };
 
     // 3) Eksik nesneler (parça parça; bellek sınırlı kalır)
-    send_pack(&mut stream, store, &peer_have, my_head).await?;
-    recv_pack(&mut stream, store).await?;
+    send_pack(&mut stream, store, &peer_have, my_head).await.context("pack gönderme")?;
+    recv_pack(&mut stream, store).await.context("pack alma")?;
 
     // 4) Birleştirme yalnızca yöneticide
     if is_leader(&node, wants_sync, &peer_node, peer_wants) {
@@ -141,10 +142,10 @@ pub async fn run_session<S: AsyncRead + AsyncWrite + Unpin>(side: Side<'_>, mut 
             send(&mut stream, &Msg::NewHead { head: oid_bytes(h) }).await?;
             return Ok(SessionOutcome::Synced { head: h });
         };
-        let target = match store.merge_with(theirs, &author)? {
+        let target = match store.merge_with(theirs, &author).context("birleştirme")? {
             MergeOutcome::UpToDate => my_head.unwrap(),
             MergeOutcome::FastForward(t) | MergeOutcome::Clean(t) => {
-                let r = checkout(store, t, self_writes)?;
+                let r = checkout(store, t, self_writes).context("yönetici checkout")?;
                 if r != ApplyResult::Done {
                     send(&mut stream, &Msg::Done).await?;
                     return Ok(outcome_of(r, t));
@@ -159,13 +160,13 @@ pub async fn run_session<S: AsyncRead + AsyncWrite + Unpin>(side: Side<'_>, mut 
         };
         // Birleştirme commit'i gibi karşıda olmayan yeni nesneler.
         let peer_has: Vec<Oid> = store.ancestry(theirs, HAVE_LIMIT)?;
-        send_pack(&mut stream, store, &peer_has, Some(target)).await?;
+        send_pack(&mut stream, store, &peer_has, Some(target)).await.context("birleştirme pack'i gönderme")?;
         send(&mut stream, &Msg::NewHead { head: oid_bytes(target) }).await?;
         Ok(SessionOutcome::Synced { head: target })
     } else {
         let mut msg = recv(&mut stream).await?;
         if let Msg::PackChunk { .. } = &msg {
-            crate::protocol::recv_pack_from(&mut stream, store, msg).await?;
+            crate::protocol::recv_pack_from(&mut stream, store, msg).await.context("birleştirme pack'i alma")?;
             msg = recv(&mut stream).await?;
         }
         match msg {
@@ -180,7 +181,7 @@ pub async fn run_session<S: AsyncRead + AsyncWrite + Unpin>(side: Side<'_>, mut 
                 if Some(h) == my_head {
                     return Ok(SessionOutcome::Synced { head: h });
                 }
-                Ok(outcome_of(checkout(store, h, self_writes)?, h))
+                Ok(outcome_of(checkout(store, h, self_writes).context("takipçi checkout")?, h))
             }
             Msg::Done => Ok(SessionOutcome::NothingToDo),
             m => anyhow::bail!("beklenmeyen mesaj: {m:?}"),

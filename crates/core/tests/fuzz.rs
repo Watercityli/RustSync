@@ -160,7 +160,10 @@ async fn sync_pair(nodes: &mut [Node], i: usize, j: usize, wi: bool, wj: bool) -
         sb,
     );
     let (ra, rb) = tokio::join!(fa, fb);
-    (ra.unwrap(), rb.unwrap())
+    match (ra, rb) {
+        (Ok(a), Ok(b)) => (a, b),
+        (a, b) => panic!("oturum hatası: a={:?} b={:?}", a.as_ref().err().map(|e| format!("{e:#}")), b.as_ref().err().map(|e| format!("{e:#}"))),
+    }
 }
 
 static CONFLICTS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
