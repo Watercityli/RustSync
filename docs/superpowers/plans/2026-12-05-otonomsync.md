@@ -81,7 +81,7 @@ otonomsync/
   - `pub struct IgnoreMatcher; impl IgnoreMatcher { pub fn new(root: &Path) -> Result<Self>; pub fn is_ignored(&self, rel: &Path, is_dir: bool) -> bool; pub fn reload(&mut self) -> Result<()> }`
   - `pub type Result<T> = anyhow::Result<T>;`
 
-- [ ] **Adım 1: Workspace'i kur.** `crates/core` bağımlılıkları: `anyhow, serde{derive}, serde_json, uuid{v4,serde}, ignore, git2{vendored-libgit2}, tokio{full}, notify, postcard{alloc}, iroh, rand, tracing`. Dev: `tempfile`. `cargo build -p otonomsync-core` → başarılı.
+- [ ] **Adım 1: Workspace'i kur.** `crates/core` bağımlılıkları: `anyhow, serde{derive}, serde_json, uuid{v4,serde}, ignore, git2{vendored-libgit2}, tokio{full}, notify, postcard{alloc}, iroh, rand, tracing, blake3`. Dev: `tempfile`. `cargo build -p otonomsync-core` → başarılı.
 - [ ] **Adım 2: Başarısız testleri yaz.**
   - `settings_roundtrip`: `load_or_create(tmp)` yeni dosya oluşturur, `secret_key` sıfır değildir. Kaydedilip tekrar yüklenen ayarlar eşittir.
   - `folder_defaults`: Yeni `FolderConfig` için `debounce_secs == 20` ve `max_wait_secs == 120`.
