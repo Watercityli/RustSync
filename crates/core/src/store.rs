@@ -114,12 +114,20 @@ impl Store {
     /// Dosyayı bayt bayt (eol/ident/filtre dönüşümü olmadan) index'e ekler.
     /// `index.add_path` kullanıcının `.gitattributes`'ını uygulayıp içeriği değiştirebilirdi.
     fn add_raw(&self, index: &mut git2::Index, rel: &Path, meta: &std::fs::Metadata) -> Result<()> {
-        // Akıtarak yaz (büyük dosyada bellek sınırlı); yol ipucu verilmez ki .gitattributes filtresi uygulanmasın.
-        let id = {
-            let mut f = std::fs::File::open(self.root.join(rel))?;
-            let mut w = self.repo.blob_writer(None)?;
-            std::io::copy(&mut f, &mut w)?;
-            w.commit()?
+        // Filtresiz (bayt bayt) kayıt. Küçük dosyalar bellekte; büyükler akıtılarak, ama önce zaten
+        // kayıtlı mı diye bakılır (Windows'ta var olan nesnenin üzerine akıtarak yazmak hata verir).
+        let abs = self.root.join(rel);
+        let id = if meta.len() <= 16 * 1024 * 1024 {
+            self.repo.blob(&std::fs::read(&abs)?)?
+        } else {
+            let id = Oid::hash_file(git2::ObjectType::Blob, &abs)?;
+            if !self.repo.odb()?.exists(id) {
+                let mut f = std::fs::File::open(&abs)?;
+                let mut w = self.repo.blob_writer(None)?;
+                std::io::copy(&mut f, &mut w)?;
+                w.commit()?;
+            }
+            id
         };
         let size = meta.len();
         let (secs, nanos) = meta

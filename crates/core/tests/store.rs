@@ -240,3 +240,19 @@ fn full_scan_sees_same_size_edit_in_same_second() {
     let id = fx.store.commit_full_scan(&fx.ign, "t").unwrap();
     assert!(id.is_some(), "aynı saniyedeki düzenleme kaçmamalı");
 }
+
+#[test]
+fn same_content_committed_twice_and_large_files() {
+    let mut fx = Fx::new();
+    fx.write("a.txt", "ayni");
+    fx.commit(&["a.txt"]).unwrap();
+    fx.write("b.txt", "ayni");
+    assert!(fx.commit(&["b.txt"]).is_some());
+    let big = vec![7u8; 17 * 1024 * 1024];
+    std::fs::write(fx.work.join("big.bin"), &big).unwrap();
+    let id = fx.commit(&["big.bin"]).unwrap();
+    std::fs::write(fx.work.join("big2.bin"), &big).unwrap();
+    let id2 = fx.commit(&["big2.bin"]).unwrap();
+    assert_eq!(fx.store.file_at(id, p("big.bin")).unwrap().unwrap().len(), big.len());
+    assert_eq!(fx.store.file_at(id2, p("big2.bin")).unwrap().unwrap(), big);
+}
