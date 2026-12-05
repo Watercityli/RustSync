@@ -37,3 +37,24 @@ fn build_pack_ignores_unknown_haves() {
     b.store.ingest_pack(&a.store.build_pack(&[unknown], tip).unwrap()).unwrap();
     assert!(b.store.repo().find_commit(tip).is_ok());
 }
+
+#[tokio::test]
+async fn large_pack_streams_in_chunks() {
+    use otonomsync_core::protocol::{recv_pack, send_pack, PACK_CHUNK};
+    let mut a = Fx::new();
+    let mut b = Fx::new();
+    // Sıkıştırılamayan ~3 parça büyüklüğünde veri.
+    let mut data = vec![0u8; PACK_CHUNK * 3];
+    let mut x: u64 = 0x9e3779b97f4a7c15;
+    for v in data.iter_mut() {
+        x ^= x << 13; x ^= x >> 7; x ^= x << 17;
+        *v = x as u8;
+    }
+    std::fs::write(a.work.join("buyuk.bin"), &data).unwrap();
+    let tip = a.commit(&["buyuk.bin"]).unwrap();
+    let (mut sa, mut sb) = tokio::io::duplex(1 << 16);
+    let (sent, got) = tokio::join!(send_pack(&mut sa, &mut a.store, &[], Some(tip)), recv_pack(&mut sb, &mut b.store));
+    assert!(sent.unwrap() >= 3, "parçalara bölünmeli");
+    got.unwrap();
+    assert_eq!(b.store.file_at(tip, p("buyuk.bin")).unwrap().unwrap(), data);
+}

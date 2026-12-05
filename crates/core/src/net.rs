@@ -1,4 +1,5 @@
 use std::collections::HashMap;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -79,8 +80,28 @@ enum PairMsg {
     Rejected,
 }
 
+/// Yanlış kodla en fazla bu kadar deneme; sonra eşleşme kapanır.
+pub const MAX_PAIR_FAILURES: u32 = 5;
+
+/// 128 bit rastgele eşleşme sırrı (tahmin edilemez; bilet kopyala-yapıştır ile paylaşıldığı için uzunluk sorun değil).
 pub fn new_pairing_code() -> String {
-    format!("{:06}", rand::thread_rng().gen_range(0..1_000_000))
+    let mut b = [0u8; 16];
+    rand::thread_rng().fill(&mut b);
+    data_encoding::BASE32_NOPAD.encode(&b)
+}
+
+/// Karşıdan gelen cihaz adını güvenli hâle getirir: kontrol karakteri yok, en fazla 64 karakter.
+pub fn sanitize_name(n: &str) -> String {
+    let s: String = n.chars().filter(|c| !c.is_control()).take(64).collect::<String>().trim().to_string();
+    if s.is_empty() { "Bilinmeyen cihaz".into() } else { s }
+}
+
+/// Eşleşme penceresini, hangi yoldan çıkılırsa çıkılsın (başarı, hata, iptal, zaman aşımı) kapatır.
+struct PairingWindow(Arc<AtomicBool>);
+impl Drop for PairingWindow {
+    fn drop(&mut self) {
+        self.0.store(false, Ordering::SeqCst);
+    }
 }
 
 fn ct_eq(a: &str, b: &str) -> bool {
@@ -91,6 +112,7 @@ fn ct_eq(a: &str, b: &str) -> bool {
 pub struct Net {
     ep: Endpoint,
     peer: Arc<Mutex<Option<PeerInfo>>>,
+    pairing_open: Arc<AtomicBool>,
     hints: Arc<Mutex<HashMap<EndpointId, EndpointAddr>>>,
     pair_rx: Arc<AsyncMutex<mpsc::Receiver<Connection>>>,
     sync_rx: Arc<AsyncMutex<mpsc::Receiver<(Uuid, String, NetStreamParts)>>>,
@@ -116,20 +138,28 @@ impl Net {
         let net = Net {
             ep: ep.clone(),
             peer: Arc::new(Mutex::new(None)),
+            pairing_open: Arc::new(AtomicBool::new(false)),
             hints: Arc::new(Mutex::new(HashMap::new())),
             pair_rx: Arc::new(AsyncMutex::new(pair_rx)),
             sync_rx: Arc::new(AsyncMutex::new(sync_rx)),
         };
         let peer = net.peer.clone();
+        let pairing_open = net.pairing_open.clone();
         tokio::spawn(async move {
             while let Some(incoming) = ep.accept().await {
                 let pair_tx = pair_tx.clone();
                 let sync_tx = sync_tx.clone();
                 let peer = peer.clone();
+                let pairing_open = pairing_open.clone();
                 tokio::spawn(async move {
                     let Ok(conn) = incoming.await else { return };
                     if conn.alpn() == PAIR_ALPN {
-                        let _ = pair_tx.send(conn).await;
+                        // Sadece kullanıcı kod oluşturmuşken; aksi halde hemen reddet.
+                        if pairing_open.load(Ordering::SeqCst) {
+                            let _ = pair_tx.try_send(conn);
+                        } else {
+                            conn.close(2u32.into(), b"eslesme-kapali");
+                        }
                         return;
                     }
                     // Sadece eşleşmiş cihaz.
@@ -148,6 +178,11 @@ impl Net {
                         return;
                     }
                     let id = Uuid::from_bytes(head[..16].try_into().unwrap());
+                    if id.is_nil() {
+                        // Varlık kontrolü (ping): bağlantının kurulması yeterli.
+                        conn.close(0u32.into(), b"pong");
+                        return;
+                    }
                     let name = String::from_utf8_lossy(&name).into_owned();
                     let _ = sync_tx.send((id, name, (conn, s, r))).await;
                 });
@@ -183,22 +218,49 @@ impl Net {
     }
 
     /// Bir eşleşme isteği bekler; kod doğruysa karşı tarafın bilgisini döner.
+    /// Yanlış kodlar meşru eşleşmeyi bozmaz, ama `MAX_PAIR_FAILURES` denemeden sonra pencere kapanır.
     pub async fn pair_accept(&self, expected_code: &str, my_name: &str) -> Result<PeerInfo> {
-        let conn = self.pair_rx.lock().await.recv().await.ok_or_else(|| anyhow::anyhow!("ağ kapandı"))?;
-        let (mut s, mut r) = conn.accept_bi().await?;
-        let msg: PairMsg = postcard::from_bytes(&read_frame(&mut r).await?)?;
+        let mut rx = self.pair_rx.lock().await;
+        while let Ok(stale) = rx.try_recv() {
+            stale.close(2u32.into(), b"eski");
+        }
+        self.pairing_open.store(true, Ordering::SeqCst);
+        let _window = PairingWindow(self.pairing_open.clone());
+        let mut failures = 0;
+        loop {
+            let conn = rx.recv().await.ok_or_else(|| anyhow::anyhow!("ağ kapandı"))?;
+            match self.handle_pair(&conn, expected_code, my_name).await {
+                Ok(peer) => return Ok(peer),
+                Err(e) => {
+                    failures += 1;
+                    if failures >= MAX_PAIR_FAILURES {
+                        anyhow::bail!("çok fazla hatalı eşleşme denemesi; yeni kod oluştur ({e})");
+                    }
+                }
+            }
+        }
+    }
+
+    async fn handle_pair(&self, conn: &Connection, expected_code: &str, my_name: &str) -> Result<PeerInfo> {
+        let (mut s, mut r) = tokio::time::timeout(CONNECT_TIMEOUT, conn.accept_bi()).await??;
+        let msg: PairMsg = postcard::from_bytes(&tokio::time::timeout(CONNECT_TIMEOUT, read_frame(&mut r)).await??)?;
         let PairMsg::Join { code, name, addr } = msg else { anyhow::bail!("geçersiz eşleşme mesajı") };
+        // Adres bileti TLS ile doğrulanmış kimlikle eşleşmeli.
+        if addr.id != conn.remote_id() {
+            write_frame(&mut s, &postcard::to_allocvec(&PairMsg::Rejected)?).await?;
+            anyhow::bail!("kimlik uyuşmuyor");
+        }
         if !ct_eq(&code, expected_code) {
             write_frame(&mut s, &postcard::to_allocvec(&PairMsg::Rejected)?).await?;
             let _ = s.finish();
-            let _ = tokio::time::timeout(CLOSE_TIMEOUT, conn.closed()).await;
+            let _ = tokio::time::timeout(Duration::from_secs(2), conn.closed()).await;
             anyhow::bail!("eşleşme kodu yanlış");
         }
-        write_frame(&mut s, &postcard::to_allocvec(&PairMsg::Ok { name: my_name.into() })?).await?;
+        write_frame(&mut s, &postcard::to_allocvec(&PairMsg::Ok { name: sanitize_name(my_name) })?).await?;
         let _ = s.finish();
         let _ = tokio::time::timeout(CLOSE_TIMEOUT, conn.closed()).await;
         self.add_addr_hint(addr);
-        Ok(PeerInfo { node_id: *conn.remote_id().as_bytes(), name })
+        Ok(PeerInfo { node_id: *conn.remote_id().as_bytes(), name: sanitize_name(&name) })
     }
 
     pub async fn pair_join(&self, ticket: &str, my_name: &str) -> Result<PeerInfo> {
@@ -208,14 +270,15 @@ impl Net {
         )?;
         let conn = tokio::time::timeout(CONNECT_TIMEOUT, self.ep.connect(addr.clone(), PAIR_ALPN)).await??;
         let (mut s, mut r) = conn.open_bi().await?;
-        let join = PairMsg::Join { code: code.into(), name: my_name.into(), addr: self.ep.addr() };
+        let join = PairMsg::Join { code: code.into(), name: sanitize_name(my_name), addr: self.ep.addr() };
         write_frame(&mut s, &postcard::to_allocvec(&join)?).await?;
-        let reply: PairMsg = postcard::from_bytes(&read_frame(&mut r).await?)?;
+        let reply = read_frame(&mut r).await.map_err(|_| anyhow::anyhow!("diğer bilgisayarda eşleşme açık değil"))?;
+        let reply: PairMsg = postcard::from_bytes(&reply)?;
         conn.close(0u32.into(), b"bitti");
         match reply {
             PairMsg::Ok { name } => {
                 self.add_addr_hint(addr.clone());
-                Ok(PeerInfo { node_id: *addr.id.as_bytes(), name })
+                Ok(PeerInfo { node_id: *addr.id.as_bytes(), name: sanitize_name(&name) })
             }
             _ => anyhow::bail!("eşleşme kodu reddedildi"),
         }
@@ -228,6 +291,7 @@ impl Net {
         let addr = self.hints.lock().unwrap().get(&id).cloned().unwrap_or_else(|| EndpointAddr::new(id));
         let conn = tokio::time::timeout(CONNECT_TIMEOUT, self.ep.connect(addr, ALPN)).await??;
         let (mut s, r) = conn.open_bi().await?;
+        // Akış karşıya ilk yazmayla açılır; başlık hemen gönderilir.
         let name: String = name.chars().take(60).collect();
         let mut head = folder.as_bytes().to_vec();
         head.push(name.len() as u8);
@@ -241,6 +305,18 @@ impl Net {
         let (folder, name, (conn, s, r)) =
             self.sync_rx.lock().await.recv().await.ok_or_else(|| anyhow::anyhow!("ağ kapandı"))?;
         Ok((folder, name, NetStream { conn, io: tokio::io::join(r, s) }))
+    }
+
+    /// Eşleşmiş cihaz şu an ulaşılabilir mi (hafif bağlantı denemesi).
+    pub async fn ping(&self, timeout: Duration) -> bool {
+        tokio::time::timeout(timeout, async {
+            let s = self.connect(Uuid::nil(), "").await?;
+            let _ = tokio::time::timeout(Duration::from_secs(2), s.conn.closed()).await;
+            anyhow::Ok(())
+        })
+        .await
+        .map(|r| r.is_ok())
+        .unwrap_or(false)
     }
 
     pub async fn shutdown(&self) {

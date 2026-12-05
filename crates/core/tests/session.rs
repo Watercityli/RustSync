@@ -101,7 +101,8 @@ async fn same_line_conflict_pauses_leader_only() {
         SessionOutcome::Conflicted { theirs, conflicts } => (theirs, conflicts),
         o => panic!("{o:?}"),
     };
-    assert!(matches!(rb, SessionOutcome::NothingToDo), "{rb:?}");
+    // Takipçi "senkron" değil, karşıda çakışma olduğunu bilmeli.
+    assert!(matches!(rb, SessionOutcome::PeerPaused), "{rb:?}");
     assert_eq!(b.store.head(), b_head);
     assert_eq!(b.read("f.txt").unwrap(), "a\nb\nY\nd\ne\n");
     assert_eq!(a.read("f.txt").unwrap(), "a\nb\nX\nd\ne\n");
@@ -162,12 +163,13 @@ async fn interrupted_session_recovers_on_next_sync() {
     let have = b.store.ancestry(b_head, 1000).unwrap();
     let pack = b.store.build_pack(&[], b_head).unwrap();
     let fake_b = async move {
+        let pack_msg = Msg::PackChunk { data: pack, last: true };
         let _ = recv(&mut sb).await.unwrap();
         send(&mut sb, &Msg::Hello { folder: uuid::Uuid::nil(), head: Some(otonomsync_core::protocol::oid_bytes(b_head)), wants_sync: false, node: NB }).await.unwrap();
         let _ = recv(&mut sb).await.unwrap(); // A'nın Have'i
         send(&mut sb, &Msg::Have { commits: have.iter().map(|o| otonomsync_core::protocol::oid_bytes(*o)).collect() }).await.unwrap();
-        let _ = recv(&mut sb).await.unwrap(); // A'nın Pack'i
-        send(&mut sb, &Msg::Pack { data: pack }).await.unwrap();
+        let _ = recv(&mut sb).await.unwrap(); // A'nın Pack'i (tek parça)
+        send(&mut sb, &pack_msg).await.unwrap();
         drop(sb);
     };
     let fa = run_session(Side { store: &mut a.store, folder: uuid::Uuid::nil(), node: NA, wants_sync: true, author: "A".into(), self_writes: &sw, paused_for_conflict: false }, sa);

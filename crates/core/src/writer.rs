@@ -50,14 +50,24 @@ impl Snapshot {
 
 /// Uygulamanın kendi yazdığı dosyalar; izleyici bunların olaylarını yok sayar.
 #[derive(Debug, Default)]
-pub struct SelfWrites(Mutex<HashMap<PathBuf, ([u8; 32], Instant)>>);
+pub struct SelfWrites(Mutex<SwInner>);
+
+#[derive(Debug, Default)]
+pub struct SwInner {
+    map: HashMap<PathBuf, ([u8; 32], Instant)>,
+    /// Bu boyuta ulaşınca süresi dolanlar temizlenir; temizlikten sonra iki katına çıkar (amortize O(1)).
+    prune_at: usize,
+}
 
 impl SelfWrites {
     pub fn record(&self, path: &Path, hash: [u8; 32]) {
-        let mut m = self.0.lock().unwrap();
+        let mut g = self.0.lock().unwrap();
         let now = Instant::now();
-        m.retain(|_, (_, t)| now.duration_since(*t) < SELF_WRITE_TTL);
-        m.insert(path.to_path_buf(), (hash, now));
+        if g.map.len() >= g.prune_at.max(64) {
+            g.map.retain(|_, (_, t)| now.duration_since(*t) < SELF_WRITE_TTL);
+            g.prune_at = (g.map.len() * 2).max(64);
+        }
+        g.map.insert(path.to_path_buf(), (hash, now));
     }
 
     pub fn record_delete(&self, path: &Path) {
@@ -66,12 +76,12 @@ impl SelfWrites {
 
     /// Bu yol için yakın zamanda kayıt var mı (hash hesaplamadan önce ucuz kontrol).
     pub fn contains(&self, path: &Path) -> bool {
-        matches!(self.0.lock().unwrap().get(path), Some((_, t)) if t.elapsed() < SELF_WRITE_TTL)
+        matches!(self.0.lock().unwrap().map.get(path), Some((_, t)) if t.elapsed() < SELF_WRITE_TTL)
     }
 
     pub fn is_self(&self, path: &Path, current_hash: &[u8; 32]) -> bool {
         let m = self.0.lock().unwrap();
-        matches!(m.get(path), Some((h, t)) if h == current_hash && t.elapsed() < SELF_WRITE_TTL)
+        matches!(m.map.get(path), Some((h, t)) if h == current_hash && t.elapsed() < SELF_WRITE_TTL)
     }
 
     /// Dosya artık yoksa ve silme bizdense.

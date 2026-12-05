@@ -7,7 +7,10 @@ use crate::store::Store;
 use crate::Result;
 
 pub const ALPN: &[u8] = b"otonomsync/1";
-pub const MAX_FRAME: usize = 512 * 1024 * 1024;
+/// Tek mesaj üst sınırı. Büyük veriler `PackChunk` parçalarıyla gider.
+pub const MAX_FRAME: usize = 16 * 1024 * 1024;
+/// Pack parça boyutu.
+pub const PACK_CHUNK: usize = 1024 * 1024;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Msg {
@@ -15,7 +18,7 @@ pub enum Msg {
     LockGranted,
     LockDenied,
     Have { commits: Vec<[u8; 20]> },
-    Pack { data: Vec<u8> },
+    PackChunk { data: Vec<u8>, last: bool },
     NewHead { head: [u8; 20] },
     Done,
     Error(String),
@@ -52,7 +55,96 @@ pub async fn recv<R: AsyncRead + Unpin>(r: &mut R) -> Result<Msg> {
     Ok(postcard::from_bytes(&body)?)
 }
 
+/// `want`'a kadar olan ve karşıda olmayan nesneleri geçici dosyaya pack'ler, sonra parça parça gönderir.
+/// Gönderilen parça sayısını döner.
+pub async fn send_pack<W: AsyncWrite + Unpin>(w: &mut W, store: &mut Store, have: &[Oid], want: Option<Oid>) -> Result<usize> {
+    let Some(want) = want else {
+        send(w, &Msg::PackChunk { data: vec![], last: true }).await?;
+        return Ok(0);
+    };
+    let dir = std::env::temp_dir().join(format!("otonomsync-pack-{:016x}", rand::random::<u64>()));
+    std::fs::create_dir_all(&dir)?;
+    // git nesneleri `await` boyunca tutulmaz: önce dosyaya yaz, sonra dosyayı akıt.
+    let pack = store.write_pack_file(have, want, &dir);
+    let res = async {
+        let pack = pack?;
+        let mut f = tokio::fs::File::open(&pack).await?;
+        let len = f.metadata().await?.len() as usize;
+        let mut sent = 0usize;
+        let mut chunks = 0usize;
+        loop {
+            let n = (len - sent).min(PACK_CHUNK);
+            let mut buf = vec![0u8; n];
+            f.read_exact(&mut buf).await?;
+            sent += n;
+            chunks += 1;
+            let last = sent >= len;
+            send(w, &Msg::PackChunk { data: buf, last }).await?;
+            if last {
+                return Ok(chunks);
+            }
+        }
+    }
+    .await;
+    let _ = std::fs::remove_dir_all(&dir);
+    res
+}
+
+pub async fn recv_pack<R: AsyncRead + Unpin>(r: &mut R, store: &mut Store) -> Result<()> {
+    let first = recv(r).await?;
+    recv_pack_from(r, store, first).await
+}
+
+/// İlk parçası zaten okunmuş bir pack akışını alır ve depoya yazar.
+pub async fn recv_pack_from<R: AsyncRead + Unpin>(r: &mut R, store: &mut Store, first: Msg) -> Result<()> {
+    // Parçalar önce geçici dosyaya; sonra tek seferde depoya (bellek sınırlı, git nesneleri await'te tutulmaz).
+    let tmp = std::env::temp_dir().join(format!("otonomsync-in-{:016x}.pack", rand::random::<u64>()));
+    let res = match chunks_to_file(r, &tmp, first).await {
+        Ok(0) => Ok(()),
+        Ok(_) => store.ingest_pack_file(&tmp),
+        Err(e) => Err(e),
+    };
+    let _ = std::fs::remove_file(&tmp);
+    res
+}
+
+async fn chunks_to_file<R: AsyncRead + Unpin>(r: &mut R, path: &std::path::Path, first: Msg) -> Result<usize> {
+    let mut f = tokio::fs::File::create(path).await?;
+    let mut total = 0usize;
+    let mut msg = first;
+    loop {
+        let Msg::PackChunk { data, last } = msg else { anyhow::bail!("beklenmeyen mesaj: {msg:?}") };
+        total += data.len();
+        tokio::io::AsyncWriteExt::write_all(&mut f, &data).await?;
+        if last {
+            break;
+        }
+        msg = recv(r).await?;
+    }
+    tokio::io::AsyncWriteExt::flush(&mut f).await?;
+    Ok(total)
+}
+
 impl Store {
+    /// Pack'i `dir` içine yazar, `.pack` dosyasının yolunu döner.
+    pub fn write_pack_file(&self, have: &[Oid], want: Oid, dir: &std::path::Path) -> Result<std::path::PathBuf> {
+        let mut walk = self.repo.revwalk()?;
+        walk.push(want)?;
+        for h in have {
+            if self.repo.find_commit(*h).is_ok() {
+                walk.hide(*h)?;
+            }
+        }
+        let mut pb = self.repo.packbuilder()?;
+        pb.insert_walk(&mut walk)?;
+        pb.write(dir, 0o644)?;
+        std::fs::read_dir(dir)?
+            .flatten()
+            .map(|e| e.path())
+            .find(|p| p.extension().is_some_and(|x| x == "pack"))
+            .ok_or_else(|| anyhow::anyhow!("pack dosyası oluşmadı"))
+    }
+
     /// `want`'a kadar olan, `have`'de (ve atalarında) olmayan nesnelerin pack'i.
     pub fn build_pack(&self, have: &[Oid], want: Oid) -> Result<Vec<u8>> {
         let mut walk = self.repo.revwalk()?;
@@ -67,6 +159,15 @@ impl Store {
         let mut buf = git2::Buf::new();
         pb.write_buf(&mut buf)?;
         Ok(buf.to_vec())
+    }
+
+    pub fn ingest_pack_file(&self, path: &std::path::Path) -> Result<()> {
+        let odb = self.repo.odb()?;
+        let mut w = odb.packwriter()?;
+        let mut f = std::fs::File::open(path)?;
+        std::io::copy(&mut f, &mut w)?;
+        w.commit()?;
+        Ok(())
     }
 
     pub fn ingest_pack(&self, data: &[u8]) -> Result<()> {
@@ -100,7 +201,7 @@ mod tests {
             Msg::LockGranted,
             Msg::LockDenied,
             Msg::Have { commits: vec![[3; 20], [4; 20]] },
-            Msg::Pack { data: vec![9; 1000] },
+            Msg::PackChunk { data: vec![9; 1000], last: false },
             Msg::NewHead { head: [5; 20] },
             Msg::Done,
             Msg::Error("x".into()),

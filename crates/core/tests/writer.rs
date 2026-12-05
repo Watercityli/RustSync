@@ -148,3 +148,14 @@ fn rejects_unsafe_paths() {
         assert_eq!(std::fs::read_dir(&fx.work).unwrap().count(), 0, "{bad}: hiçbir şey yazılmamalı");
     }
 }
+
+#[test]
+fn self_writes_scales_to_large_checkouts() {
+    let sw = SelfWrites::default();
+    let t = std::time::Instant::now();
+    for i in 0..60_000 {
+        sw.record(&PathBuf::from(format!("d/{i}.txt")), [1; 32]);
+    }
+    assert!(t.elapsed() < std::time::Duration::from_secs(2), "{:?}", t.elapsed());
+    assert!(sw.is_self(p("d/59999.txt"), &[1; 32]));
+}

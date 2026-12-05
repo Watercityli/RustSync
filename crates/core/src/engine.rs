@@ -23,7 +23,11 @@ use crate::Result;
 /// Bu boyutun üstündeki dosyalar için uyarı.
 pub const LARGE_FILE_BYTES: u64 = 50 * 1024 * 1024;
 /// Karşı tarafı kontrol etme / bekleyen senkronu yeniden deneme aralığı.
+/// Bekleyen yerel değişiklik varken yeniden deneme aralığı.
 const PERIODIC: Duration = Duration::from_secs(30);
+/// Karşı tarafın varlık kontrolü (tüm klasörler için tek, hafif bağlantı).
+const PRESENCE_EVERY: Duration = Duration::from_secs(60);
+const PAIRING_TTL: Duration = Duration::from_secs(600);
 const ABORT_RETRY: Duration = Duration::from_secs(2);
 const PENDING_RETRY: Duration = Duration::from_secs(30);
 const SESSION_TIMEOUT: Duration = Duration::from_secs(30 * 60);
@@ -98,6 +102,8 @@ struct Inner {
     net: Net,
     events: mpsc::Sender<EngineEvent>,
     folders: Mutex<HashMap<Uuid, Arc<Folder>>>,
+    pairing: Mutex<Option<tokio::task::JoinHandle<()>>>,
+    peer_online: Mutex<Option<bool>>,
 }
 
 #[derive(Clone)]
@@ -149,6 +155,8 @@ impl Engine {
             net,
             events: tx,
             folders: Mutex::new(HashMap::new()),
+            pairing: Mutex::new(None),
+            peer_online: Mutex::new(None),
         });
         let engine = Engine { inner: inner.clone() };
         for cfg in folders_cfg {
@@ -156,7 +164,8 @@ impl Engine {
                 inner.emit(EngineEvent::Error { message: format!("{} açılamadı: {e}", cfg.path.display()) });
             }
         }
-        tokio::spawn(accept_loop(inner));
+        tokio::spawn(accept_loop(inner.clone()));
+        tokio::spawn(presence_loop(inner));
         Ok((engine, rx))
     }
 
@@ -397,14 +406,19 @@ impl Engine {
         let code = new_pairing_code();
         let ticket = self.inner.net.pairing_ticket(&code);
         let inner = self.inner.clone();
-        tokio::spawn(async move {
+        // Aynı anda tek eşleşme penceresi: yeni kod eskisini geçersiz kılar.
+        if let Some(old) = self.inner.pairing.lock().unwrap().take() {
+            old.abort();
+        }
+        let handle = tokio::spawn(async move {
             let name = inner.author();
-            match tokio::time::timeout(Duration::from_secs(600), inner.net.pair_accept(&code, &name)).await {
+            match tokio::time::timeout(PAIRING_TTL, inner.net.pair_accept(&code, &name)).await {
                 Ok(Ok(peer)) => set_peer(&inner, peer),
                 Ok(Err(e)) => inner.emit(EngineEvent::Error { message: format!("eşleşme başarısız: {e}") }),
-                Err(_) => inner.emit(EngineEvent::Error { message: "eşleşme kodu zaman aşımına uğradı".into() }),
+                Err(_) => inner.emit(EngineEvent::Error { message: "eşleşme kodunun süresi doldu; yeni kod oluştur".into() }),
             }
         });
+        *self.inner.pairing.lock().unwrap() = Some(handle);
         Ok(ticket)
     }
 
@@ -525,21 +539,25 @@ async fn folder_loop(inner: Arc<Inner>, f: Arc<Folder>) {
             return;
         }
         let now = Instant::now();
+        // Boştayken (bekleyen değişiklik yok) hiçbir zamanlayıcı kurulmaz: sadece olay ya da uyandırma beklenir.
         let wake_at = {
             let st = f.st.lock().unwrap();
-            let periodic = st.last_attempt.map(|t| t + PERIODIC).unwrap_or(now);
-            [st.debounce.deadline(), st.retry_at, Some(periodic)].into_iter().flatten().min().unwrap()
+            let periodic = st.dirty.then(|| st.last_attempt.map(|t| t + PERIODIC).unwrap_or(now));
+            [st.debounce.deadline(), st.retry_at, periodic].into_iter().flatten().min()
         };
-        tokio::select! {
-            _ = f.wake.notified() => {}
-            _ = tokio::time::sleep_until(wake_at.into()) => {}
+        match wake_at {
+            Some(at) => tokio::select! {
+                _ = f.wake.notified() => {}
+                _ = tokio::time::sleep_until(at.into()) => {}
+            },
+            None => f.wake.notified().await,
         }
         let now = Instant::now();
         let (fire, manual, periodic_due, retry_due, remaining) = {
             let mut st = f.st.lock().unwrap();
             let fire = st.debounce.poll(now);
             let manual = std::mem::take(&mut st.manual);
-            let periodic_due = st.last_attempt.map(|t| now >= t + PERIODIC).unwrap_or(true);
+            let periodic_due = st.dirty && st.last_attempt.map(|t| now >= t + PERIODIC).unwrap_or(true);
             let retry_due = st.retry_at.map(|t| now >= t).unwrap_or(false);
             if retry_due {
                 st.retry_at = None;
@@ -559,6 +577,40 @@ async fn folder_loop(inner: Arc<Inner>, f: Arc<Folder>) {
             inner.set_state(&f, FolderState::Waiting { remaining_secs: r.as_secs() });
         }
         maybe_maintain(&f).await;
+    }
+}
+
+fn set_online(inner: &Inner, online: bool) -> bool {
+    let mut g = inner.peer_online.lock().unwrap();
+    let came_online = online && *g != Some(true);
+    if *g != Some(online) {
+        *g = Some(online);
+        inner.emit(EngineEvent::PeerOnline { online });
+    }
+    came_online
+}
+
+/// Tüm klasörler için tek, hafif varlık kontrolü. Karşı taraf çevrim içi olunca klasörler bir kez senkronlanır.
+async fn presence_loop(inner: Arc<Inner>) {
+    loop {
+        if inner.net.peer().is_some() {
+            let online = inner.net.ping(Duration::from_secs(10)).await;
+            if set_online(&inner, online) {
+                let folders: Vec<Arc<Folder>> = inner.folders.lock().unwrap().values().cloned().collect();
+                for f in folders {
+                    f.st.lock().unwrap().manual = true;
+                    f.wake.notify_one();
+                }
+            } else if !online {
+                let folders: Vec<Arc<Folder>> = inner.folders.lock().unwrap().values().cloned().collect();
+                for f in folders {
+                    if f.st.lock().unwrap().conflict.is_none() {
+                        inner.set_state(&f, FolderState::PeerOffline);
+                    }
+                }
+            }
+        }
+        tokio::time::sleep(PRESENCE_EVERY).await;
     }
 }
 
@@ -584,14 +636,14 @@ async fn sync_out(inner: &Arc<Inner>, f: &Arc<Folder>, wants: bool) {
     let stream = match inner.net.connect(f.id, &f.name).await {
         Ok(s) => s,
         Err(_) => {
-            inner.emit(EngineEvent::PeerOnline { online: false });
+            set_online(inner, false);
             if f.st.lock().unwrap().conflict.is_none() {
                 inner.set_state(f, FolderState::PeerOffline);
             }
             return;
         }
     };
-    inner.emit(EngineEvent::PeerOnline { online: true });
+    set_online(inner, true);
     let mut store = f.store.lock().await;
     run_and_handle(inner, f, &mut store, stream, wants).await;
 }
@@ -686,7 +738,7 @@ async fn accept_loop(inner: Arc<Inner>) {
                 drop(stream);
                 return;
             };
-            inner.emit(EngineEvent::PeerOnline { online: true });
+            set_online(&inner, true);
             run_and_handle(&inner, &f, &mut store, stream, false).await;
         });
     }

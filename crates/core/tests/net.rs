@@ -97,3 +97,105 @@ async fn session_over_iroh() {
     assert!(matches!(rb.unwrap(), SessionOutcome::Synced { .. }));
     assert_eq!(fa.read("x.txt").unwrap(), "iroh");
 }
+
+#[tokio::test]
+async fn pair_join_rejected_when_no_pairing_open() {
+    let (a, b) = two().await;
+    let ticket = a.pairing_ticket("123456");
+    let r = tokio::time::timeout(Duration::from_secs(8), b.pair_join(&ticket, "B")).await;
+    assert!(matches!(r, Ok(Err(_))), "açık eşleşme yokken bağlantı hemen reddedilmeli");
+}
+
+#[tokio::test]
+async fn ping_reports_presence() {
+    let (a, b) = paired().await;
+    assert!(b.ping(Duration::from_secs(5)).await);
+    a.shutdown().await;
+    assert!(!b.ping(Duration::from_secs(3)).await);
+}
+
+#[test]
+fn pairing_secret_is_unguessable() {
+    let c = new_pairing_code();
+    assert!(c.len() >= 26, "en az 128 bit olmalı: {c}");
+    assert!(!c.contains('-'));
+    assert_ne!(c, new_pairing_code());
+}
+
+#[tokio::test]
+async fn wrong_guess_does_not_block_legit_pairing() {
+    let (a, b) = two().await;
+    let attacker = Net::start([9; 32], NetMode::LocalOnly).await.unwrap();
+    let code = new_pairing_code();
+    let ticket = a.pairing_ticket(&code);
+    let guess = format!("{}-{}", ticket.rsplit_once('-').unwrap().0, new_pairing_code());
+    let acc = tokio::spawn({
+        let a = a.clone();
+        let code = code.clone();
+        async move { a.pair_accept(&code, "A").await }
+    });
+    tokio::time::sleep(Duration::from_millis(200)).await;
+    assert!(attacker.pair_join(&guess, "saldirgan").await.is_err());
+    let pb = b.pair_join(&ticket, "B").await;
+    assert!(pb.is_ok(), "{pb:?}");
+    let pa = acc.await.unwrap().unwrap();
+    assert_eq!(pa.node_id, b.node_id(), "saldırgan değil B eşleşmeli");
+}
+
+#[tokio::test]
+async fn too_many_wrong_guesses_close_pairing() {
+    let (a, _b) = two().await;
+    let attacker = Net::start([9; 32], NetMode::LocalOnly).await.unwrap();
+    let code = new_pairing_code();
+    let ticket = a.pairing_ticket(&code);
+    let base = ticket.rsplit_once('-').unwrap().0.to_string();
+    let acc = tokio::spawn({
+        let a = a.clone();
+        async move { a.pair_accept(&code, "A").await }
+    });
+    tokio::time::sleep(Duration::from_millis(200)).await;
+    for _ in 0..5 {
+        let _ = attacker.pair_join(&format!("{base}-{}", new_pairing_code()), "x").await;
+    }
+    let r = tokio::time::timeout(Duration::from_secs(5), acc).await.expect("eşleşme kapanmalıydı").unwrap();
+    assert!(r.is_err());
+    // Doğru kodla bile artık kapalı.
+    assert!(attacker.pair_join(&ticket, "x").await.is_err());
+}
+
+#[tokio::test]
+async fn cancelled_or_finished_pairing_closes_window() {
+    let (a, b) = two().await;
+    let code = new_pairing_code();
+    let ticket = a.pairing_ticket(&code);
+    let _ = tokio::time::timeout(Duration::from_millis(300), a.pair_accept(&code, "A")).await;
+    let r = tokio::time::timeout(Duration::from_secs(8), b.pair_join(&ticket, "B")).await;
+    assert!(matches!(r, Ok(Err(_))), "iptal edilen eşleşme kabul etmemeli");
+}
+
+#[tokio::test]
+async fn ticket_is_single_use() {
+    let (a, b) = paired().await;
+    let _ = b;
+    let c = Net::start([3; 32], NetMode::LocalOnly).await.unwrap();
+    let code = new_pairing_code();
+    let ticket = a.pairing_ticket(&code);
+    let d = Net::start([4; 32], NetMode::LocalOnly).await.unwrap();
+    let (pa, pd) = tokio::join!(a.pair_accept(&code, "A"), d.pair_join(&ticket, "D"));
+    pa.unwrap();
+    pd.unwrap();
+    let again = tokio::time::timeout(Duration::from_secs(8), c.pair_join(&ticket, "C")).await;
+    assert!(matches!(again, Ok(Err(_))), "kullanılmış bilet tekrar çalışmamalı");
+}
+
+#[tokio::test]
+async fn peer_name_is_sanitized() {
+    let (a, b) = two().await;
+    let code = new_pairing_code();
+    let ticket = a.pairing_ticket(&code);
+    let evil = format!("A\u{0}\u{1b}[31m\n{}", "x".repeat(300));
+    let (pa, _pb) = tokio::join!(a.pair_accept(&code, "A"), b.pair_join(&ticket, &evil));
+    let name = pa.unwrap().name;
+    assert!(name.chars().count() <= 64, "{}", name.len());
+    assert!(!name.chars().any(|c| c.is_control()), "{name:?}");
+}

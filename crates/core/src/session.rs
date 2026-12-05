@@ -5,7 +5,7 @@ use tokio::io::{AsyncRead, AsyncWrite};
 use uuid::Uuid;
 
 use crate::merge::{Conflict, MergeOutcome};
-use crate::protocol::{oid_bytes, recv, send, to_oid, Msg};
+use crate::protocol::{oid_bytes, recv, recv_pack, send, send_pack, to_oid, Msg};
 use crate::store::Store;
 use crate::writer::{apply_tree, snapshot, ApplyResult, SelfWrites};
 use crate::Result;
@@ -120,16 +120,9 @@ pub async fn run_session<S: AsyncRead + AsyncWrite + Unpin>(side: Side<'_>, mut 
         m => anyhow::bail!("beklenmeyen mesaj: {m:?}"),
     };
 
-    // 3) Eksik nesneler
-    let pack = match my_head {
-        Some(h) => store.build_pack(&peer_have, h)?,
-        None => vec![],
-    };
-    send(&mut stream, &Msg::Pack { data: pack }).await?;
-    match recv(&mut stream).await? {
-        Msg::Pack { data } => store.ingest_pack(&data)?,
-        m => anyhow::bail!("beklenmeyen mesaj: {m:?}"),
-    }
+    // 3) Eksik nesneler (parça parça; bellek sınırlı kalır)
+    send_pack(&mut stream, store, &peer_have, my_head).await?;
+    recv_pack(&mut stream, store).await?;
 
     // 4) Birleştirme yalnızca yöneticide
     if is_leader(&node, wants_sync, &peer_node, peer_wants) {
@@ -150,22 +143,24 @@ pub async fn run_session<S: AsyncRead + AsyncWrite + Unpin>(side: Side<'_>, mut 
                 t
             }
             MergeOutcome::Conflicted(conflicts) => {
-                send(&mut stream, &Msg::Done).await?;
+                // Takipçi "senkron" sanmasın: karşıda çözülmemiş çakışma var.
+                send(&mut stream, &Msg::Error("paused".into())).await?;
                 return Ok(SessionOutcome::Conflicted { theirs, conflicts });
             }
         };
         // Birleştirme commit'i gibi karşıda olmayan yeni nesneler.
         let peer_has: Vec<Oid> = store.ancestry(theirs, HAVE_LIMIT)?;
-        send(&mut stream, &Msg::Pack { data: store.build_pack(&peer_has, target)? }).await?;
+        send_pack(&mut stream, store, &peer_has, Some(target)).await?;
         send(&mut stream, &Msg::NewHead { head: oid_bytes(target) }).await?;
         Ok(SessionOutcome::Synced { head: target })
     } else {
         let mut msg = recv(&mut stream).await?;
-        if let Msg::Pack { data } = &msg {
-            store.ingest_pack(data)?;
+        if let Msg::PackChunk { .. } = &msg {
+            crate::protocol::recv_pack_from(&mut stream, store, msg).await?;
             msg = recv(&mut stream).await?;
         }
         match msg {
+            Msg::Error(e) if e == "paused" => Ok(SessionOutcome::PeerPaused),
             Msg::NewHead { head } => {
                 let h = to_oid(&head);
                 if let Some(mine) = my_head {
