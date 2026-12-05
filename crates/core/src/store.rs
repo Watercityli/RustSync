@@ -1,0 +1,386 @@
+use std::collections::HashSet;
+use std::path::{Path, PathBuf};
+
+use git2::{
+    DiffFindOptions, DiffOptions, IndexEntry, ObjectType, Oid, Repository, RepositoryInitOptions,
+    Signature, Sort, TreeWalkMode, TreeWalkResult,
+};
+
+use crate::ignore::IgnoreMatcher;
+use crate::Result;
+
+pub const BRANCH: &str = "refs/heads/main";
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum ChangeKind {
+    Added,
+    Modified,
+    Deleted,
+    Renamed { from: PathBuf },
+}
+
+#[derive(Debug, Clone)]
+pub struct FileChange {
+    pub path: PathBuf,
+    pub kind: ChangeKind,
+}
+
+#[derive(Debug, Clone)]
+pub struct CommitInfo {
+    pub id: Oid,
+    pub author: String,
+    pub time: i64,
+    pub changed: Vec<FileChange>,
+}
+
+/// Kullanıcının klasörünü çalışma ağacı olarak kullanan, git-dir'i başka yerde duran sürüm deposu.
+pub struct Store {
+    pub(crate) repo: Repository,
+    root: PathBuf,
+}
+
+/// Git yollarını her zaman `/` ile yazar.
+pub(crate) fn git_path(rel: &Path) -> String {
+    rel.components()
+        .map(|c| c.as_os_str().to_string_lossy().into_owned())
+        .collect::<Vec<_>>()
+        .join("/")
+}
+
+impl Store {
+    pub fn open_or_init(git_dir: &Path, work_tree: &Path) -> Result<Store> {
+        // Bare olarak açılır ve çalışma ağacı sadece bellekte ayarlanır: kullanıcı klasörüne
+        // `.git` dizini ya da gitlink dosyası yazılmaz.
+        if !git_dir.join("HEAD").exists() {
+            std::fs::create_dir_all(git_dir)?;
+            let mut o = RepositoryInitOptions::new();
+            o.bare(true).initial_head("main").external_template(false);
+            Repository::init_opts(git_dir, &o)?;
+        }
+        let repo = Repository::open_bare(git_dir)?;
+        repo.set_workdir(work_tree, false)?;
+        {
+            let mut cfg = repo.config()?;
+            cfg.set_bool("core.autocrlf", false)?;
+            cfg.set_bool("core.ignorecase", true)?;
+            cfg.set_bool("core.longpaths", true)?;
+        }
+        Ok(Store { repo, root: work_tree.to_path_buf() })
+    }
+
+    pub fn root(&self) -> &Path {
+        &self.root
+    }
+
+    pub fn repo(&self) -> &Repository {
+        &self.repo
+    }
+
+    pub fn head(&self) -> Option<Oid> {
+        self.repo.refname_to_id(BRANCH).ok()
+    }
+
+    pub fn set_head(&self, id: Oid) -> Result<()> {
+        self.repo.reference(BRANCH, id, true, "otonomsync")?;
+        Ok(())
+    }
+
+    pub(crate) fn signature(author: &str) -> Result<Signature<'static>> {
+        let email: String = author.chars().filter(|c| c.is_ascii_alphanumeric()).collect();
+        Ok(Signature::now(author, &format!("{}@otonomsync", if email.is_empty() { "x".into() } else { email }))?)
+    }
+
+    /// Stat önbelleğiyle bir dosyayı index'e alır: boyut+mtime aynıysa yeniden hash'lemez.
+    fn stage_file(&self, index: &mut git2::Index, rel: &Path, meta: &std::fs::Metadata) -> Result<()> {
+        let gp = git_path(rel);
+        if let Some(e) = index.get_path(Path::new(&gp), 0) {
+            if same_stat(&e, meta) {
+                return Ok(());
+            }
+        }
+        index.add_path(Path::new(&gp))?;
+        Ok(())
+    }
+
+    fn stage_rel(&self, index: &mut git2::Index, rel: &Path, ign: &IgnoreMatcher) -> Result<()> {
+        let abs = self.root.join(rel);
+        match std::fs::symlink_metadata(&abs) {
+            Ok(m) if m.is_dir() => {
+                if ign.is_ignored(rel, true) {
+                    return Ok(());
+                }
+                // Dizin: altındaki dosyaları topla, artık olmayanları çıkar.
+                let mut present = HashSet::new();
+                self.walk(rel, ign, &mut |r, m| {
+                    present.insert(git_path(r));
+                    self.stage_file(index, r, m)
+                })?;
+                let prefix = format!("{}/", git_path(rel));
+                let stale: Vec<String> = index
+                    .iter()
+                    .map(|e| String::from_utf8_lossy(&e.path).into_owned())
+                    .filter(|p| p.starts_with(&prefix) && !present.contains(p))
+                    .collect();
+                for p in stale {
+                    index.remove_path(Path::new(&p))?;
+                }
+            }
+            Ok(m) if m.is_file() => {
+                if ign.is_ignored(rel, false) {
+                    return Ok(());
+                }
+                // Açıkça değiştiği bildirilen dosya: stat önbelleğine güvenme (aynı saniyede aynı boyutlu düzenleme).
+                index.add_path(Path::new(&git_path(rel)))?;
+            }
+            _ => {
+                // Silinmiş (dosya ya da dizin).
+                let gp = git_path(rel);
+                let _ = index.remove_path(Path::new(&gp));
+                let _ = index.remove_dir(Path::new(&gp), 0);
+            }
+        }
+        Ok(())
+    }
+
+    /// `start` (kökten göreli) altında hariç tutulmayan dosyaları dolaşır.
+    fn walk(
+        &self,
+        start: &Path,
+        ign: &IgnoreMatcher,
+        f: &mut dyn FnMut(&Path, &std::fs::Metadata) -> Result<()>,
+    ) -> Result<()> {
+        let mut stack = vec![start.to_path_buf()];
+        while let Some(dir) = stack.pop() {
+            let rd = match std::fs::read_dir(self.root.join(&dir)) {
+                Ok(r) => r,
+                Err(_) => continue,
+            };
+            for ent in rd {
+                let ent = ent?;
+                let rel = dir.join(ent.file_name());
+                let m = match ent.metadata() {
+                    Ok(m) => m,
+                    Err(_) => continue,
+                };
+                if m.is_dir() {
+                    if !ign.is_ignored(&rel, true) {
+                        stack.push(rel);
+                    }
+                } else if m.is_file() && !ign.is_ignored(&rel, false) {
+                    f(&rel, &m)?;
+                }
+            }
+        }
+        Ok(())
+    }
+
+    fn commit_index(&mut self, index: &mut git2::Index, author: &str) -> Result<Option<Oid>> {
+        let tree_id = index.write_tree()?;
+        let parent = self.head().map(|h| self.repo.find_commit(h)).transpose()?;
+        if let Some(p) = &parent {
+            if p.tree_id() == tree_id {
+                return Ok(None);
+            }
+        } else if self.repo.find_tree(tree_id)?.is_empty() {
+            return Ok(None);
+        }
+        index.write()?;
+        let tree = self.repo.find_tree(tree_id)?;
+        let sig = Self::signature(author)?;
+        let parents: Vec<&git2::Commit> = parent.iter().collect();
+        let id = self.repo.commit(Some(BRANCH), &sig, &sig, &format!("{author} senkron"), &tree, &parents)?;
+        Ok(Some(id))
+    }
+
+    /// Sadece verilen göreli yolları index'e işler. Ağaç değişmediyse commit atmaz.
+    pub fn commit_paths(&mut self, paths: &[PathBuf], ign: &IgnoreMatcher, author: &str) -> Result<Option<Oid>> {
+        let mut index = self.repo.index()?;
+        for rel in paths {
+            self.stage_rel(&mut index, rel, ign)?;
+        }
+        self.commit_index(&mut index, author)
+    }
+
+    /// Tüm klasörü tarar (açılışta). Diskte olmayan ya da artık hariç tutulan girdileri çıkarır.
+    pub fn commit_full_scan(&mut self, ign: &IgnoreMatcher, author: &str) -> Result<Option<Oid>> {
+        let mut index = self.repo.index()?;
+        let mut present = HashSet::new();
+        self.walk(Path::new(""), ign, &mut |r, m| {
+            present.insert(git_path(r));
+            self.stage_file(&mut index, r, m)
+        })?;
+        let stale: Vec<String> = index
+            .iter()
+            .map(|e| String::from_utf8_lossy(&e.path).into_owned())
+            .filter(|p| !present.contains(p))
+            .collect();
+        for p in stale {
+            index.remove_path(Path::new(&p))?;
+        }
+        self.commit_index(&mut index, author)
+    }
+
+    pub fn history(&self, limit: usize) -> Result<Vec<CommitInfo>> {
+        let mut out = Vec::new();
+        let Some(head) = self.head() else { return Ok(out) };
+        let mut walk = self.repo.revwalk()?;
+        walk.set_sorting(Sort::TIME | Sort::TOPOLOGICAL)?;
+        walk.push(head)?;
+        for id in walk.take(limit) {
+            let c = self.repo.find_commit(id?)?;
+            let changed = self.changes_of(&c)?;
+            out.push(CommitInfo {
+                id: c.id(),
+                author: c.author().name().unwrap_or("").to_string(),
+                time: c.time().seconds(),
+                changed,
+            });
+        }
+        Ok(out)
+    }
+
+    pub fn changes_between(&self, old: Option<&git2::Tree>, new: &git2::Tree) -> Result<Vec<FileChange>> {
+        let mut o = DiffOptions::new();
+        let mut diff = self.repo.diff_tree_to_tree(old, Some(new), Some(&mut o))?;
+        let mut f = DiffFindOptions::new();
+        f.renames(true);
+        diff.find_similar(Some(&mut f))?;
+        let mut v = Vec::new();
+        for d in diff.deltas() {
+            let newp = d.new_file().path().map(Path::to_path_buf);
+            let oldp = d.old_file().path().map(Path::to_path_buf);
+            let (path, kind) = match d.status() {
+                git2::Delta::Added => (newp.unwrap(), ChangeKind::Added),
+                git2::Delta::Deleted => (oldp.unwrap(), ChangeKind::Deleted),
+                git2::Delta::Renamed => (newp.unwrap(), ChangeKind::Renamed { from: oldp.unwrap() }),
+                _ => (newp.unwrap(), ChangeKind::Modified),
+            };
+            v.push(FileChange { path, kind });
+        }
+        Ok(v)
+    }
+
+    fn changes_of(&self, c: &git2::Commit) -> Result<Vec<FileChange>> {
+        let parent_tree = if c.parent_count() > 0 { Some(c.parent(0)?.tree()?) } else { None };
+        self.changes_between(parent_tree.as_ref(), &c.tree()?)
+    }
+
+    pub fn file_at(&self, commit: Oid, path: &Path) -> Result<Option<Vec<u8>>> {
+        let tree = self.repo.find_commit(commit)?.tree()?;
+        match tree.get_path(Path::new(&git_path(path))) {
+            Ok(e) if e.kind() == Some(ObjectType::Blob) => Ok(Some(self.repo.find_blob(e.id())?.content().to_vec())),
+            _ => Ok(None),
+        }
+    }
+
+    pub fn large_files(&self, paths: &[PathBuf], threshold: u64) -> Vec<PathBuf> {
+        paths
+            .iter()
+            .filter(|p| std::fs::metadata(self.root.join(p)).map(|m| m.is_file() && m.len() > threshold).unwrap_or(false))
+            .cloned()
+            .collect()
+    }
+
+    pub fn repo_size_bytes(&self) -> u64 {
+        fn du(p: &Path) -> u64 {
+            std::fs::read_dir(p)
+                .map(|rd| {
+                    rd.flatten()
+                        .map(|e| match e.metadata() {
+                            Ok(m) if m.is_dir() => du(&e.path()),
+                            Ok(m) => m.len(),
+                            Err(_) => 0,
+                        })
+                        .sum()
+                })
+                .unwrap_or(0)
+        }
+        du(self.repo.path())
+    }
+
+    fn loose_objects(&self) -> Vec<(Oid, PathBuf)> {
+        let objdir = self.repo.path().join("objects");
+        let mut v = Vec::new();
+        if let Ok(rd) = std::fs::read_dir(&objdir) {
+            for d in rd.flatten() {
+                let name = d.file_name().to_string_lossy().into_owned();
+                if name.len() != 2 {
+                    continue;
+                }
+                if let Ok(rd2) = std::fs::read_dir(d.path()) {
+                    for f in rd2.flatten() {
+                        let rest = f.file_name().to_string_lossy().into_owned();
+                        if let Ok(id) = Oid::from_str(&format!("{name}{rest}")) {
+                            v.push((id, f.path()));
+                        }
+                    }
+                }
+            }
+        }
+        v
+    }
+
+    pub fn loose_object_count(&self) -> usize {
+        self.loose_objects().len()
+    }
+
+    /// HEAD'den erişilebilen gevşek nesneleri tek bir pack'e toplar ve gevşek kopyaları siler.
+    pub fn maintenance(&self) -> Result<()> {
+        let Some(head) = self.head() else { return Ok(()) };
+        let loose = self.loose_objects();
+        if loose.is_empty() {
+            return Ok(());
+        }
+        let reachable = self.reachable(head)?;
+        let targets: Vec<&(Oid, PathBuf)> = loose.iter().filter(|(id, _)| reachable.contains(id)).collect();
+        if targets.is_empty() {
+            return Ok(());
+        }
+        let mut pb = self.repo.packbuilder()?;
+        for (id, _) in &targets {
+            pb.insert_object(*id, None)?;
+        }
+        let packdir = self.repo.path().join("objects/pack");
+        std::fs::create_dir_all(&packdir)?;
+        pb.write(&packdir, 0o644)?;
+        // Yeni pack'i görmesi için odb'yi yenile, sonra her nesnenin hâlâ okunabildiğini doğrulayarak sil.
+        let odb = self.repo.odb()?;
+        odb.refresh()?;
+        for (id, path) in targets {
+            std::fs::remove_file(path)?;
+            if odb.read_header(*id).is_err() {
+                anyhow::bail!("bakım sonrası nesne okunamadı: {id}");
+            }
+        }
+        Ok(())
+    }
+
+    pub(crate) fn reachable(&self, tip: Oid) -> Result<HashSet<Oid>> {
+        let mut set = HashSet::new();
+        let mut walk = self.repo.revwalk()?;
+        walk.push(tip)?;
+        for id in walk {
+            let c = self.repo.find_commit(id?)?;
+            set.insert(c.id());
+            let tree = c.tree()?;
+            if set.insert(tree.id()) {
+                tree.walk(TreeWalkMode::PreOrder, |_, e| {
+                    set.insert(e.id());
+                    TreeWalkResult::Ok
+                })?;
+            }
+        }
+        Ok(set)
+    }
+}
+
+fn same_stat(e: &IndexEntry, m: &std::fs::Metadata) -> bool {
+    use std::time::UNIX_EPOCH;
+    if e.file_size as u64 != m.len() {
+        return false;
+    }
+    match m.modified().ok().and_then(|t| t.duration_since(UNIX_EPOCH).ok()) {
+        Some(d) => e.mtime.seconds() as u64 == d.as_secs() && e.mtime.nanoseconds() == d.subsec_nanos(),
+        None => false,
+    }
+}
