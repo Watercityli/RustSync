@@ -9,7 +9,7 @@
   let fileChoice = $state<Record<string, Resolution>>({});
   let editing = $state<Record<string, string>>({});
   let busy = $state(false);
-  const peer = $derived(app.settings?.peer_name ?? "Arkadaşın");
+  const peer = "Diğer üye";
 
   $effect(() => {
     const s = app.states[folderId ?? ""];
@@ -57,7 +57,6 @@
 <section class="wrap">
   <div class="top">
     <div>
-      <h1>Çakışmalar</h1>
       {#if conflicts.length > 0}
         <p class="muted">İkiniz aynı yerleri değiştirdiniz. Her parça için hangisinin kalacağını seç; sonra Uygula.</p>
       {/if}

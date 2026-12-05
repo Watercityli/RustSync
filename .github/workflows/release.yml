@@ -31,6 +31,10 @@ jobs:
       - uses: tauri-apps/tauri-action@v0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # Güncellemeleri imzalamak için (Settings → Secrets → Actions).
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ""
+          
         with:
           projectPath: apps/desktop
           tagName: ${{ inputs.tag || github.ref_name }}
@@ -38,3 +42,4 @@ jobs:
           releaseBody: Windows kurulum dosyası aşağıda. İmzasız olduğu için ilk çalıştırmada SmartScreen uyarısı çıkarsa "Ek bilgi" → "Yine de çalıştır".
           releaseDraft: false
           args: --bundles nsis
+          includeUpdaterJson: true

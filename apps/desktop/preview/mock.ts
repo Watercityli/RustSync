@@ -1,40 +1,76 @@
 // Sadece tarayıcı önizlemesi için: Tauri IPC'yi sahte verilerle taklit eder. Pakete girmez.
 import { mockIPC, mockWindows } from "@tauri-apps/api/mocks";
-import { emit } from "@tauri-apps/api/event";
 
 const scene = new URLSearchParams(location.search).get("s") ?? "pano";
 const now = Math.floor(Date.now() / 1000);
 const F = "5f1c0f6e-1111-4a3b-9c1d-000000000001";
+const F2 = "5f1c0f6e-1111-4a3b-9c1d-000000000002";
 const enc = (s: string) => Array.from(new TextEncoder().encode(s));
+const ME = "a1".repeat(16), TOPRAK = "b2".repeat(16), CAN = "c3".repeat(16), DENIZ = "d4".repeat(16);
+
 const conflicts = [
   {
     path: "src/planlayici.rs",
     kind: { type: "Text" },
     ours: enc("x"), theirs: enc("y"), base: enc("z"),
-    hunks: [
-      { id: 0, ours: ["    let hiz = 0.8;\n", "    let menzil = 12;\n"], theirs: ["    let hiz = 1.2;\n"], base: ["    let hiz = 1.0;\n"] },
-    ],
+    hunks: [{ id: 0, ours: ["    let hiz = 0.8;\n", "    let menzil = 12;\n"], theirs: ["    let hiz = 1.2;\n"], base: ["    let hiz = 1.0;\n"] }],
   },
   { path: "assets/logo.png", kind: { type: "Binary" }, ours: [1], theirs: [2], base: null, hunks: [] },
 ];
+const team = {
+  id: "team",
+  name: "Otonom Ekip",
+  members: [
+    { id: ME, name: "EREN-PC", me: true, online: true, working: [], folders: [F] },
+    { id: TOPRAK, name: "Toprak-PC", me: false, online: true, working: [{ folder: F, paths: ["src/motor/pid.rs", "src/motor/mod.rs"] }], folders: [F] },
+    { id: CAN, name: "Can-Laptop", me: false, online: true, working: [], folders: [F, F2] },
+    { id: DENIZ, name: "Deniz", me: false, online: false, working: [], folders: [F] },
+  ],
+  folders: [
+    { id: F, name: "otonomkod", shared_by: "EREN-PC", joined: true },
+    { id: F2, name: "tasarimlar", shared_by: "Can-Laptop", joined: false },
+  ],
+};
+const chat = [
+  { id: "1", from: TOPRAK, name: "Toprak-PC", mine: false, at: now - 3600 * 3, text: "PID katsayılarını güncelledim, test eder misiniz?" },
+  { id: "2", from: TOPRAK, name: "Toprak-PC", mine: false, at: now - 3600 * 3 + 40, text: "src/motor/pid.rs içinde." },
+  { id: "3", from: ME, name: "EREN-PC", mine: true, at: now - 3600 * 2, text: "Bakıyorum, planlayıcıda da hız sınırını değiştiriyorum." },
+  { id: "4", from: CAN, name: "Can-Laptop", mine: false, at: now - 600, text: "Yeni logo taslaklarını tasarimlar klasörüne koydum 🎨" },
+];
+
 mockWindows("main");
 mockIPC((cmd) => {
   switch (cmd) {
     case "get_settings":
-      return { device_name: "EREN-PC", peer_name: scene === "eslesme" ? null : "Arda-Laptop", folders: [{ id: F, path: "C:\\Users\\Eren\\Desktop\\otonomkod", name: "otonomkod", debounce_secs: 20 }] };
+      return { device_name: "EREN-PC", peer_name: null, folders: [{ id: F, path: "C:\\Users\\Eren\\Desktop\\otonomkod", name: "otonomkod", debounce_secs: 20, auto_sync: scene !== "manual" }] };
+    case "get_team":
+      return scene === "welcome" ? null : team;
+    case "get_chat":
+      return chat;
     case "get_history":
       return [
-        { id: "c3", author: "Arda-Laptop", time: now - 120, merge: false, changed: [{ path: "src/motor/pid.rs", kind: "modified", from: null }, { path: "src/motor/mod.rs", kind: "modified", from: null }] },
-        { id: "c2", author: "EREN-PC", time: now - 1900, merge: false, changed: [{ path: "src/planlayici.rs", kind: "added", from: null }, { path: "notlar/eski.md", kind: "deleted", from: null }] },
-        { id: "c1", author: "EREN-PC", time: now - 86400 * 2, merge: false, changed: [{ path: "README.md", kind: "added", from: null }] },
+        { id: "c4", author: "Toprak-PC", time: now - 120, merge: false, changed: [
+          { path: "src/motor/pid.rs", kind: "modified", from: null, additions: 213, deletions: 20 },
+          { path: "src/motor/mod.rs", kind: "modified", from: null, additions: 4, deletions: 1 }] },
+        { id: "c3", author: "EREN-PC", time: now - 900, merge: true, changed: [] },
+        { id: "c2", author: "EREN-PC", time: now - 1900, merge: false, changed: [
+          { path: "src/planlayici.rs", kind: "added", from: null, additions: 86, deletions: 0 },
+          { path: "notlar/eski.md", kind: "deleted", from: null, additions: 0, deletions: 31 },
+          { path: "assets/logo.png", kind: "modified", from: null, additions: null, deletions: null }] },
+        { id: "c1", author: "Can-Laptop", time: now - 86400 * 2, merge: false, changed: [{ path: "README.md", kind: "added", from: null, additions: 42, deletions: 0 }] },
       ];
     case "get_file_diff":
       return { before: "pub fn hesapla(e: f32) -> f32 {\n    let kp = 0.6;\n    kp * e\n}\n", after: "pub fn hesapla(e: f32, dt: f32) -> f32 {\n    let kp = 0.6;\n    let ki = 0.05;\n    kp * e + ki * e * dt\n}\n", binary: false };
     case "get_conflicts":
       return conflicts;
+    case "create_invite":
+      return { ticket: "N5XWG3TFNVQXEZJAMRUXG5DBNZRWKIDMMFZXIZLSEB2GQZJAOJXW62DUEBRWC3TTONUWG33SMVZQ-KHU7M2PYZQ3H4NL6WBCX5TFQRE", expires_at: now + 574 };
     case "get_ignore": return "*.log\n";
     case "get_repo_size": return 3_480_000;
     case "plugin:autostart|is_enabled": return true;
+    case "plugin:app|version": return "0.2.0";
+    case "plugin:updater|check":
+      return scene === "update" ? { rid: 1, currentVersion: "0.2.0", version: "0.3.0", date: null, body: "", rawJson: {} } : null;
     case "plugin:event|listen": return 1;
     default: return null;
   }
@@ -43,16 +79,16 @@ mockIPC((cmd) => {
 await import("../src/main.ts");
 const { app } = await import("../src/lib/state.svelte");
 setTimeout(() => {
-  if (scene === "gecmis") app.route = "gecmis";
-  if (scene === "cakisma") app.route = "cakisma";
-  if (scene === "ayarlar") app.route = "ayarlar";
   const ev = (payload: unknown) => (app as any).onEvent(payload);
   ev({ type: "PeerOnline", online: true });
+  if (scene === "gecmis") app.tab = "gecmis";
+  if (scene === "cakisma") { app.tab = "cakisma"; ev({ type: "State", folder: F, state: { type: "Conflict", conflicts } }); }
+  if (scene === "sohbet") app.view = "sohbet";
+  if (scene === "ayarlar") app.view = "ayarlar";
   if (scene === "pano") ev({ type: "State", folder: F, state: { type: "Waiting", remaining_secs: 13 } });
   if (scene === "syncing") ev({ type: "State", folder: F, state: { type: "Syncing" } });
-  if (scene === "offline") { ev({ type: "PeerOnline", online: false }); ev({ type: "State", folder: F, state: { type: "PeerOffline" } }); }
   if (scene === "synced") ev({ type: "State", folder: F, state: { type: "Synced", at: now - 40 } });
-  if (scene === "cakisma") ev({ type: "State", folder: F, state: { type: "Conflict", conflicts } });
-  if (scene === "offer") { ev({ type: "State", folder: F, state: { type: "Synced", at: now - 40 } }); ev({ type: "FolderOffered", folder: "x", name: "tasarimlar" }); }
-}, 50);
-void emit;
+  if (scene === "manual") ev({ type: "State", folder: F, state: { type: "Manual", pending: true } });
+  if (scene === "invite") { app.inviteOpen = true; app.newInvite(); ev({ type: "State", folder: F, state: { type: "Synced", at: now - 40 } }); }
+  if (scene === "update") { ev({ type: "State", folder: F, state: { type: "Synced", at: now - 40 } }); app.checkUpdate(); }
+}, 80);

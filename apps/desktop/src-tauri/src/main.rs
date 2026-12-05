@@ -61,6 +61,7 @@ fn level_of(s: &FolderState) -> Option<TrayLevel> {
         FolderState::Synced { .. } | FolderState::Idle => TrayLevel::Synced,
         FolderState::Waiting { .. } | FolderState::Syncing | FolderState::Pending { .. } => TrayLevel::Busy,
         FolderState::Conflict { .. } | FolderState::PeerConflict | FolderState::Error { .. } => TrayLevel::Conflict,
+        FolderState::Manual { .. } => TrayLevel::Synced,
         FolderState::PeerOffline => TrayLevel::Offline,
     })
 }
@@ -91,6 +92,8 @@ fn main() {
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| show_window(app)))
         .plugin(tauri_plugin_autostart::init(tauri_plugin_autostart::MacosLauncher::LaunchAgent, Some(vec!["--hidden"])))
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
+        .plugin(tauri_plugin_process::init())
         .setup(|app| {
             let (engine, mut rx) =
                 tauri::async_runtime::block_on(Engine::start(data_dir(), NetMode::Internet)).map_err(|e| e.to_string())?;
@@ -159,6 +162,17 @@ fn main() {
             commands::get_ignore,
             commands::set_ignore,
             commands::get_repo_size,
+            commands::get_team,
+            commands::create_team,
+            commands::rename_team,
+            commands::create_invite,
+            commands::cancel_invite,
+            commands::join_team,
+            commands::remove_member,
+            commands::leave_team,
+            commands::send_chat,
+            commands::get_chat,
+            commands::set_auto_sync,
         ])
         .build(tauri::generate_context!())
         .expect("OtonomSync başlatılamadı");

@@ -1,0 +1,67 @@
+<script lang="ts">
+  import { app } from "./state.svelte";
+  import Avatar from "./Avatar.svelte";
+
+  const team = $derived(app.team);
+  const folderId = $derived(app.view === "klasor" ? app.selected : null);
+  const sorted = $derived(
+    [...(team?.members ?? [])].sort((a, b) => Number(b.me) - Number(a.me) || Number(!!b.online) - Number(!!a.online) || a.name.localeCompare(b.name, "tr")),
+  );
+  function working(m: (typeof sorted)[number]) {
+    const all = folderId ? m.working.filter((w) => w.folder === folderId) : m.working;
+    return all.flatMap((w) => w.paths);
+  }
+  function inFolder(m: (typeof sorted)[number]) {
+    return !folderId || m.me || m.folders.includes(folderId) || m.online === null;
+  }
+</script>
+
+<aside class="members">
+  <div class="head">
+    <h3>Üyeler <span class="faint num">{team?.members.length ?? 0}</span></h3>
+    <button class="primary small" onclick={() => { app.inviteOpen = true; if (app.invite.kind !== "open") app.newInvite(); }}>Davet et</button>
+  </div>
+  <ul>
+    {#each sorted as m (m.id)}
+      {@const files = working(m)}
+      <li class:dim={!inFolder(m)}>
+        <Avatar id={m.id} name={m.name} size={34} online={m.me ? true : m.online === true} />
+        <div class="info">
+          <div class="name">{m.name}{#if m.me}<span class="faint">&nbsp;(sen)</span>{/if}</div>
+          {#if files.length}
+            <div class="working" title={files.join("\n")}>
+              <span class="pulse"></span>
+              <span class="file">{files[0].split("/").pop()}</span>
+              {#if files.length > 1}<span class="faint">+{files.length - 1}</span>{/if}
+            </div>
+          {:else}
+            <div class="faint small">
+              {#if m.me}Bu bilgisayar{:else if !inFolder(m)}Bu klasörde değil{:else if m.online}Çevrim içi{:else if m.online === false}Çevrim dışı{:else}Bakılıyor{/if}
+            </div>
+          {/if}
+        </div>
+      </li>
+    {/each}
+  </ul>
+  {#if folderId && sorted.some((m) => !m.me && working(m).length)}
+    <p class="hint faint small">Yeşil nokta: üyenin henüz gönderilmemiş değişikliği olan dosya. Aynı dosyada çalışmadan önce haber ver.</p>
+  {/if}
+</aside>
+
+<style>
+  .members { width: 260px; flex: none; border-left: 1px solid var(--line); padding: 18px 14px; display: flex; flex-direction: column; gap: 14px; overflow: auto; background: rgba(255, 255, 255, 0.012); }
+  .head { display: flex; justify-content: space-between; align-items: center; }
+  h3 { font-size: 14px; }
+  .small { font-size: 12px; }
+  button.small { padding: 5px 10px; font-size: 12.5px; }
+  ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px; }
+  li { display: flex; gap: 10px; align-items: center; transition: opacity 200ms; }
+  li.dim { opacity: 0.5; }
+  .info { min-width: 0; }
+  .name { font-weight: 550; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .working { display: flex; align-items: center; gap: 6px; font-size: 12px; color: #bfe9d6; min-width: 0; }
+  .file { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .pulse { width: 6px; height: 6px; border-radius: 50%; background: var(--ok); flex: none; animation: pulse 1.6s ease-in-out infinite; }
+  @keyframes pulse { 50% { opacity: 0.35; } }
+  .hint { line-height: 1.45; }
+</style>

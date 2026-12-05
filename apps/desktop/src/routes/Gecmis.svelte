@@ -80,7 +80,6 @@
 
 <div class="layout">
   <section class="timeline">
-    <h1>Geçmiş</h1>
     {#if loading && commits.length === 0}
       <p class="muted">Yükleniyor…</p>
     {:else if commits.length === 0}
@@ -99,14 +98,14 @@
             </button>
           </div>
           {#if c.merge}
-            <p class="faint small">İki tarafın değişiklikleri birleştirildi</p>
+            <p class="faint small">{c.changed.length ? "Birleştirme: çakışan dosyalar elle çözüldü" : "Değişiklikler birleştirildi"}</p>
           {/if}
           <ul>
             {#each c.changed as ch}
               <li>
                 <button class="file {ch.kind}" class:active={sel?.commit.id === c.id && sel?.change.path === ch.path} onclick={() => pick(c, ch)}>
-                  <span class="g">{glyph[ch.kind]}</span>{ch.path}
-                  {#if ch.from}<span class="faint"> ({ch.from} adından)</span>{/if}
+                  <span class="g">{glyph[ch.kind]}</span><span class="p">{ch.path}{#if ch.from}<span class="faint"> ({ch.from} adından)</span>{/if}</span>
+                  {#if ch.additions !== null}<span class="st num"><span class="add">+{ch.additions}</span> <span class="del">−{ch.deletions}</span></span>{:else}<span class="st faint">ikili</span>{/if}
                 </button>
               </li>
             {/each}
@@ -149,7 +148,11 @@
   .ghost.warn { color: var(--warn); }
   .small { font-size: 12px; }
   ul { list-style: none; padding: 6px 0 0; margin: 0; display: flex; flex-direction: column; gap: 1px; }
-  .file { border: 0; background: transparent; padding: 3px 8px; text-align: left; width: 100%; font-size: 13px; border-radius: 6px; color: var(--muted); }
+  .file { border: 0; background: transparent; padding: 3px 8px; text-align: left; width: 100%; font-size: 13px; border-radius: 6px; color: var(--muted); display: flex; gap: 6px; align-items: baseline; }
+  .p { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .st { font-size: 12px; font-weight: 600; flex: none; }
+  .st .add { color: var(--ok); }
+  .st .del { color: var(--bad); }
   .file:hover, .file.active { background: var(--glass-hi); color: var(--text); }
   .g { display: inline-block; width: 16px; font-weight: 700; }
   .added .g { color: var(--ok); }

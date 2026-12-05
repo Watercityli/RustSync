@@ -1,6 +1,6 @@
 use std::path::PathBuf;
 
-use otonomsync_core::engine::Engine;
+use otonomsync_core::engine::{ChatDto, Engine, Invite, TeamDto};
 use otonomsync_core::merge::{Conflict, Resolution};
 use otonomsync_core::store::ChangeKind;
 use serde::Serialize;
@@ -26,6 +26,7 @@ pub struct FolderDto {
     path: String,
     name: String,
     debounce_secs: u64,
+    auto_sync: bool,
 }
 
 #[derive(Serialize)]
@@ -40,6 +41,8 @@ pub struct ChangeDto {
     path: String,
     kind: &'static str,
     from: Option<String>,
+    additions: Option<usize>,
+    deletions: Option<usize>,
 }
 
 #[derive(Serialize)]
@@ -72,6 +75,7 @@ pub fn get_settings(engine: tauri::State<'_, Engine>) -> SettingsDto {
                 name: f.path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default(),
                 path: f.path.to_string_lossy().into_owned(),
                 debounce_secs: f.debounce_secs,
+                auto_sync: f.auto_sync,
             })
             .collect(),
     }
@@ -108,7 +112,7 @@ pub async fn get_history(engine: tauri::State<'_, Engine>, folder_id: String, li
             id: c.id.to_string(),
             author: c.author,
             time: c.time,
-            merge: c.changed.is_empty(),
+            merge: c.merge,
             changed: c
                 .changed
                 .into_iter()
@@ -119,7 +123,13 @@ pub async fn get_history(engine: tauri::State<'_, Engine>, folder_id: String, li
                         ChangeKind::Deleted => ("deleted", None),
                         ChangeKind::Renamed { from } => ("renamed", Some(from.to_string_lossy().into_owned())),
                     };
-                    ChangeDto { path: ch.path.to_string_lossy().replace('\\', "/"), kind, from }
+                    ChangeDto {
+                        path: ch.path.to_string_lossy().replace('\\', "/"),
+                        kind,
+                        from,
+                        additions: ch.additions,
+                        deletions: ch.deletions,
+                    }
                 })
                 .collect(),
         })
@@ -195,4 +205,59 @@ pub fn set_ignore(engine: tauri::State<'_, Engine>, folder_id: String, text: Str
 #[tauri::command]
 pub async fn get_repo_size(engine: tauri::State<'_, Engine>, folder_id: String) -> CmdResult<u64> {
     engine.repo_size(uuid(&folder_id)?).await.map_err(err)
+}
+
+#[tauri::command]
+pub fn get_team(engine: tauri::State<'_, Engine>) -> Option<TeamDto> {
+    engine.team()
+}
+
+#[tauri::command]
+pub async fn create_team(engine: tauri::State<'_, Engine>, name: String) -> CmdResult<()> {
+    engine.create_team(&name).await.map(|_| ()).map_err(err)
+}
+
+#[tauri::command]
+pub async fn rename_team(engine: tauri::State<'_, Engine>, name: String) -> CmdResult<()> {
+    engine.rename_team(&name).await.map_err(err)
+}
+
+#[tauri::command]
+pub async fn create_invite(engine: tauri::State<'_, Engine>) -> CmdResult<Invite> {
+    engine.create_invite().await.map_err(err)
+}
+
+#[tauri::command]
+pub fn cancel_invite(engine: tauri::State<'_, Engine>) {
+    engine.cancel_invite();
+}
+
+#[tauri::command]
+pub async fn join_team(engine: tauri::State<'_, Engine>, code: String) -> CmdResult<()> {
+    engine.join(code.trim()).await.map_err(err)
+}
+
+#[tauri::command]
+pub async fn remove_member(engine: tauri::State<'_, Engine>, member_id: String) -> CmdResult<()> {
+    engine.remove_member(&member_id).await.map_err(err)
+}
+
+#[tauri::command]
+pub async fn leave_team(engine: tauri::State<'_, Engine>) -> CmdResult<()> {
+    engine.leave_team().await.map_err(err)
+}
+
+#[tauri::command]
+pub async fn send_chat(engine: tauri::State<'_, Engine>, text: String) -> CmdResult<ChatDto> {
+    engine.send_chat(&text).await.map_err(err)
+}
+
+#[tauri::command]
+pub fn get_chat(engine: tauri::State<'_, Engine>, limit: usize) -> Vec<ChatDto> {
+    engine.chat(limit)
+}
+
+#[tauri::command]
+pub async fn set_auto_sync(engine: tauri::State<'_, Engine>, folder_id: String, on: bool) -> CmdResult<()> {
+    engine.set_auto_sync(uuid(&folder_id)?, on).await.map_err(err)
 }

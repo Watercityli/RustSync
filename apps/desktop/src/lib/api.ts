@@ -8,15 +8,21 @@ export type FolderState =
   | { type: "Conflict"; conflicts: Conflict[] }
   | { type: "PeerOffline" }
   | { type: "PeerConflict" }
+  | { type: "Manual"; pending: boolean }
   | { type: "Pending"; paths: string[] }
   | { type: "Error"; message: string };
+
+export type ChatMsg = { id: string; from: string; name: string; mine: boolean; at: number; text: string };
 
 export type EngineEvent =
   | { type: "State"; folder: string; state: FolderState }
   | { type: "LargeFile"; folder: string; path: string }
   | { type: "NoisyFile"; folder: string; path: string }
   | { type: "PeerOnline"; online: boolean }
-  | { type: "Paired"; name: string }
+  | { type: "TeamChanged" }
+  | ({ type: "Chat" } & ChatMsg)
+  | { type: "InviteAccepted"; name: string }
+  | { type: "InviteClosed"; reason: string }
   | { type: "FolderOffered"; folder: string; name: string }
   | { type: "Error"; message: string };
 
@@ -37,11 +43,22 @@ export type Resolution =
   | { type: "KeepTheirs" }
   | { type: "KeepBoth" };
 
-export type Folder = { id: string; path: string; name: string; debounce_secs: number };
+export type Folder = { id: string; path: string; name: string; debounce_secs: number; auto_sync: boolean };
 export type Settings = { device_name: string; peer_name: string | null; folders: Folder[] };
-export type Change = { path: string; kind: "added" | "modified" | "deleted" | "renamed"; from: string | null };
+export type Change = {
+  path: string;
+  kind: "added" | "modified" | "deleted" | "renamed";
+  from: string | null;
+  additions: number | null;
+  deletions: number | null;
+};
 export type Commit = { id: string; author: string; time: number; merge: boolean; changed: Change[] };
 export type Diff = { before: string | null; after: string | null; binary: boolean };
+export type WorkingOn = { folder: string; paths: string[] };
+export type Member = { id: string; name: string; me: boolean; online: boolean | null; working: WorkingOn[]; folders: string[] };
+export type TeamFolder = { id: string; name: string; shared_by: string; joined: boolean };
+export type Team = { id: string; name: string; members: Member[]; folders: TeamFolder[] };
+export type Invite = { ticket: string; expires_at: number };
 
 export const api = {
   settings: () => invoke<Settings>("get_settings"),
@@ -55,12 +72,21 @@ export const api = {
   resolve: (folderId: string, resolutions: [string, Resolution][]) =>
     invoke<void>("resolve_conflicts", { folderId, resolutions }),
   restore: (folderId: string, commitId: string, path?: string) => invoke<void>("restore", { folderId, commitId, path }),
-  pairingCode: () => invoke<string>("get_pairing_code"),
-  pairJoin: (code: string) => invoke<void>("pair_join", { code }),
   setDebounce: (folderId: string, secs: number) => invoke<void>("set_debounce", { folderId, secs }),
+  setAutoSync: (folderId: string, on: boolean) => invoke<void>("set_auto_sync", { folderId, on }),
   getIgnore: (folderId: string) => invoke<string>("get_ignore", { folderId }),
   setIgnore: (folderId: string, text: string) => invoke<void>("set_ignore", { folderId, text }),
   repoSize: (folderId: string) => invoke<number>("get_repo_size", { folderId }),
+  team: () => invoke<Team | null>("get_team"),
+  createTeam: (name: string) => invoke<void>("create_team", { name }),
+  renameTeam: (name: string) => invoke<void>("rename_team", { name }),
+  createInvite: () => invoke<Invite>("create_invite"),
+  cancelInvite: () => invoke<void>("cancel_invite"),
+  joinTeam: (code: string) => invoke<void>("join_team", { code }),
+  removeMember: (memberId: string) => invoke<void>("remove_member", { memberId }),
+  leaveTeam: () => invoke<void>("leave_team"),
+  sendChat: (text: string) => invoke<ChatMsg>("send_chat", { text }),
+  chat: (limit = 300) => invoke<ChatMsg[]>("get_chat", { limit }),
 };
 
 export function decode(b: number[] | null): string {
@@ -76,9 +102,25 @@ export function ago(unix: number): string {
   return new Date(unix * 1000).toLocaleDateString("tr-TR", { day: "numeric", month: "long" });
 }
 
+export function clock(unix: number): string {
+  return new Date(unix * 1000).toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" });
+}
+
 export function bytes(n: number): string {
   if (n < 1024) return `${n} B`;
   if (n < 1024 ** 2) return `${(n / 1024).toFixed(0)} KB`;
   if (n < 1024 ** 3) return `${(n / 1024 ** 2).toFixed(1)} MB`;
   return `${(n / 1024 ** 3).toFixed(2)} GB`;
+}
+
+/** Ada göre sabit, okunaklı bir renk. */
+export function hue(id: string): string {
+  let h = 0;
+  for (const c of id) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+  return `hsl(${h % 360} 65% 62%)`;
+}
+
+export function initials(name: string): string {
+  const parts = name.replace(/[-_.]/g, " ").split(/\s+/).filter(Boolean);
+  return ((parts[0]?.[0] ?? "?") + (parts[1]?.[0] ?? "")).toUpperCase();
 }
