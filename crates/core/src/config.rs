@@ -1,0 +1,85 @@
+use std::path::{Path, PathBuf};
+
+use rand::RngCore;
+use serde::{Deserialize, Serialize};
+use uuid::Uuid;
+
+use crate::Result;
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct FolderConfig {
+    pub id: Uuid,
+    pub path: PathBuf,
+    pub debounce_secs: u64,
+    pub max_wait_secs: u64,
+}
+
+impl FolderConfig {
+    pub fn new(path: PathBuf) -> Self {
+        Self { id: Uuid::new_v4(), path, debounce_secs: 20, max_wait_secs: 120 }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PeerInfo {
+    pub node_id: [u8; 32],
+    pub name: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Settings {
+    pub device_name: String,
+    pub secret_key: [u8; 32],
+    pub peer: Option<PeerInfo>,
+    pub folders: Vec<FolderConfig>,
+}
+
+impl Settings {
+    pub fn load_or_create(dir: &Path) -> Result<Settings> {
+        let file = dir.join("settings.json");
+        if file.exists() {
+            return Ok(serde_json::from_slice(&std::fs::read(&file)?)?);
+        }
+        let mut secret_key = [0u8; 32];
+        rand::thread_rng().fill_bytes(&mut secret_key);
+        let device_name = std::env::var("COMPUTERNAME")
+            .or_else(|_| std::env::var("HOSTNAME"))
+            .unwrap_or_else(|_| "bilgisayar".into());
+        let s = Settings { device_name, secret_key, peer: None, folders: vec![] };
+        s.save(dir)?;
+        Ok(s)
+    }
+
+    pub fn save(&self, dir: &Path) -> Result<()> {
+        std::fs::create_dir_all(dir)?;
+        let tmp = dir.join("settings.json.tmp");
+        std::fs::write(&tmp, serde_json::to_vec_pretty(self)?)?;
+        std::fs::rename(&tmp, dir.join("settings.json"))?;
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn settings_roundtrip() {
+        let dir = tempfile::tempdir().unwrap();
+        let s = Settings::load_or_create(dir.path()).unwrap();
+        assert!(dir.path().join("settings.json").exists());
+        assert_ne!(s.secret_key, [0u8; 32]);
+        let mut s2 = s.clone();
+        s2.folders.push(FolderConfig::new("C:/x".into()));
+        s2.save(dir.path()).unwrap();
+        let s3 = Settings::load_or_create(dir.path()).unwrap();
+        assert_eq!(s2, s3);
+    }
+
+    #[test]
+    fn folder_defaults() {
+        let f = FolderConfig::new("C:/x".into());
+        assert_eq!(f.debounce_secs, 20);
+        assert_eq!(f.max_wait_secs, 120);
+    }
+}
