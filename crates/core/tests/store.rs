@@ -118,3 +118,47 @@ fn maintenance_packs_loose_objects() {
     assert_eq!(fx.store.history(10).unwrap().len(), 5);
     assert!(fx.store.repo_size_bytes() > 0);
 }
+
+#[test]
+fn restore_file_creates_new_commit() {
+    use otonomsync_core::writer::SelfWrites;
+    let mut fx = Fx::new();
+    fx.write("a.txt", "v1");
+    let v1 = fx.commit(&["a.txt"]).unwrap();
+    fx.write("a.txt", "v2");
+    fx.commit(&["a.txt"]).unwrap();
+    let id = fx.store.restore_file(v1, p("a.txt"), "test", &SelfWrites::default()).unwrap();
+    assert_eq!(fx.read("a.txt").unwrap(), "v1");
+    assert_eq!(fx.store.head(), Some(id));
+    assert_eq!(fx.store.history(10).unwrap().len(), 3);
+}
+
+#[test]
+fn restore_all_brings_back_deleted() {
+    use otonomsync_core::writer::SelfWrites;
+    let mut fx = Fx::new();
+    fx.write("a.txt", "a");
+    fx.write("b.txt", "b");
+    let v1 = fx.commit(&["a.txt", "b.txt"]).unwrap();
+    fx.rm("a.txt");
+    fx.write("c.txt", "c");
+    fx.commit(&["a.txt", "c.txt"]).unwrap();
+    fx.store.restore_all(v1, "test", &SelfWrites::default()).unwrap();
+    assert_eq!(fx.read("a.txt").unwrap(), "a");
+    assert!(fx.read("c.txt").is_none());
+    assert_eq!(fx.store.history(10).unwrap().len(), 3);
+}
+
+#[test]
+fn restore_refuses_uncommitted_changes() {
+    use otonomsync_core::writer::SelfWrites;
+    let mut fx = Fx::new();
+    fx.write("a.txt", "v1");
+    let v1 = fx.commit(&["a.txt"]).unwrap();
+    fx.write("a.txt", "v2");
+    fx.commit(&["a.txt"]).unwrap();
+    std::thread::sleep(std::time::Duration::from_millis(20));
+    fx.write("a.txt", "kaydedilmemis");
+    assert!(fx.store.restore_file(v1, p("a.txt"), "test", &SelfWrites::default()).is_err());
+    assert_eq!(fx.read("a.txt").unwrap(), "kaydedilmemis");
+}
