@@ -2,6 +2,7 @@ pub mod config;
 pub mod debounce;
 pub mod ignore;
 pub mod merge;
+pub mod net;
 pub mod protocol;
 pub mod session;
 mod restore;
