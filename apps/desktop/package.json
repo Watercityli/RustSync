@@ -22,5 +22,6 @@
     "svelte-check": "^4",
     "typescript": "^5",
     "vite": "^7"
-  }
+  },
+  "license": "MIT"
 }

@@ -9,6 +9,12 @@
 </p>
 
 <p align="center">
+  <a href="https://github.com/Watercityli/otonomsync/releases/latest"><img src="https://img.shields.io/github/v/release/Watercityli/otonomsync?label=s%C3%BCr%C3%BCm" alt="Son sürüm" /></a>
+  <img src="https://img.shields.io/badge/platform-Windows-5b8cff" alt="Platform: Windows" />
+  <a href="LICENSE"><img src="https://img.shields.io/badge/lisans-MIT-3ddc97" alt="Lisans: MIT" /></a>
+</p>
+
+<p align="center">
   <img src="docs/images/syncing.png" width="820" alt="OtonomSync pano ekranı: iki bilgisayar arasında senkron" />
 </p>
 
@@ -216,3 +222,7 @@ Bilinen sınırlar:
 | Boşta CPU | ~%0 (zamanlayıcı yok, dakikada bir varlık kontrolü) |
 | 5.000 dosyalı klasörde açılış taraması | < 3 sn |
 | Kurulum dosyası | ~4 MB |
+
+## Lisans
+
+[MIT](LICENSE) © 2026 Eren Gün. Kodu kullanabilir, değiştirebilir ve dağıtabilirsin; lisans metnini korumak yeterli.
