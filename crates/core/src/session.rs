@@ -1,0 +1,184 @@
+use std::path::PathBuf;
+
+use git2::Oid;
+use tokio::io::{AsyncRead, AsyncWrite};
+use uuid::Uuid;
+
+use crate::merge::{Conflict, MergeOutcome};
+use crate::protocol::{oid_bytes, recv, send, to_oid, Msg};
+use crate::store::Store;
+use crate::writer::{apply_tree, snapshot, ApplyResult, SelfWrites};
+use crate::Result;
+
+/// Karşı tarafa "sahip olduklarım" olarak gönderilen en fazla commit sayısı.
+pub const HAVE_LIMIT: usize = 1000;
+
+pub struct Side<'a> {
+    pub store: &'a mut Store,
+    pub folder: Uuid,
+    pub node: [u8; 32],
+    pub wants_sync: bool,
+    pub author: String,
+    pub self_writes: &'a SelfWrites,
+    pub paused_for_conflict: bool,
+}
+
+#[derive(Debug, Clone)]
+pub enum SessionOutcome {
+    Synced { head: Oid },
+    NothingToDo,
+    /// Bu taraf yöneticiydi ve çakışma çıktı; `theirs` ile `Store::resolve` çağrılmalı.
+    Conflicted { theirs: Oid, conflicts: Vec<Conflict> },
+    /// Bu tarafta çözülmemiş çakışma var, ağ senkronu yapılmadı.
+    Paused,
+    PeerPaused,
+    /// Kullanıcı bu dosyayı değiştirmiş (ya da commit'lenmemiş değişiklik var); hiçbir şey ezilmedi.
+    Aborted { changed: PathBuf },
+    Pending(Vec<PathBuf>),
+}
+
+/// Yönetici: tek isteyen taraf; ikisi de istiyorsa (ya da hiçbiri) node ID'si küçük olan.
+fn is_leader(me: &[u8; 32], my_wants: bool, peer: &[u8; 32], peer_wants: bool) -> bool {
+    match (my_wants, peer_wants) {
+        (true, false) => true,
+        (false, true) => false,
+        _ => me < peer,
+    }
+}
+
+/// Çalışma ağacını HEAD'den `to`'ya taşır. Dokunulacak her dosya önce diskte HEAD ile aynı olmalı;
+/// yazma sırasındaki değişikliklere karşı snapshot da tutulur. HEAD sadece başarıyla ilerler.
+pub fn checkout(store: &Store, to: Oid, sw: &SelfWrites) -> Result<ApplyResult> {
+    let from = store.head();
+    let new_tree = store.repo().find_commit(to)?.tree()?;
+    let old_tree = from.map(|f| store.repo().find_commit(f).and_then(|c| c.tree())).transpose()?;
+    let mut paths = Vec::new();
+    for c in store.changes_between(old_tree.as_ref(), &new_tree)? {
+        if let crate::store::ChangeKind::Renamed { from } = c.kind {
+            paths.push(from);
+        }
+        paths.push(c.path);
+    }
+    for p in &paths {
+        let same = match &old_tree {
+            Some(t) => store.disk_matches(t, p)?,
+            None => !store.root().join(p).exists(),
+        };
+        if !same {
+            return Ok(ApplyResult::Aborted { changed: p.clone() });
+        }
+    }
+    let snap = snapshot(store.root(), &paths)?;
+    let r = apply_tree(store, from, to, &snap, sw)?;
+    if r == ApplyResult::Done {
+        store.set_head(to)?;
+    }
+    Ok(r)
+}
+
+fn outcome_of(r: ApplyResult, head: Oid) -> SessionOutcome {
+    match r {
+        ApplyResult::Done => SessionOutcome::Synced { head },
+        ApplyResult::Aborted { changed } => SessionOutcome::Aborted { changed },
+        ApplyResult::Pending(p) => SessionOutcome::Pending(p),
+    }
+}
+
+pub async fn run_session<S: AsyncRead + AsyncWrite + Unpin>(side: Side<'_>, mut stream: S) -> Result<SessionOutcome> {
+    let Side { store, folder, node, wants_sync, author, self_writes, paused_for_conflict } = side;
+    let my_head = store.head();
+
+    // 1) Tanışma
+    send(&mut stream, &Msg::Hello { folder, head: my_head.map(oid_bytes), wants_sync, node }).await?;
+    let (peer_folder, peer_head, peer_wants, peer_node) = match recv(&mut stream).await? {
+        Msg::Hello { folder, head, wants_sync, node } => (folder, head.map(|h| to_oid(&h)), wants_sync, node),
+        Msg::Error(e) => anyhow::bail!("karşı taraf: {e}"),
+        m => anyhow::bail!("beklenmeyen mesaj: {m:?}"),
+    };
+    if peer_folder != folder {
+        anyhow::bail!("klasör eşleşmiyor");
+    }
+    // Hello'lar simetrik olduğu için iki taraf da aynı kararı verir; ek mesaj gerekmez.
+    if paused_for_conflict {
+        let _ = send(&mut stream, &Msg::Error("paused".into())).await;
+        return Ok(SessionOutcome::Paused);
+    }
+    if my_head == peer_head {
+        return Ok(SessionOutcome::NothingToDo);
+    }
+
+    // 2) Sahip olunanlar
+    let have: Vec<[u8; 20]> = match my_head {
+        Some(h) => store.ancestry(h, HAVE_LIMIT)?.into_iter().map(oid_bytes).collect(),
+        None => vec![],
+    };
+    send(&mut stream, &Msg::Have { commits: have }).await?;
+    let peer_have: Vec<Oid> = match recv(&mut stream).await? {
+        Msg::Have { commits } => commits.iter().map(to_oid).collect(),
+        Msg::Error(e) if e == "paused" => return Ok(SessionOutcome::PeerPaused),
+        m => anyhow::bail!("beklenmeyen mesaj: {m:?}"),
+    };
+
+    // 3) Eksik nesneler
+    let pack = match my_head {
+        Some(h) => store.build_pack(&peer_have, h)?,
+        None => vec![],
+    };
+    send(&mut stream, &Msg::Pack { data: pack }).await?;
+    match recv(&mut stream).await? {
+        Msg::Pack { data } => store.ingest_pack(&data)?,
+        m => anyhow::bail!("beklenmeyen mesaj: {m:?}"),
+    }
+
+    // 4) Birleştirme yalnızca yöneticide
+    if is_leader(&node, wants_sync, &peer_node, peer_wants) {
+        let Some(theirs) = peer_head else {
+            // Karşı taraf boş: bizimkini alsın.
+            let h = my_head.unwrap();
+            send(&mut stream, &Msg::NewHead { head: oid_bytes(h) }).await?;
+            return Ok(SessionOutcome::Synced { head: h });
+        };
+        let target = match store.merge_with(theirs, &author)? {
+            MergeOutcome::UpToDate => my_head.unwrap(),
+            MergeOutcome::FastForward(t) | MergeOutcome::Clean(t) => {
+                let r = checkout(store, t, self_writes)?;
+                if r != ApplyResult::Done {
+                    send(&mut stream, &Msg::Done).await?;
+                    return Ok(outcome_of(r, t));
+                }
+                t
+            }
+            MergeOutcome::Conflicted(conflicts) => {
+                send(&mut stream, &Msg::Done).await?;
+                return Ok(SessionOutcome::Conflicted { theirs, conflicts });
+            }
+        };
+        // Birleştirme commit'i gibi karşıda olmayan yeni nesneler.
+        let peer_has: Vec<Oid> = store.ancestry(theirs, HAVE_LIMIT)?;
+        send(&mut stream, &Msg::Pack { data: store.build_pack(&peer_has, target)? }).await?;
+        send(&mut stream, &Msg::NewHead { head: oid_bytes(target) }).await?;
+        Ok(SessionOutcome::Synced { head: target })
+    } else {
+        let mut msg = recv(&mut stream).await?;
+        if let Msg::Pack { data } = &msg {
+            store.ingest_pack(data)?;
+            msg = recv(&mut stream).await?;
+        }
+        match msg {
+            Msg::NewHead { head } => {
+                let h = to_oid(&head);
+                if let Some(mine) = my_head {
+                    if mine != h && !store.repo().graph_descendant_of(h, mine)? {
+                        anyhow::bail!("yöneticinin HEAD'i bizimkini içermiyor");
+                    }
+                }
+                if Some(h) == my_head {
+                    return Ok(SessionOutcome::Synced { head: h });
+                }
+                Ok(outcome_of(checkout(store, h, self_writes)?, h))
+            }
+            Msg::Done => Ok(SessionOutcome::NothingToDo),
+            m => anyhow::bail!("beklenmeyen mesaj: {m:?}"),
+        }
+    }
+}

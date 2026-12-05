@@ -3,6 +3,7 @@ pub mod debounce;
 pub mod ignore;
 pub mod merge;
 pub mod protocol;
+pub mod session;
 mod restore;
 pub mod writer;
 pub mod store;

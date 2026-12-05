@@ -80,7 +80,12 @@ impl Store {
         self.repo.refname_to_id(BRANCH).ok()
     }
 
+    /// HEAD'i ilerletir ve index'i yeni ağaçla eşitler (index her zaman HEAD'i yansıtır).
     pub fn set_head(&self, id: Oid) -> Result<()> {
+        let tree = self.repo.find_commit(id)?.tree()?;
+        let mut index = self.repo.index()?;
+        index.read_tree(&tree)?;
+        index.write()?;
         self.repo.reference(BRANCH, id, true, "otonomsync")?;
         Ok(())
     }

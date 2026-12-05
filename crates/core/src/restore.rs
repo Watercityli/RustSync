@@ -2,13 +2,13 @@ use std::path::{Path, PathBuf};
 
 use git2::{ObjectType, Oid};
 
-use crate::store::{git_path, Store, BRANCH};
+use crate::store::{git_path, Store};
 use crate::writer::{apply_tree, snapshot, ApplyResult, SelfWrites};
 use crate::Result;
 
 impl Store {
     /// Diskteki dosya `tree`'deki sürümle aynı mı (ikisinde de yoksa da aynı sayılır).
-    fn disk_matches(&self, tree: &git2::Tree, rel: &Path) -> Result<bool> {
+    pub fn disk_matches(&self, tree: &git2::Tree, rel: &Path) -> Result<bool> {
         let in_tree = tree.get_path(Path::new(&git_path(rel))).ok().map(|e| e.id());
         let on_disk = match std::fs::read(self.root().join(rel)) {
             Ok(d) => Some(Oid::hash_object(ObjectType::Blob, &d)?),
@@ -40,7 +40,7 @@ impl Store {
         let snap = snapshot(self.root(), &changed)?;
         match apply_tree(self, Some(head), id, &snap, sw)? {
             ApplyResult::Done => {
-                self.repo.reference(BRANCH, id, true, "restore")?;
+                self.set_head(id)?;
                 Ok(id)
             }
             ApplyResult::Aborted { changed } => anyhow::bail!("{} geri yükleme sırasında değişti", changed.display()),
