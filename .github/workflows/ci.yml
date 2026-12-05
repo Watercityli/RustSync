@@ -29,9 +29,9 @@ jobs:
         run: |
           npm ci
           npm run check
-      - name: Kurulum dosyası
+      - name: Kurulum dosyası (imzasız deneme derlemesi)
         working-directory: apps/desktop
-        run: npx tauri build
+        run: npx tauri build -c '{"bundle":{"createUpdaterArtifacts":false}}'
       - uses: actions/upload-artifact@v4
         with:
           name: OtonomSync-kurulum
