@@ -1,6 +1,7 @@
 <script lang="ts">
   import { api } from "../lib/api";
   import { app } from "../lib/state.svelte";
+  import Logo from "../lib/Logo.svelte";
 
   let ticket = $state<string | null>(null);
   let code = $state("");
@@ -29,14 +30,15 @@
 </script>
 
 <div class="pair">
+  <div class="mark"><Logo size={44} /></div>
   <h1>İki bilgisayarı eşleştir</h1>
   <p class="muted lead">
-    Bir bilgisayarda kod oluştur, diğerinde gir. Bu bir kere yapılır; sonra iki cihaz birbirini tanır ve başka hiçbir cihaz bağlanamaz.
+    Bir bilgisayarda kod oluştur, diğerinde gir. Bu bir kere yapılır. Sonra iki cihaz birbirini şifreli kimlikleriyle tanır ve başka hiçbir cihaz bağlanamaz.
   </p>
   <div class="cols">
-    <section class="glass">
+    <section class="panel">
       <h2>Kod oluştur</h2>
-      <p class="muted">Kodu arkadaşına gönder. 10 dakika geçerli.</p>
+      <p class="muted">Kodu arkadaşına güvendiğin bir yoldan gönder. 10 dakika ve tek kullanım için geçerli.</p>
       {#if ticket}
         <div class="ticket"><code>{ticket}</code></div>
         <div class="row">
@@ -47,7 +49,7 @@
         <button class="primary" onclick={create}>Kod oluştur</button>
       {/if}
     </section>
-    <section class="glass">
+    <section class="panel">
       <h2>Kod gir</h2>
       <p class="muted">Arkadaşının gönderdiği kodu yapıştır.</p>
       <textarea rows="4" bind:value={code} placeholder="Kodu buraya yapıştır"></textarea>
@@ -57,6 +59,7 @@
 </div>
 
 <style>
+  .mark { margin-bottom: 6px; }
   .pair { max-width: 880px; margin: 8vh auto 0; padding: 0 32px; display: flex; flex-direction: column; gap: 14px; overflow: auto; }
   .lead { max-width: 620px; margin-bottom: 18px; }
   .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }

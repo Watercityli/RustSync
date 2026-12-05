@@ -54,6 +54,26 @@
     }
   }
 
+  function dayLabel(t: number) {
+    const d = new Date(t * 1000);
+    const today = new Date();
+    const y = new Date();
+    y.setDate(today.getDate() - 1);
+    if (d.toDateString() === today.toDateString()) return "Bugün";
+    if (d.toDateString() === y.toDateString()) return "Dün";
+    return d.toLocaleDateString("tr-TR", { day: "numeric", month: "long", year: d.getFullYear() === today.getFullYear() ? undefined : "numeric" });
+  }
+  const groups = $derived.by(() => {
+    const out: { day: string; items: Commit[] }[] = [];
+    for (const c of commits) {
+      const day = dayLabel(c.time);
+      if (out.at(-1)?.day !== day) out.push({ day, items: [] });
+      out.at(-1)!.items.push(c);
+    }
+    return out;
+  });
+  const clock = (t: number) => new Date(t * 1000).toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" });
+
   const glyph = { added: "+", modified: "~", deleted: "−", renamed: "↻" } as const;
   const lines = $derived(diff && !diff.binary ? lineDiff(diff.before ?? "", diff.after ?? "") : []);
 </script>
@@ -66,12 +86,14 @@
     {:else if commits.length === 0}
       <p class="muted">Henüz kayıtlı bir sürüm yok. Klasörde bir dosyayı değiştirdiğinde burada görünecek.</p>
     {/if}
+    {#each groups as g (g.day)}
+    <h3 class="day">{g.day}</h3>
     <ol>
-      {#each commits as c (c.id)}
+      {#each g.items as c (c.id)}
         <li class:merge={c.merge}>
           <div class="head">
             <span class="who">{c.author}</span>
-            <span class="faint">{ago(c.time)}</span>
+            <span class="faint num" title={ago(c.time)}>{clock(c.time)}</span>
             <button class="ghost" class:warn={confirmAll === c.id} onclick={() => restoreAll(c)}>
               {confirmAll === c.id ? "Emin misin? Döndür" : "Bu sürüme döndür"}
             </button>
@@ -92,6 +114,7 @@
         </li>
       {/each}
     </ol>
+    {/each}
   </section>
 
   {#if sel}
@@ -113,7 +136,8 @@
 
 <style>
   .layout { display: flex; gap: 24px; align-items: flex-start; }
-  .timeline { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 18px; }
+  .timeline { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 14px; }
+  .day { font-size: 13px; color: var(--muted); font-weight: 550; margin-top: 8px; }
   ol { list-style: none; margin: 0; padding: 0 0 0 18px; border-left: 1px solid var(--line); }
   ol > li { position: relative; padding: 0 0 22px 18px; }
   ol > li::before { content: ""; position: absolute; left: -23px; top: 6px; width: 9px; height: 9px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 4px var(--ink); }
@@ -132,7 +156,7 @@
   .modified .g { color: var(--accent); }
   .deleted .g { color: var(--bad); }
   .renamed .g { color: var(--warn); }
-  .diff { width: 48%; flex: none; padding: 16px; position: sticky; top: 0; max-height: calc(100vh - 110px); display: flex; flex-direction: column; gap: 12px; }
+  .diff { width: 50%; flex: none; padding: 16px; background: rgba(16, 20, 30, 0.85); position: sticky; top: 0; max-height: calc(100vh - 110px); display: flex; flex-direction: column; gap: 12px; }
   .diff-head { display: flex; justify-content: space-between; gap: 10px; align-items: center; }
   .diff-head h3 { word-break: break-all; }
   pre { margin: 0; overflow: auto; flex: 1; line-height: 1.55; }

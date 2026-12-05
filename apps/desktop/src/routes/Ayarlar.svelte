@@ -57,7 +57,7 @@
   <h1>Ayarlar</h1>
 
   {#if folder}
-    <div class="group glass">
+    <div class="group panel">
       <h2>{folder.name}</h2>
       <p class="faint path">{folder.path}</p>
       <label class="field">
@@ -82,7 +82,7 @@
     </div>
   {/if}
 
-  <div class="group glass">
+  <div class="group panel">
     <h2>Genel</h2>
     <div class="row between">
       <span>Windows açılınca başlat</span>

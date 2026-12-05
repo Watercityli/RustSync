@@ -49,6 +49,8 @@ setTimeout(() => {
   const ev = (payload: unknown) => (app as any).onEvent(payload);
   ev({ type: "PeerOnline", online: true });
   if (scene === "pano") ev({ type: "State", folder: F, state: { type: "Waiting", remaining_secs: 13 } });
+  if (scene === "syncing") ev({ type: "State", folder: F, state: { type: "Syncing" } });
+  if (scene === "offline") { ev({ type: "PeerOnline", online: false }); ev({ type: "State", folder: F, state: { type: "PeerOffline" } }); }
   if (scene === "synced") ev({ type: "State", folder: F, state: { type: "Synced", at: now - 40 } });
   if (scene === "cakisma") ev({ type: "State", folder: F, state: { type: "Conflict", conflicts } });
   if (scene === "offer") { ev({ type: "State", folder: F, state: { type: "Synced", at: now - 40 } }); ev({ type: "FolderOffered", folder: "x", name: "tasarimlar" }); }

@@ -72,7 +72,7 @@
   {/if}
 
   {#each conflicts as c (c.path)}
-    <article class="file glass">
+    <article class="file panel">
       <h3>{c.path}</h3>
       {#if c.kind.type === "Text"}
         {#each c.hunks as h (h.id)}

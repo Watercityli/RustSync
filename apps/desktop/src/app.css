@@ -1,6 +1,7 @@
 :root {
-  --ink: #0d1017;
-  --ink-2: #131824;
+  --ink: #0a0d14;
+  --ink-2: #10141e;
+  --violet: #9a8cff;
   --glass: rgba(255, 255, 255, 0.045);
   --glass-hi: rgba(255, 255, 255, 0.075);
   --line: rgba(255, 255, 255, 0.08);
@@ -9,7 +10,7 @@
   --faint: #5c6478;
   --accent: #5b8cff;
   --accent-soft: rgba(91, 140, 255, 0.16);
-  --ok: #34d399;
+  --ok: #3ddc97;
   --bad: #f87171;
   --warn: #f5b44a;
   --r-lg: 18px;
@@ -27,12 +28,19 @@
 html, body, #app { height: 100%; margin: 0; overflow: hidden; }
 body {
   background:
-    radial-gradient(900px 500px at 85% -10%, rgba(91, 140, 255, 0.12), transparent 60%),
-    radial-gradient(700px 500px at -10% 110%, rgba(52, 211, 153, 0.06), transparent 60%),
+    radial-gradient(1100px 600px at 70% -20%, rgba(91, 140, 255, 0.13), transparent 60%),
+    radial-gradient(800px 600px at 110% 120%, rgba(154, 140, 255, 0.07), transparent 60%),
     var(--ink);
 }
+.label { font-size: 12px; color: var(--muted); }
+.panel {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.05), rgba(255, 255, 255, 0.025));
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.04) inset, 0 20px 50px -30px rgba(0, 0, 0, 0.8);
+}
 h1, h2, h3 { margin: 0; font-weight: 600; letter-spacing: -0.015em; }
-h1 { font-size: 28px; line-height: 1.15; }
+h1 { font-size: 30px; line-height: 1.1; letter-spacing: -0.03em; font-weight: 650; }
 h2 { font-size: 18px; }
 h3 { font-size: 15px; }
 p { margin: 0; }
