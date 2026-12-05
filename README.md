@@ -33,38 +33,64 @@ OneDrive gibi servisler tek bir proje klasörünü paylaşmak isterken Masaüst�
 
 ## Ekranlar
 
-| Geçmiş ve dosya farkı | Çakışma çözücü |
+| Ayarlar | Arkadaşın çevrim dışıyken |
 |---|---|
-| <img src="docs/images/gecmis.png" alt="Geçmiş ekranı" /> | <img src="docs/images/cakisma.png" alt="Çakışma ekranı" /> |
-| **Eşleşme** | **Arkadaşın çevrim dışıyken** |
-| <img src="docs/images/eslesme.png" alt="Eşleşme ekranı" /> | <img src="docs/images/offline.png" alt="Çevrim dışı durumu" /> |
+| <img src="docs/images/ayarlar.png" alt="Ayarlar ekranı" /> | <img src="docs/images/offline.png" alt="Çevrim dışı durumu" /> |
 
-## Kurulum
 
-1. [Releases](../../releases) sayfasından `OtonomSync_x.y.z_x64-setup.exe` dosyasını indir ve çalıştır. Yönetici izni istemez.
-2. Kurulumun son ekranında **Masaüstü kısayolu oluştur** kutusunu işaretli bırak. Başlat menüsü kısayolu her durumda oluşur.
-3. Aynı dosyayı arkadaşın da kursun.
+## Adım adım kurulum ve kullanım
 
-> **"Windows bilgisayarınızı korudu" uyarısı:** Kurulum dosyası dijital olarak imzalı olmadığı için Windows SmartScreen ilk çalıştırmada uyarı gösterir. **Ek bilgi**'ye, sonra **Yine de çalıştır**'a tıkla.
+Toplam süre yaklaşık 5 dakika. İki bilgisayarda da aynı adımlar uygulanır, sadece 3. ve 4. adımlarda iki taraf farklı düğmelere basar.
 
-Gereksinim: Windows 10 veya 11. WebView2, Windows 11'de hazır gelir. Windows 10'da yoksa kurulum kendisi indirir.
+### Adım 1: Kurulum dosyasını indir
 
-## Kullanım
+[**Releases**](https://github.com/Watercityli/otonomsync/releases/latest) sayfasına git ve `OtonomSync_x.y.z_x64-setup.exe` dosyasını indir.
 
-### 1. Eşleşme (bir kere yapılır)
-- Bir bilgisayarda **Kod oluştur**'a bas ve kodu arkadaşına güvendiğin bir yoldan gönder.
-- Diğer bilgisayarda **Kod gir**'e yapıştırıp **Eşleş**'e bas.
+> Gereksinim: Windows 10 ya da 11. Uygulamanın kullandığı WebView2 Windows 11'de hazır gelir. Windows 10'da eksikse kurulum kendisi indirir.
 
-Kod 10 dakika ve tek kullanım için geçerlidir. Eşleşmeden sonra iki cihaz birbirini kriptografik kimlikleriyle tanır ve başka hiçbir cihaz bağlanamaz. Ayrıntılar [Güvenlik](docs/GUVENLIK.md) belgesinde.
+### Adım 2: Kur
 
-### 2. Klasör paylaşma
-- Klasörü paylaşacak taraf **Klasör seç** ile klasörü ekler (ör. `otonomkod`).
-- Diğer tarafta "… klasörünü paylaşmak istiyor" bildirimi çıkar. **Boş** bir klasör seçilir ve içerik oraya gelir.
+1. İndirdiğin dosyayı çift tıklayarak çalıştır. Yönetici izni istemez, sadece senin kullanıcına kurulur.
+2. Mavi **"Windows bilgisayarınızı korudu"** ekranı çıkarsa **Ek bilgi**'ye, sonra **Yine de çalıştır**'a tıkla. Bu uyarı, kurulum dosyası dijital olarak imzalı olmadığı için çıkar ve sadece bir kez görünür.
+3. Kurulumun son ekranında **Masaüstü kısayolu oluştur** kutusunu işaretli bırak ve **Bitir**'e bas.
 
-### 3. Günlük kullanım
-Hiçbir şey yapmana gerek yok. Kaydettiğin değişiklikler 20 saniye sonra arkadaşına gider, onunkiler de sana gelir. Arkadaşının bilgisayarı kapalıysa değişiklikler bekler ve açıldığında kendiliğinden gönderilir.
+Uygulama açılır ve sağ alttaki sistem tepsisine bir simge yerleşir.
 
-Pencereyi kapatmak uygulamayı kapatmaz. Tamamen çıkmak için sistem tepsisindeki simgeye sağ tıklayıp **Çıkış**'ı seç.
+### Adım 3: İki bilgisayarı eşleştir (bir kere yapılır)
+
+<img src="docs/images/eslesme.png" width="640" alt="Eşleşme ekranı" />
+
+| Birinci bilgisayar | İkinci bilgisayar |
+|---|---|
+| 1. **Kod oluştur**'a bas. | |
+| 2. **Kodu kopyala**'ya bas ve kodu arkadaşına gönder (WhatsApp, Discord…). | |
+| | 3. Kodu **Kod gir** kutusuna yapıştır. |
+| | 4. **Eşleş**'e bas. |
+| 5. İki ekran da Pano'ya geçer. | 5. İki ekran da Pano'ya geçer. |
+
+Kod 10 dakika geçerlidir ve tek kullanımlıktır. Eşleşmeden sonra iki bilgisayar birbirini şifreli kimlikleriyle tanır ve başka hiçbir cihaz bağlanamaz.
+
+### Adım 4: Paylaşılacak klasörü seç
+
+| Klasörün olduğu bilgisayar | Diğer bilgisayar |
+|---|---|
+| 1. **Klasör seç**'e bas ve paylaşmak istediğin klasörü seç (ör. `otonomkod`). | |
+| | 2. Ekranın üstünde "… klasörünü paylaşmak istiyor" bildirimi çıkar. **Klasör seç ve al**'a bas. |
+| | 3. **Boş** bir klasör seç (yoksa yeni bir klasör oluştur). İçerik oraya gelir. |
+
+Klasörün içeriği birkaç saniye içinde ikinci bilgisayara kopyalanır.
+
+### Adım 5: Çalışmaya başla
+
+<img src="docs/images/syncing.png" width="640" alt="Pano ekranı" />
+
+Artık hiçbir şey yapmana gerek yok:
+- Bir dosyayı kaydettiğinde ortadaki halkada 20 saniyelik bir geri sayım başlar ve bitince değişiklik arkadaşına gider.
+- Arkadaşının değişiklikleri de aynı şekilde sana gelir.
+- Arkadaşının bilgisayarı kapalıysa değişiklikler bekler ve açıldığında kendiliğinden gönderilir.
+- Hemen göndermek istersen ortadaki halkaya tıkla.
+
+Pencereyi kapatmak uygulamayı kapatmaz, uygulama tepside çalışmaya devam eder. Tamamen çıkmak için tepsi simgesine sağ tıklayıp **Çıkış**'ı seç.
 
 | Tepsi simgesi | Anlamı |
 |---|---|
@@ -72,6 +98,24 @@ Pencereyi kapatmak uygulamayı kapatmaz. Tamamen çıkmak için sistem tepsisind
 | 🔵 Mavi | Değişiklik bekliyor ya da aktarılıyor |
 | 🔴 Kırmızı | Çakışma ya da hata var, uygulamayı aç |
 | ⚪ Gri | Arkadaşının bilgisayarı kapalı |
+
+### İkiniz aynı satırı değiştirirseniz
+
+<img src="docs/images/cakisma.png" width="640" alt="Çakışma ekranı" />
+
+1. Sol menüde **Çakışmalar**'ın yanında kırmızı bir sayı belirir. Oraya tıkla.
+2. Her parça için **Benimki**, **Onunki**, **İkisi de** ya da **Düzenle** seçeneklerinden birini seç.
+3. **Uygula**'ya bas. Sonuç arkadaşına da gider.
+
+### Eski bir sürüme dönmek
+
+<img src="docs/images/gecmis.png" width="640" alt="Geçmiş ekranı" />
+
+1. Sol menüden **Geçmiş**'e git.
+2. Bir dosyaya tıkla ve sağ tarafta neyin değiştiğine bak.
+3. **Bu hâline geri yükle**'ye bas ya da tüm klasör için **Bu sürüme döndür**'ü kullan.
+
+Geri yükleme geçmişi silmez. Döndüğün hâl de yeni bir sürüm olarak kaydedilir, istersen geri alabilirsin.
 
 ### Senkronlanmayan dosyalar
 `node_modules/`, `target/`, `build/`, `dist/`, `.git/`, `.vs/`, `.idea/`, `*.tmp`, `desktop.ini`, `Thumbs.db` ve `~$*` zaten hariçtir. Kendi kurallarını **Ayarlar → Senkronlanmayacak dosyalar** alanına ya da klasörün kökündeki `.otonomsyncignore` dosyasına `.gitignore` sözdizimiyle yazabilirsin.
@@ -89,7 +133,13 @@ Farklı satırlara dokunduysanız değişiklikler otomatik birleşir. Aynı sat�
 <details>
 <summary><b>Yanlışlıkla bir dosyayı sildim, geri gelir mi?</b></summary>
 
-Evet. **Geçmiş** ekranında dosyanın silindiği sürümü bul, dosyaya tıkla ve **Dosyayı geri getir**'e bas. Tüm klasörü eski bir hâline de döndürebilirsin. Önceki hâl yine geçmişte kalır.
+Evet. **Geçmiş** ekranında dosyanın silindiği sürümü bul, dosyaya tıkla ve **Dosyayı geri getir**'e bas.
+</details>
+
+<details>
+<summary><b>Eşleşme kodu çalışmıyor.</b></summary>
+
+Kodun 10 dakika içinde ve tamamıyla kopyalandığından, iki bilgisayarda da uygulamanın açık olduğundan emin ol. Kod tek kullanımlıktır. Hata alırsan birinci bilgisayarda yeni bir kod oluştur.
 </details>
 
 <details>
