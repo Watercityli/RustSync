@@ -137,3 +137,14 @@ fn locked_file_pending() {
     let r = apply_tree(&fx.store, Some(from), to, &snap, &SelfWrites::default()).unwrap();
     assert!(matches!(r, ApplyResult::Pending(ref v) if v == &vec![PathBuf::from("a.txt")]), "{r:?}");
 }
+
+#[test]
+fn rejects_unsafe_paths() {
+    for bad in ["..\\kacis.txt", "c:evil", "CON", "aux.txt", "nokta."] {
+        let fx = Fx::new();
+        let to = fake_commit(&fx.store, None, &[(bad, Some(b"x"))]);
+        let snap = snapshot(&fx.work, &[]).unwrap();
+        assert!(apply_tree(&fx.store, None, to, &snap, &SelfWrites::default()).is_err(), "{bad} reddedilmeliydi");
+        assert_eq!(std::fs::read_dir(&fx.work).unwrap().count(), 0, "{bad}: hiçbir şey yazılmamalı");
+    }
+}

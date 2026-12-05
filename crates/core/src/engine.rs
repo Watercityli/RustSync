@@ -1,5 +1,6 @@
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
@@ -25,7 +26,8 @@ pub const LARGE_FILE_BYTES: u64 = 50 * 1024 * 1024;
 const PERIODIC: Duration = Duration::from_secs(30);
 const ABORT_RETRY: Duration = Duration::from_secs(2);
 const PENDING_RETRY: Duration = Duration::from_secs(30);
-const SESSION_TIMEOUT: Duration = Duration::from_secs(120);
+const SESSION_TIMEOUT: Duration = Duration::from_secs(30 * 60);
+const MAX_BACKOFF: Duration = Duration::from_secs(300);
 const NOISY_WINDOW: Duration = Duration::from_secs(120);
 const NOISY_COUNT: u32 = 30;
 const MAINTENANCE_IDLE: Duration = Duration::from_secs(600);
@@ -71,6 +73,10 @@ struct FState {
     last_attempt: Option<Instant>,
     last_activity: Instant,
     last_maintenance: Instant,
+    /// Hata sonrası bekleme; her ardışık hatada ikiye katlanır, başarıda sıfırlanır.
+    backoff: Duration,
+    aborts_in_row: u32,
+    rescan: bool,
 }
 
 struct Folder {
@@ -82,6 +88,7 @@ struct Folder {
     sw: SelfWrites,
     st: Mutex<FState>,
     wake: Notify,
+    alive: AtomicBool,
     _watcher: Mutex<Option<FolderWatcher>>,
 }
 
@@ -192,8 +199,12 @@ impl Engine {
                 last_attempt: None,
                 last_activity: Instant::now(),
                 last_maintenance: Instant::now(),
+                backoff: ABORT_RETRY,
+                aborts_in_row: 0,
+                rescan: false,
             }),
             wake: Notify::new(),
+            alive: AtomicBool::new(true),
             _watcher: Mutex::new(None),
         });
         let (wtx, wrx) = mpsc::unbounded_channel();
@@ -221,6 +232,10 @@ impl Engine {
                 anyhow::bail!("bu klasör zaten ekli");
             }
         }
+        if !as_source {
+            // Aynı kimlikle eski bir depo kaldıysa yeniden kullanma: boş klasöre karşı "hepsini sil" üretir.
+            self.retire_repo(cfg.id)?;
+        }
         self.inner.settings.lock().unwrap().folders.push(cfg.clone());
         self.inner.save_settings()?;
         let id = self.open_folder(cfg, true).await?;
@@ -228,8 +243,26 @@ impl Engine {
         Ok(id)
     }
 
+    fn retire_repo(&self, id: Uuid) -> Result<()> {
+        let repos = self.inner.data_dir.join("repos");
+        let dir = repos.join(format!("{id}.git"));
+        if dir.exists() {
+            // Silmek yerine kenara al: geçmiş kaybolmaz.
+            std::fs::rename(&dir, repos.join(format!("kaldirildi-{id}-{}.git", now_secs())))?;
+        }
+        Ok(())
+    }
+
     pub async fn remove_folder(&self, id: Uuid) -> Result<()> {
-        self.inner.folders.lock().unwrap().remove(&id);
+        let f = self.inner.folders.lock().unwrap().remove(&id);
+        if let Some(f) = f {
+            f.alive.store(false, Ordering::SeqCst);
+            f._watcher.lock().unwrap().take();
+            f.wake.notify_one();
+            // Sürmekte olan bir senkron varsa bitmesini bekle, sonra depoyu kenara al.
+            let _store = f.store.lock().await;
+            self.retire_repo(id)?;
+        }
         self.inner.settings.lock().unwrap().folders.retain(|f| f.id != id);
         self.inner.save_settings()
     }
@@ -300,9 +333,20 @@ impl Engine {
     pub async fn resolve(&self, id: Uuid, res: Vec<(PathBuf, Resolution)>) -> Result<()> {
         let f = self.inner.folder(id)?;
         commit_pending(&self.inner, &f).await;
-        let theirs = f.st.lock().unwrap().conflict.as_ref().map(|(t, _)| *t).ok_or_else(|| anyhow::anyhow!("çakışma yok"))?;
+        let (theirs, shown) =
+            f.st.lock().unwrap().conflict.clone().ok_or_else(|| anyhow::anyhow!("çakışma yok"))?;
         let store = f.store.lock().await;
-        let merged = store.resolve(theirs, &res, &self.inner.author())?;
+        let merged = match store.resolve_expecting(theirs, &shown, &res, &self.inner.author()) {
+            Ok(m) => m,
+            Err(e) => {
+                // Güncel çakışmaları arayüze gönder.
+                if let Ok(crate::merge::MergeOutcome::Conflicted(now)) = store.merge_with(theirs, &self.inner.author()) {
+                    f.st.lock().unwrap().conflict = Some((theirs, now.clone()));
+                    self.inner.set_state(&f, FolderState::Conflict { conflicts: now });
+                }
+                return Err(e);
+            }
+        };
         match checkout(&store, merged, &f.sw)? {
             ApplyResult::Done => {}
             ApplyResult::Aborted { changed } => {
@@ -385,8 +429,17 @@ fn set_peer(inner: &Inner, peer: PeerInfo) {
 /// İzleyici olaylarını süzer: hariç tutulanlar ve uygulamanın kendi yazdıkları atılır.
 async fn watch_loop(inner: Arc<Inner>, f: Arc<Folder>, mut rx: mpsc::UnboundedReceiver<PathBuf>) {
     while let Some(rel) = rx.recv().await {
-        if !inner.folders.lock().unwrap().contains_key(&f.id) {
+        if !f.alive.load(Ordering::SeqCst) {
             break;
+        }
+        if rel.as_os_str().is_empty() {
+            // İzleyici olay kaçırdı (taşma/yeniden tarama): bir sonraki turda tam tarama.
+            let mut st = f.st.lock().unwrap();
+            st.rescan = true;
+            st.debounce.on_change(Instant::now());
+            drop(st);
+            f.wake.notify_one();
+            continue;
         }
         let abs = f.root.join(&rel);
         let is_dir = abs.is_dir();
@@ -397,9 +450,14 @@ async fn watch_loop(inner: Arc<Inner>, f: Arc<Folder>, mut rx: mpsc::UnboundedRe
             continue;
         }
         if f.sw.contains(&rel) {
-            let mine = match std::fs::read(&abs) {
-                Ok(d) => f.sw.is_self(&rel, &blake3::hash(&d).into()),
-                Err(_) => f.sw.is_self_delete(&rel),
+            let abs2 = abs.clone();
+            let hash = tokio::task::spawn_blocking(move || std::fs::read(&abs2).ok().map(|d| <[u8; 32]>::from(blake3::hash(&d))))
+                .await
+                .ok()
+                .flatten();
+            let mine = match hash {
+                Some(h) => f.sw.is_self(&rel, &h),
+                None => f.sw.is_self_delete(&rel),
             };
             if mine {
                 continue;
@@ -426,17 +484,21 @@ async fn watch_loop(inner: Arc<Inner>, f: Arc<Folder>, mut rx: mpsc::UnboundedRe
 }
 
 async fn commit_pending(inner: &Inner, f: &Folder) {
-    let paths: Vec<PathBuf> = {
+    let (paths, rescan): (Vec<PathBuf>, bool) = {
         let mut st = f.st.lock().unwrap();
-        st.pending.drain().collect()
+        (st.pending.drain().collect(), std::mem::take(&mut st.rescan))
     };
-    if paths.is_empty() {
+    if paths.is_empty() && !rescan {
         return;
     }
     let mut store = f.store.lock().await;
     let res = {
         let ign = f.ign.lock().unwrap();
-        store.commit_paths(&paths, &ign, &inner.author())
+        if rescan {
+            store.commit_full_scan(&ign, &inner.author())
+        } else {
+            store.commit_paths(&paths, &ign, &inner.author())
+        }
     };
     match res {
         Ok(Some(_)) => {
@@ -448,7 +510,10 @@ async fn commit_pending(inner: &Inner, f: &Folder) {
         Ok(None) => {}
         Err(e) => {
             // Yolları kaybetme; bir sonraki turda tekrar denenir.
-            f.st.lock().unwrap().pending.extend(paths);
+            let mut st = f.st.lock().unwrap();
+            st.pending.extend(paths);
+            st.rescan |= rescan;
+            drop(st);
             inner.set_state(f, FolderState::Error { message: format!("kayıt hatası: {e}") });
         }
     }
@@ -456,7 +521,7 @@ async fn commit_pending(inner: &Inner, f: &Folder) {
 
 async fn folder_loop(inner: Arc<Inner>, f: Arc<Folder>) {
     loop {
-        if !inner.folders.lock().unwrap().contains_key(&f.id) {
+        if !f.alive.load(Ordering::SeqCst) {
             return;
         }
         let now = Instant::now();
@@ -481,6 +546,9 @@ async fn folder_loop(inner: Arc<Inner>, f: Arc<Folder>) {
             }
             (fire, manual, periodic_due, retry_due, st.debounce.remaining(now))
         };
+        if !f.alive.load(Ordering::SeqCst) {
+            return;
+        }
         if fire || manual {
             commit_pending(&inner, &f).await;
         }
@@ -557,6 +625,8 @@ fn handle_outcome(inner: &Inner, f: &Folder, out: Result<SessionOutcome>) {
     let state = match out {
         Ok(SessionOutcome::Synced { .. }) | Ok(SessionOutcome::NothingToDo) => {
             st.dirty = false;
+            st.backoff = ABORT_RETRY;
+            st.aborts_in_row = 0;
             FolderState::Synced { at: now_secs() }
         }
         Ok(SessionOutcome::Conflicted { theirs, conflicts }) => {
@@ -570,6 +640,13 @@ fn handle_outcome(inner: &Inner, f: &Folder, out: Result<SessionOutcome>) {
         Ok(SessionOutcome::Aborted { .. }) => {
             st.dirty = true;
             st.retry_at = Some(now + ABORT_RETRY);
+            st.aborts_in_row += 1;
+            if st.aborts_in_row >= 3 {
+                // Olay kaçırılmış olabilir: diskteki gerçek durumu tam taramayla yakala.
+                st.rescan = true;
+                st.manual = true;
+                st.aborts_in_row = 0;
+            }
             match st.debounce.remaining(now) {
                 Some(r) => FolderState::Waiting { remaining_secs: r.as_secs() },
                 None => FolderState::Syncing,
@@ -583,7 +660,8 @@ fn handle_outcome(inner: &Inner, f: &Folder, out: Result<SessionOutcome>) {
         Err(e) => {
             // Çakışan eşzamanlı bağlantılar burada biter; kısa ve rastgele bir gecikmeyle tekrar dene.
             let jitter = Duration::from_millis(rand::random::<u64>() % 1500);
-            st.retry_at = Some(now + ABORT_RETRY + jitter);
+            st.retry_at = Some(now + st.backoff + jitter);
+            st.backoff = (st.backoff * 2).min(MAX_BACKOFF);
             st.dirty = true;
             FolderState::Error { message: e.to_string() }
         }

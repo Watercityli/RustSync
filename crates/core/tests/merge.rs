@@ -160,3 +160,28 @@ fn fast_forward_into_empty_store() {
     let theirs = fake_commit(&fx.store, None, &[("g.txt", Some(b"g"))]);
     assert!(matches!(fx.store.merge_with(theirs, "t").unwrap(), MergeOutcome::FastForward(_)));
 }
+
+#[test]
+fn keep_both_picks_unique_name() {
+    let mut fx = Fx::new();
+    std::fs::write(fx.work.join("logo.png"), b"\x89PNG\0base").unwrap();
+    std::fs::write(fx.work.join("logo (arkadaş).png"), b"\x89PNG\0eski-kopya").unwrap();
+    let base = fx.commit(&["logo.png", "logo (arkadaş).png"]).unwrap();
+    let theirs = fake_commit(&fx.store, Some(base), &[("logo.png", Some(b"\x89PNG\0theirs"))]);
+    std::fs::write(fx.work.join("logo.png"), b"\x89PNG\0ours").unwrap();
+    fx.commit(&["logo.png"]).unwrap();
+    let m = fx.store.resolve(theirs, &[("logo.png".into(), Resolution::KeepBoth)], "t").unwrap();
+    assert_eq!(fx.store.file_at(m, p("logo (arkadaş).png")).unwrap().unwrap(), b"\x89PNG\0eski-kopya");
+    assert_eq!(fx.store.file_at(m, p("logo (arkadaş) 2.png")).unwrap().unwrap(), b"\x89PNG\0theirs");
+}
+
+#[test]
+fn resolve_rejects_changed_conflicts() {
+    let (mut fx, theirs, c) = same_line_conflict();
+    // Kullanıcı çakışma ekranı açıkken dosyayı değiştirdi.
+    fx.write("f.txt", "a\nb\nx2\nd\ne\n");
+    fx.commit(&["f.txt"]).unwrap();
+    let id = c[0].hunks[0].id;
+    let r = fx.store.resolve_expecting(theirs, &c, &[("f.txt".into(), Resolution::Text(vec![(id, HunkChoice::Theirs)]))], "t");
+    assert!(r.is_err());
+}

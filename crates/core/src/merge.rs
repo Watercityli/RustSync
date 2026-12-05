@@ -161,6 +161,16 @@ fn both_name(path: &Path) -> PathBuf {
     path.with_file_name(name)
 }
 
+/// `logo (arkadaş).png` → `logo (arkadaş) 2.png`
+fn numbered(path: &Path, n: usize) -> PathBuf {
+    let stem = path.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
+    let name = match path.extension() {
+        Some(ext) => format!("{stem} {n}.{}", ext.to_string_lossy()),
+        None => format!("{stem} {n}"),
+    };
+    path.with_file_name(name)
+}
+
 struct RawConflict {
     path: PathBuf,
     base: Option<IndexEntry>,
@@ -248,6 +258,26 @@ impl Store {
         Ok(MergeOutcome::Conflicted(out))
     }
 
+    /// `resolve` gibi, ama kullanıcıya gösterilen çakışmalar hâlâ aynı değilse reddeder
+    /// (kararlar hunk numarasına bağlı; değişmiş bir çakışmaya uygulanamaz).
+    pub fn resolve_expecting(
+        &self,
+        theirs: Oid,
+        expected: &[Conflict],
+        resolutions: &[(PathBuf, Resolution)],
+        author: &str,
+    ) -> Result<Oid> {
+        let now = match self.merge_with(theirs, author)? {
+            MergeOutcome::Conflicted(c) => c,
+            _ => vec![],
+        };
+        let key = |c: &Conflict| (c.path.clone(), c.kind.clone(), c.hunks.clone());
+        if now.iter().map(key).collect::<Vec<_>>() != expected.iter().map(key).collect::<Vec<_>>() {
+            anyhow::bail!("çakışma sen bakarken değişti; ekranı yenileyip tekrar seç");
+        }
+        self.resolve(theirs, resolutions, author)
+    }
+
     /// Çakışmaları verilen kararlarla çözüp birleştirme commit'i oluşturur (HEAD'i ilerletmez).
     pub fn resolve(&self, theirs: Oid, resolutions: &[(PathBuf, Resolution)], author: &str) -> Result<Oid> {
         let ours = self.head().ok_or_else(|| anyhow::anyhow!("yerel geçmiş yok"))?;
@@ -301,7 +331,13 @@ impl Store {
                 Resolution::KeepBoth => match (&c.ours, &c.theirs) {
                     (Some(o), Some(t)) => {
                         put(&mut index, &gp, o)?;
-                        put(&mut index, &git_path(&both_name(&r.path)), t)?;
+                        let mut n = 1;
+                        let mut name = both_name(&r.path);
+                        while index.get_path(Path::new(&git_path(&name)), 0).is_some() {
+                            n += 1;
+                            name = numbered(&both_name(&r.path), n);
+                        }
+                        put(&mut index, &git_path(&name), t)?;
                     }
                     (Some(x), None) | (None, Some(x)) => put(&mut index, &gp, x)?,
                     (None, None) => {}

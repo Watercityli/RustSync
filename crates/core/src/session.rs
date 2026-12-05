@@ -60,10 +60,11 @@ pub fn checkout(store: &Store, to: Oid, sw: &SelfWrites) -> Result<ApplyResult> 
         paths.push(c.path);
     }
     for p in &paths {
+        // Disk eski HEAD'le ya da hedefle aynıysa güvenli (yarım kalmış önceki uygulama hedefe zaten ulaşmış olabilir).
         let same = match &old_tree {
             Some(t) => store.disk_matches(t, p)?,
             None => !store.root().join(p).exists(),
-        };
+        } || store.disk_matches(&new_tree, p)?;
         if !same {
             return Ok(ApplyResult::Aborted { changed: p.clone() });
         }

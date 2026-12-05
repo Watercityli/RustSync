@@ -170,3 +170,16 @@ async fn restore_deleted_file_from_deleting_commit() {
     e.engine.restore(id, del, Some("a.txt".into())).await.unwrap();
     assert_eq!(std::fs::read_to_string(dir.join("a.txt")).unwrap(), "icerik");
 }
+
+#[tokio::test]
+async fn readd_removed_folder_starts_fresh() {
+    let e = engine().await;
+    let (_t, dir) = folder_dir();
+    std::fs::write(dir.join("a.txt"), "1").unwrap();
+    let id = e.engine.add_folder(dir.clone(), true, None).await.unwrap();
+    e.engine.remove_folder(id).await.unwrap();
+    let (_t2, empty) = folder_dir();
+    e.engine.add_folder(empty.clone(), false, Some(id)).await.unwrap();
+    // Eski depo yeniden kullanılsaydı "her şeyi sil" commit'i oluşurdu.
+    assert_eq!(e.engine.history(id, 10).await.unwrap().len(), 0);
+}

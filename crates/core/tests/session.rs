@@ -194,3 +194,32 @@ async fn follower_commit_after_sync_keeps_received_files() {
     let id = b.commit(&["n.txt"]).unwrap();
     assert!(b.store.file_at(id, p("f.txt")).unwrap().is_some());
 }
+
+#[tokio::test]
+async fn partial_apply_converges_on_retry() {
+    let (mut a, mut b) = based().await;
+    b.write("f.txt", "yeni\n");
+    b.write("g.txt", "g\n");
+    b.commit(&["f.txt", "g.txt"]).unwrap();
+    // A'da önceki yarım uygulama: g.txt zaten hedef içerikte, HEAD hâlâ eski.
+    a.write("g.txt", "g\n");
+    let (ra, _) = sync(&mut a, false, &mut b, true).await;
+    assert!(matches!(ra, SessionOutcome::Synced { .. }), "{ra:?}");
+    assert_eq!(a.store.head(), b.store.head());
+    assert_eq!(a.read("f.txt").unwrap(), "yeni\n");
+}
+
+#[tokio::test]
+async fn ignore_change_does_not_delete_on_peer() {
+    let (mut a, mut b) = based().await;
+    a.write("x.log", "a-log");
+    a.commit(&["x.log"]).unwrap();
+    sync(&mut a, true, &mut b, false).await;
+    assert_eq!(b.read("x.log").unwrap(), "a-log");
+    a.write(".otonomsyncignore", "*.log\n");
+    a.ign.reload().unwrap();
+    a.store.commit_full_scan(&a.ign, "A").unwrap().unwrap();
+    sync(&mut a, true, &mut b, false).await;
+    assert_eq!(a.store.head(), b.store.head());
+    assert_eq!(b.read("x.log").unwrap(), "a-log", "hariç tutmak karşıdaki dosyayı silmemeli");
+}

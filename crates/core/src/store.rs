@@ -124,7 +124,7 @@ impl Store {
                 let stale: Vec<String> = index
                     .iter()
                     .map(|e| String::from_utf8_lossy(&e.path).into_owned())
-                    .filter(|p| p.starts_with(&prefix) && !present.contains(p))
+                    .filter(|p| p.starts_with(&prefix) && !present.contains(p) && !ign.is_ignored(Path::new(p), false))
                     .collect();
                 for p in stale {
                     index.remove_path(Path::new(&p))?;
@@ -138,7 +138,11 @@ impl Store {
                 index.add_path(Path::new(&git_path(rel)))?;
             }
             _ => {
-                // Silinmiş (dosya ya da dizin).
+                // Silinmiş (dosya ya da dizin). Hariç tutulan ama takipte olan yollar dokunulmadan kalır:
+                // hariç tutmak hiçbir zaman karşı tarafta silmeye dönüşmez.
+                if ign.is_ignored(rel, false) {
+                    return Ok(());
+                }
                 let gp = git_path(rel);
                 let _ = index.remove_path(Path::new(&gp));
                 let _ = index.remove_dir(Path::new(&gp), 0);
@@ -154,18 +158,19 @@ impl Store {
         ign: &IgnoreMatcher,
         f: &mut dyn FnMut(&Path, &std::fs::Metadata) -> Result<()>,
     ) -> Result<()> {
+        // Okunamayan bir dizin "boş" sayılmaz: hata döner, böylece silme commit'i oluşmaz.
         let mut stack = vec![start.to_path_buf()];
         while let Some(dir) = stack.pop() {
-            let rd = match std::fs::read_dir(self.root.join(&dir)) {
-                Ok(r) => r,
-                Err(_) => continue,
-            };
+            let rd = std::fs::read_dir(self.root.join(&dir))
+                .map_err(|e| anyhow::anyhow!("{} okunamadı: {e}", self.root.join(&dir).display()))?;
             for ent in rd {
                 let ent = ent?;
                 let rel = dir.join(ent.file_name());
                 let m = match ent.metadata() {
                     Ok(m) => m,
-                    Err(_) => continue,
+                    // Tarama sırasında silinmiş: zararsız.
+                    Err(e) if e.kind() == std::io::ErrorKind::NotFound => continue,
+                    Err(e) => anyhow::bail!("{} okunamadı: {e}", rel.display()),
                 };
                 if m.is_dir() {
                     if !ign.is_ignored(&rel, true) {
@@ -208,6 +213,9 @@ impl Store {
 
     /// Tüm klasörü tarar (açılışta). Diskte olmayan ya da artık hariç tutulan girdileri çıkarır.
     pub fn commit_full_scan(&mut self, ign: &IgnoreMatcher, author: &str) -> Result<Option<Oid>> {
+        if !self.root.is_dir() {
+            anyhow::bail!("klasör bulunamadı: {}", self.root.display());
+        }
         let mut index = self.repo.index()?;
         let mut present = HashSet::new();
         self.walk(Path::new(""), ign, &mut |r, m| {
@@ -217,7 +225,7 @@ impl Store {
         let stale: Vec<String> = index
             .iter()
             .map(|e| String::from_utf8_lossy(&e.path).into_owned())
-            .filter(|p| !present.contains(p))
+            .filter(|p| !present.contains(p) && !ign.is_ignored(Path::new(p), false))
             .collect();
         for p in stale {
             index.remove_path(Path::new(&p))?;

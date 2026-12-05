@@ -162,3 +162,27 @@ fn restore_refuses_uncommitted_changes() {
     assert!(fx.store.restore_file(v1, p("a.txt"), "test", &SelfWrites::default()).is_err());
     assert_eq!(fx.read("a.txt").unwrap(), "kaydedilmemis");
 }
+
+#[test]
+fn full_scan_fails_when_root_missing() {
+    let mut fx = Fx::new();
+    fx.write("a.txt", "1");
+    fx.store.commit_full_scan(&fx.ign, "t").unwrap().unwrap();
+    let head = fx.store.head();
+    std::fs::rename(&fx.work, fx.work.with_file_name("tasindi")).unwrap();
+    assert!(fx.store.commit_full_scan(&fx.ign, "t").is_err());
+    assert_eq!(fx.store.head(), head, "eksik klasör 'her şeyi sil' commit'i üretmemeli");
+}
+
+#[test]
+fn ignoring_tracked_file_keeps_it_tracked() {
+    let mut fx = Fx::new();
+    fx.write("x.log", "log");
+    fx.write("a.txt", "1");
+    fx.store.commit_full_scan(&fx.ign, "t").unwrap().unwrap();
+    fx.write(".otonomsyncignore", "*.log\n");
+    fx.ign.reload().unwrap();
+    let id = fx.store.commit_full_scan(&fx.ign, "t").unwrap().unwrap();
+    // Takipteki dosya, sonradan hariç tutulsa bile geçmişte silme olarak görünmemeli.
+    assert!(fx.store.file_at(id, p("x.log")).unwrap().is_some());
+}

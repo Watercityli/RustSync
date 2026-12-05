@@ -18,6 +18,11 @@ pub fn watch(root: &Path, tx: UnboundedSender<PathBuf>) -> Result<FolderWatcher>
         if matches!(ev.kind, EventKind::Access(_)) {
             return;
         }
+        if ev.need_rescan() || ev.paths.is_empty() {
+            // Boş yol = "tam tarama gerekli" işareti.
+            let _ = tx.send(PathBuf::new());
+            return;
+        }
         for p in ev.paths {
             if let Ok(rel) = p.strip_prefix(&base) {
                 if !rel.as_os_str().is_empty() {

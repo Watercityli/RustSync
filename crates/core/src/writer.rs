@@ -123,6 +123,33 @@ fn remove_empty_parents(root: &Path, rel: &Path) {
     }
 }
 
+const RESERVED: &[&str] = &[
+    "con", "prn", "aux", "nul", "com1", "com2", "com3", "com4", "com5", "com6", "com7", "com8", "com9",
+    "lpt1", "lpt2", "lpt3", "lpt4", "lpt5", "lpt6", "lpt7", "lpt8", "lpt9",
+];
+
+/// Karşıdan gelen ağaç yolları seçili klasörün dışına ya da kullanıcının `.git`'ine yazamaz.
+fn validate_path(p: &Path) -> Result<()> {
+    let s = p.to_string_lossy();
+    let bad = |why: &str| -> Result<()> { anyhow::bail!("güvensiz yol reddedildi ({why}): {s}") };
+    if s.contains('\\') || s.contains(':') {
+        return bad("ayırıcı/sürücü karakteri");
+    }
+    for c in p.components() {
+        match c {
+            std::path::Component::Normal(n) => {
+                let n = n.to_string_lossy().to_ascii_lowercase();
+                let stem = n.split('.').next().unwrap_or("");
+                if n == ".git" || RESERVED.contains(&stem) || n.ends_with('.') || n.ends_with(' ') {
+                    return bad("ayrılmış ad");
+                }
+            }
+            _ => return bad("göreli olmayan bileşen"),
+        }
+    }
+    Ok(())
+}
+
 /// `from` → `to` farkını çalışma ağacına uygular.
 /// Önce silmeler, sonra yazmalar (Windows'ta sadece harf değişen yeniden adlandırma için gerekli).
 /// Her dosyadan önce snapshot kontrol edilir; kullanıcının değişikliği asla ezilmez.
@@ -151,6 +178,15 @@ pub fn apply_tree(
         }
     }
 
+    for p in deletes.iter().chain(writes.iter().map(|(p, _)| p)) {
+        validate_path(p)?;
+    }
+    // Windows'ta sadece harf değişen yeniden adlandırmada silme, yazılacak yolu da "yok" yapar; bu yolların
+    // durumu silmeden sonra kendi yaptığımız değişikliktir, kullanıcı değişikliği sayılmaz.
+    let deleted_lower: std::collections::HashSet<String> =
+        deletes.iter().map(|p| p.to_string_lossy().to_lowercase()).collect();
+    let case_twin = |p: &Path| cfg!(windows) && deleted_lower.contains(&p.to_string_lossy().to_lowercase());
+
     // Ön kontrol: hiçbir şeye dokunmadan önce tüm yolları doğrula.
     for p in deletes.iter().chain(writes.iter().map(|(p, _)| p)) {
         if !snap.unchanged(root, p) {
@@ -165,17 +201,30 @@ pub fn apply_tree(
         }
         let abs = root.join(rel);
         self_writes.record_delete(rel);
-        match with_lock_retry(|| match std::fs::remove_file(&abs) {
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(()),
-            r => r,
-        })? {
+        let mut changed = false;
+        let r = with_lock_retry(|| {
+            // Her denemeden hemen önce tekrar kontrol: kilit beklerken kullanıcı kaydetmiş olabilir.
+            if !snap.unchanged(root, rel) {
+                changed = true;
+                return Ok(());
+            }
+            match std::fs::remove_file(&abs) {
+                Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(()),
+                r => r,
+            }
+        })?;
+        if changed {
+            return Ok(ApplyResult::Aborted { changed: rel.clone() });
+        }
+        match r {
             Some(()) => remove_empty_parents(root, rel),
             None => pending.push(rel.clone()),
         }
     }
 
     for (rel, id) in &writes {
-        if !snap.unchanged(root, rel) {
+        let twin = case_twin(rel);
+        if !twin && !snap.unchanged(root, rel) {
             return Ok(ApplyResult::Aborted { changed: rel.clone() });
         }
         let blob = repo.find_blob(*id)?;
@@ -190,7 +239,19 @@ pub fn apply_tree(
             f.sync_all()?;
         }
         self_writes.record(rel, blake3::hash(data).into());
-        match with_lock_retry(|| std::fs::rename(&tmp, &abs)) {
+        let mut changed = false;
+        let r = with_lock_retry(|| {
+            if !twin && !snap.unchanged(root, rel) {
+                changed = true;
+                return Ok(());
+            }
+            std::fs::rename(&tmp, &abs)
+        });
+        if changed {
+            let _ = std::fs::remove_file(&tmp);
+            return Ok(ApplyResult::Aborted { changed: rel.clone() });
+        }
+        match r {
             Ok(Some(())) => {}
             Ok(None) => {
                 let _ = std::fs::remove_file(&tmp);

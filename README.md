@@ -28,6 +28,8 @@ Uygulama sistem tepsisinde yaşar. Pencereyi kapatmak uygulamayı kapatmaz. Tama
 
 `node_modules/`, `target/`, `build/`, `dist/`, `.git/`, `*.tmp`, `.vs/`, `.idea/`, `desktop.ini`, `Thumbs.db` ve `~$*` zaten senkronlanmaz. Kendi kurallarını klasörün kökündeki `.otonomsyncignore` dosyasına (gitignore sözdizimi) ya da **Ayarlar → Senkronlanmayacak dosyalar** alanına yazabilirsin.
 
+Zaten senkronlanan bir dosyayı sonradan hariç tutarsan dosya iki tarafta da silinmez. Son senkronlanan hâlinde donar, sonraki değişiklikleri artık gönderilmez.
+
 ## Geliştirme
 
 ```bash
