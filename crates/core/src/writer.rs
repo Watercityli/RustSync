@@ -1,0 +1,202 @@
+use std::collections::HashMap;
+use std::io::Write;
+use std::path::{Path, PathBuf};
+use std::sync::Mutex;
+use std::time::{Duration, Instant};
+
+use git2::Oid;
+use rand::Rng;
+
+use crate::store::{git_path, Store};
+use crate::Result;
+
+/// Kilitli dosya için bekleme dizisi (ms).
+pub const LOCK_BACKOFF_MS: [u64; 5] = [100, 200, 400, 800, 1600];
+const SELF_WRITE_TTL: Duration = Duration::from_secs(5);
+
+type Stat = Option<(u64, i128)>;
+
+/// Senkron başında dokunulacak dosyaların durum fotoğrafı (yoksa `None`).
+#[derive(Debug, Clone, Default)]
+pub struct Snapshot(pub HashMap<PathBuf, Stat>);
+
+fn stat(path: &Path) -> Stat {
+    let m = std::fs::symlink_metadata(path).ok()?;
+    if !m.is_file() {
+        return None;
+    }
+    let mt = m
+        .modified()
+        .ok()
+        .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+        .map(|d| d.as_nanos() as i128)
+        .unwrap_or(0);
+    Some((m.len(), mt))
+}
+
+pub fn snapshot(root: &Path, paths: &[PathBuf]) -> Result<Snapshot> {
+    Ok(Snapshot(paths.iter().map(|p| (p.clone(), stat(&root.join(p)))).collect()))
+}
+
+impl Snapshot {
+    fn unchanged(&self, root: &Path, rel: &Path) -> bool {
+        match self.0.get(rel) {
+            Some(s) => *s == stat(&root.join(rel)),
+            // Snapshot'ta olmayan yol: sadece hâlâ yoksa güvenli.
+            None => stat(&root.join(rel)).is_none(),
+        }
+    }
+}
+
+/// Uygulamanın kendi yazdığı dosyalar; izleyici bunların olaylarını yok sayar.
+#[derive(Debug, Default)]
+pub struct SelfWrites(Mutex<HashMap<PathBuf, ([u8; 32], Instant)>>);
+
+impl SelfWrites {
+    pub fn record(&self, path: &Path, hash: [u8; 32]) {
+        let mut m = self.0.lock().unwrap();
+        let now = Instant::now();
+        m.retain(|_, (_, t)| now.duration_since(*t) < SELF_WRITE_TTL);
+        m.insert(path.to_path_buf(), (hash, now));
+    }
+
+    pub fn record_delete(&self, path: &Path) {
+        self.record(path, [0u8; 32]);
+    }
+
+    pub fn is_self(&self, path: &Path, current_hash: &[u8; 32]) -> bool {
+        let m = self.0.lock().unwrap();
+        matches!(m.get(path), Some((h, t)) if h == current_hash && t.elapsed() < SELF_WRITE_TTL)
+    }
+
+    /// Dosya artık yoksa ve silme bizdense.
+    pub fn is_self_delete(&self, path: &Path) -> bool {
+        self.is_self(path, &[0u8; 32])
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum ApplyResult {
+    Done,
+    /// Kullanıcı senkron sırasında bu dosyayı değiştirdi; hiçbir şey ezilmedi.
+    Aborted { changed: PathBuf },
+    /// Kilitli olduğu için yazılamayan dosyalar.
+    Pending(Vec<PathBuf>),
+}
+
+fn is_lock_error(e: &std::io::Error) -> bool {
+    // ERROR_SHARING_VIOLATION = 32, ERROR_LOCK_VIOLATION = 33, ERROR_ACCESS_DENIED = 5 (açık dosyayı değiştirirken)
+    cfg!(windows) && matches!(e.raw_os_error(), Some(32) | Some(33) | Some(5))
+}
+
+fn with_lock_retry<T>(mut f: impl FnMut() -> std::io::Result<T>) -> std::io::Result<Option<T>> {
+    for (i, ms) in std::iter::once(0).chain(LOCK_BACKOFF_MS).enumerate() {
+        if i > 0 {
+            std::thread::sleep(Duration::from_millis(ms));
+        }
+        match f() {
+            Ok(v) => return Ok(Some(v)),
+            Err(e) if is_lock_error(&e) => continue,
+            Err(e) => return Err(e),
+        }
+    }
+    Ok(None)
+}
+
+fn tmp_name(dir: &Path) -> PathBuf {
+    let n: u64 = rand::thread_rng().gen();
+    dir.join(format!(".otonomsync-tmp-{n:016x}"))
+}
+
+fn remove_empty_parents(root: &Path, rel: &Path) {
+    let mut cur = rel.parent();
+    while let Some(d) = cur {
+        if d.as_os_str().is_empty() || std::fs::remove_dir(root.join(d)).is_err() {
+            break;
+        }
+        cur = d.parent();
+    }
+}
+
+/// `from` → `to` farkını çalışma ağacına uygular.
+/// Önce silmeler, sonra yazmalar (Windows'ta sadece harf değişen yeniden adlandırma için gerekli).
+/// Her dosyadan önce snapshot kontrol edilir; kullanıcının değişikliği asla ezilmez.
+pub fn apply_tree(
+    store: &Store,
+    from: Option<Oid>,
+    to: Oid,
+    snap: &Snapshot,
+    self_writes: &SelfWrites,
+) -> Result<ApplyResult> {
+    let repo = store.repo();
+    let root = store.root();
+    let old_tree = from.map(|f| repo.find_commit(f).and_then(|c| c.tree())).transpose()?;
+    let new_tree = repo.find_commit(to)?.tree()?;
+    let diff = repo.diff_tree_to_tree(old_tree.as_ref(), Some(&new_tree), None)?;
+
+    let mut deletes = Vec::new();
+    let mut writes = Vec::new();
+    for d in diff.deltas() {
+        match d.status() {
+            git2::Delta::Deleted => deletes.push(d.old_file().path().unwrap().to_path_buf()),
+            _ => {
+                let p = d.new_file().path().unwrap().to_path_buf();
+                writes.push((p, d.new_file().id()));
+            }
+        }
+    }
+
+    // Ön kontrol: hiçbir şeye dokunmadan önce tüm yolları doğrula.
+    for p in deletes.iter().chain(writes.iter().map(|(p, _)| p)) {
+        if !snap.unchanged(root, p) {
+            return Ok(ApplyResult::Aborted { changed: p.clone() });
+        }
+    }
+
+    let mut pending = Vec::new();
+    for rel in &deletes {
+        if !snap.unchanged(root, rel) {
+            return Ok(ApplyResult::Aborted { changed: rel.clone() });
+        }
+        let abs = root.join(rel);
+        self_writes.record_delete(rel);
+        match with_lock_retry(|| match std::fs::remove_file(&abs) {
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(()),
+            r => r,
+        })? {
+            Some(()) => remove_empty_parents(root, rel),
+            None => pending.push(rel.clone()),
+        }
+    }
+
+    for (rel, id) in &writes {
+        if !snap.unchanged(root, rel) {
+            return Ok(ApplyResult::Aborted { changed: rel.clone() });
+        }
+        let blob = repo.find_blob(*id)?;
+        let data = blob.content();
+        let abs = root.join(Path::new(&git_path(rel)));
+        let dir = abs.parent().unwrap().to_path_buf();
+        std::fs::create_dir_all(&dir)?;
+        let tmp = tmp_name(&dir);
+        {
+            let mut f = std::fs::File::create(&tmp)?;
+            f.write_all(data)?;
+            f.sync_all()?;
+        }
+        self_writes.record(rel, blake3::hash(data).into());
+        match with_lock_retry(|| std::fs::rename(&tmp, &abs)) {
+            Ok(Some(())) => {}
+            Ok(None) => {
+                let _ = std::fs::remove_file(&tmp);
+                pending.push(rel.clone());
+            }
+            Err(e) => {
+                let _ = std::fs::remove_file(&tmp);
+                return Err(e.into());
+            }
+        }
+    }
+
+    Ok(if pending.is_empty() { ApplyResult::Done } else { ApplyResult::Pending(pending) })
+}

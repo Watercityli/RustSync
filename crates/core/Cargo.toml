@@ -12,6 +12,7 @@ ignore = "0.4"
 rand = "0.8"
 git2 = { version = "0.20", features = ["vendored-libgit2"] }
 diffy = "0.4"
+blake3 = "1"
 
 [dev-dependencies]
 tempfile = "3"
