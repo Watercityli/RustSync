@@ -92,6 +92,19 @@ pub struct MemberDto {
     pub folders: Vec<Uuid>,
 }
 
+/// Hariç tutma ekranındaki bir dosya ya da klasör.
+#[derive(Debug, Clone, Serialize)]
+pub struct BrowseEntry {
+    pub name: String,
+    /// Kökten göreli, `/` ile.
+    pub path: String,
+    pub is_dir: bool,
+    pub size: Option<u64>,
+    pub ignored: bool,
+    pub rule: Option<String>,
+    pub default_rule: bool,
+}
+
 #[derive(Debug, Clone, Serialize)]
 pub struct TeamFolderDto {
     pub id: Uuid,
@@ -226,6 +239,22 @@ struct Voice {
     seq: std::sync::atomic::AtomicU16,
     /// Bağlantıları yeniden düzenleme isteği (katılma/ayrılma, üye durumu değişti).
     wake: Notify,
+    /// Teşhis: üye başına gönderilen/alınan paket ve son hata.
+    stats: Mutex<HashMap<[u8; 32], VoicePeerStats>>,
+}
+
+/// Ses bağlantısı teşhisi (arayüzdeki "Bağlantı tanısı").
+#[derive(Debug, Clone, Default, Serialize)]
+pub struct VoicePeerStats {
+    pub id: String,
+    pub connected: bool,
+    pub sent: u64,
+    pub received: u64,
+    pub send_errors: u64,
+    pub last_error: Option<String>,
+    /// Bağlantının izin verdiği en büyük ses paketi (yoksa karşı taraf paket kabul etmiyor).
+    pub max_datagram: Option<usize>,
+    pub connects: u64,
 }
 
 #[derive(Clone)]
@@ -798,6 +827,36 @@ impl Engine {
         Ok((before, store.file_at(commit, path)?))
     }
 
+    /// Klasördeki bir dizinin içeriği, her girdinin hariç tutulup tutulmadığıyla (hariç tutma ekranı için).
+    pub fn browse(&self, id: Uuid, rel: &Path) -> Result<Vec<BrowseEntry>> {
+        if rel.components().any(|c| !matches!(c, std::path::Component::Normal(_))) {
+            anyhow::bail!("geçersiz yol");
+        }
+        let f = self.inner.folder(id)?;
+        let ign = f.ign.lock().unwrap();
+        let mut out = Vec::new();
+        for e in std::fs::read_dir(f.root.join(rel))?.flatten() {
+            let name = e.file_name().to_string_lossy().into_owned();
+            let Ok(m) = e.metadata() else { continue };
+            if !m.is_dir() && !m.is_file() {
+                continue;
+            }
+            let path = rel.join(&name);
+            let why = ign.why(&path, m.is_dir());
+            out.push(BrowseEntry {
+                path: crate::store::git_path(&path),
+                name,
+                is_dir: m.is_dir(),
+                size: m.is_file().then(|| m.len()),
+                ignored: why.is_some(),
+                rule: why.as_ref().map(|w| w.rule.clone()),
+                default_rule: why.is_some_and(|w| w.default),
+            });
+        }
+        out.sort_by(|a, b| b.is_dir.cmp(&a.is_dir).then_with(|| a.name.to_lowercase().cmp(&b.name.to_lowercase())));
+        Ok(out)
+    }
+
     pub fn folder_root(&self, id: Uuid) -> Result<PathBuf> {
         Ok(self.inner.folder(id)?.root.clone())
     }
@@ -1138,6 +1197,7 @@ impl Engine {
             anyhow::bail!("bir ekipte değilsin");
         }
         let (tx, rx) = mpsc::channel(512);
+        self.inner.voice.stats.lock().unwrap().clear();
         *self.inner.voice.tx.lock().unwrap() = Some(tx);
         self.inner.voice.active.store(true, Ordering::SeqCst);
         self.inner.presence_wake.notify_one();
@@ -1173,9 +1233,37 @@ impl Engine {
         pkt.extend_from_slice(&seq.to_be_bytes());
         pkt.extend_from_slice(data);
         let pkt = bytes::Bytes::from(pkt);
-        for c in self.inner.voice.conns.lock().unwrap().values() {
-            let _ = c.send_datagram(pkt.clone());
+        let conns: Vec<([u8; 32], Connection)> = self.inner.voice.conns.lock().unwrap().iter().map(|(k, c)| (*k, c.clone())).collect();
+        let mut stats = self.inner.voice.stats.lock().unwrap();
+        for (peer, c) in conns {
+            let r = c.send_datagram(pkt.clone());
+            let st = stats.entry(peer).or_default();
+            match r {
+                Ok(()) => st.sent += 1,
+                Err(e) => {
+                    st.send_errors += 1;
+                    st.last_error = Some(e.to_string());
+                }
+            }
         }
+    }
+
+    /// Ses bağlantısı teşhisi.
+    pub fn voice_stats(&self) -> Vec<VoicePeerStats> {
+        let conns = self.inner.voice.conns.lock().unwrap();
+        let stats = self.inner.voice.stats.lock().unwrap();
+        let mut ids: Vec<[u8; 32]> = stats.keys().chain(conns.keys()).copied().collect();
+        ids.sort();
+        ids.dedup();
+        ids.into_iter()
+            .map(|p| {
+                let mut s = stats.get(&p).cloned().unwrap_or_default();
+                s.id = team::hex(&p);
+                s.connected = conns.contains_key(&p);
+                s.max_datagram = conns.get(&p).and_then(|c| c.max_datagram_size());
+                s
+            })
+            .collect()
     }
 
     /// Eski API: davet kodu.
@@ -1246,8 +1334,14 @@ async fn watch_loop(inner: Arc<Inner>, f: Arc<Folder>, mut rx: mpsc::UnboundedRe
         }
         let abs = f.root.join(&rel);
         let is_dir = abs.is_dir();
-        if rel.file_name().map(|n| n == IGNORE_FILE).unwrap_or(false) {
+        if rel.file_name().map(|n| n == IGNORE_FILE).unwrap_or(false) && rel.parent().is_none_or(|p| p.as_os_str().is_empty()) {
             let _ = f.ign.lock().unwrap().reload();
+            // Kurallar değişti: artık dahil olan dosyalar da kaydedilsin.
+            let mut st = f.st.lock().unwrap();
+            st.rescan = true;
+            st.debounce.on_change(Instant::now());
+            drop(st);
+            f.wake.notify_one();
         }
         if f.ign.lock().unwrap().is_ignored(&rel, is_dir) {
             continue;
@@ -1814,7 +1908,10 @@ async fn voice_reconcile(inner: Arc<Inner>) {
                     match inner.net.connect_voice(&peer).await {
                         Ok(c) if inner.voice.active.load(Ordering::SeqCst) => add_voice_conn(&inner, peer, c),
                         Ok(c) => c.close(0u32.into(), b"ayrildi"),
-                        Err(_) => {} // birazdan yeniden denenir
+                        Err(e) => {
+                            // Birazdan yeniden denenir; neden tanıda görünsün.
+                            inner.voice.stats.lock().unwrap().entry(peer).or_default().last_error = Some(format!("bağlanamadı: {e:#}"));
+                        }
                     }
                 }
             }
@@ -1835,6 +1932,7 @@ fn add_voice_conn(inner: &Arc<Inner>, peer: [u8; 32], c: Connection) {
         old.close(0u32.into(), b"yenilendi");
     }
     inner.voice.since.lock().unwrap().insert(peer, Instant::now());
+    inner.voice.stats.lock().unwrap().entry(peer).or_default().connects += 1;
     inner.voice.waiting.lock().unwrap().remove(&peer);
     inner.emit(EngineEvent::TeamChanged);
     let inner = inner.clone();
@@ -1843,6 +1941,9 @@ fn add_voice_conn(inner: &Arc<Inner>, peer: [u8; 32], c: Connection) {
         while let Ok(d) = c.read_datagram().await {
             if d.len() < 2 || !inner.voice.active.load(Ordering::SeqCst) {
                 continue;
+            }
+            if let Some(st) = inner.voice.stats.lock().unwrap().get_mut(&peer) {
+                st.received += 1;
             }
             let frame = VoiceFrame { peer: id.clone(), seq: u16::from_be_bytes([d[0], d[1]]), data: d[2..].to_vec() };
             let tx = inner.voice.tx.lock().unwrap().clone();

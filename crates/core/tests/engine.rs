@@ -286,6 +286,10 @@ async fn voice_channel_carries_frames_between_members() {
     .expect("ses paketi gelmedi");
     assert_eq!(got.data, b"opus-paketi");
     assert_eq!(got.peer, a_id);
+    // Teşhis sayaçları: A gönderdi, B aldı.
+    let sa = a.engine.voice_stats();
+    assert!(sa.iter().any(|s| s.connected && s.sent > 0 && s.max_datagram.is_some()), "{sa:?}");
+    assert!(b.engine.voice_stats().iter().any(|s| s.received > 0));
     // İki taraf da ses bağlantısının kurulduğunu görür (arayüzde "bağlanıyor" yazmasın).
     until(20, "A'da ses bağlantısı", || aa.team().is_some_and(|t| t.members.iter().any(|m| !m.me && m.voice_connected))).await;
     until(20, "B'de ses bağlantısı", || bb.team().is_some_and(|t| t.members.iter().any(|m| !m.me && m.voice_connected))).await;
@@ -394,4 +398,31 @@ async fn join_into_non_empty_parent_creates_subfolder() {
     let id2 = a.engine.add_folder(dc.clone(), true, None).await.unwrap();
     until(20, "ikinci klasör", || bb.team().is_some_and(|t| t.folders.iter().any(|f| f.id == id2))).await;
     assert_eq!(b.engine.join_shared(id2, empty.path().to_path_buf()).await.unwrap(), empty.path());
+}
+
+/// Hariç tutmadan çıkarılan dosya (kural silinince) kendiliğinden kaydedilir; browse nedenini gösterir.
+#[tokio::test]
+async fn unignoring_a_file_commits_it() {
+    let e = engine().await;
+    let (_t, dir) = folder_dir();
+    std::fs::write(dir.join(".otonomsyncignore"), "*.log\n").unwrap();
+    std::fs::write(dir.join("a.log"), "x").unwrap();
+    std::fs::write(dir.join("b.txt"), "y").unwrap();
+    let id = e.engine.add_folder(dir.clone(), true, None).await.unwrap();
+    e.engine.set_debounce(id, 1, 3).await.unwrap();
+    let list = e.engine.browse(id, std::path::Path::new("")).unwrap();
+    let log = list.iter().find(|x| x.name == "a.log").unwrap();
+    assert!(log.ignored && log.rule.as_deref() == Some("*.log") && !log.default_rule);
+    assert!(!list.iter().find(|x| x.name == "b.txt").unwrap().ignored);
+    tokio::time::sleep(Duration::from_millis(300)).await;
+    std::fs::write(dir.join(".otonomsyncignore"), "").unwrap();
+    let start = std::time::Instant::now();
+    loop {
+        let h = e.engine.history(id, 10).await.unwrap();
+        if h.iter().any(|c| c.changed.iter().any(|f| f.path == std::path::Path::new("a.log"))) {
+            break;
+        }
+        assert!(start.elapsed() < Duration::from_secs(15), "a.log kaydedilmedi");
+        tokio::time::sleep(Duration::from_millis(200)).await;
+    }
 }

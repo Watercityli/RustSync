@@ -5,6 +5,7 @@
   import Pano from "./Pano.svelte";
   import Gecmis from "./Gecmis.svelte";
   import Cakisma from "./Cakisma.svelte";
+  import Haric from "./Haric.svelte";
 
   import FolderMenu from "../lib/FolderMenu.svelte";
   import SharedFolders from "../lib/SharedFolders.svelte";
@@ -23,6 +24,7 @@
     { id: "genel", label: "Genel" },
     { id: "gecmis", label: "Geçmiş" },
     { id: "cakisma", label: "Çakışmalar" },
+    { id: "haric", label: "Hariç tutulanlar" },
   ];
 
   function toggleAuto() {
@@ -110,6 +112,7 @@
   <div class="content">
     {#if app.tab === "genel"}<Pano />
     {:else if app.tab === "gecmis"}<Gecmis />
+    {:else if app.tab === "haric"}<Haric />
     {:else}<Cakisma />{/if}
   </div>
 {/if}

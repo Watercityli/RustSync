@@ -316,7 +316,7 @@
   main { flex: 1; overflow: auto; padding: 24px 30px 36px; min-width: 0; }
   .notices { position: fixed; right: 18px; bottom: 18px; display: flex; flex-direction: column; gap: 8px; max-width: 420px; z-index: 30; }
   .notice { display: flex; gap: 10px; align-items: center; padding: 10px 12px; border-radius: var(--r-md); background: rgba(19, 24, 36, 0.96); border: 1px solid var(--line); box-shadow: 0 14px 40px -18px rgba(0, 0, 0, 0.9); }
-  .notice span { flex: 1; }
+  .notice span { flex: 1; min-width: 0; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 3; line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
   .notice.warn { border-color: rgba(245, 180, 74, 0.35); }
   .notice.error { border-color: rgba(248, 113, 113, 0.45); }
   .notice.ok { border-color: rgba(61, 220, 151, 0.4); }

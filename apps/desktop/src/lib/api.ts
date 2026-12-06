@@ -12,6 +12,8 @@ export type FolderState =
   | { type: "Pending"; paths: string[] }
   | { type: "Error"; message: string };
 
+export type BrowseEntry = { name: string; path: string; is_dir: boolean; size: number | null; ignored: boolean; rule: string | null; default_rule: boolean };
+export type VoicePeerStats = { id: string; connected: boolean; sent: number; received: number; send_errors: number; last_error: string | null; max_datagram: number | null; connects: number };
 export type Transfer = { sent: number; to_send: number; received: number };
 export type Skipped = { path: string; reason: string };
 
@@ -69,6 +71,8 @@ export const api = {
   settings: () => invoke<Settings>("get_settings"),
   syncNow: (folderId: string) => invoke<void>("sync_now", { folderId }),
   openFolder: (folderId: string) => invoke<void>("open_folder", { folderId }),
+  browse: (folderId: string, path: string) => invoke<BrowseEntry[]>("browse", { folderId, path }),
+  voiceStats: () => invoke<VoicePeerStats[]>("voice_stats"),
   unshareFolder: (folderId: string) => invoke<void>("unshare_folder", { folderId }),
   joinShared: (folderId: string, path: string) => invoke<string>("join_shared", { folderId, path }),
   revealFile: (folderId: string, path: string) => invoke<void>("reveal_file", { folderId, path }),

@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onDestroy, onMount } from "svelte";
+  import { api, type VoicePeerStats } from "./api";
   import { app } from "./state.svelte";
   import { voice } from "./voice.svelte";
   import Avatar from "./Avatar.svelte";
@@ -11,8 +12,24 @@
   const others = $derived(app.team?.members.filter((m) => !m.me) ?? []);
   const live = $derived(voice.joined || voice.testing);
 
-  onMount(() => voice.refreshDevices());
+  let eng = $state<VoicePeerStats[]>([]);
+  let copied = $state(false);
+  onMount(() => {
+    voice.refreshDevices();
+    const t = setInterval(() => {
+      if (voice.joined) api.voiceStats().then((v) => (eng = v)).catch(() => {});
+    }, 1000);
+    return () => clearInterval(t);
+  });
   onDestroy(() => voice.stopTest());
+  const nameOf = (id: string) => app.team?.members.find((m) => m.id === id)?.name ?? id.slice(0, 8);
+
+  async function copyDiag() {
+    const d = await voice.diagnostics(eng.map((e) => ({ ...e, ad: nameOf(e.id), id: e.id.slice(0, 8) })));
+    await navigator.clipboard.writeText(JSON.stringify(d, null, 2));
+    copied = true;
+    setTimeout(() => (copied = false), 2000);
+  }
 
   function testToggle() {
     voice.testing ? voice.stopTest() : voice.startTest();
@@ -125,15 +142,31 @@
     </div>
   {/if}
 
+  {#if voice.sinkNote}<p class="note small">{voice.sinkNote}</p>{/if}
+
   {#if voice.joined}
     <div class="diag">
-      <span class="label">Bağlantı tanısı</span>
-      <div class="faint small num">
-        Gönderilen: {voice.stats.sent} · Alınan: {voice.stats.received} · Çözülen: {voice.stats.decoded} · Ses motoru: {voice.ctxState === "running" ? "çalışıyor" : voice.ctxState}
+      <div class="row between">
+        <span class="label">Bağlantı tanısı</span>
+        <button class="small" onclick={copyDiag}>{copied ? "Kopyalandı" : "Tanıyı kopyala"}</button>
       </div>
-      {#each others.filter((m) => m.in_voice) as m (m.id)}
-        <div class="small">{m.name}: {#if m.voice_connected}<span class="okc">bağlı</span>{:else}<span class="warn">bağlanıyor…</span>{/if}</div>
+      <div class="faint small num">
+        Bu bilgisayar: mikrofondan {voice.stats.sent} paket gönderildi · {voice.stats.received} paket geldi · {voice.stats.decoded} çözüldü · ses motoru {voice.ctxState === "running" ? "çalışıyor" : voice.ctxState}
+      </div>
+      {#each others.filter((m) => m.in_voice || eng.some((e) => e.id === m.id)) as m (m.id)}
+        {@const e = eng.find((x) => x.id === m.id)}
+        <div class="peer small">
+          <b>{m.name}</b>
+          {#if m.voice_connected || e?.connected}<span class="okc">bağlı</span>{:else}<span class="warn">bağlanıyor…</span>{/if}
+          {#if e}
+            <span class="faint num">gönderilen {e.sent} · alınan {e.received}{e.send_errors ? ` · hata ${e.send_errors}` : ""}{e.connects > 1 ? ` · ${e.connects}. bağlantı` : ""}</span>
+            {#if e.connected && e.max_datagram === null}<span class="warn">karşı taraf ses paketi kabul etmiyor (eski sürüm?)</span>{/if}
+            {#if e.last_error}<span class="warn" title={e.last_error}>{e.last_error.slice(0, 90)}</span>{/if}
+          {/if}
+        </div>
       {/each}
+      {#if !others.some((m) => m.in_voice)}<div class="faint small">Kanalda senden başka kimse yok.</div>{/if}
+      <p class="faint tiny">Ses gelmiyorsa: "alınan" artıyorsa sorun bu bilgisayardaki çıkış aygıtında, artmıyorsa karşı tarafta (onun "gönderilen"ine bak). "Tanıyı kopyala" ile bana yapıştırabilirsin.</p>
     </div>
   {/if}
 
@@ -177,7 +210,10 @@
   .peers li { display: grid; grid-template-columns: 24px minmax(0, 140px) minmax(0, 1fr) 48px; gap: 10px; align-items: center; }
   .pname { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .w { text-align: right; }
-  .diag { display: flex; flex-direction: column; gap: 4px; padding: 12px; border-radius: var(--r-md); background: rgba(255, 255, 255, 0.03); }
+  .diag { display: flex; flex-direction: column; gap: 6px; padding: 12px; border-radius: var(--r-md); background: rgba(255, 255, 255, 0.03); }
+  .peer { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; }
+  .note { margin: 0; color: #a9c1ff; background: rgba(91, 140, 255, 0.08); border: 1px solid rgba(91, 140, 255, 0.25); padding: 8px 10px; border-radius: var(--r-sm); }
+  .tiny { font-size: 11.5px; margin: 0; }
   .toggle { display: inline-flex; align-items: center; gap: 9px; padding: 6px 12px 6px 6px; border-radius: 20px; color: var(--muted); }
   .knob { width: 30px; height: 18px; border-radius: 10px; background: rgba(255, 255, 255, 0.12); position: relative; }
   .knob::after { content: ""; position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 50%; background: #cfd5e2; transition: transform 150ms; }

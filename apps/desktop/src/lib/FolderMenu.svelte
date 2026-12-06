@@ -9,7 +9,7 @@
 
   // Ekrandan taşmasın.
   const pos = $derived.by(() => {
-    const w = 260, h = 300;
+    const w = 260, h = 340;
     return { left: Math.min(x, window.innerWidth - w - 8), top: Math.min(y, window.innerHeight - h - 8) };
   });
 
@@ -54,6 +54,10 @@
   <button role="menuitem" onclick={() => run(() => { app.selected = folder.id; app.tab = "gecmis"; app.open("klasor"); })}>
     <svg width="15" height="15" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" stroke-width="1.4" /><path d="M8 4.8V8l2.2 1.6" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" /></svg>
     Geçmişi göster
+  </button>
+  <button role="menuitem" onclick={() => run(() => { app.selected = folder.id; app.tab = "haric"; app.open("klasor"); })}>
+    <svg width="15" height="15" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" stroke-width="1.4" /><path d="M3.8 12.2 12.2 3.8" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" /></svg>
+    Hariç tutulanlar
   </button>
   <button role="menuitem" onclick={() => run(() => app.openSettings("klasor", folder.id))}>
     <svg width="15" height="15" viewBox="0 0 16 16"><path d="M2.5 4.5h7M12.5 4.5h1M2.5 11.5h1M6.5 11.5h7" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" /><circle cx="11" cy="4.5" r="1.6" fill="none" stroke="currentColor" stroke-width="1.4" /><circle cx="5" cy="11.5" r="1.6" fill="none" stroke="currentColor" stroke-width="1.4" /></svg>

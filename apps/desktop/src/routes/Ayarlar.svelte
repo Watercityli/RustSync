@@ -191,7 +191,7 @@
         <small class="faint">Sürekli değişiklik olsa bile en geç 2 dakikada bir senkronlanır.</small>
       </label>
       <label class="field">
-        <span class="label">Senkronlanmayacak dosyalar</span>
+        <span class="label row between">Senkronlanmayacak dosyalar <button class="small" onclick={() => { app.tab = "haric"; app.open("klasor"); }}>Dosya listesinden seç…</button></span>
         <small class="faint">Her satıra bir kural (.gitignore gibi). node_modules, target, build ve dist zaten hariç.</small>
         <textarea rows="5" bind:value={ignore} oninput={() => (ignoreSaved = false)} placeholder={"*.log\nout/"}></textarea>
         <div class="row"><button disabled={ignoreSaved} onclick={saveIgnore}>Listeyi kaydet</button></div>

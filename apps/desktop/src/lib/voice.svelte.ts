@@ -90,6 +90,8 @@ class VoiceState {
   hearSelf = $state(false);
   /** Teşhis sayaçları. */
   stats = $state({ sent: 0, received: 0, decoded: 0 });
+  /** Bluetooth kulaklıkta çıkış otomatik olarak "Kulaklık (…)" ucuna alındıysa açıklaması. */
+  sinkNote = $state<string | null>(null);
   meId = "";
 
   private ctx: AudioContext | null = null;
@@ -162,6 +164,7 @@ class VoiceState {
     if (inputChanged && (this.joined || this.testing)) {
       try {
         await this.openMic();
+        await this.applySink();
       } catch (e) {
         this.error = micError(e);
       }
@@ -204,15 +207,63 @@ class VoiceState {
     }
   }
 
+  /**
+   * Bluetooth kulaklıklarda mikrofon açılınca Windows kulaklığı "eller serbest" moduna alır ve stereo
+   * "Kulaklıklar (…)" çıkışı susar; ses ancak aynı cihazın "Kulaklık (…)" çıkışından duyulur.
+   * Çıkış "Varsayılan" bırakıldıysa doğru ucu kendimiz seçeriz.
+   */
+  private autoSink(): string | null {
+    this.sinkNote = null;
+    if (this.settings.outputId !== "default") return null;
+    const inLabel = this.stream?.getAudioTracks()[0]?.label ?? "";
+    const name = inLabel.match(/\(([^()]+)\)/)?.[1]?.trim();
+    if (!name) return null;
+    const stereo = /kulaklıklar|headphones|stereo/i;
+    const def = this.outputs.find((o) => o.id === "default")?.label ?? "";
+    const sameDevice = (l: string) => l.toLowerCase().includes(name.toLowerCase());
+    // Varsayılan çıkış başka bir cihazsa (ör. hoparlör) karışma.
+    if (def && !sameDevice(def)) return null;
+    const headset = this.outputs.find((o) => o.id !== "default" && sameDevice(o.label) && !stereo.test(o.label));
+    if (!headset) return null;
+    if (def && !stereo.test(def) && sameDevice(def)) return null;
+    this.sinkNote = `Bluetooth kulaklık: mikrofon açıkken ses "${headset.label}" çıkışından veriliyor (stereo çıkış bu sırada susar).`;
+    return headset.id;
+  }
+
   private async applySink() {
     const ctx = this.ctx as (AudioContext & { setSinkId?: (id: string) => Promise<void> }) | null;
     if (!ctx?.setSinkId) return;
+    await this.refreshDevices();
+    const auto = this.autoSink();
+    const id = auto ?? (this.settings.outputId === "default" ? "" : this.settings.outputId);
     try {
-      await ctx.setSinkId(this.settings.outputId === "default" ? "" : this.settings.outputId);
+      await ctx.setSinkId(id);
     } catch {
       // Cihaz çıkarılmış olabilir: varsayılana dön.
+      this.sinkNote = null;
       await ctx.setSinkId("").catch(() => {});
     }
+  }
+
+  /** Sorun bildirmek için kopyalanabilir teşhis özeti. */
+  async diagnostics(engine: unknown) {
+    const track = this.stream?.getAudioTracks()[0];
+    return {
+      surum: await (await import("./update")).currentVersion().catch(() => "?"),
+      kanalda: this.joined,
+      sesMotoru: this.ctxState,
+      ornekleme: this.ctx?.sampleRate,
+      mikrofon: track ? { ad: track.label, acik: track.enabled && track.readyState === "live", ayar: track.getSettings?.() } : null,
+      cikis: this.settings.outputId,
+      otomatikCikis: this.sinkNote,
+      duzeyDb: Math.round(this.levelDb),
+      esik: Math.round(this.thresholdDb()),
+      sessiz: this.muted,
+      sagir: this.deafened,
+      arayuz: { ...this.stats },
+      motor: engine,
+      hata: this.error,
+    };
   }
 
   private async getMic() {
@@ -291,8 +342,17 @@ class VoiceState {
       return;
     }
     this.joining = true;
-    // Tıklamanın içinde oluştur: await'ten sonra oluşursa Windows'ta sessiz (askıda) başlayabiliyor.
+    // Tıklamanın içinde (ilk await'ten önce) oluştur: sonra oluşursa Windows'ta sessiz (askıda) başlayabiliyor.
     const ctx = this.ensureCtx();
+    try {
+      const ok = await AudioEncoder.isConfigSupported({ codec: "opus", sampleRate: RATE, numberOfChannels: 1, bitrate: this.settings.bitrate * 1000 });
+      if (!ok.supported) {
+        this.error = "Bu sistemde Opus ses kodlaması desteklenmiyor. Microsoft Edge WebView2'yi güncelleyip tekrar dene.";
+        this.joining = false;
+        await this.cleanup();
+        return;
+      }
+    } catch {}
     try {
       await this.loadWorklet();
       if (!this.inGain) await this.openMic();

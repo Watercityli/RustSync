@@ -371,3 +371,15 @@ pub async fn unshare_folder(engine: tauri::State<'_, Engine>, folder_id: String)
 pub async fn join_shared(engine: tauri::State<'_, Engine>, folder_id: String, path: String) -> CmdResult<String> {
     engine.join_shared(uuid(&folder_id)?, PathBuf::from(path)).await.map(|p| p.display().to_string()).map_err(err)
 }
+
+/// Klasördeki bir dizinin içeriği (hariç tutma bilgisiyle).
+#[tauri::command]
+pub fn browse(engine: tauri::State<'_, Engine>, folder_id: String, path: String) -> CmdResult<Vec<otonomsync_core::engine::BrowseEntry>> {
+    engine.browse(uuid(&folder_id)?, &PathBuf::from(path)).map_err(err)
+}
+
+/// Ses bağlantısı teşhisi.
+#[tauri::command]
+pub fn voice_stats(engine: tauri::State<'_, Engine>) -> Vec<otonomsync_core::engine::VoicePeerStats> {
+    engine.voice_stats()
+}

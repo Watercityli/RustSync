@@ -58,6 +58,25 @@ mockIPC((cmd, args: any) => {
     return null;
   }
   if (cmd === "open_folder" || cmd === "reveal_file" || cmd === "unshare_folder") return null;
+  if (cmd === "get_ignore") return "/avi/artifacts/\n*.log\n!onemli.log\n";
+  if (cmd === "browse") {
+    const d = (args as any).path as string;
+    const pre = d ? d + "/" : "";
+    if (d === "") return [
+      { name: "avi", path: "avi", is_dir: true, size: null, ignored: false, rule: null, default_rule: false },
+      { name: "node_modules", path: "node_modules", is_dir: true, size: null, ignored: true, rule: "node_modules/", default_rule: true },
+      { name: "src", path: "src", is_dir: true, size: null, ignored: false, rule: null, default_rule: false },
+      { name: ".otonomsyncignore", path: ".otonomsyncignore", is_dir: false, size: 38, ignored: false, rule: null, default_rule: false },
+      { name: "derleme.log", path: "derleme.log", is_dir: false, size: 48211, ignored: true, rule: "*.log", default_rule: false },
+      { name: "README.md", path: "README.md", is_dir: false, size: 5120, ignored: false, rule: null, default_rule: false },
+    ];
+    return [
+      { name: "artifacts", path: pre + "artifacts", is_dir: true, size: null, ignored: true, rule: "/avi/artifacts/", default_rule: false },
+      { name: "backend", path: pre + "backend", is_dir: true, size: null, ignored: false, rule: null, default_rule: false },
+      { name: "ayarlar.json", path: pre + "ayarlar.json", is_dir: false, size: 812, ignored: false, rule: null, default_rule: false },
+    ];
+  }
+  if (cmd === "voice_stats") return [{ id: TOPRAK, connected: true, sent: 1520, received: 1498, send_errors: 0, last_error: null, max_datagram: 1180, connects: 1 }];
   if (cmd === "join_shared") return "C:\\Projeler\\tasarimlar";
   switch (cmd) {
     case "get_settings":
@@ -109,6 +128,7 @@ setTimeout(() => {
   if (scene === "synced") ev({ type: "State", folder: F, state: { type: "Synced", at: now - 40 } });
   if (scene === "manual") ev({ type: "State", folder: F, state: { type: "Manual", pending: true } });
   if (scene === "invite") { app.inviteOpen = true; app.newInvite(); ev({ type: "State", folder: F, state: { type: "Synced", at: now - 40 } }); }
+  if (scene === "haric") app.tab = "haric";
   if (scene === "buyuk") {
     ev({ type: "State", folder: F, state: { type: "Syncing" } });
     ev({ type: "Progress", folder: F, transfer: { sent: 312 * 2 ** 20, to_send: 1.4 * 2 ** 30, received: 0 } });

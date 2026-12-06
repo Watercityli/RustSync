@@ -2,9 +2,11 @@ import { listen } from "@tauri-apps/api/event";
 import { api, type ChatMsg, type EngineEvent, type FolderState, type Invite, type Settings, type Skipped, type Team, type Transfer } from "./api";
 import { checkForUpdate, installUpdate, currentVersion, type UpdateState } from "./update";
 
-export type Notice = { id: number; text: string; tone: "info" | "warn" | "error" | "ok"; action?: { label: string; run: () => void } };
+export type Notice = { id: number; key?: string; text: string; tone: "info" | "warn" | "error" | "ok"; action?: { label: string; run: () => void } };
+/** Aynı anda en fazla bu kadar bildirim görünür. */
+const MAX_NOTICES = 4;
 export type View = "klasor" | "sohbet" | "ayarlar";
-export type Tab = "genel" | "gecmis" | "cakisma";
+export type Tab = "genel" | "gecmis" | "cakisma" | "haric";
 export type SettingsTab = "genel" | "ses" | "ekip" | "klasor";
 export type InviteState =
   | { kind: "none" }
@@ -38,6 +40,11 @@ class AppState {
   update = $state<UpdateState>({ kind: "idle" });
   version = $state("");
   private seq = 0;
+  private noticeTimers = new Map<number, ReturnType<typeof setTimeout>>();
+  private chatCounts = new Map<string, number>();
+  private noisy = new Map<string, Set<string>>();
+  private noisyTimer: ReturnType<typeof setTimeout> | null = null;
+  private noisyShown = new Set<string>();
   private teamTimer: ReturnType<typeof setTimeout> | null = null;
 
   async init() {
@@ -66,10 +73,67 @@ class AppState {
     }, 250);
   }
 
-  notify(text: string, tone: Notice["tone"] = "info", action?: Notice["action"]) {
-    const id = ++this.seq;
-    this.notices = [...this.notices, { id, text, tone, action }];
-    if (!action) setTimeout(() => this.dismiss(id), 6000);
+  /** Bildirim gösterir. `key` verilirse aynı anahtarlı eski bildirimin yerine geçer (yığılmaz). */
+  notify(text: string, tone: Notice["tone"] = "info", action?: Notice["action"], key?: string) {
+    const old = key ? this.notices.find((n) => n.key === key) : undefined;
+    const id = old?.id ?? ++this.seq;
+    const n: Notice = { id, key, text, tone, action };
+    let list = old ? this.notices.map((x) => (x.id === id ? n : x)) : [...this.notices, n];
+    // Fazlaysa en eskileri at.
+    while (list.length > MAX_NOTICES) {
+      this.clearTimer(list[0].id);
+      list = list.slice(1);
+    }
+    this.notices = list;
+    this.clearTimer(id);
+    const ms = action ? 12000 : tone === "error" ? 9000 : 6000;
+    this.noticeTimers.set(id, setTimeout(() => this.dismiss(id), ms));
+  }
+
+  private clearTimer(id: number) {
+    const t = this.noticeTimers.get(id);
+    if (t) clearTimeout(t);
+    this.noticeTimers.delete(id);
+  }
+
+  /** Sürekli değişen dosyaları birkaç saniye toplayıp tek, anlamlı bir öneriyle bildirir. */
+  private onNoisy(folder: string, path: string) {
+    const p = path.replaceAll("\\", "/");
+    if (!this.noisy.has(folder)) this.noisy.set(folder, new Set());
+    this.noisy.get(folder)!.add(p);
+    if (this.noisyTimer) return;
+    this.noisyTimer = setTimeout(() => {
+      this.noisyTimer = null;
+      for (const [f, set] of this.noisy) {
+        const paths = [...set];
+        const dir = commonDir(paths);
+        const key = `noisy:${f}:${dir}:${dir ? "" : paths.join("|")}`;
+        if (this.noisyShown.has(key)) continue;
+        this.noisyShown.add(key);
+        const rule = dir ? `/${dir}/` : paths.length === 1 ? `/${paths[0]}` : null;
+        const what = dir ? `"${dir}" klasöründeki ${paths.length} dosya` : paths.length === 1 ? `"${paths[0]}"` : `${paths.length} dosya`;
+        this.notify(
+          `${what} sürekli değişiyor (önbellek ya da geçici dosya olabilir). Senkrondan hariç tutmak ister misin?`,
+          "warn",
+          rule
+            ? { label: "Hariç tut", run: () => this.addIgnoreRules(f, [rule]) }
+            : { label: "Seç…", run: () => { this.selected = f; this.tab = "haric"; this.open("klasor"); } },
+          `noisy:${f}`,
+        );
+      }
+      this.noisy.clear();
+    }, 2500);
+  }
+
+  /** Hariç tutma kuralları ekler (zaten varsa eklemez; varsa ters kuralını kaldırır). */
+  async addIgnoreRules(folder: string, rules: string[], quiet = false) {
+    const cur = (await api.getIgnore(folder)).split(/\r?\n/);
+    const set = new Set(cur.map((l) => l.trim()));
+    const lines = cur.filter((l) => !rules.some((r) => l.trim() === `!${r}`));
+    while (lines.length && !lines[lines.length - 1].trim()) lines.pop();
+    for (const r of rules) if (!set.has(r)) lines.push(r);
+    await api.setIgnore(folder, lines.join("\n") + "\n");
+    if (!quiet) this.notify(rules.length === 1 ? `${rules[0]} artık senkronlanmayacak.` : `${rules.length} öğe hariç tutuldu.`, "ok");
   }
 
   /** Ayarlar'ı belirli bir bölümde açar. */
@@ -154,12 +218,18 @@ class AppState {
   }
 
   dismiss(id: number) {
-    this.notices = this.notices.filter((n) => n.id !== id);
+    const n = this.notices.find((x) => x.id === id);
+    if (n?.key?.startsWith("chat:")) this.chatCounts.delete(n.key);
+    this.clearTimer(id);
+    this.notices = this.notices.filter((x) => x.id !== id);
   }
 
   open(view: View) {
     this.view = view;
-    if (view === "sohbet") this.unread = 0;
+    if (view === "sohbet") {
+      this.unread = 0;
+      for (const n of this.notices) if (n.key?.startsWith("chat:")) this.dismiss(n.id);
+    }
   }
 
   async newInvite() {
@@ -213,12 +283,14 @@ class AppState {
       case "Chat": {
         const { type: _, ...m } = e;
         if (!this.chat.some((x) => x.id === m.id)) this.chat = [...this.chat, m].sort((a, b) => a.at - b.at);
-        if (this.view !== "sohbet") {
+        if (this.view !== "sohbet" && !m.mine) {
           this.unread += 1;
-          this.notify(`${m.name}: ${m.text.length > 80 ? m.text.slice(0, 80) + "…" : m.text}`, "info", {
-            label: "Aç",
-            run: () => this.open("sohbet"),
-          });
+          // Aynı kişinin mesajları tek bildirimde toplanır.
+          const key = `chat:${m.from}`;
+          const n = (this.chatCounts.get(key) ?? 0) + 1;
+          this.chatCounts.set(key, n);
+          const text = m.text.length > 90 ? m.text.slice(0, 90) + "…" : m.text;
+          this.notify(`${m.name}: ${text}${n > 1 ? `  (+${n - 1} mesaj)` : ""}`, "info", { label: "Aç", run: () => this.open("sohbet") }, key);
         }
         break;
       }
@@ -247,20 +319,27 @@ class AppState {
         this.notify(`${e.path} büyük bir dosya (50 MB üstü). Gönderilir ama her sürümü geçmişte yer kaplar.`, "warn");
         break;
       case "NoisyFile":
-        this.notify(`${e.path} sürekli değişiyor. Senkrondan hariç tutmak ister misin?`, "warn", {
-          label: "Hariç tut",
-          run: async () => {
-            const cur = await api.getIgnore(e.folder);
-            await api.setIgnore(e.folder, `${cur.trimEnd()}\n${e.path.replaceAll("\\", "/")}\n`.trimStart());
-            this.notify(`${e.path} artık senkronlanmayacak.`);
-          },
-        });
+        this.onNoisy(e.folder, e.path);
         break;
       case "Error":
         this.notify(e.message, "error");
         break;
     }
   }
+}
+
+/** Yolların ortak üst klasörü ("a/b/c.txt", "a/b/d/e" → "a/b"). */
+export function commonDir(paths: string[]): string {
+  if (!paths.length) return "";
+  const parts = paths.map((p) => p.split("/").slice(0, -1));
+  const first = parts[0];
+  let n = first.length;
+  for (const p of parts) {
+    let i = 0;
+    while (i < n && i < p.length && p[i] === first[i]) i++;
+    n = i;
+  }
+  return first.slice(0, n).join("/");
 }
 
 export const app = new AppState();
