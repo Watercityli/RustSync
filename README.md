@@ -1,95 +1,136 @@
 <p align="center">
-  <img src="docs/images/logo.png" width="72" alt="OtonomSync logosu" />
+  <img src="docs/images/logo.png" width="84" alt="OtonomSync logosu" />
 </p>
 
 <h1 align="center">OtonomSync</h1>
 
 <p align="center">
-  Ekibinle <b>sadece seçtiğin klasörleri</b> senkron tutan, her değişikliğin geçmişini saklayan, sunucusuz ve hafif bir masaüstü uygulaması.
+  <b>Ekibinin klasörleri için kendi OneDrive'ın.</b><br />
+  Seçtiğin klasörleri ekipteki herkesle senkron tutar, her değişikliğin geçmişini saklar,<br />
+  sohbet ve ses kanalıyla ekibi bir arada tutar. Sunucu yok, bulut yok, sadece sizin bilgisayarlarınız.
 </p>
 
 <p align="center">
-  <a href="https://github.com/Watercityli/otonomsync/releases/latest"><img src="https://img.shields.io/github/v/release/Watercityli/otonomsync?label=s%C3%BCr%C3%BCm" alt="Son sürüm" /></a>
-  <img src="https://img.shields.io/badge/platform-Windows-5b8cff" alt="Platform: Windows" />
-  <a href="LICENSE"><img src="https://img.shields.io/badge/lisans-kullan%C4%B1m%20lisans%C4%B1-3ddc97" alt="Lisans: kullanım lisansı" /></a>
+  <img src="https://img.shields.io/badge/s%C3%BCr%C3%BCm-0.3.0-5b8cff" alt="Sürüm 0.3.0" />
+  <img src="https://img.shields.io/badge/platform-Windows%2010%20%2F%2011-5b8cff" alt="Platform: Windows 10 / 11" />
+  <img src="https://img.shields.io/badge/%C3%A7ekirdek-Rust-dea584" alt="Çekirdek: Rust" />
+  <img src="https://img.shields.io/badge/aray%C3%BCz-Tauri%202%20%2B%20Svelte%205-24c8db" alt="Arayüz: Tauri 2 + Svelte 5" />
+  <img src="https://img.shields.io/badge/test-108%20ge%C3%A7iyor-3ddc97" alt="108 test geçiyor" />
+  <a href="LICENSE"><img src="https://img.shields.io/badge/lisans-kullan%C4%B1m%20lisans%C4%B1-8b8fa3" alt="Lisans: kullanım lisansı" /></a>
 </p>
 
 <p align="center">
-  <img src="docs/images/pano.png" width="860" alt="OtonomSync: klasör panosu, üyeler ve senkron durumu" />
+  <a href="#kurulum">Kurulum</a> ·
+  <a href="#kullanım">Kullanım</a> ·
+  <a href="#ekranlar">Ekranlar</a> ·
+  <a href="#nasıl-çalışır">Nasıl çalışır</a> ·
+  <a href="#sık-sorulanlar">SSS</a> ·
+  <a href="#geliştirme">Geliştirme</a>
+</p>
+
+<p align="center">
+  <img src="docs/images/pano.png" width="900" alt="OtonomSync ana ekranı: klasör, senkron halkası, son değişiklikler ve üyeler" />
 </p>
 
 ---
 
 ## Neden?
 
-OneDrive gibi servisler tek bir proje klasörünü paylaşmak isterken Masaüstü'nü, Belgeler'i ve Resimler'i de yedeklemeye girişiyor, arka planda kaynak tüketiyor ve kontrol edilemez hâle geliyor. OtonomSync tam tersini yapıyor: ekibin, seçtiğin klasörler, o kadar. Başka hiçbir yere dokunmuyor.
+OneDrive'a tek bir proje klasörünü paylaştırmak isterken o Masaüstü'nü, Belgeler'i ve Resimler'i de yedeklemeye girişiyor, arka planda kaynak yiyor, aynı dosyayı iki kişi düzenleyince "EREN-PC" kopyaları üretiyor. OtonomSync bunun tersini yapmak için yazıldı:
+
+- **Sadece senin seçtiğin klasörler.** Bilgisayarındaki başka hiçbir şeye dokunmaz.
+- **Hiçbir değişiklik kaybolmaz.** Her senkron bir sürümdür; aynı satıra iki kişi dokunduysa ikisini yan yana görüp sen seçersin.
+- **Ekip tek yerde.** Kim çevrim içi, kim hangi dosyada çalışıyor, sohbet ve ses kanalı aynı pencerede.
+
+## Yenilikler (0.3)
+
+- 🎙️ **Ses kanalı:** Discord tarzı, tek tıkla katıl. Yankı engelleme, gürültü bastırma, konuşan göstergesi.
+- 🔄 **Tek tıkla güncelleme:** Yeni sürüm çıkınca üstte **Şimdi güncelle** belirir; indirilir, imzası doğrulanır, kurulur.
+- 📜 **Yeni lisans:** Kullanım lisansı (ayrıntılar en altta).
+
+<details>
+<summary>0.2'de gelenler</summary>
+
+Ekip modu (sınırsız üye, sohbet, "kim hangi dosyada" göstergesi), süreli ve tek kullanımlık davet kodları, klasör başına otomatik senkronu kapatma, geçmişte dosya başına **+eklenen / −silinen** satır sayısı ve çok sayıda veri güvenliği düzeltmesi.
+</details>
 
 ## Özellikler
 
+### 👥 Ekip
+
 | | |
 |---|---|
-| **Ekip çalışması** | Davet koduyla istediğin kadar üye ekle. Klasörler kanal gibi listelenir. Kimin çevrim içi olduğunu ve **kimin şu an hangi dosyada çalıştığını** görürsün. Ekip sohbeti de var. |
-| **Ses kanalı** | Discord tarzı: kenar çubuğundaki **Ses kanalı**'na tıkla, içerideki herkesle konuş. Yankı engelleme ve gürültü bastırma açık, ses Opus ile sıkıştırılıp doğrudan ve şifreli gider. Konuşanın avatarı yeşil yanar; mikrofonu kapatabilir ya da sesi tamamen kesebilirsin. |
-| **Sadece seçili klasörler** | Masaüstün, belgelerin ve diğer her şey olduğu yerde kalır. Ekipteki her klasöre katılmak zorunda değilsin. |
-| **Doğrudan bağlantı** | Bilgisayarlar [iroh](https://iroh.computer) ile birbirine doğrudan bağlanır. Arada sunucu ya da bulut yoktur, port açmak gerekmez, trafik uçtan uca şifrelidir. |
-| **Otomatik ya da elle senkron** | Kaydedince 20 sn sayaç başlar, bitince değişiklik gider. İstersen klasör başına otomatik senkronu kapat: o zaman hiçbir şey sen **Senkronla**'ya basmadan gidip gelmez. |
-| **Versiyon geçmişi** | Her senkron bir sürümdür. Dosya başına **+eklenen / −silinen satır** sayısını ve farkı görür, tek dosyayı ya da tüm klasörü eski bir hâline döndürürsün. Geri yükleme geçmişi silmez. |
-| **Akıllı birleştirme** | Farklı satırlardaki değişiklikler otomatik birleşir. Aynı satırdaysa iki sürüm yan yana gösterilir, sen seçersin. |
-| **Sıfır veri kaybı** | Senkron sırasında senin kaydettiğin dosya asla ezilmez. Birleştirilemeyen her durum ekrana gelir. Dosyalar bayt bayt aynen aktarılır (satır sonu ya da `.gitattributes` dönüşümü yok). Rastgele çok cihazlı stres testleriyle doğrulanır. |
-| **Hafif** | Rust çekirdek. Boştayken ~17 MB RAM, zamanlayıcı ya da ağ oturumu yok. Pencere kapanınca arayüz bellekten çıkar, uygulama tepside yaşar. |
-| **Kendini günceller** | Yeni sürüm çıktığında üstte **Şimdi güncelle** şeridi belirir. Güncelleme GitHub'dan indirilir, **imzası doğrulanır**, kurulur ve uygulama yeniden başlar. |
-| **Projene karışmaz** | Klasörün içine `.git` koymaz. Geçmiş `%APPDATA%\OtonomSync` altında tutulur. Klasörde kendi Git deponuz varsa ona dokunulmaz. |
+| **Ekip modu** | Davet koduyla istediğin kadar üye ekle. Klasörler kanal gibi listelenir; her klasöre katılmak zorunlu değil. |
+| **Kim neyle uğraşıyor** | Üye listesinde herkesin çevrim içi olup olmadığını ve **henüz göndermediği değişikliklerin hangi dosyalarda olduğunu** görürsün. Aynı dosyaya girmeden önce haber verirsin, çakışma hiç çıkmaz. |
+| **Sohbet** | Ekip içi mesajlaşma, okunmamış sayacıyla. Mesajlar da diğer her şey gibi doğrudan ve şifreli gider. |
+| **Ses kanalı** | Opus ile sıkıştırılmış, uçtan uca şifreli ses. Mikrofonu kapat, sesi tamamen kes, kanaldayken pencereyi kapatsan bile görüşme sürer. |
+
+### 🛡️ Senkron ve güvenlik
+
+| | |
+|---|---|
+| **Otomatik ya da elle** | Kaydedince 20 sn'lik sayaç başlar, değişiklik durunca gönderilir. İstersen klasör başına kapat: o zaman sen **Senkronla**'ya basmadan hiçbir şey gidip gelmez. |
+| **Versiyon geçmişi** | Her senkron bir sürüm. Farkı gör, tek dosyayı ya da tüm klasörü eski hâline döndür. Geri yükleme geçmişi silmez. |
+| **Akıllı birleştirme** | Farklı satırlardaki değişiklikler kendiliğinden birleşir. Aynı satırdaysa iki sürüm yan yana gelir: **Benimki**, **Onunki**, **İkisi de** ya da **Düzenle**. |
+| **Sıfır veri kaybı** | Kaydettiğin dosya senkron sırasında asla ezilmez. Dosyalar bayt bayt aynen aktarılır. 2 ve 3 cihazlı rastgele stres testleriyle doğrulanır. |
+| **Doğrudan ve şifreli** | Bilgisayarlar [iroh](https://iroh.computer) (QUIC) ile birbirine bağlanır. Port açmak gerekmez, aynı ağda olmanız gerekmez, trafik uçtan uca şifreli. |
+| **Projene karışmaz** | Klasöre `.git` ya da gizli dosya koymaz. Geçmiş `%APPDATA%\OtonomSync` altında durur, kendi Git deponuz varsa ona dokunulmaz. |
+
+### 🪶 Hafiflik
+
+Rust çekirdek. Boştayken **~17 MB RAM**, açık ağ oturumu ya da sürekli çalışan zamanlayıcı yok. Pencereyi kapatınca arayüz bellekten tamamen çıkar, uygulama tepside bekler. Ses kanalı da sadece içindeyken çalışır.
 
 ## Ekranlar
 
 | Geçmiş: dosya başına satır değişimi | Çakışma çözücü |
 |---|---|
 | <img src="docs/images/gecmis.png" alt="Geçmiş ekranı" /> | <img src="docs/images/cakisma.png" alt="Çakışma ekranı" /> |
-| **Ekip sohbeti** | **Davet** |
-| <img src="docs/images/sohbet.png" alt="Sohbet ekranı" /> | <img src="docs/images/invite.png" alt="Davet penceresi" /> |
+| **Ses kanalı** | **Ekip sohbeti** |
+| <img src="docs/images/ses.png" alt="Ses kanalında iki kişi" /> | <img src="docs/images/sohbet.png" alt="Sohbet ekranı" /> |
+| **Davet kodu** | **Güncelleme bildirimi** |
+| <img src="docs/images/invite.png" alt="Davet penceresi" /> | <img src="docs/images/guncelleme.png" alt="Şimdi güncelle şeridi" /> |
 
-## Adım adım kurulum ve kullanım
+## Kurulum
 
-### Adım 1: İndir ve kur
+1. **Releases** sayfasından `OtonomSync_x.y.z_x64-setup.exe` dosyasını indir ve çalıştır. Yönetici izni istemez.
+   > Depo özel (private) olduğu için Releases'i sadece depoya eklenmiş kişiler görebilir. Erişimin yoksa kurulum dosyasını Eren'den iste.
+2. Mavi **"Windows bilgisayarınızı korudu"** ekranı çıkarsa **Ek bilgi** → **Yine de çalıştır**. Kurulum dosyası ücretli bir kod imzalama sertifikası taşımadığı için çıkar, bir kez görünür.
+3. Lisansı onayla, **Masaüstü kısayolu oluştur** işaretli kalsın, **Bitir**.
 
-1. [**Releases**](https://github.com/Watercityli/otonomsync/releases/latest) sayfasından `OtonomSync_x.y.z_x64-setup.exe` dosyasını indir ve çalıştır. Yönetici izni istemez.
-2. Mavi **"Windows bilgisayarınızı korudu"** ekranı çıkarsa **Ek bilgi**'ye, sonra **Yine de çalıştır**'a tıkla. Kurulum dosyası kod imzalama sertifikasıyla imzalı olmadığı için çıkar ve bir kez görünür.
-3. Son ekranda **Masaüstü kısayolu oluştur** kutusunu işaretli bırak ve **Bitir**'e bas.
+Gereksinim: Windows 10 ya da 11. WebView2 Windows 11'de hazır gelir; Windows 10'da eksikse kurulum kendisi indirir.
 
-> Gereksinim: Windows 10 ya da 11. WebView2 Windows 11'de hazır gelir, Windows 10'da eksikse kurulum kendisi indirir.
+## Kullanım
 
-Bundan sonraki sürümleri elle indirmen gerekmez: uygulama yeni sürümü kendisi bulur ve **Şimdi güncelle** der.
-
-### Adım 2: Ekip kur ya da katıl
+### 1. Ekip kur ya da katıl
 
 <img src="docs/images/welcome.png" width="640" alt="Karşılama ekranı" />
 
-- **Ekip kuran kişi:** Ekip adını yaz ve **Ekibi kur**'a bas.
-- **Katılan kişi:** Sana gönderilen davet kodunu **Davetle katıl** kutusuna yapıştır ve **Katıl**'a bas.
+- **Ekibi kuran:** Ekip adını yaz, **Ekibi kur**.
+- **Katılan:** Sana gelen davet kodunu **Davetle katıl** kutusuna yapıştır, **Katıl**.
 
-### Adım 3: Üye davet et
+### 2. Üye davet et
 
-1. Sağ üstteki **Davet et**'e bas.
-2. **Kodu kopyala**'ya bas ve kodu davet ettiğin kişiye güvendiğin bir yoldan gönder (WhatsApp, Discord…).
-3. O kişi katılınca pencerede "… ekibe katıldı" yazar.
+1. Sağ üstteki **Davet et**'e bas, **Kodu kopyala**.
+2. Kodu güvendiğin bir yoldan gönder (WhatsApp, Discord…).
+3. Katılınca pencerede "… ekibe katıldı" yazar.
 
-Kod **10 dakika** geçerlidir ve **tek kullanımlıktır**. Süresi dolarsa ya da kullanılırsa pencere bunu gösterir. **Yeni kod** ile yenisini oluşturabilirsin; yeni kod eskisini geçersiz kılar. Ekipteki herkes davet edebilir, yeni üyeyi diğer herkes otomatik olarak tanır.
+Kod **10 dakika** geçerli ve **tek kullanımlık**. Süresi dolunca pencere bunu gösterir; **Yeni kod** eskisini geçersiz kılar. Ekipteki herkes davet edebilir, yeni üyeyi herkes otomatik tanır.
 
-### Adım 4: Klasör paylaş ya da katıl
+### 3. Klasör paylaş
 
-- **Paylaşan:** Sol alttaki **Klasör paylaş**'a bas ve klasörü seç (ör. `otonomkod`).
-- **Diğer üyeler:** Klasör, soldaki **Katılabileceğin klasörler** bölümünde görünür. **Katıl**'a bas ve **boş** bir klasör seç; içerik oraya gelir.
+- **Paylaşan:** Sol alttaki **Klasör paylaş** → klasörü seç (ör. `otonomkod`).
+- **Diğerleri:** Klasör, **Katılabileceğin klasörler** altında belirir. **Katıl**'a bas, **boş** bir klasör seç; içerik oraya iner.
 
-### Adım 5: Çalış
+### 4. Çalış
 
-- Bir dosyayı kaydettiğinde halkada 20 saniyelik geri sayım başlar, bitince değişiklik ekibe gider.
-- Sağdaki üye listesinde bir üyenin adının altında yeşil noktalı bir dosya görürsen, o üyenin o dosyada **henüz göndermediği değişiklik** var demektir. Aynı dosyada çalışmadan önce haber vermek çakışmaları önler.
-- Bir üyenin bilgisayarı kapalıysa değişiklikler bekler, açılınca kendiliğinden gider. Başka bir üye çevrim içiyse değişikliği o da iletir.
-- Otomatik senkronu kapatmak için klasör başlığındaki **Otomatik senkron** anahtarını kapat. Kapalıyken hiçbir şey gidip gelmez; hazır olduğunda **Senkronla**'ya bas.
+- Dosyayı kaydettiğinde halkada 20 saniyelik geri sayım başlar, bitince değişiklik ekibe gider. Kaydetmeye devam ettikçe sayaç baştan başlar.
+- Üye listesinde bir ismin altında yeşil noktalı dosya görürsen o kişinin o dosyada **henüz göndermediği** değişikliği var demektir.
+- Kapalı bir bilgisayar açılınca bekleyen değişiklikler kendiliğinden gider. Başka bir üye çevrim içiyse değişikliği o da iletir.
+- **Otomatik senkron** anahtarını kapatırsan klasör elle moda geçer; hazır olunca **Senkronla**'ya basarsın.
 
 <img src="docs/images/manual.png" width="640" alt="Elle senkron modu" />
 
-Pencereyi kapatmak uygulamayı kapatmaz, uygulama tepside çalışmaya devam eder. Tamamen çıkmak için tepsi simgesine sağ tıklayıp **Çıkış**'ı seç.
+Pencereyi kapatmak uygulamayı kapatmaz, tepside çalışmaya devam eder. Tamamen çıkmak için tepsi simgesine sağ tıkla → **Çıkış**.
 
 | Tepsi simgesi | Anlamı |
 |---|---|
@@ -100,60 +141,86 @@ Pencereyi kapatmak uygulamayı kapatmaz, uygulama tepside çalışmaya devam ede
 
 ### Ses kanalı
 
-1. Sol alttaki **Ses kanalı**'na tıkla. İlk seferde Windows mikrofon izni isteyebilir.
-2. Kanaldaki herkes altta listelenir; konuşanın avatarı yeşil halkayla yanar. Sağdaki üye listesinde de kanaldakilerin yanında hoparlör simgesi olur.
-3. Alttaki çubuktan mikrofonu kapat/aç, sesi tamamen kes ya da kanaldan ayrıl.
+1. Sol alttaki **Ses kanalı** → **Katıl**. İlk seferde Windows mikrofon izni isteyebilir.
+2. Kanaldakiler altta listelenir, konuşanın avatarı yeşil halkayla yanar. Üye listesinde de kanaldakilerin yanında hoparlör simgesi olur.
+3. Alttaki çubuktan mikrofonu kapat/aç, sesi kes ya da kanaldan ayrıl.
 
-Kanaldayken pencereyi kapatırsan görüşme kesilmez, pencere tepsiye gizlenir. Ses sadece kanaldayken çalışır; boşta hiçbir kaynak kullanmaz. 5–6 kişiye kadar rahat çalışır.
+5–6 kişiye kadar rahat çalışır.
 
 ### Aynı satırı değiştirdiyseniz
 
-1. Klasördeki **Çakışmalar** sekmesinde kırmızı bir sayı belirir.
+1. **Çakışmalar** sekmesinde kırmızı bir sayı belirir.
 2. Her parça için **Benimki**, **Onunki**, **İkisi de** ya da **Düzenle**'yi seç.
-3. **Uygula**'ya bas. Sonuç ekibe gider.
+3. **Uygula**. Sonuç ekibe gider.
 
 ### Eski bir sürüme dönmek
 
-1. Klasördeki **Geçmiş** sekmesine geç. Her dosyanın yanında kaç satır eklenip silindiği yazar.
-2. Bir dosyaya tıkla, sağda farkı gör.
-3. **Bu hâline geri yükle**'ye ya da tüm klasör için **Bu sürüme döndür**'e bas.
+1. **Geçmiş** sekmesinde her sürümün altında hangi dosyada kaç satır eklenip silindiği yazar.
+2. Dosyaya tıkla, farkı gör.
+3. **Bu hâline geri yükle** ya da tüm klasör için **Bu sürüme döndür**. Döndüğün hâl de yeni bir sürüm olur, istersen geri alırsın.
 
-Döndüğün hâl de yeni bir sürüm olarak kaydedilir, istersen geri alabilirsin.
+### Güncelleme
+
+Uygulama açılışta yeni sürüm olup olmadığına bakar; **Ayarlar → Güncellemeleri denetle** ile elle de bakabilirsin. Yeni sürüm varsa üstte **Şimdi güncelle** çıkar, basınca kendisi indirip kurar ve yeniden başlar.
 
 ### Senkronlanmayan dosyalar
 
-`node_modules/`, `target/`, `build/`, `dist/`, `.git/`, `.vs/`, `.idea/`, `*.tmp`, `desktop.ini`, `Thumbs.db` ve `~$*` zaten hariçtir. Kendi kurallarını **Ayarlar → Senkronlanmayacak dosyalar** alanına ya da klasörün kökündeki `.otonomsyncignore` dosyasına `.gitignore` sözdizimiyle yazabilirsin. Zaten senkronlanan bir dosyayı sonradan hariç tutarsan kimsede silinmez, son hâlinde kalır.
+`node_modules/`, `target/`, `build/`, `dist/`, `.git/`, `.vs/`, `.idea/`, `*.tmp`, `desktop.ini`, `Thumbs.db` ve `~$*` zaten hariç. Kendi kurallarını **Ayarlar → Senkronlanmayacak dosyalar** alanına ya da klasör kökündeki `.otonomsyncignore` dosyasına `.gitignore` sözdizimiyle yaz. Zaten senkronlanan bir dosyayı sonradan hariç tutarsan kimsede silinmez, son hâlinde kalır.
+
+## Nasıl çalışır?
+
+```mermaid
+flowchart LR
+    A["Dosyayı kaydet"] --> B["20 sn sayaç<br/>(ya da Senkronla)"]
+    B --> C["Yerel sürüm<br/>(geçmişe eklenir)"]
+    C --> D{"Ekipte çevrim içi<br/>biri var mı?"}
+    D -- yok --> W["Bekler, biri gelince gider"]
+    D -- var --> E["Şifreli doğrudan bağlantı<br/>(iroh / QUIC)"]
+    E --> F{"Aynı satır mı?"}
+    F -- hayır --> G["Otomatik birleşir"]
+    F -- evet --> H["Çakışma ekranı:<br/>sen seçersin"]
+    G --> I["Herkesin klasörü güncellenir"]
+    H --> I
+```
+
+Her klasörün geçmişi bilgisayarında, klasörün dışında küçük bir Git deposu olarak tutulur. Senkron sırasında iki taraf sadece eksik sürümleri birbirine gönderir. Diske yazmadan önce dosyanın sen dokunmadan önceki hâliyle aynı olduğu kontrol edilir; değilse yazılmaz ve senin değişikliğin bir sonraki turda birleştirilir. Ayrıntılar [Mimari](docs/MIMARI.md) ve [Güvenlik](docs/GUVENLIK.md) belgelerinde.
 
 ## Sık sorulanlar
 
 <details>
-<summary><b>Eski (0.1) sürümde iki kişiyle kullanıyorduk, ne yapmalıyız?</b></summary>
-
-Hiçbir şey. 0.2'ye geçtiğinizde ikiniz otomatik olarak aynı ekibe alınırsınız, klasörleriniz ve geçmişiniz aynen kalır. Sonra **Davet et** ile başka üyeler ekleyebilirsiniz. 0.1 kendini güncelleyemediği için 0.2'yi bir kez elle kurmanız gerekir; sonrasında güncellemeler otomatik.
-</details>
-
-<details>
 <summary><b>Yanlışlıkla bir dosyayı sildim, geri gelir mi?</b></summary>
 
-Evet. **Geçmiş** sekmesinde dosyanın silindiği sürümü bul, dosyaya tıkla ve **Dosyayı geri getir**'e bas.
-</details>
-
-<details>
-<summary><b>Bir üye ekipten ayrılırsa ya da çıkarılırsa ne olur?</b></summary>
-
-Çıkarılan üye artık hiçbir ekip üyesine bağlanamaz. Onun bilgisayarındaki dosyalar ve geçmiş olduğu gibi kalır. Kendi isteğinle **Ayarlar → Ekipten ayrıl** dersen de klasörlerin ve geçmişi bilgisayarında durur, sadece senkron durur.
+Evet. **Geçmiş** sekmesinde silindiği sürümü bul, dosyaya tıkla, **Dosyayı geri getir**.
 </details>
 
 <details>
 <summary><b>Farklı şehirlerdeysek de çalışır mı?</b></summary>
 
-Evet. iroh önce bilgisayarları doğrudan bağlamayı dener. Olmazsa ücretsiz bir aktarma (relay) sunucusu üzerinden geçer. İki durumda da trafik uçtan uca şifrelidir, aktarma sunucusu içeriği göremez.
+Evet. iroh önce bilgisayarları doğrudan bağlamayı dener, olmazsa ücretsiz bir aktarma (relay) sunucusundan geçer. İki durumda da trafik uçtan uca şifreli; aktarma sunucusu içeriği göremez.
+</details>
+
+<details>
+<summary><b>Bir üye ekipten çıkarılırsa ne olur?</b></summary>
+
+Çıkarılan üye artık kimseye bağlanamaz. Onun bilgisayarındaki dosyalar ve geçmiş olduğu gibi kalır. Kendin **Ayarlar → Ekipten ayrıl** dersen de dosyaların yerinde durur, sadece senkron durur.
 </details>
 
 <details>
 <summary><b>Davet kodu çalışmıyor.</b></summary>
 
-Kod 10 dakika geçerli ve tek kullanımlıktır. Kodun tamamını kopyaladığından ve davet edenin uygulamasının açık olduğundan emin ol. Olmazsa davet edenden **Yeni kod** iste.
+Kod 10 dakika geçerli ve tek kullanımlık. Tamamını kopyaladığından ve davet edenin uygulamasının açık olduğundan emin ol. Olmazsa **Yeni kod** iste.
+</details>
+
+<details>
+<summary><b>Ses gelmiyor ya da mikrofonum çalışmıyor.</b></summary>
+
+Windows **Ayarlar → Gizlilik ve güvenlik → Mikrofon** altında masaüstü uygulamalarının mikrofona erişimi açık olmalı. Karşı tarafın da kanalda olduğunu üye listesindeki hoparlör simgesinden kontrol et.
+</details>
+
+<details>
+<summary><b>0.1 ya da 0.2 kullanıyorduk, ne yapmalıyız?</b></summary>
+
+Yeni sürümü kurmanız yeterli; klasörler, geçmiş ve ekip aynen kalır. 0.1'den geçen iki kişi otomatik olarak aynı ekibe alınır.
 </details>
 
 ## Geliştirme
@@ -174,37 +241,37 @@ set OTONOMSYNC_DATA_DIR=C:\temp\otonomsync-ikinci
 npx tauri dev
 ```
 
-Tauri olmadan, sahte verilerle sadece arayüzü görmek için `apps/desktop` içinde `npx vite` çalıştırıp `http://localhost:5173/preview/index.html?s=pano` adresini aç. `s` parametresi `pano`, `syncing`, `synced`, `manual`, `gecmis`, `cakisma`, `sohbet`, `ayarlar`, `welcome`, `invite` ya da `update` olabilir.
+Tauri olmadan, sahte verilerle sadece arayüzü görmek için `apps/desktop` içinde `npx vite` çalıştırıp `http://localhost:5173/preview/index.html?s=pano` adresini aç. `s` şunlardan biri olabilir: `pano`, `syncing`, `synced`, `manual`, `gecmis`, `cakisma`, `sohbet`, `ayarlar`, `welcome`, `invite`, `update`, `voice`.
 
 ### Sürüm yayınlama
 
-1. `apps/desktop/src-tauri/tauri.conf.json`, `apps/desktop/package.json` ve iki `Cargo.toml` içindeki sürümü artır, commit'le ve gönder.
-2. GitHub'da **Actions → Release → Run workflow**'a bas ve etiketi yaz (ör. `v0.3.0`).
+1. Sürüm numarasını `apps/desktop/src-tauri/tauri.conf.json`, `apps/desktop/package.json` ve iki `Cargo.toml` içinde artır, commit'le ve gönder.
+2. GitHub'da **Actions → Release → Run workflow**, etikete sürümü yaz (ör. `v0.3.1`). Ya da terminalden `git tag v0.3.1 && git push origin v0.3.1`.
 
-İş akışı Windows'ta testleri çalıştırır, kurulum dosyasını üretir, güncelleme için imzalar ve `latest.json` ile birlikte Releases'e yükler. Kurulu uygulamalar yeni sürümü buradan bulur. İmzalama için depo ayarlarında `TAURI_SIGNING_PRIVATE_KEY` gizli değeri tanımlı olmalı.
+İş akışı Windows'ta testleri çalıştırır, kurulum dosyasını üretir, güncelleme için imzalar ve `latest.json` ile birlikte Releases'e yükler. İmzalama için depo ayarlarında `TAURI_SIGNING_PRIVATE_KEY` gizli değeri tanımlı olmalı.
 
 ### Proje yapısı
 
 ```
 otonomsync/
-├── crates/core/          Senkron motoru (Tauri'den bağımsız, tüm testler burada)
+├── crates/core/          Senkron motoru: depolama, birleştirme, ağ, ekip, ses (tüm testler burada)
 ├── apps/desktop/
 │   ├── src-tauri/        Tauri kabuğu: komutlar, sistem tepsisi, güncelleyici
 │   ├── src/              Svelte 5 arayüz
+│   ├── public/           Ses işleme (AudioWorklet)
 │   └── preview/          Tarayıcıda sahte verilerle arayüz önizlemesi
 └── docs/                 Mimari, güvenlik, tasarım dokümanı ve planlar
 ```
 
-Motorun nasıl çalıştığı için [Mimari](docs/MIMARI.md), davet, ekip ve bağlantı güvenliği için [Güvenlik](docs/GUVENLIK.md) belgesine bak.
-
 ## Durum
 
-Sürüm 0.2. Senkron motoru 100'ü aşkın otomatik testle doğrulanıyor: birleştirme, çakışma, yarıda kesilen ve eşzamanlı senkron, güvensiz yollar, davet saldırıları, 2 ve 3 cihazlı rastgele stres testleri (yakınsama ve sıfır sürüm kaybı) ve üç motorun gerçek ağ üzerinden uçtan uca ekip senkronu.
+Sürüm **0.3.0**. Senkron motoru 108 otomatik testle doğrulanıyor: birleştirme, çakışma, yarıda kesilen ve eşzamanlı senkron, güvensiz dosya yolları, davet saldırıları, 2 ve 3 cihazlı rastgele stres testleri (herkesin aynı sonuca varması ve hiçbir sürümün kaybolmaması) ve üç motorun gerçek ağ üzerinden uçtan uca ekip senkronu. Testler her gönderimde Windows'ta da çalışır.
 
 Bilinen sınırlar:
-- Windows için tasarlandı (macOS ve Linux derlenir ama test edilmedi).
-- Kurulum dosyası kod imzalama sertifikasıyla imzalı olmadığı için ilk kurulumda SmartScreen uyarısı çıkar. Güncellemeler ise ayrı bir anahtarla imzalanır ve doğrulanır.
-- Bir dosya, editör tarafından kilitliyken çok dar bir zaman aralığında kaydedilirse üzerine yazılabilir. Bu durumda eski hâli geçmişte kalır.
+- Windows için tasarlandı; macOS ve Linux derlenir ama test edilmedi.
+- Kurulum dosyası kod imzalama sertifikası taşımadığı için ilk kurulumda SmartScreen uyarısı çıkar. Güncellemeler ise ayrı bir anahtarla imzalanır ve doğrulanır.
+- Depo özel olduğu sürece uygulama `latest.json`'a giriş yapmadan ulaşamaz, bu yüzden **Şimdi güncelle** çalışmaz; yeni sürümler elle kurulur.
+- Ses kanalı iki gerçek bilgisayar arasında henüz geniş çapta denenmedi.
 
 ## Lisans
 
