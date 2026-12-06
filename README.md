@@ -29,6 +29,7 @@ OneDrive gibi servisler tek bir proje klasörünü paylaşmak isterken Masaüst�
 | | |
 |---|---|
 | **Ekip çalışması** | Davet koduyla istediğin kadar üye ekle. Klasörler kanal gibi listelenir. Kimin çevrim içi olduğunu ve **kimin şu an hangi dosyada çalıştığını** görürsün. Ekip sohbeti de var. |
+| **Ses kanalı** | Discord tarzı: kenar çubuğundaki **Ses kanalı**'na tıkla, içerideki herkesle konuş. Yankı engelleme ve gürültü bastırma açık, ses Opus ile sıkıştırılıp doğrudan ve şifreli gider. Konuşanın avatarı yeşil yanar; mikrofonu kapatabilir ya da sesi tamamen kesebilirsin. |
 | **Sadece seçili klasörler** | Masaüstün, belgelerin ve diğer her şey olduğu yerde kalır. Ekipteki her klasöre katılmak zorunda değilsin. |
 | **Doğrudan bağlantı** | Bilgisayarlar [iroh](https://iroh.computer) ile birbirine doğrudan bağlanır. Arada sunucu ya da bulut yoktur, port açmak gerekmez, trafik uçtan uca şifrelidir. |
 | **Otomatik ya da elle senkron** | Kaydedince 20 sn sayaç başlar, bitince değişiklik gider. İstersen klasör başına otomatik senkronu kapat: o zaman hiçbir şey sen **Senkronla**'ya basmadan gidip gelmez. |
@@ -96,6 +97,14 @@ Pencereyi kapatmak uygulamayı kapatmaz, uygulama tepside çalışmaya devam ede
 | 🔵 Mavi | Değişiklik bekliyor ya da aktarılıyor |
 | 🔴 Kırmızı | Çakışma ya da hata var, uygulamayı aç |
 | ⚪ Gri | Ekipte çevrim içi kimse yok |
+
+### Ses kanalı
+
+1. Sol alttaki **Ses kanalı**'na tıkla. İlk seferde Windows mikrofon izni isteyebilir.
+2. Kanaldaki herkes altta listelenir; konuşanın avatarı yeşil halkayla yanar. Sağdaki üye listesinde de kanaldakilerin yanında hoparlör simgesi olur.
+3. Alttaki çubuktan mikrofonu kapat/aç, sesi tamamen kes ya da kanaldan ayrıl.
+
+Kanaldayken pencereyi kapatırsan görüşme kesilmez, pencere tepsiye gizlenir. Ses sadece kanaldayken çalışır; boşta hiçbir kaynak kullanmaz. 5–6 kişiye kadar rahat çalışır.
 
 ### Aynı satırı değiştirdiyseniz
 

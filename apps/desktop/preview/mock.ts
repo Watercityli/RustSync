@@ -21,10 +21,10 @@ const team = {
   id: "team",
   name: "Otonom Ekip",
   members: [
-    { id: ME, name: "EREN-PC", me: true, online: true, working: [], folders: [F] },
-    { id: TOPRAK, name: "Toprak-PC", me: false, online: true, working: [{ folder: F, paths: ["src/motor/pid.rs", "src/motor/mod.rs"] }], folders: [F] },
-    { id: CAN, name: "Can-Laptop", me: false, online: true, working: [], folders: [F, F2] },
-    { id: DENIZ, name: "Deniz", me: false, online: false, working: [], folders: [F] },
+    { id: ME, name: "EREN-PC", me: true, online: true, in_voice: false, working: [], folders: [F] },
+    { id: TOPRAK, name: "Toprak-PC", me: false, online: true, in_voice: true, working: [{ folder: F, paths: ["src/motor/pid.rs", "src/motor/mod.rs"] }], folders: [F] },
+    { id: CAN, name: "Can-Laptop", me: false, online: true, in_voice: false, working: [], folders: [F, F2] },
+    { id: DENIZ, name: "Deniz", me: false, online: false, in_voice: false, working: [], folders: [F] },
   ],
   folders: [
     { id: F, name: "otonomkod", shared_by: "EREN-PC", joined: true },
@@ -39,7 +39,23 @@ const chat = [
 ];
 
 mockWindows("main");
-mockIPC((cmd) => {
+// Ses döngüsü: gönderilen her çerçeve, Toprak'tan gelmiş gibi geri verilir.
+let voiceCh: any = null;
+let vseq = 0;
+mockIPC((cmd, args: any) => {
+  if (cmd === "voice_join") { voiceCh = args.onFrame; return null; }
+  if (cmd === "voice_leave") { voiceCh = null; return null; }
+  if (cmd === "voice_send") {
+    if (voiceCh && scene === "voice") {
+      const data = args as Uint8Array;
+      const b = new Uint8Array(66 + data.length);
+      b.set(new TextEncoder().encode(TOPRAK), 0);
+      b[64] = (vseq >> 8) & 255; b[65] = vseq & 255; vseq = (vseq + 1) & 0xffff;
+      b.set(data, 66);
+      voiceCh.onmessage(b.buffer);
+    }
+    return null;
+  }
   switch (cmd) {
     case "get_settings":
       return { device_name: "EREN-PC", peer_name: null, folders: [{ id: F, path: "C:\\Users\\Eren\\Desktop\\otonomkod", name: "otonomkod", debounce_secs: 20, auto_sync: scene !== "manual" }] };
@@ -90,5 +106,12 @@ setTimeout(() => {
   if (scene === "synced") ev({ type: "State", folder: F, state: { type: "Synced", at: now - 40 } });
   if (scene === "manual") ev({ type: "State", folder: F, state: { type: "Manual", pending: true } });
   if (scene === "invite") { app.inviteOpen = true; app.newInvite(); ev({ type: "State", folder: F, state: { type: "Synced", at: now - 40 } }); }
+  if (scene === "voice") {
+    import("../src/lib/voice.svelte").then(({ voice }) => {
+      (window as any).__voice = voice;
+      voice.join(ME).then(() => (window as any).__voiceJoined = true);
+    });
+    ev({ type: "State", folder: F, state: { type: "Synced", at: now - 40 } });
+  }
   if (scene === "update") { ev({ type: "State", folder: F, state: { type: "Synced", at: now - 40 } }); app.checkUpdate(); }
 }, 80);

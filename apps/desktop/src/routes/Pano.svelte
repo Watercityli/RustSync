@@ -123,7 +123,7 @@
     <div class="panel block">
       <h3>Klasör</h3>
       <dl>
-        <dt>Senkron</dt><dd>{folder.auto_sync ? `Otomatik (${folder.debounce_secs} sn)` : "Elle"}</dd>
+        <dt>Senkron</dt><dd>{folder.auto_sync ? "Otomatik" : "Elle"}</dd>
         <dt>Geçmişin boyutu</dt><dd class="num">{size === null ? "…" : bytes(size)}</dd>
         <dt>Üyeler</dt><dd class="num">{others.length + 1}</dd>
         <dt>Bağlantı</dt><dd>Şifreli</dd>

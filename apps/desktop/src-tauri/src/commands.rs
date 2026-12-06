@@ -261,3 +261,44 @@ pub fn get_chat(engine: tauri::State<'_, Engine>, limit: usize) -> Vec<ChatDto> 
 pub async fn set_auto_sync(engine: tauri::State<'_, Engine>, folder_id: String, on: bool) -> CmdResult<()> {
     engine.set_auto_sync(uuid(&folder_id)?, on).await.map_err(err)
 }
+
+/// Ses kanalındayken pencere kapatılırsa gizlenir (ses arayüzde işlendiği için WebView yaşamalı).
+pub struct VoiceActive(pub std::sync::atomic::AtomicBool);
+
+/// Ses kanalına katılır. Gelen her paket kanala ham olarak gider: [64 bayt üye kimliği (hex)][2 bayt sıra][opus].
+#[tauri::command]
+pub async fn voice_join(
+    engine: tauri::State<'_, Engine>,
+    active: tauri::State<'_, VoiceActive>,
+    on_frame: tauri::ipc::Channel<tauri::ipc::InvokeResponseBody>,
+) -> CmdResult<()> {
+    let mut rx = engine.voice_join().await.map_err(err)?;
+    active.0.store(true, std::sync::atomic::Ordering::SeqCst);
+    tauri::async_runtime::spawn(async move {
+        while let Some(f) = rx.recv().await {
+            let mut b = Vec::with_capacity(66 + f.data.len());
+            b.extend_from_slice(f.peer.as_bytes());
+            b.extend_from_slice(&f.seq.to_be_bytes());
+            b.extend_from_slice(&f.data);
+            if on_frame.send(tauri::ipc::InvokeResponseBody::Raw(b)).is_err() {
+                break;
+            }
+        }
+    });
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn voice_leave(engine: tauri::State<'_, Engine>, active: tauri::State<'_, VoiceActive>) -> CmdResult<()> {
+    active.0.store(false, std::sync::atomic::Ordering::SeqCst);
+    engine.voice_leave().await;
+    Ok(())
+}
+
+/// Ham gövde: tek bir Opus çerçevesi.
+#[tauri::command]
+pub fn voice_send(engine: tauri::State<'_, Engine>, request: tauri::ipc::Request<'_>) {
+    if let tauri::ipc::InvokeBody::Raw(b) = request.body() {
+        engine.voice_send(b);
+    }
+}

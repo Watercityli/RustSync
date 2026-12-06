@@ -12,6 +12,8 @@
   import Sohbet from "./routes/Sohbet.svelte";
   import Ayarlar from "./routes/Ayarlar.svelte";
   import Welcome from "./routes/Welcome.svelte";
+  import VoicePanel from "./lib/VoicePanel.svelte";
+  import { voice } from "./lib/voice.svelte";
 
   const win = getCurrentWindow();
   let ready = $state(false);
@@ -112,11 +114,12 @@
             <Icon name={n.icon} size={20} />
             <span>{n.label}</span>
             {#if n.id === "sohbet" && app.unread > 0}<span class="badge num">{app.unread}</span>{/if}
+            {#if n.id === "ayarlar" && voice.joined && app.view === "ayarlar"}<span class="live" title="Ses kanalındasın"></span>{/if}
           </button>
         {/each}
       </nav>
 
-      {#if app.view === "klasor"}
+      {#if app.view !== "ayarlar"}
         <aside class="sidebar">
           <div class="side-head">
             <h3>Klasörler</h3>
@@ -126,7 +129,7 @@
           </div>
           <div class="list">
             {#each app.settings?.folders ?? [] as f (f.id)}
-              <button class="chan" class:active={app.selected === f.id} onclick={() => { app.selected = f.id; }}>
+              <button class="chan" class:active={app.view === "klasor" && app.selected === f.id} onclick={() => { app.selected = f.id; app.view = "klasor"; }}>
                 <span class="sdot {dot(f.id)}"></span>
                 <span class="chan-name">{f.name}</span>
                 {#if conflictCount(f.id)}<span class="badge num">{conflictCount(f.id)}</span>{/if}
@@ -155,6 +158,8 @@
             </div>
           {/if}
           <button class="share" onclick={share}>Klasör paylaş</button>
+          <div class="sep"></div>
+          <VoicePanel />
         </aside>
       {/if}
 
@@ -220,6 +225,8 @@
   .tag { font-size: 10.5px; color: var(--muted); border: 1px solid var(--line); border-radius: 6px; padding: 0 5px; }
   .join { display: flex; align-items: center; gap: 8px; padding: 7px 10px; border-radius: 8px; border: 1px dashed var(--line); }
   .share { margin-top: auto; }
+  .sep { height: 1px; background: var(--line); margin: 6px 0; }
+  .live { position: absolute; top: 6px; right: 12px; width: 8px; height: 8px; border-radius: 50%; background: var(--ok); }
   .pad { padding: 4px 10px; }
   .small { font-size: 12px; }
   button.small { padding: 4px 10px; font-size: 12.5px; }

@@ -1,6 +1,7 @@
 <script lang="ts">
   import { app } from "./state.svelte";
   import Avatar from "./Avatar.svelte";
+  import { voice } from "./voice.svelte";
 
   const team = $derived(app.team);
   const folderId = $derived(app.view === "klasor" ? app.selected : null);
@@ -25,9 +26,9 @@
     {#each sorted as m (m.id)}
       {@const files = working(m)}
       <li class:dim={!inFolder(m)}>
-        <Avatar id={m.id} name={m.name} size={34} online={m.me ? true : m.online === true} />
+        <Avatar id={m.id} name={m.name} size={34} online={m.me ? true : m.online === true} speaking={!!voice.speaking[m.id]} />
         <div class="info">
-          <div class="name">{m.name}{#if m.me}<span class="faint">&nbsp;(sen)</span>{/if}</div>
+          <div class="name">{m.name}{#if m.me}<span class="faint">&nbsp;(sen)</span>{/if}{#if m.in_voice}<span class="vic" title="Ses kanalında"><svg width="12" height="12" viewBox="0 0 16 16"><path d="M3 6h2.5L9 3v10L5.5 10H3z" fill="currentColor"/><path d="M11.5 5.5a3.5 3.5 0 0 1 0 5" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg></span>{/if}</div>
           {#if files.length}
             <div class="working" title={files.join("\n")}>
               <span class="pulse"></span>
@@ -59,6 +60,7 @@
   li.dim { opacity: 0.5; }
   .info { min-width: 0; }
   .name { font-weight: 550; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .vic { color: var(--ok); margin-left: 6px; vertical-align: -1px; }
   .working { display: flex; align-items: center; gap: 6px; font-size: 12px; color: #bfe9d6; min-width: 0; }
   .file { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .pulse { width: 6px; height: 6px; border-radius: 50%; background: var(--ok); flex: none; animation: pulse 1.6s ease-in-out infinite; }

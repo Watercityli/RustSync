@@ -98,6 +98,7 @@ fn main() {
             let (engine, mut rx) =
                 tauri::async_runtime::block_on(Engine::start(data_dir(), NetMode::Internet)).map_err(|e| e.to_string())?;
             app.manage(engine.clone());
+            app.manage(commands::VoiceActive(std::sync::atomic::AtomicBool::new(false)));
 
             let open = MenuItem::with_id(app, "open", "Aç", true, None::<&str>)?;
             let sync = MenuItem::with_id(app, "sync", "Şimdi senkronla", true, None::<&str>)?;
@@ -173,7 +174,20 @@ fn main() {
             commands::send_chat,
             commands::get_chat,
             commands::set_auto_sync,
+            commands::voice_join,
+            commands::voice_leave,
+            commands::voice_send,
         ])
+        .on_window_event(|window, event| {
+            // Ses kanalındayken pencereyi kapatmak sesi kesmesin: gizle.
+            if let tauri::WindowEvent::CloseRequested { api, .. } = event {
+                let active = window.state::<commands::VoiceActive>().0.load(std::sync::atomic::Ordering::SeqCst);
+                if active {
+                    api.prevent_close();
+                    let _ = window.hide();
+                }
+            }
+        })
         .build(tauri::generate_context!())
         .expect("OtonomSync başlatılamadı");
 
