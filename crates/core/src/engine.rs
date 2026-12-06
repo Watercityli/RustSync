@@ -17,7 +17,7 @@ use crate::ignore::{IgnoreMatcher, IGNORE_FILE};
 use crate::merge::{Conflict, ConflictKind, HunkChoice, MergeOutcome, Resolution};
 use crate::net::{new_pairing_code, Connection, Net, NetMode, NetStream, TeamInfo};
 use crate::protocol::{recv, send, Msg};
-use crate::session::{checkout, run_session, SessionOutcome, Side};
+use crate::session::{checkout, SessionOutcome, Side};
 use crate::store::{CommitInfo, Store};
 use crate::team::{self, ChatMessage, Member, SharedFolder};
 use crate::watcher::{watch, FolderWatcher};
@@ -35,7 +35,13 @@ const PRESENCE_MIN_GAP: Duration = Duration::from_secs(5);
 pub const INVITE_TTL: Duration = Duration::from_secs(600);
 const ABORT_RETRY: Duration = Duration::from_secs(2);
 const PENDING_RETRY: Duration = Duration::from_secs(30);
-const SESSION_TIMEOUT: Duration = Duration::from_secs(30 * 60);
+/// Elle modda Senkronla'dan sonra karşıdan gelen oturumların kabul edildiği süre.
+const MANUAL_WINDOW: Duration = Duration::from_secs(120);
+/// Bir oturumun üst sınırı. Takılmayı asıl yakalayan `protocol`'deki parça zaman aşımıdır;
+/// bu sadece güvenlik ağı (yavaş bağlantıda birkaç GB'lık aktarım saatler sürebilir).
+const SESSION_TIMEOUT: Duration = Duration::from_secs(6 * 3600);
+/// Okunamayan dosyalar bu süre sonra yeniden denenir.
+const SKIPPED_RETRY: Duration = Duration::from_secs(20);
 const MAX_BACKOFF: Duration = Duration::from_secs(300);
 const NOISY_WINDOW: Duration = Duration::from_secs(120);
 const NOISY_COUNT: u32 = 30;
@@ -123,6 +129,10 @@ pub struct Invite {
 pub enum EngineEvent {
     State { folder: Uuid, state: FolderState },
     LargeFile { folder: Uuid, path: PathBuf },
+    /// Senkron sırasında aktarım ilerlemesi.
+    Progress { folder: Uuid, transfer: crate::protocol::Transfer },
+    /// Okunamadığı için atlanan dosyalar (boş liste: artık atlanan yok). Bir süre sonra yeniden denenir.
+    Skipped { folder: Uuid, files: Vec<crate::store::Skipped> },
     NoisyFile { folder: Uuid, path: PathBuf },
     PeerOnline { online: bool },
     /// Takım üyeleri, adı ya da paylaşılan klasörler değişti, ya da bir üyenin durumu değişti.
@@ -146,6 +156,11 @@ struct FState {
     conflict: Option<(Oid, Vec<Conflict>)>,
     dirty: bool,
     manual: bool,
+    /// Elle modda "Senkronla"ya basıldıktan sonra kısa bir süre karşıdan gelen oturumlar da kabul edilir
+    /// (iki taraf da elle moddaysa ikisi de basınca senkron olabilsin).
+    manual_window: Option<Instant>,
+    /// Son kayıtta okunamayan dosyalar (arayüze aynı liste tekrar tekrar bildirilmesin).
+    skipped: Vec<crate::store::Skipped>,
     retry_at: Option<Instant>,
     last_attempt: Option<Instant>,
     last_activity: Instant,
@@ -611,7 +626,7 @@ impl Engine {
             }
         }
         self.inner.presence_wake.notify_one();
-        self.sync_now(id).await;
+        self.trigger(id);
         Ok(id)
     }
 
@@ -640,9 +655,21 @@ impl Engine {
         self.inner.save_settings()
     }
 
-    pub async fn sync_now(&self, id: Uuid) {
+    /// İç tetik: senkron dener ama elle moddaki klasörü karşıdan gelen oturumlara açmaz.
+    fn trigger(&self, id: Uuid) {
         if let Ok(f) = self.inner.folder(id) {
             f.st.lock().unwrap().manual = true;
+            f.wake.notify_one();
+        }
+    }
+
+    /// Kullanıcı "Senkronla"ya bastı.
+    pub async fn sync_now(&self, id: Uuid) {
+        if let Ok(f) = self.inner.folder(id) {
+            let mut st = f.st.lock().unwrap();
+            st.manual = true;
+            st.manual_window = Some(Instant::now() + MANUAL_WINDOW);
+            drop(st);
             f.wake.notify_one();
         }
     }
@@ -699,6 +726,18 @@ impl Engine {
         let f = self.inner.folder(id)?;
         let store = f.store.lock().await;
         store.file_at(commit, path)
+    }
+
+    /// Dosyanın bir commit'teki ve öncesindeki boyutu (fark göstermeden önce büyüklük kontrolü için).
+    pub async fn file_sizes(&self, id: Uuid, commit: Oid, path: &Path) -> Result<(Option<u64>, Option<u64>)> {
+        let f = self.inner.folder(id)?;
+        let store = f.store.lock().await;
+        let c = store.repo().find_commit(commit)?;
+        let before = match c.parent_ids().next() {
+            Some(p) => store.file_size_at(p, path)?,
+            None => None,
+        };
+        Ok((before, store.file_size_at(commit, path)?))
     }
 
     /// Bir commit'teki dosyanın önceki (ilk ebeveyn) ve sonraki içeriği.
@@ -1117,6 +1156,8 @@ fn new_folder(cfg: FolderConfig, store: Store, ign: IgnoreMatcher, internal: boo
             conflict: None,
             dirty: true,
             manual: false,
+            manual_window: None,
+            skipped: Vec::new(),
             retry_at: None,
             last_attempt: None,
             last_activity: Instant::now(),
@@ -1204,13 +1245,18 @@ async fn commit_pending(inner: &Inner, f: &Folder) {
     }
     let mut store = f.store.lock().await;
     let res = {
-        let ign = f.ign.lock().unwrap();
-        if rescan {
-            store.commit_full_scan(&ign, &inner.author())
-        } else {
-            store.commit_paths(&paths, &ign, &inner.author())
-        }
+        let author = inner.author();
+        // Büyük dosyaları okumak/özetlemek uzun sürebilir: ağ ve diğer klasörler beklemesin.
+        blocking(|| {
+            let ign = f.ign.lock().unwrap();
+            if rescan {
+                store.commit_full_scan(&ign, &author)
+            } else {
+                store.commit_paths(&paths, &ign, &author)
+            }
+        })
     };
+    report_skipped(inner, f, store.skipped(), res.is_ok());
     match res {
         Ok(Some(_)) => {
             {
@@ -1233,6 +1279,51 @@ async fn commit_pending(inner: &Inner, f: &Folder) {
             inner.set_state(f, FolderState::Error { message: format!("kayıt hatası: {e}") });
         }
     }
+}
+
+/// Çok iş parçacıklı çalışma zamanında ağır, bekleten işi zaman uyumsuz iş parçacığından çıkarır.
+pub(crate) fn blocking<R>(f: impl FnOnce() -> R) -> R {
+    match tokio::runtime::Handle::try_current() {
+        Ok(h) if h.runtime_flavor() == tokio::runtime::RuntimeFlavor::MultiThread => tokio::task::block_in_place(f),
+        _ => f(),
+    }
+}
+
+/// Okunamayan dosyaları bildirir ve bir süre sonra yeniden denenmek üzere sıraya koyar.
+fn report_skipped(inner: &Inner, f: &Folder, now: Vec<crate::store::Skipped>, committed: bool) {
+    if !committed {
+        return;
+    }
+    let changed = {
+        let mut st = f.st.lock().unwrap();
+        let changed = st.skipped != now;
+        st.skipped = now.clone();
+        changed
+    };
+    if changed {
+        inner.emit(EngineEvent::Skipped { folder: f.id, files: now.clone() });
+    }
+    if now.is_empty() {
+        return;
+    }
+    let Ok(f) = inner.folder(f.id) else { return };
+    let paths: Vec<PathBuf> = now.into_iter().map(|s| s.path).collect();
+    tokio::spawn(async move {
+        tokio::time::sleep(SKIPPED_RETRY).await;
+        if !f.alive.load(Ordering::SeqCst) {
+            return;
+        }
+        {
+            let mut st = f.st.lock().unwrap();
+            st.pending.extend(paths);
+            st.debounce.on_change(Instant::now());
+            // Kullanıcı az önce Senkronla'ya bastıysa (elle mod), bekleyen dosya hazır olunca o da gitsin.
+            if st.manual_window.is_some_and(|t| Instant::now() < t) {
+                st.manual = true;
+            }
+        }
+        f.wake.notify_one();
+    });
 }
 
 async fn folder_loop(inner: Arc<Inner>, f: Arc<Folder>) {
@@ -1425,7 +1516,8 @@ async fn run_and_handle(
 ) -> (FolderState, bool) {
     let (paused, auto) = {
         let st = f.st.lock().unwrap();
-        (st.conflict.is_some(), st.cfg.auto_sync)
+        let window = st.manual_window.is_some_and(|t| Instant::now() < t);
+        (st.conflict.is_some(), st.cfg.auto_sync || window)
     };
     if !paused {
         inner.set_state(f, FolderState::Syncing);
@@ -1442,7 +1534,17 @@ async fn run_and_handle(
             // Otomatik senkron kapalıysa dışarıdan başlatılan oturum hiçbir şey değiştiremez.
             manual_paused: incoming && !auto,
         };
-        tokio::time::timeout(SESSION_TIMEOUT, run_session(side, &mut stream)).await
+        // İlerleme en fazla ~4 kez/sn bildirilir.
+        let last = Mutex::new(Instant::now() - Duration::from_secs(1));
+        let (folder, emitter) = (f.id, inner.events.clone());
+        let progress: crate::protocol::ProgressFn = Arc::new(move |t| {
+            let mut l = last.lock().unwrap();
+            if l.elapsed() >= Duration::from_millis(250) {
+                *l = Instant::now();
+                let _ = emitter.try_send(EngineEvent::Progress { folder, transfer: t });
+            }
+        });
+        tokio::time::timeout(SESSION_TIMEOUT, crate::session::run_session_with(side, &mut stream, (!f.internal).then_some(progress))).await
     };
     stream.close().await;
     let out = match res {

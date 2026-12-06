@@ -35,12 +35,13 @@
     recent.flatMap((c) => c.changed.map((ch) => ({ ...ch, author: c.author, time: c.time }))).slice(0, 7),
   );
 
+  const tr = $derived(folder ? app.transfers[folder.id] : undefined);
   const headline = $derived.by(() => {
     switch (st?.type) {
       case "Synced": return "Her şey senkron";
       case "Idle": return "Hazır";
       case "Waiting": return remaining !== null ? `${Math.ceil(remaining / 1000)} sn sonra gönderilecek` : "Değişiklik bekleniyor";
-      case "Syncing": return "Değişiklikler aktarılıyor";
+      case "Syncing": return tr && (tr.to_send || tr.received) ? "Dosyalar aktarılıyor" : "Değişiklikler aktarılıyor";
       case "Conflict": return `${st.conflicts.length} çakışma seni bekliyor`;
       case "PeerConflict": return "Bir üye çakışma çözüyor";
       case "PeerOffline": return others.length ? "Ekipte çevrim içi kimse yok" : "Bu klasörde henüz başka üye yok";
@@ -52,6 +53,13 @@
   });
   const detail = $derived.by(() => {
     switch (st?.type) {
+      case "Syncing": {
+        if (!tr) return "";
+        const parts = [];
+        if (tr.to_send) parts.push(`Gönderilen ${bytes(tr.sent)} / ${bytes(tr.to_send)}`);
+        if (tr.received) parts.push(`Alınan ${bytes(tr.received)}`);
+        return parts.join(" · ");
+      }
       case "Synced": return `Son senkron ${ago(st.at)}.`;
       case "Waiting": return "Kaydetmeye devam ettikçe sayaç baştan başlar.";
       case "PeerOffline": return others.length ? "Değişikliklerin burada saklanıyor, biri çevrim içi olunca kendiliğinden gidecek." : "Ekipten biri bu klasöre katılınca senkron başlar.";

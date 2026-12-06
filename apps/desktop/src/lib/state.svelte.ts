@@ -1,5 +1,5 @@
 import { listen } from "@tauri-apps/api/event";
-import { api, type ChatMsg, type EngineEvent, type FolderState, type Invite, type Settings, type Team } from "./api";
+import { api, type ChatMsg, type EngineEvent, type FolderState, type Invite, type Settings, type Skipped, type Team, type Transfer } from "./api";
 import { checkForUpdate, installUpdate, currentVersion, type UpdateState } from "./update";
 
 export type Notice = { id: number; text: string; tone: "info" | "warn" | "error" | "ok"; action?: { label: string; run: () => void } };
@@ -17,6 +17,10 @@ class AppState {
   /** Debounce geri sayımının bittiği an (ms), klasör başına. */
   deadlines = $state<Record<string, number>>({});
   waitTotal = $state<Record<string, number>>({});
+  /** Süren aktarımın ilerlemesi (klasör başına). */
+  transfers = $state<Record<string, Transfer>>({});
+  /** Okunamadığı için atlanan dosyalar (klasör başına). */
+  skipped = $state<Record<string, Skipped[]>>({});
   peerOnline = $state<boolean | null>(null);
   offers = $state<{ folder: string; name: string }[]>([]);
   notices = $state<Notice[]>([]);
@@ -64,6 +68,41 @@ class AppState {
     if (!action) setTimeout(() => this.dismiss(id), 6000);
   }
 
+  /** Klasörü senkrondan çıkarır (dosyalar ve geçmiş yerinde kalır). */
+  async removeFolder(id: string) {
+    await api.removeFolder(id);
+    await this.reload();
+    this.notify("Klasör senkrondan çıkarıldı. Dosyaların ve geçmişi bu bilgisayarda duruyor.");
+  }
+
+  async toggleAuto(id: string) {
+    const f = this.settings?.folders.find((x) => x.id === id);
+    if (!f) return;
+    try {
+      await api.setAutoSync(id, !f.auto_sync);
+      await this.reload();
+      this.notify(f.auto_sync ? "Otomatik senkron kapatıldı. Değişiklikler sadece Senkronla'ya bastığında gidip gelecek." : "Otomatik senkron açıldı.");
+    } catch (e) {
+      this.notify(String(e), "error");
+    }
+  }
+
+  async openFolder(id: string) {
+    try {
+      await api.openFolder(id);
+    } catch (e) {
+      this.notify(String(e), "error");
+    }
+  }
+
+  async reveal(id: string, path: string) {
+    try {
+      await api.revealFile(id, path);
+    } catch (e) {
+      this.notify(String(e), "error");
+    }
+  }
+
   dismiss(id: number) {
     this.notices = this.notices.filter((n) => n.id !== id);
   }
@@ -98,6 +137,10 @@ class AppState {
     switch (e.type) {
       case "State":
         this.states = { ...this.states, [e.folder]: e.state };
+        if (e.state.type !== "Syncing" && this.transfers[e.folder]) {
+          const { [e.folder]: _t, ...restT } = this.transfers;
+          this.transfers = restT;
+        }
         if (e.state.type === "Waiting") {
           const end = Date.now() + e.state.remaining_secs * 1000;
           const prev = this.deadlines[e.folder];
@@ -144,8 +187,14 @@ class AppState {
       case "FolderOffered":
         if (!this.offers.some((o) => o.folder === e.folder)) this.offers = [...this.offers, { folder: e.folder, name: e.name }];
         break;
+      case "Progress":
+        this.transfers = { ...this.transfers, [e.folder]: e.transfer };
+        break;
+      case "Skipped":
+        this.skipped = { ...this.skipped, [e.folder]: e.files };
+        break;
       case "LargeFile":
-        this.notify(`${e.path} 50 MB'tan büyük. Geçmişte yer kaplar; hariç tutmayı düşünebilirsin.`, "warn");
+        this.notify(`${e.path} büyük bir dosya (50 MB üstü). Gönderilir ama her sürümü geçmişte yer kaplar.`, "warn");
         break;
       case "NoisyFile":
         this.notify(`${e.path} sürekli değişiyor. Senkrondan hariç tutmak ister misin?`, "warn", {

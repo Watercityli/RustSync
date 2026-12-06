@@ -38,11 +38,58 @@ pub struct CommitInfo {
     pub changed: Vec<FileChange>,
 }
 
+/// Okunamadığı için bu turda atlanan dosya (önceki sürümü geçmişte korunur, karşıda silinmez).
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
+pub struct Skipped {
+    pub path: PathBuf,
+    pub reason: String,
+}
+
 /// Kullanıcının klasörünü çalışma ağacı olarak kullanan, git-dir'i başka yerde duran sürüm deposu.
 pub struct Store {
     pub(crate) repo: Repository,
     root: PathBuf,
+    skipped: std::cell::RefCell<Vec<Skipped>>,
 }
+
+/// Tek bir dosyanın okunamamasının nedeni; `None` ise hata dosyaya özgü değildir (commit durmalı).
+fn unreadable_reason(e: &anyhow::Error) -> Option<String> {
+    if let Some(io) = e.downcast_ref::<std::io::Error>() {
+        return Some(io_reason(io.raw_os_error(), io.kind(), &io.to_string()));
+    }
+    if let Some(g) = e.downcast_ref::<git2::Error>() {
+        if g.class() == git2::ErrorClass::Os {
+            return Some(io_reason(None, std::io::ErrorKind::Other, g.message()));
+        }
+    }
+    None
+}
+
+fn io_reason(code: Option<i32>, kind: std::io::ErrorKind, msg: &str) -> String {
+    let low = msg.to_lowercase();
+    let cloud = matches!(code, Some(358..=404) | Some(426)) || low.contains("bulut") || low.contains("cloud");
+    if cloud {
+        return "OneDrive (bulut) dosyası bu bilgisayara indirilmemiş ve şu an okunamıyor".into();
+    }
+    match code {
+        Some(32) | Some(33) => return "Başka bir program dosyayı kullanıyor".into(),
+        Some(5) => return "Dosyaya erişim izni yok".into(),
+        _ => {}
+    }
+    match kind {
+        std::io::ErrorKind::PermissionDenied => "Dosyaya erişim izni yok".into(),
+        std::io::ErrorKind::NotFound => "Dosya okunurken taşındı ya da silindi".into(),
+        _ => format!("Dosya okunamadı: {msg}"),
+    }
+}
+
+/// Git yollarını her zaman `/` ile yazar.
+/// Büyük bir dosya en son bu kadar önce değiştiyse hâlâ yazılıyor sayılır.
+const STILL_WRITING: std::time::Duration = std::time::Duration::from_secs(3);
+pub const WRITING_REASON: &str = "Dosya hâlâ kopyalanıyor ya da yazılıyor; bitince gönderilecek";
+
+/// Geçmişte satır sayısı (+/−) bu boyuta kadar hesaplanır.
+const MAX_STATS_BYTES: u64 = 4 * 1024 * 1024;
 
 /// Git yollarını her zaman `/` ile yazar.
 pub fn git_path(rel: &Path) -> String {
@@ -69,8 +116,13 @@ impl Store {
             cfg.set_bool("core.autocrlf", false)?;
             cfg.set_bool("core.ignorecase", true)?;
             cfg.set_bool("core.longpaths", true)?;
+            // Büyük dosyalarda fark (delta) aranmaz: pack hazırlamak dakikalar sürmesin.
+            // libgit2 bu eşiği (hatayla) `pack.deltaCacheSize` anahtarından okuyor; ikisi de yazılır.
+            cfg.set_i64("core.bigFileThreshold", 16 * 1024 * 1024)?;
+            cfg.set_i64("pack.deltaCacheSize", 16 * 1024 * 1024)?;
+            cfg.set_i64("pack.windowMemory", 256 * 1024 * 1024)?;
         }
-        Ok(Store { repo, root: work_tree.to_path_buf() })
+        Ok(Store { repo, root: work_tree.to_path_buf(), skipped: Default::default() })
     }
 
     pub fn root(&self) -> &Path {
@@ -108,7 +160,33 @@ impl Store {
                 return Ok(());
             }
         }
-        self.add_raw(index, rel, meta)
+        self.add_or_skip(index, rel, meta)
+    }
+
+    /// Bu turda okunamadığı için atlanan dosyalar.
+    pub fn skipped(&self) -> Vec<Skipped> {
+        self.skipped.borrow().clone()
+    }
+
+    /// Dosyayı ekler; dosyaya özgü bir okuma hatasında (OneDrive'da indirilmemiş, başka programda açık,
+    /// izin yok) tüm senkronu durdurmak yerine dosyayı atlar. Index'teki önceki hâli kalır: silinmiş sayılmaz.
+    fn add_or_skip(&self, index: &mut git2::Index, rel: &Path, meta: &std::fs::Metadata) -> Result<()> {
+        // Büyük dosya şu an kopyalanıyor/yazılıyor olabilir: yarım hâlini kaydetme, biraz sonra yeniden dene.
+        let fresh = meta.modified().ok().and_then(|t| t.elapsed().ok()).is_some_and(|d| d < STILL_WRITING);
+        if meta.len() > 16 * 1024 * 1024 && fresh {
+            self.skipped.borrow_mut().push(Skipped { path: rel.to_path_buf(), reason: WRITING_REASON.into() });
+            return Ok(());
+        }
+        match self.add_raw(index, rel, meta) {
+            Ok(()) => Ok(()),
+            Err(e) => match unreadable_reason(&e) {
+                Some(reason) => {
+                    self.skipped.borrow_mut().push(Skipped { path: rel.to_path_buf(), reason });
+                    Ok(())
+                }
+                None => Err(e),
+            },
+        }
     }
 
     /// Dosyayı bayt bayt (eol/ident/filtre dönüşümü olmadan) index'e ekler.
@@ -182,7 +260,7 @@ impl Store {
                     return Ok(());
                 }
                 // Açıkça değiştiği bildirilen dosya: stat önbelleğine güvenme (aynı saniyede aynı boyutlu düzenleme).
-                self.add_raw(index, rel, &m)?;
+                self.add_or_skip(index, rel, &m)?;
             }
             _ => {
                 // Silinmiş (dosya ya da dizin). Hariç tutulan ama takipte olan yollar dokunulmadan kalır:
@@ -251,6 +329,7 @@ impl Store {
 
     /// Sadece verilen göreli yolları index'e işler. Ağaç değişmediyse commit atmaz.
     pub fn commit_paths(&mut self, paths: &[PathBuf], ign: &IgnoreMatcher, author: &str) -> Result<Option<Oid>> {
+        self.skipped.borrow_mut().clear();
         let mut index = self.repo.index()?;
         for rel in paths {
             self.stage_rel(&mut index, rel, ign)?;
@@ -263,6 +342,7 @@ impl Store {
         if !self.root.is_dir() {
             anyhow::bail!("klasör bulunamadı: {}", self.root.display());
         }
+        self.skipped.borrow_mut().clear();
         let mut index = self.repo.index()?;
         let mut present = HashSet::new();
         self.walk(Path::new(""), ign, &mut |r, m| {
@@ -322,7 +402,9 @@ impl Store {
                 _ => (newp.unwrap(), ChangeKind::Modified),
             };
             let (additions, deletions) = if stats {
-                match git2::Patch::from_diff(&diff, i)? {
+                // Çok büyük dosyalarda satır sayımı geçmiş ekranını yavaşlatır.
+                let big = d.old_file().size() > MAX_STATS_BYTES || d.new_file().size() > MAX_STATS_BYTES;
+                match if big { None } else { git2::Patch::from_diff(&diff, i)? } {
                     Some(p) if !d.flags().is_binary() => {
                         let (_, a, del) = p.line_stats()?;
                         (Some(a), Some(del))
@@ -354,6 +436,14 @@ impl Store {
             .into_iter()
             .filter(|ch| vs_theirs.contains(&ch.path))
             .collect())
+    }
+
+    /// Dosyanın bir commit'teki boyutu (içeriği okumadan).
+    pub fn file_size_at(&self, commit: Oid, path: &Path) -> Result<Option<u64>> {
+        let tree = self.repo.find_commit(commit)?.tree()?;
+        let Ok(e) = tree.get_path(Path::new(&git_path(path))) else { return Ok(None) };
+        let (size, _) = self.repo.odb()?.read_header(e.id())?;
+        Ok(Some(size as u64))
     }
 
     pub fn file_at(&self, commit: Oid, path: &Path) -> Result<Option<Vec<u8>>> {
@@ -491,3 +581,42 @@ fn same_stat(e: &IndexEntry, m: &std::fs::Metadata, racy_cutoff: i64) -> bool {
         None => false,
     }
 }
+
+#[cfg(test)]
+mod skip_tests {
+    use super::*;
+
+    #[test]
+    fn unreadable_file_is_skipped_and_keeps_old_version() {
+        let t = tempfile::tempdir().unwrap();
+        let work = t.path().join("w");
+        std::fs::create_dir_all(&work).unwrap();
+        std::fs::write(work.join("a.bin"), b"eski").unwrap();
+        let mut st = Store::open_or_init(&t.path().join("g"), &work).unwrap();
+        let ign = IgnoreMatcher::new(&work).unwrap();
+        let first = st.commit_full_scan(&ign, "x").unwrap().unwrap();
+        // Dosyanın bilgisi alındıktan sonra okunamaz hâle gelir (ör. OneDrive yer tutucusu).
+        std::fs::write(work.join("a.bin"), b"yeni-icerik").unwrap();
+        let meta = std::fs::metadata(work.join("a.bin")).unwrap();
+        std::fs::remove_file(work.join("a.bin")).unwrap();
+        let mut index = st.repo.index().unwrap();
+        st.skipped.borrow_mut().clear();
+        st.add_or_skip(&mut index, Path::new("a.bin"), &meta).unwrap();
+        assert_eq!(st.skipped().len(), 1);
+        assert_eq!(st.skipped()[0].path, PathBuf::from("a.bin"));
+        // Index'teki eski hâl duruyor: commit oluşmaz, dosya silinmiş sayılmaz.
+        assert!(index.get_path(Path::new("a.bin"), 0).is_some());
+        assert_eq!(st.commit_index(&mut index, "x").unwrap(), None);
+        assert_eq!(st.head(), Some(first));
+    }
+
+    #[test]
+    fn cloud_and_locked_errors_have_clear_reasons() {
+        assert!(io_reason(Some(362), std::io::ErrorKind::Other, "x").contains("OneDrive"));
+        assert!(io_reason(None, std::io::ErrorKind::Other, "Bulut dosyası sağlayıcısı çalışmıyor.").contains("OneDrive"));
+        assert!(io_reason(Some(32), std::io::ErrorKind::Other, "x").contains("Başka bir program"));
+        let git_err = anyhow::Error::from(git2::Error::new(git2::ErrorCode::GenericError, git2::ErrorClass::Odb, "x"));
+        assert_eq!(unreadable_reason(&git_err), None, "dosyaya özgü olmayan hata senkronu durdurmalı");
+    }
+}
+

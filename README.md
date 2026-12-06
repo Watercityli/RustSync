@@ -11,11 +11,11 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Watercityli/otonomsync/releases/latest"><img src="https://img.shields.io/badge/s%C3%BCr%C3%BCm-0.3.0-5b8cff" alt="Sürüm 0.3.0" /></a>
+  <a href="https://github.com/Watercityli/otonomsync/releases/latest"><img src="https://img.shields.io/badge/s%C3%BCr%C3%BCm-0.3.1-5b8cff" alt="Sürüm 0.3.1" /></a>
   <img src="https://img.shields.io/badge/platform-Windows%2010%20%2F%2011-5b8cff" alt="Platform: Windows 10 / 11" />
   <img src="https://img.shields.io/badge/%C3%A7ekirdek-Rust-dea584" alt="Çekirdek: Rust" />
   <img src="https://img.shields.io/badge/aray%C3%BCz-Tauri%202%20%2B%20Svelte%205-24c8db" alt="Arayüz: Tauri 2 + Svelte 5" />
-  <img src="https://img.shields.io/badge/test-108%20ge%C3%A7iyor-3ddc97" alt="108 test geçiyor" />
+  <img src="https://img.shields.io/badge/test-111%20ge%C3%A7iyor-3ddc97" alt="111 test geçiyor" />
   <a href="LICENSE"><img src="https://img.shields.io/badge/lisans-kullan%C4%B1m%20lisans%C4%B1-8b8fa3" alt="Lisans: kullanım lisansı" /></a>
 </p>
 
@@ -43,11 +43,19 @@ OneDrive'a tek bir proje klasörünü paylaştırmak isterken o Masaüstü'nü, 
 - **Hiçbir değişiklik kaybolmaz.** Her senkron bir sürümdür; aynı satıra iki kişi dokunduysa ikisini yan yana görüp sen seçersin.
 - **Ekip tek yerde.** Kim çevrim içi, kim hangi dosyada çalışıyor, sohbet ve ses kanalı aynı pencerede.
 
-## Yenilikler (0.3)
+## Yenilikler (0.3.1)
 
-- 🎙️ **Ses kanalı:** Discord tarzı, tek tıkla katıl. Yankı engelleme, gürültü bastırma, konuşan göstergesi.
-- 🔄 **Tek tıkla güncelleme:** Yeni sürüm çıkınca üstte **Şimdi güncelle** belirir; indirilir, imzası doğrulanır, kurulur.
-- 📜 **Yeni lisans:** Kullanım lisansı (ayrıntılar en altta).
+- 📦 **Büyük dosyalar sorunsuz:** İki tarafta aynı anda büyük dosya varken senkronun takılması düzeltildi. Aktarım sırasında **gönderilen / alınan MB** görünür. Hâlâ kopyalanan dosya yarım gönderilmez, bitince gider.
+- ☁️ **OneDrive ve kilitli dosyalar senkronu durdurmaz:** Okunamayan dosya (OneDrive'da "yalnızca çevrimiçi", başka programda açık) atlanır, eski hâli korunur, ne yapman gerektiği ekranda yazar ve kendiliğinden yeniden denenir.
+- 🗂️ **Daha rahat klasör yönetimi:** Klasörlerin altında canlı durum satırı, **⋯ menüsü** ve sağ tık (senkronla, Dosya Gezgini'nde aç, otomatik senkron, geçmiş, ayarlar, çıkar), klasörü pencereye **sürükleyip bırakarak** paylaşma, geçmişte **Klasörde göster**.
+- 🎚️ **Ses ayarları:** Mikrofon ve hoparlör seçimi, giriş/çıkış ses düzeyi, mikrofon testi ve kendini duyma, giriş hassasiyeti (otomatik ya da elle), gürültü bastırma / yankı engelleme / otomatik kazanç, ses kalitesi, üye başına ses düzeyi, bildirim sesleri.
+- 🔊 **Ses bağlantısı düzeltmesi:** Windows'ta ses motorunun sessiz başlaması ve bağlantının kurulamaması giderildi; kimin bağlı, kimin "bağlanıyor" olduğu görünür.
+
+<details>
+<summary>0.3'te gelenler</summary>
+
+Discord tarzı ses kanalı, tek tıkla güncelleme (**Şimdi güncelle**), kullanım lisansı.
+</details>
 
 <details>
 <summary>0.2'de gelenler</summary>
@@ -64,7 +72,7 @@ Ekip modu (sınırsız üye, sohbet, "kim hangi dosyada" göstergesi), süreli v
 | **Ekip modu** | Davet koduyla istediğin kadar üye ekle. Klasörler kanal gibi listelenir; her klasöre katılmak zorunlu değil. |
 | **Kim neyle uğraşıyor** | Üye listesinde herkesin çevrim içi olup olmadığını ve **henüz göndermediği değişikliklerin hangi dosyalarda olduğunu** görürsün. Aynı dosyaya girmeden önce haber verirsin, çakışma hiç çıkmaz. |
 | **Sohbet** | Ekip içi mesajlaşma, okunmamış sayacıyla. Mesajlar da diğer her şey gibi doğrudan ve şifreli gider. |
-| **Ses kanalı** | Opus ile sıkıştırılmış, uçtan uca şifreli ses. Mikrofonu kapat, sesi tamamen kes, kanaldayken pencereyi kapatsan bile görüşme sürer. |
+| **Ses kanalı** | Opus ile sıkıştırılmış, uçtan uca şifreli ses. Mikrofon/hoparlör seçimi, hassasiyet, gürültü bastırma ve üye başına ses düzeyi ayarlanır. Kanaldayken pencereyi kapatsan bile görüşme sürer. |
 
 ### 🛡️ Senkron ve güvenlik
 
@@ -75,6 +83,7 @@ Ekip modu (sınırsız üye, sohbet, "kim hangi dosyada" göstergesi), süreli v
 | **Akıllı birleştirme** | Farklı satırlardaki değişiklikler kendiliğinden birleşir. Aynı satırdaysa iki sürüm yan yana gelir: **Benimki**, **Onunki**, **İkisi de** ya da **Düzenle**. |
 | **Sıfır veri kaybı** | Kaydettiğin dosya senkron sırasında asla ezilmez. Dosyalar bayt bayt aynen aktarılır. 2 ve 3 cihazlı rastgele stres testleriyle doğrulanır. |
 | **Doğrudan ve şifreli** | Bilgisayarlar [iroh](https://iroh.computer) (QUIC) ile birbirine bağlanır. Port açmak gerekmez, aynı ağda olmanız gerekmez, trafik uçtan uca şifreli. |
+| **Büyük dosyalar** | Gigabaytlık dosyalar parça parça, kesintiye dayanıklı gider; ilerleme MB olarak görünür. Okunamayan dosya senkronu durdurmaz, atlanır ve yeniden denenir. |
 | **Projene karışmaz** | Klasöre `.git` ya da gizli dosya koymaz. Geçmiş `%APPDATA%\OtonomSync` altında durur, kendi Git deponuz varsa ona dokunulmaz. |
 
 ### 🪶 Hafiflik
@@ -88,6 +97,8 @@ Rust çekirdek. Boştayken **~17 MB RAM**, açık ağ oturumu ya da sürekli ça
 | <img src="docs/images/gecmis.png" alt="Geçmiş ekranı" /> | <img src="docs/images/cakisma.png" alt="Çakışma ekranı" /> |
 | **Ses kanalı** | **Ekip sohbeti** |
 | <img src="docs/images/ses.png" alt="Ses kanalında iki kişi" /> | <img src="docs/images/sohbet.png" alt="Sohbet ekranı" /> |
+| **Klasör yönetimi ve büyük dosyalar** | **Ses ayarları** |
+| <img src="docs/images/klasor-yonetimi.png" alt="Klasör menüsü, aktarım ilerlemesi ve atlanan dosyalar" /> | <img src="docs/images/ses-ayarlari.png" alt="Ses ve mikrofon ayarları" /> |
 | **Davet kodu** | **Güncelleme bildirimi** |
 | <img src="docs/images/invite.png" alt="Davet penceresi" /> | <img src="docs/images/guncelleme.png" alt="Şimdi güncelle şeridi" /> |
 
@@ -120,7 +131,7 @@ Kod **10 dakika** geçerli ve **tek kullanımlık**. Süresi dolunca pencere bun
 
 ### 3. Klasör paylaş
 
-- **Paylaşan:** Sol alttaki **Klasör paylaş** → klasörü seç (ör. `otonomkod`).
+- **Paylaşan:** Sol alttaki **Klasör paylaş** → klasörü seç (ör. `otonomkod`). Ya da klasörü Dosya Gezgini'nden pencereye **sürükle bırak**.
 - **Diğerleri:** Klasör, **Katılabileceğin klasörler** altında belirir. **Katıl**'a bas, **boş** bir klasör seç; içerik oraya iner.
 
 ### 4. Çalış
@@ -131,6 +142,10 @@ Kod **10 dakika** geçerli ve **tek kullanımlık**. Süresi dolunca pencere bun
 - **Otomatik senkron** anahtarını kapatırsan klasör elle moda geçer; hazır olunca **Senkronla**'ya basarsın.
 
 <img src="docs/images/manual.png" width="640" alt="Elle senkron modu" />
+
+Klasörün üzerine sağ tıklayınca ya da **⋯** düğmesine basınca kısayollar açılır: şimdi senkronla, Dosya Gezgini'nde aç, otomatik senkronu aç/kapat, geçmiş, klasör ayarları, senkrondan çıkar.
+
+> **OneDrive uyarısı:** Ekip klasörünü OneDrive'ın eşitlediği bir yere (çoğu bilgisayarda Masaüstü ve Belgeler) koyma. OneDrive kapalıyken "yalnızca çevrimiçi" dosyalar okunamaz. OtonomSync bu dosyaları atlayıp uyarır, ama en iyisi klasörü `C:\Projeler` gibi bir yere almak.
 
 Pencereyi kapatmak uygulamayı kapatmaz, tepside çalışmaya devam eder. Tamamen çıkmak için tepsi simgesine sağ tıkla → **Çıkış**.
 
@@ -144,8 +159,10 @@ Pencereyi kapatmak uygulamayı kapatmaz, tepside çalışmaya devam eder. Tamame
 ### Ses kanalı
 
 1. Sol alttaki **Ses kanalı** → **Katıl**. İlk seferde Windows mikrofon izni isteyebilir.
-2. Kanaldakiler altta listelenir, konuşanın avatarı yeşil halkayla yanar. Üye listesinde de kanaldakilerin yanında hoparlör simgesi olur.
-3. Alttaki çubuktan mikrofonu kapat/aç, sesi kes ya da kanaldan ayrıl.
+2. Kanaldakiler altta listelenir, konuşanın avatarı yeşil halkayla yanar. Bir üyenin adına tıklayıp sesini kısıp açabilirsin.
+3. Alttaki çubuktan mikrofonu kapat/aç, sesi kes, ⚙ ile ses ayarlarını aç ya da kanaldan ayrıl.
+
+**Ses ayarları** (Ayarlar → Ses ve mikrofon): mikrofon ve hoparlör seçimi, giriş/çıkış ses düzeyi, **Mikrofonu test et** ve **Kendimi duy**, giriş hassasiyeti (göstergedeki çizginin altındaki sesler gönderilmez), gürültü bastırma, yankı engelleme, otomatik kazanç, ses kalitesi ve üye başına ses düzeyi. Bir üye "bağlanıyor" olarak kalırsa altta **Bağlantı tanısı** neyin gidip gelmediğini gösterir.
 
 5–6 kişiye kadar rahat çalışır.
 
@@ -196,6 +213,12 @@ Evet. **Geçmiş** sekmesinde silindiği sürümü bul, dosyaya tıkla, **Dosyay
 </details>
 
 <details>
+<summary><b>"Bulut dosyası sağlayıcısı çalışmıyor" ya da "N dosya okunamadı" diyor.</b></summary>
+
+Klasör OneDrive'ın eşitlediği bir yerde ve bazı dosyalar sadece bulutta duruyor. OneDrive'ı başlat ya da dosyaya sağ tıklayıp **Bu cihazda her zaman tut**'u seç. Kalıcı çözüm: klasörü OneDrive dışına (ör. `C:\Projeler`) taşıyıp **⋯ → Senkrondan çıkar** ve yeni yerden yeniden paylaş. Atlanan dosyaların eski hâlleri korunur, kimsede silinmez.
+</details>
+
+<details>
 <summary><b>Farklı şehirlerdeysek de çalışır mı?</b></summary>
 
 Evet. iroh önce bilgisayarları doğrudan bağlamayı dener, olmazsa ücretsiz bir aktarma (relay) sunucusundan geçer. İki durumda da trafik uçtan uca şifreli; aktarma sunucusu içeriği göremez.
@@ -216,7 +239,10 @@ Kod 10 dakika geçerli ve tek kullanımlık. Tamamını kopyaladığından ve da
 <details>
 <summary><b>Ses gelmiyor ya da mikrofonum çalışmıyor.</b></summary>
 
-Windows **Ayarlar → Gizlilik ve güvenlik → Mikrofon** altında masaüstü uygulamalarının mikrofona erişimi açık olmalı. Karşı tarafın da kanalda olduğunu üye listesindeki hoparlör simgesinden kontrol et.
+1. İki tarafın da en son sürümde olduğundan emin ol.
+2. **Ayarlar → Ses ve mikrofon → Mikrofonu test et**: konuşunca çubuk yeşile dönmeli. Dönmüyorsa doğru mikrofonu seç ya da hassasiyeti düşür.
+3. Windows **Ayarlar → Gizlilik ve güvenlik → Mikrofon** altında masaüstü uygulamalarının mikrofona erişimi açık olmalı.
+4. Kanalda üyenin yanında "bağlanıyor" yazıyorsa bağlantı kuruluyordur; birkaç saniye bekle. Ayarlar'daki **Bağlantı tanısı**'nda "Alınan" sayısı artıyorsa ses geliyordur, çıkış aygıtını ve ses düzeyini kontrol et.
 </details>
 
 <details>
@@ -243,12 +269,12 @@ set OTONOMSYNC_DATA_DIR=C:\temp\otonomsync-ikinci
 npx tauri dev
 ```
 
-Tauri olmadan, sahte verilerle sadece arayüzü görmek için `apps/desktop` içinde `npx vite` çalıştırıp `http://localhost:5173/preview/index.html?s=pano` adresini aç. `s` şunlardan biri olabilir: `pano`, `syncing`, `synced`, `manual`, `gecmis`, `cakisma`, `sohbet`, `ayarlar`, `welcome`, `invite`, `update`, `voice`.
+Tauri olmadan, sahte verilerle sadece arayüzü görmek için `apps/desktop` içinde `npx vite` çalıştırıp `http://localhost:5173/preview/index.html?s=pano` adresini aç. `s` şunlardan biri olabilir: `pano`, `syncing`, `synced`, `manual`, `gecmis`, `cakisma`, `sohbet`, `ayarlar`, `welcome`, `invite`, `update`, `voice`, `sesayar`, `buyuk`.
 
 ### Sürüm yayınlama
 
 1. Sürüm numarasını `apps/desktop/src-tauri/tauri.conf.json`, `apps/desktop/package.json` ve iki `Cargo.toml` içinde artır, commit'le ve gönder.
-2. GitHub'da **Actions → Release → Run workflow**, etikete sürümü yaz (ör. `v0.3.1`). Ya da terminalden `git tag v0.3.1 && git push origin v0.3.1`.
+2. GitHub'da **Actions → Release → Run workflow**, etikete sürümü yaz (ör. `v0.3.2`). Ya da terminalden `git tag v0.3.2 && git push origin v0.3.2`.
 
 İş akışı Windows'ta testleri çalıştırır, kurulum dosyasını üretir, güncelleme için imzalar ve `latest.json` ile birlikte Releases'e yükler. İmzalama için depo ayarlarında `TAURI_SIGNING_PRIVATE_KEY` gizli değeri tanımlı olmalı.
 
@@ -267,12 +293,11 @@ otonomsync/
 
 ## Durum
 
-Sürüm **0.3.0**. Senkron motoru 108 otomatik testle doğrulanıyor: birleştirme, çakışma, yarıda kesilen ve eşzamanlı senkron, güvensiz dosya yolları, davet saldırıları, 2 ve 3 cihazlı rastgele stres testleri (herkesin aynı sonuca varması ve hiçbir sürümün kaybolmaması) ve üç motorun gerçek ağ üzerinden uçtan uca ekip senkronu. Testler her gönderimde Windows'ta da çalışır.
+Sürüm **0.3.1**. Senkron motoru 111 otomatik testle doğrulanıyor: birleştirme, çakışma, yarıda kesilen ve eşzamanlı senkron, güvensiz dosya yolları, davet saldırıları, 2 ve 3 cihazlı rastgele stres testleri (herkesin aynı sonuca varması ve hiçbir sürümün kaybolmaması) ve üç motorun gerçek ağ üzerinden uçtan uca ekip senkronu. Testler her gönderimde Windows'ta da çalışır.
 
 Bilinen sınırlar:
 - Windows için tasarlandı; macOS ve Linux derlenir ama test edilmedi.
 - Kurulum dosyası kod imzalama sertifikası taşımadığı için ilk kurulumda SmartScreen uyarısı çıkar. Güncellemeler ise ayrı bir anahtarla imzalanır ve doğrulanır.
-- Ses kanalı iki gerçek bilgisayar arasında henüz geniş çapta denenmedi.
 
 ## Lisans
 

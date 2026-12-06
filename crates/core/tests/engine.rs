@@ -294,3 +294,53 @@ async fn voice_channel_carries_frames_between_members() {
     until(20, "B, A'nın çıktığını görür", || bb.team().is_some_and(|t| t.members.iter().all(|m| m.me || !m.in_voice))).await;
     until(20, "B'de ses bağlantısı kapanır", || bb.team().is_some_and(|t| t.members.iter().all(|m| !m.voice_connected))).await;
 }
+
+fn random_bytes(n: usize, seed: u8) -> Vec<u8> {
+    // Sıkıştırılamayan, tekrar üretilebilir veri.
+    let mut x: u64 = 0x9E37_79B9_7F4A_7C15 ^ seed as u64;
+    (0..n)
+        .map(|_| {
+            x ^= x << 13;
+            x ^= x >> 7;
+            x ^= x << 17;
+            (x >> 24) as u8
+        })
+        .collect()
+}
+
+/// İki tarafta aynı anda büyük dosya varken senkron kilitlenmemeli ve iki dosya da iki tarafa geçmeli.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn large_files_on_both_sides_sync() {
+    let mut a = engine().await;
+    let mut b = engine().await;
+    pair(&mut a, &mut b).await;
+    let (_ta, da) = folder_dir();
+    std::fs::write(da.join("ilk.txt"), "x").unwrap();
+    let id = a.engine.add_folder(da.clone(), true, None).await.unwrap();
+    let bb = b.engine.clone();
+    until(20, "klasör takım listesinde", || bb.team().is_some_and(|t| t.folders.iter().any(|f| f.id == id))).await;
+    let (_tb, db) = folder_dir();
+    b.engine.add_folder(db.clone(), false, Some(id)).await.unwrap();
+    until(20, "ilk dosya B'ye", || db.join("ilk.txt").exists()).await;
+    a.engine.set_auto_sync(id, false).await.unwrap();
+    b.engine.set_auto_sync(id, false).await.unwrap();
+    let big_a = random_bytes(40 << 20, 1);
+    let big_b = random_bytes(40 << 20, 2);
+    std::fs::write(da.join("video_a.bin"), &big_a).unwrap();
+    std::fs::write(db.join("video_b.bin"), &big_b).unwrap();
+    tokio::time::sleep(Duration::from_millis(500)).await;
+    while a.rx.try_recv().is_ok() {}
+    b.engine.sync_now(id).await;
+    a.engine.sync_now(id).await;
+    let same = |p: PathBuf, want: &[u8]| std::fs::metadata(&p).map(|m| m.len() as usize == want.len()).unwrap_or(false) && std::fs::read(&p).map(|d| d == want).unwrap_or(false);
+    until(120, "B'nin büyük dosyası A'ya", || same(da.join("video_b.bin"), &big_b)).await;
+    until(120, "A'nın büyük dosyası B'ye", || same(db.join("video_a.bin"), &big_a)).await;
+    // Aktarım sırasında ilerleme bildirildi.
+    let mut progress = false;
+    while let Ok(ev) = a.rx.try_recv() {
+        if let EngineEvent::Progress { transfer, .. } = ev {
+            progress |= transfer.to_send > 0 || transfer.received > 0;
+        }
+    }
+    assert!(progress, "ilerleme olayı gelmedi");
+}

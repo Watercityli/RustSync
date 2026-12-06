@@ -12,6 +12,10 @@ pub const ALPN: &[u8] = b"otonomsync/1";
 pub const MAX_FRAME: usize = 16 * 1024 * 1024;
 /// Pack parça boyutu.
 pub const PACK_CHUNK: usize = 1024 * 1024;
+/// İki parça arasında en fazla bu kadar beklenir.
+const CHUNK_STALL: std::time::Duration = std::time::Duration::from_secs(180);
+/// İlk parça için bekleme (karşı taraf büyük dosyaları sıkıştırıyor olabilir).
+const FIRST_CHUNK_WAIT: std::time::Duration = std::time::Duration::from_secs(30 * 60);
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Msg {
@@ -58,39 +62,117 @@ pub async fn recv<R: AsyncRead + Unpin>(r: &mut R) -> Result<Msg> {
     Ok(postcard::from_bytes(&body)?)
 }
 
-/// `want`'a kadar olan ve karşıda olmayan nesneleri geçici dosyaya pack'ler, sonra parça parça gönderir.
-/// Gönderilen parça sayısını döner.
-pub async fn send_pack<W: AsyncWrite + Unpin>(w: &mut W, store: &mut Store, have: &[Oid], want: Option<Oid>) -> Result<usize> {
-    let Some(want) = want else {
+/// Aktarım ilerlemesi (bayt).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize)]
+pub struct Transfer {
+    pub sent: u64,
+    /// Gönderilecek toplam (0: gönderilecek bir şey yok).
+    pub to_send: u64,
+    pub received: u64,
+}
+
+pub type ProgressFn = std::sync::Arc<dyn Fn(Transfer) + Send + Sync>;
+
+#[derive(Default)]
+struct Counters {
+    sent: std::sync::atomic::AtomicU64,
+    to_send: std::sync::atomic::AtomicU64,
+    received: std::sync::atomic::AtomicU64,
+}
+
+impl Counters {
+    fn report(&self, p: &Option<ProgressFn>) {
+        use std::sync::atomic::Ordering::Relaxed;
+        if let Some(p) = p {
+            p(Transfer { sent: self.sent.load(Relaxed), to_send: self.to_send.load(Relaxed), received: self.received.load(Relaxed) });
+        }
+    }
+}
+
+/// Gönderilmeye hazır pack (geçici klasörde). Düşürülünce silinir.
+pub struct OutPack {
+    dir: Option<std::path::PathBuf>,
+    file: Option<std::path::PathBuf>,
+}
+
+impl Drop for OutPack {
+    fn drop(&mut self) {
+        if let Some(d) = &self.dir {
+            let _ = std::fs::remove_dir_all(d);
+        }
+    }
+}
+
+/// Gelen pack'in geçici dosyası. Düşürülünce silinir.
+struct InFile(std::path::PathBuf);
+
+impl InFile {
+    fn new() -> Self {
+        InFile(std::env::temp_dir().join(format!("otonomsync-in-{:016x}.pack", rand::random::<u64>())))
+    }
+}
+
+impl Drop for InFile {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_file(&self.0);
+    }
+}
+
+/// `want`'a kadar olan ve karşıda olmayan nesneleri geçici dosyaya pack'ler.
+/// Ağır iş (sıkıştırma) ayrı iş parçacığında yapılır; ağ ve arayüz beklemez.
+pub async fn prepare_pack(git_dir: std::path::PathBuf, have: &[Oid], want: Option<Oid>) -> Result<OutPack> {
+    let Some(want) = want else { return Ok(OutPack { dir: None, file: None }) };
+    let dir = std::env::temp_dir().join(format!("otonomsync-pack-{:016x}", rand::random::<u64>()));
+    std::fs::create_dir_all(&dir)?;
+    let mut out = OutPack { dir: Some(dir.clone()), file: None };
+    let have = have.to_vec();
+    let file = tokio::task::spawn_blocking(move || write_pack_at(&git_dir, &have, want, &dir))
+        .await
+        .map_err(|e| anyhow::anyhow!("pack hazırlama durdu: {e}"))??;
+    out.file = Some(file);
+    Ok(out)
+}
+
+/// Hazır pack'i parça parça gönderir. Gönderilen parça sayısını döner.
+pub async fn stream_pack<W: AsyncWrite + Unpin>(w: &mut W, pack: &OutPack) -> Result<usize> {
+    stream_pack_counted(w, pack, &Counters::default(), &None).await
+}
+
+async fn stream_pack_counted<W: AsyncWrite + Unpin>(
+    w: &mut W,
+    pack: &OutPack,
+    c: &Counters,
+    progress: &Option<ProgressFn>,
+) -> Result<usize> {
+    let Some(path) = &pack.file else {
         send(w, &Msg::PackChunk { data: vec![], last: true }).await?;
         return Ok(0);
     };
-    let dir = std::env::temp_dir().join(format!("otonomsync-pack-{:016x}", rand::random::<u64>()));
-    std::fs::create_dir_all(&dir)?;
-    // git nesneleri `await` boyunca tutulmaz: önce dosyaya yaz, sonra dosyayı akıt.
-    let pack = store.write_pack_file(have, want, &dir);
-    let res = async {
-        let pack = pack?;
-        let mut f = tokio::fs::File::open(&pack).await?;
-        let len = f.metadata().await?.len() as usize;
-        let mut sent = 0usize;
-        let mut chunks = 0usize;
-        loop {
-            let n = (len - sent).min(PACK_CHUNK);
-            let mut buf = vec![0u8; n];
-            f.read_exact(&mut buf).await?;
-            sent += n;
-            chunks += 1;
-            let last = sent >= len;
-            send(w, &Msg::PackChunk { data: buf, last }).await?;
-            if last {
-                return Ok(chunks);
-            }
+    let mut f = tokio::fs::File::open(path).await?;
+    let len = f.metadata().await?.len() as usize;
+    c.to_send.store(len as u64, std::sync::atomic::Ordering::Relaxed);
+    let mut sent = 0usize;
+    let mut chunks = 0usize;
+    loop {
+        let n = (len - sent).min(PACK_CHUNK);
+        let mut buf = vec![0u8; n];
+        f.read_exact(&mut buf).await?;
+        sent += n;
+        chunks += 1;
+        let last = sent >= len;
+        send(w, &Msg::PackChunk { data: buf, last }).await?;
+        c.sent.store(sent as u64, std::sync::atomic::Ordering::Relaxed);
+        c.report(progress);
+        if last {
+            return Ok(chunks);
         }
     }
-    .await;
-    let _ = std::fs::remove_dir_all(&dir);
-    res
+}
+
+/// `want`'a kadar olan ve karşıda olmayan nesneleri parça parça gönderir.
+pub async fn send_pack<W: AsyncWrite + Unpin>(w: &mut W, store: &mut Store, have: &[Oid], want: Option<Oid>) -> Result<usize> {
+    let pack = prepare_pack(store.repo.path().to_path_buf(), have, want).await?;
+    stream_pack(w, &pack).await
 }
 
 pub async fn recv_pack<R: AsyncRead + Unpin>(r: &mut R, store: &mut Store) -> Result<()> {
@@ -101,17 +183,65 @@ pub async fn recv_pack<R: AsyncRead + Unpin>(r: &mut R, store: &mut Store) -> Re
 /// İlk parçası zaten okunmuş bir pack akışını alır ve depoya yazar.
 pub async fn recv_pack_from<R: AsyncRead + Unpin>(r: &mut R, store: &mut Store, first: Msg) -> Result<()> {
     // Parçalar önce geçici dosyaya; sonra tek seferde depoya (bellek sınırlı, git nesneleri await'te tutulmaz).
-    let tmp = std::env::temp_dir().join(format!("otonomsync-in-{:016x}.pack", rand::random::<u64>()));
-    let res = match chunks_to_file(r, &tmp, first).await {
-        Ok(0) => Ok(()),
-        Ok(_) => store.ingest_pack_file(&tmp),
-        Err(e) => Err(e),
+    let tmp = InFile::new();
+    if chunks_to_file(r, &tmp.0, first).await? > 0 {
+        ingest_file(store.repo.path().to_path_buf(), &tmp).await?;
+    }
+    Ok(())
+}
+
+async fn ingest_file(git_dir: std::path::PathBuf, tmp: &InFile) -> Result<()> {
+    let path = tmp.0.clone();
+    tokio::task::spawn_blocking(move || ingest_pack_at(&git2::Repository::open(&git_dir)?, &path))
+        .await
+        .map_err(|e| anyhow::anyhow!("pack kaydetme durdu: {e}"))?
+}
+
+/// İki taraf aynı anda gönderip alır. Sırayla yapılırsa (önce gönder, sonra al) iki taraf da büyük
+/// pack gönderirken akış pencereleri dolar ve ikisi de karşının okumasını bekleyip kilitlenir.
+pub async fn exchange_packs<S: AsyncRead + AsyncWrite + Unpin>(
+    stream: &mut S,
+    store: &mut Store,
+    have: &[Oid],
+    want: Option<Oid>,
+    progress: Option<ProgressFn>,
+) -> Result<()> {
+    let counters = Counters::default();
+    let git_dir = store.repo.path().to_path_buf();
+    let out = prepare_pack(git_dir.clone(), have, want).await.context("pack hazırlama")?;
+    let tmp = InFile::new();
+    let got = {
+        let (mut rd, mut wr) = tokio::io::split(&mut *stream);
+        let (_, got) = tokio::try_join!(
+            async { stream_pack_counted(&mut wr, &out, &counters, &progress).await.context("pack gönderme") },
+            async {
+                // Karşı taraf büyük bir pack'i hazırlıyor olabilir: ilk parça için daha uzun beklenir.
+                let first = tokio::time::timeout(FIRST_CHUNK_WAIT, recv(&mut rd))
+                    .await
+                    .map_err(|_| anyhow::anyhow!("karşı taraf yanıt vermiyor"))??;
+                chunks_to_file_counted(&mut rd, &tmp.0, first, &counters, &progress).await.context("pack alma")
+            },
+        )?;
+        got
     };
-    let _ = std::fs::remove_file(&tmp);
-    res
+    drop(out);
+    if got > 0 {
+        ingest_file(git_dir, &tmp).await.context("pack kaydetme")?;
+    }
+    Ok(())
 }
 
 async fn chunks_to_file<R: AsyncRead + Unpin>(r: &mut R, path: &std::path::Path, first: Msg) -> Result<usize> {
+    chunks_to_file_counted(r, path, first, &Counters::default(), &None).await
+}
+
+async fn chunks_to_file_counted<R: AsyncRead + Unpin>(
+    r: &mut R,
+    path: &std::path::Path,
+    first: Msg,
+    c: &Counters,
+    progress: &Option<ProgressFn>,
+) -> Result<usize> {
     let mut f = tokio::fs::File::create(path).await?;
     let mut total = 0usize;
     let mut msg = first;
@@ -119,33 +249,78 @@ async fn chunks_to_file<R: AsyncRead + Unpin>(r: &mut R, path: &std::path::Path,
         let Msg::PackChunk { data, last } = msg else { anyhow::bail!("beklenmeyen mesaj: {msg:?}") };
         total += data.len();
         tokio::io::AsyncWriteExt::write_all(&mut f, &data).await?;
+        c.received.store(total as u64, std::sync::atomic::Ordering::Relaxed);
+        if !data.is_empty() {
+            c.report(progress);
+        }
         if last {
             break;
         }
-        msg = recv(r).await?;
+        // Parçalar arasında uzun sessizlik: bağlantı fiilen kopmuş, oturumu bitir (sonra yeniden denenir).
+        msg = tokio::time::timeout(CHUNK_STALL, recv(r))
+            .await
+            .map_err(|_| anyhow::anyhow!("aktarım durdu: {} sn'dir veri gelmiyor", CHUNK_STALL.as_secs()))??;
     }
     tokio::io::AsyncWriteExt::flush(&mut f).await?;
     Ok(total)
 }
 
+fn write_pack_at(git_dir: &std::path::Path, have: &[Oid], want: Oid, dir: &std::path::Path) -> Result<std::path::PathBuf> {
+    let repo = git2::Repository::open(git_dir)?;
+    let mut walk = repo.revwalk()?;
+    walk.push(want)?;
+    for h in have {
+        if repo.find_commit(*h).is_ok() {
+            walk.hide(*h)?;
+        }
+    }
+    let mut pb = repo.packbuilder()?;
+    pb.set_threads(0);
+    pb.insert_walk(&mut walk).context("pack yürüyüşü")?;
+    pb.write(dir, 0o644).context("pack dosyası yazma")?;
+    std::fs::read_dir(dir)?
+        .flatten()
+        .map(|e| e.path())
+        .find(|p| p.extension().is_some_and(|x| x == "pack"))
+        .ok_or_else(|| anyhow::anyhow!("pack dosyası oluşmadı"))
+}
+
+fn ingest_pack_at(repo: &git2::Repository, path: &std::path::Path) -> Result<()> {
+    // Pack dosyasının adı içeriğinin özeti (son 20 bayt). Aynı pack zaten varsa yeniden yazma:
+    // Windows'ta var olan dosyanın üzerine yeniden adlandırma başarısız olur.
+    if pack_already_present(repo, path) {
+        return Ok(());
+    }
+    let odb = repo.odb()?;
+    let mut w = odb.packwriter().context("packwriter açma")?;
+    let mut f = std::fs::File::open(path).context("gelen pack açma")?;
+    std::io::copy(&mut f, &mut w).context("pack kopyalama")?;
+    if let Err(e) = w.commit() {
+        // Başka bir oturum aynı pack'i az önce yazmış olabilir.
+        if pack_already_present(repo, path) {
+            return Ok(());
+        }
+        return Err(anyhow::Error::from(e).context("pack kaydetme"));
+    }
+    Ok(())
+}
+
+fn pack_already_present(repo: &git2::Repository, pack: &std::path::Path) -> bool {
+    use std::io::{Read, Seek, SeekFrom};
+    let Ok(mut f) = std::fs::File::open(pack) else { return false };
+    let mut trailer = [0u8; 20];
+    if f.seek(SeekFrom::End(-20)).is_err() || f.read_exact(&mut trailer).is_err() {
+        return false;
+    }
+    let name = format!("pack-{}", data_encoding::HEXLOWER.encode(&trailer));
+    let dir = repo.path().join("objects").join("pack");
+    dir.join(format!("{name}.pack")).exists() && dir.join(format!("{name}.idx")).exists()
+}
+
 impl Store {
     /// Pack'i `dir` içine yazar, `.pack` dosyasının yolunu döner.
     pub fn write_pack_file(&self, have: &[Oid], want: Oid, dir: &std::path::Path) -> Result<std::path::PathBuf> {
-        let mut walk = self.repo.revwalk()?;
-        walk.push(want)?;
-        for h in have {
-            if self.repo.find_commit(*h).is_ok() {
-                walk.hide(*h)?;
-            }
-        }
-        let mut pb = self.repo.packbuilder()?;
-        pb.insert_walk(&mut walk).context("pack yürüyüşü")?;
-        pb.write(dir, 0o644).context("pack dosyası yazma")?;
-        std::fs::read_dir(dir)?
-            .flatten()
-            .map(|e| e.path())
-            .find(|p| p.extension().is_some_and(|x| x == "pack"))
-            .ok_or_else(|| anyhow::anyhow!("pack dosyası oluşmadı"))
+        write_pack_at(self.repo.path(), have, want, dir)
     }
 
     /// `want`'a kadar olan, `have`'de (ve atalarında) olmayan nesnelerin pack'i.
@@ -165,36 +340,7 @@ impl Store {
     }
 
     pub fn ingest_pack_file(&self, path: &std::path::Path) -> Result<()> {
-        // Pack dosyasının adı içeriğinin özeti (son 20 bayt). Aynı pack zaten varsa yeniden yazma:
-        // Windows'ta var olan dosyanın üzerine yeniden adlandırma başarısız olur.
-        let existing = self.pack_already_present(path);
-        if existing {
-            return Ok(());
-        }
-        let odb = self.repo.odb()?;
-        let mut w = odb.packwriter().context("packwriter açma")?;
-        let mut f = std::fs::File::open(path).context("gelen pack açma")?;
-        std::io::copy(&mut f, &mut w).context("pack kopyalama")?;
-        if let Err(e) = w.commit() {
-            // Başka bir oturum aynı pack'i az önce yazmış olabilir.
-            if self.pack_already_present(path) {
-                return Ok(());
-            }
-            return Err(anyhow::Error::from(e).context("pack kaydetme"));
-        }
-        Ok(())
-    }
-
-    fn pack_already_present(&self, pack: &std::path::Path) -> bool {
-        use std::io::{Read, Seek, SeekFrom};
-        let Ok(mut f) = std::fs::File::open(pack) else { return false };
-        let mut trailer = [0u8; 20];
-        if f.seek(SeekFrom::End(-20)).is_err() || f.read_exact(&mut trailer).is_err() {
-            return false;
-        }
-        let name = format!("pack-{}", data_encoding::HEXLOWER.encode(&trailer));
-        let dir = self.repo.path().join("objects").join("pack");
-        dir.join(format!("{name}.pack")).exists() && dir.join(format!("{name}.idx")).exists()
+        ingest_pack_at(&self.repo, path)
     }
 
     pub fn ingest_pack(&self, data: &[u8]) -> Result<()> {

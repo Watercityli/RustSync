@@ -120,10 +120,15 @@
     <aside class="diff glass">
       <div class="diff-head">
         <h3>{sel.change.path}</h3>
-        <button onclick={restoreFile}>{sel.change.kind === "deleted" ? "Dosyayı geri getir" : "Bu hâline geri yükle"}</button>
+        <div class="dacts">
+          {#if sel.change.kind !== "deleted"}<button class="ghost" onclick={() => app.reveal(app.selected!, sel!.change.path)} title="Dosya Gezgini'nde göster">Klasörde göster</button>{/if}
+          <button onclick={restoreFile}>{sel.change.kind === "deleted" ? "Dosyayı geri getir" : "Bu hâline geri yükle"}</button>
+        </div>
       </div>
       {#if !diff}
         <p class="muted">Yükleniyor…</p>
+      {:else if diff.too_large}
+        <p class="muted">Dosya çok büyük (2 MB üstü); farkı burada gösterilmiyor. Geri yükleyebilirsin.</p>
       {:else if diff.binary}
         <p class="muted">İkili dosya; içerik farkı gösterilemiyor.</p>
       {:else}
@@ -169,4 +174,7 @@
   .add .m { color: var(--ok); }
   .del { background: rgba(248, 113, 113, 0.1); }
   .del .m { color: var(--bad); }
+  .dacts { display: flex; gap: 8px; flex: none; }
+  .ghost { border-color: transparent; background: transparent; color: var(--muted); }
+  .ghost:hover { color: var(--text); }
 </style>

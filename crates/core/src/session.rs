@@ -5,7 +5,7 @@ use tokio::io::{AsyncRead, AsyncWrite};
 use uuid::Uuid;
 
 use crate::merge::{Conflict, MergeOutcome};
-use crate::protocol::{oid_bytes, recv, recv_pack, send, send_pack, to_oid, Msg};
+use crate::protocol::{oid_bytes, recv, send, send_pack, to_oid, Msg};
 use crate::store::Store;
 use crate::writer::{apply_tree, snapshot, ApplyResult, SelfWrites};
 use crate::Result;
@@ -90,7 +90,16 @@ fn outcome_of(r: ApplyResult, head: Oid) -> SessionOutcome {
     }
 }
 
-pub async fn run_session<S: AsyncRead + AsyncWrite + Unpin>(side: Side<'_>, mut stream: S) -> Result<SessionOutcome> {
+pub async fn run_session<S: AsyncRead + AsyncWrite + Unpin>(side: Side<'_>, stream: S) -> Result<SessionOutcome> {
+    run_session_with(side, stream, None).await
+}
+
+/// `run_session`, aktarım ilerlemesini bildirerek.
+pub async fn run_session_with<S: AsyncRead + AsyncWrite + Unpin>(
+    side: Side<'_>,
+    mut stream: S,
+    progress: Option<crate::protocol::ProgressFn>,
+) -> Result<SessionOutcome> {
     let Side { store, folder, node, wants_sync, author, self_writes, paused_for_conflict, manual_paused } = side;
     let my_head = store.head();
 
@@ -131,8 +140,7 @@ pub async fn run_session<S: AsyncRead + AsyncWrite + Unpin>(side: Side<'_>, mut 
     };
 
     // 3) Eksik nesneler (parça parça; bellek sınırlı kalır)
-    send_pack(&mut stream, store, &peer_have, my_head).await.context("pack gönderme")?;
-    recv_pack(&mut stream, store).await.context("pack alma")?;
+    crate::protocol::exchange_packs(&mut stream, store, &peer_have, my_head, progress).await?;
 
     // 4) Birleştirme yalnızca yöneticide
     if is_leader(&node, wants_sync, &peer_node, peer_wants) {
@@ -142,10 +150,10 @@ pub async fn run_session<S: AsyncRead + AsyncWrite + Unpin>(side: Side<'_>, mut 
             send(&mut stream, &Msg::NewHead { head: oid_bytes(h) }).await?;
             return Ok(SessionOutcome::Synced { head: h });
         };
-        let target = match store.merge_with(theirs, &author).context("birleştirme")? {
+        let target = match crate::engine::blocking(|| store.merge_with(theirs, &author)).context("birleştirme")? {
             MergeOutcome::UpToDate => my_head.unwrap(),
             MergeOutcome::FastForward(t) | MergeOutcome::Clean(t) => {
-                let r = checkout(store, t, self_writes).context("yönetici checkout")?;
+                let r = crate::engine::blocking(|| checkout(store, t, self_writes)).context("yönetici checkout")?;
                 if r != ApplyResult::Done {
                     send(&mut stream, &Msg::Done).await?;
                     return Ok(outcome_of(r, t));
@@ -181,7 +189,7 @@ pub async fn run_session<S: AsyncRead + AsyncWrite + Unpin>(side: Side<'_>, mut 
                 if Some(h) == my_head {
                     return Ok(SessionOutcome::Synced { head: h });
                 }
-                Ok(outcome_of(checkout(store, h, self_writes).context("takipçi checkout")?, h))
+                Ok(outcome_of(crate::engine::blocking(|| checkout(store, h, self_writes)).context("takipçi checkout")?, h))
             }
             Msg::Done => Ok(SessionOutcome::NothingToDo),
             m => anyhow::bail!("beklenmeyen mesaj: {m:?}"),

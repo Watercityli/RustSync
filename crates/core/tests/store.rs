@@ -250,8 +250,20 @@ fn same_content_committed_twice_and_large_files() {
     assert!(fx.commit(&["b.txt"]).is_some());
     let big = vec![7u8; 17 * 1024 * 1024];
     std::fs::write(fx.work.join("big.bin"), &big).unwrap();
+    // Az önce yazılan büyük dosya "hâlâ yazılıyor" sayılır: yarım hâli kaydedilmez, atlanır.
+    assert!(fx.commit(&["big.bin"]).is_none());
+    assert_eq!(fx.store.skipped().len(), 1);
+    assert_eq!(fx.store.skipped()[0].reason, otonomsync_core::store::WRITING_REASON);
+    let work = fx.work.clone();
+    let settle = |name: &str| {
+        let f = std::fs::File::options().write(true).open(work.join(name)).unwrap();
+        f.set_modified(std::time::SystemTime::now() - std::time::Duration::from_secs(10)).unwrap();
+    };
+    settle("big.bin");
     let id = fx.commit(&["big.bin"]).unwrap();
+    assert!(fx.store.skipped().is_empty());
     std::fs::write(fx.work.join("big2.bin"), &big).unwrap();
+    settle("big2.bin");
     let id2 = fx.commit(&["big2.bin"]).unwrap();
     assert_eq!(fx.store.file_at(id, p("big.bin")).unwrap().unwrap().len(), big.len());
     assert_eq!(fx.store.file_at(id2, p("big2.bin")).unwrap().unwrap(), big);

@@ -59,7 +59,11 @@ pub struct DiffDto {
     before: Option<String>,
     after: Option<String>,
     binary: bool,
+    too_large: bool,
 }
+
+/// Geçmişte farkı gösterilecek en büyük dosya.
+const MAX_DIFF_BYTES: u64 = 2 * 1024 * 1024;
 
 #[tauri::command]
 pub fn get_settings(engine: tauri::State<'_, Engine>) -> SettingsDto {
@@ -143,10 +147,16 @@ pub async fn get_file_diff(
     commit_id: String,
     path: String,
 ) -> CmdResult<DiffDto> {
-    let (b, a) = engine.file_diff(uuid(&folder_id)?, oid(&commit_id)?, &PathBuf::from(path)).await.map_err(err)?;
+    let (fid, cid, path) = (uuid(&folder_id)?, oid(&commit_id)?, PathBuf::from(path));
+    // Büyük dosyaların içeriği arayüze gönderilmez (donmasın).
+    let (sb, sa) = engine.file_sizes(fid, cid, &path).await.map_err(err)?;
+    if sb.unwrap_or(0).max(sa.unwrap_or(0)) > MAX_DIFF_BYTES {
+        return Ok(DiffDto { before: None, after: None, binary: true, too_large: true });
+    }
+    let (b, a) = engine.file_diff(fid, cid, &path).await.map_err(err)?;
     let binary = [&b, &a].iter().any(|x| x.as_ref().is_some_and(|v| v.contains(&0) || std::str::from_utf8(v).is_err()));
     let txt = |v: Option<Vec<u8>>| if binary { None } else { v.map(|v| String::from_utf8_lossy(&v).into_owned()) };
-    Ok(DiffDto { before: txt(b), after: txt(a), binary })
+    Ok(DiffDto { before: txt(b), after: txt(a), binary, too_large: false })
 }
 
 #[tauri::command]
@@ -301,4 +311,51 @@ pub fn voice_send(engine: tauri::State<'_, Engine>, request: tauri::ipc::Request
     if let tauri::ipc::InvokeBody::Raw(b) = request.body() {
         engine.voice_send(b);
     }
+}
+
+/// Klasörü Dosya Gezgini'nde açar.
+#[tauri::command]
+pub fn open_folder(engine: tauri::State<'_, Engine>, folder_id: String) -> CmdResult<()> {
+    let root = engine.folder_root(uuid(&folder_id)?).map_err(err)?;
+    open_in_explorer(&root, false)
+}
+
+/// Dosyayı Dosya Gezgini'nde seçili gösterir (silinmişse bulunduğu klasörü açar).
+#[tauri::command]
+pub fn reveal_file(engine: tauri::State<'_, Engine>, folder_id: String, path: String) -> CmdResult<()> {
+    let rel = PathBuf::from(&path);
+    if rel.components().any(|c| !matches!(c, std::path::Component::Normal(_))) {
+        return Err("geçersiz yol".into());
+    }
+    let root = engine.folder_root(uuid(&folder_id)?).map_err(err)?;
+    let abs = root.join(&rel);
+    if abs.exists() {
+        return open_in_explorer(&abs, true);
+    }
+    // Dosya artık yoksa, var olan en yakın üst klasörü aç.
+    let mut dir = abs.parent().map(PathBuf::from).unwrap_or(root.clone());
+    while !dir.exists() && dir.starts_with(&root) && dir != root {
+        dir = dir.parent().map(PathBuf::from).unwrap_or(root.clone());
+    }
+    open_in_explorer(&dir, false)
+}
+
+fn open_in_explorer(p: &std::path::Path, select: bool) -> CmdResult<()> {
+    #[cfg(windows)]
+    let res = {
+        use std::os::windows::process::CommandExt;
+        let mut c = std::process::Command::new("explorer");
+        if select {
+            // "/select," ile yol arasında boşluk olmamalı; tırnaklı ham argüman.
+            c.raw_arg(format!("/select,\"{}\"", p.display()));
+        } else {
+            c.arg(p);
+        }
+        c.spawn()
+    };
+    #[cfg(target_os = "macos")]
+    let res = if select { std::process::Command::new("open").arg("-R").arg(p).spawn() } else { std::process::Command::new("open").arg(p).spawn() };
+    #[cfg(all(unix, not(target_os = "macos")))]
+    let res = std::process::Command::new("xdg-open").arg(if select { p.parent().unwrap_or(p) } else { p }).spawn();
+    res.map(|_| ()).map_err(|e| format!("Dosya Gezgini açılamadı: {e}"))
 }

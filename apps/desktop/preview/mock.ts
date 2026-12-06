@@ -56,6 +56,7 @@ mockIPC((cmd, args: any) => {
     }
     return null;
   }
+  if (cmd === "open_folder" || cmd === "reveal_file") return null;
   switch (cmd) {
     case "get_settings":
       return { device_name: "EREN-PC", peer_name: null, folders: [{ id: F, path: "C:\\Users\\Eren\\Desktop\\otonomkod", name: "otonomkod", debounce_secs: 20, auto_sync: scene !== "manual" }] };
@@ -106,6 +107,14 @@ setTimeout(() => {
   if (scene === "synced") ev({ type: "State", folder: F, state: { type: "Synced", at: now - 40 } });
   if (scene === "manual") ev({ type: "State", folder: F, state: { type: "Manual", pending: true } });
   if (scene === "invite") { app.inviteOpen = true; app.newInvite(); ev({ type: "State", folder: F, state: { type: "Synced", at: now - 40 } }); }
+  if (scene === "buyuk") {
+    ev({ type: "State", folder: F, state: { type: "Syncing" } });
+    ev({ type: "Progress", folder: F, transfer: { sent: 312 * 2 ** 20, to_send: 1.4 * 2 ** 30, received: 0 } });
+    ev({ type: "Skipped", folder: F, files: [
+      { path: "video/tanitim.mp4", reason: "OneDrive (bulut) dosyası bu bilgisayara indirilmemiş ve şu an okunamıyor" },
+      { path: "veri/kayit_03.bag", reason: "Başka bir program dosyayı kullanıyor" },
+    ] });
+  }
   if (scene === "sesayar") {
     app.view = "ayarlar";
     import("../src/lib/voice.svelte").then(({ voice }) => voice.join(ME));

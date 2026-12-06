@@ -12,11 +12,16 @@ export type FolderState =
   | { type: "Pending"; paths: string[] }
   | { type: "Error"; message: string };
 
+export type Transfer = { sent: number; to_send: number; received: number };
+export type Skipped = { path: string; reason: string };
+
 export type ChatMsg = { id: string; from: string; name: string; mine: boolean; at: number; text: string };
 
 export type EngineEvent =
   | { type: "State"; folder: string; state: FolderState }
   | { type: "LargeFile"; folder: string; path: string }
+  | { type: "Progress"; folder: string; transfer: Transfer }
+  | { type: "Skipped"; folder: string; files: Skipped[] }
   | { type: "NoisyFile"; folder: string; path: string }
   | { type: "PeerOnline"; online: boolean }
   | { type: "TeamChanged" }
@@ -53,7 +58,7 @@ export type Change = {
   deletions: number | null;
 };
 export type Commit = { id: string; author: string; time: number; merge: boolean; changed: Change[] };
-export type Diff = { before: string | null; after: string | null; binary: boolean };
+export type Diff = { before: string | null; after: string | null; binary: boolean; too_large?: boolean };
 export type WorkingOn = { folder: string; paths: string[] };
 export type Member = { id: string; name: string; me: boolean; online: boolean | null; in_voice: boolean; voice_connected: boolean; working: WorkingOn[]; folders: string[] };
 export type TeamFolder = { id: string; name: string; shared_by: string; joined: boolean };
@@ -63,6 +68,8 @@ export type Invite = { ticket: string; expires_at: number };
 export const api = {
   settings: () => invoke<Settings>("get_settings"),
   syncNow: (folderId: string) => invoke<void>("sync_now", { folderId }),
+  openFolder: (folderId: string) => invoke<void>("open_folder", { folderId }),
+  revealFile: (folderId: string, path: string) => invoke<void>("reveal_file", { folderId, path }),
   addFolder: (path: string, asSource: boolean, id?: string) => invoke<string>("add_folder", { path, asSource, id }),
   removeFolder: (folderId: string) => invoke<void>("remove_folder", { folderId }),
   history: (folderId: string, limit = 200) => invoke<Commit[]>("get_history", { folderId, limit }),

@@ -69,6 +69,21 @@ enum Segment {
     Hunk(Hunk),
 }
 
+/// Bundan büyük dosyalarda satır satır birleştirme yapılmaz; dosya bütün olarak seçilir.
+pub const MAX_TEXT_MERGE: usize = 4 * 1024 * 1024;
+/// Arayüze gönderilen içerik önizlemesi (büyük dosyalar arayüzü dondurmasın).
+pub const PREVIEW_BYTES: usize = 4096;
+
+impl Conflict {
+    /// İçerikleri önizleme boyutuna kısaltır (var/yok bilgisi korunur). Çözüm sırasında içerik yeniden okunur.
+    pub fn preview(mut self) -> Conflict {
+        for b in [&mut self.ours, &mut self.theirs, &mut self.base].into_iter().flatten() {
+            b.truncate(PREVIEW_BYTES);
+        }
+        self
+    }
+}
+
 pub(crate) fn is_binary(b: &[u8]) -> bool {
     b[..b.len().min(8000)].contains(&0) || std::str::from_utf8(b).is_err()
 }
@@ -217,7 +232,13 @@ impl Store {
         let kind = match (&ours, &theirs) {
             (None, Some(_)) => ConflictKind::DeleteModify { deleted_by_us: true },
             (Some(_), None) => ConflictKind::DeleteModify { deleted_by_us: false },
-            (Some(o), Some(t)) if is_binary(o) || is_binary(t) || base.as_deref().is_some_and(is_binary) => {
+            (Some(o), Some(t))
+                if o.len() > MAX_TEXT_MERGE
+                    || t.len() > MAX_TEXT_MERGE
+                    || is_binary(o)
+                    || is_binary(t)
+                    || base.as_deref().is_some_and(is_binary) =>
+            {
                 ConflictKind::Binary
             }
             (Some(o), Some(t)) => {
@@ -266,7 +287,7 @@ impl Store {
         }
         let mut out = Vec::new();
         for r in &raw {
-            out.push(self.describe(r)?.0);
+            out.push(self.describe(r)?.0.preview());
         }
         Ok(MergeOutcome::Conflicted(out))
     }

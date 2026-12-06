@@ -2,7 +2,7 @@
   import { onMount } from "svelte";
   import { getCurrentWindow } from "@tauri-apps/api/window";
   import { open } from "@tauri-apps/plugin-dialog";
-  import { api } from "./lib/api";
+  import { api, ago, bytes, type Folder } from "./lib/api";
   import { app, type View } from "./lib/state.svelte";
   import Icon from "./lib/Icon.svelte";
   import Logo from "./lib/Logo.svelte";
@@ -14,6 +14,68 @@
   import Welcome from "./routes/Welcome.svelte";
   import VoicePanel from "./lib/VoicePanel.svelte";
   import { voice } from "./lib/voice.svelte";
+  import FolderMenu from "./lib/FolderMenu.svelte";
+  import { getCurrentWebview } from "@tauri-apps/api/webview";
+
+  let menu = $state<{ folder: Folder; x: number; y: number } | null>(null);
+  let dropping = $state(false);
+  // Kısa durum satırı (kenar çubuğunda klasör adının altında).
+  function statusLine(id: string): string {
+    const s = app.states[id];
+    const tr = app.transfers[id];
+    const skipped = app.skipped[id]?.length ?? 0;
+    switch (s?.type) {
+      case "Syncing":
+        if (tr?.to_send && tr.sent < tr.to_send) return `Gönderiliyor ${Math.floor((tr.sent / tr.to_send) * 100)}%`;
+        if (tr?.received) return `Alınıyor ${bytes(tr.received)}`;
+        return "Aktarılıyor…";
+      case "Waiting": return `${s.remaining_secs} sn sonra gönderilecek`;
+      case "Synced": return skipped ? `${skipped} dosya bekliyor` : `Senkron · ${ago(s.at)}`;
+      case "Conflict": return `${s.conflicts.length} çakışma`;
+      case "PeerConflict": return "Üye çakışma çözüyor";
+      case "PeerOffline": return "Çevrim içi üye yok";
+      case "Manual": return s.pending ? "Elle · gönderilmedi" : "Elle senkron";
+      case "Pending": return `${s.paths.length} dosya kilitli`;
+      case "Error": return "Hata";
+      case "Idle": return "Hazır";
+      default: return "";
+    }
+  }
+  function openMenu(e: MouseEvent, f: Folder) {
+    e.preventDefault();
+    e.stopPropagation();
+    const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
+    menu = { folder: f, x: e.type === "contextmenu" ? e.clientX : r.right - 8, y: e.type === "contextmenu" ? e.clientY : r.bottom + 4 };
+  }
+  async function shareAt(path: string) {
+    try {
+      const id = await api.addFolder(path, true);
+      await app.reload();
+      app.selected = id;
+      app.view = "klasor";
+      app.tab = "genel";
+      app.notify(`"${path.split(/[\\/]/).pop()}" ekiple paylaşıldı.`, "ok");
+    } catch (e) {
+      const msg = String(e);
+      app.notify(msg.includes("klasör değil") || msg.includes("Not a directory") ? "Sadece klasör sürükleyebilirsin." : msg, "error");
+    }
+  }
+  onMount(() => {
+    let un: (() => void) | undefined;
+    getCurrentWebview()
+      .onDragDropEvent((e) => {
+        if (!app.team) return;
+        if (e.payload.type === "over" || e.payload.type === "enter") dropping = true;
+        else if (e.payload.type === "leave") dropping = false;
+        else if (e.payload.type === "drop") {
+          dropping = false;
+          for (const p of e.payload.paths) shareAt(p);
+        }
+      })
+      .then((f) => (un = f))
+      .catch(() => {});
+    return () => un?.();
+  });
 
   const win = getCurrentWindow();
   let ready = $state(false);
@@ -46,15 +108,7 @@
   async function share() {
     const path = await open({ directory: true, title: "Ekiple paylaşılacak klasörü seç" });
     if (typeof path !== "string") return;
-    try {
-      const id = await api.addFolder(path, true);
-      await app.reload();
-      app.selected = id;
-      app.view = "klasor";
-      app.tab = "genel";
-    } catch (e) {
-      app.notify(String(e), "error");
-    }
+    await shareAt(path);
   }
   async function joinFolder(f: { id: string; name: string }) {
     const path = await open({ directory: true, title: `"${f.name}" nereye kaydedilsin? Boş bir klasör seç.` });
@@ -129,12 +183,20 @@
           </div>
           <div class="list">
             {#each app.settings?.folders ?? [] as f (f.id)}
-              <button class="chan" class:active={app.view === "klasor" && app.selected === f.id} onclick={() => { app.selected = f.id; app.view = "klasor"; }}>
-                <span class="sdot {dot(f.id)}"></span>
-                <span class="chan-name">{f.name}</span>
-                {#if conflictCount(f.id)}<span class="badge num">{conflictCount(f.id)}</span>{/if}
-                {#if !f.auto_sync}<span class="tag">elle</span>{/if}
-              </button>
+              <div class="chan-row" class:active={app.view === "klasor" && app.selected === f.id}>
+                <button class="chan" onclick={() => { app.selected = f.id; app.view = "klasor"; }} oncontextmenu={(e) => openMenu(e, f)} title={f.path}>
+                  <span class="sdot {dot(f.id)}"></span>
+                  <span class="chan-text">
+                    <span class="chan-name">{f.name}</span>
+                    <span class="chan-sub">{statusLine(f.id)}</span>
+                  </span>
+                  {#if conflictCount(f.id)}<span class="badge num">{conflictCount(f.id)}</span>
+                  {:else if app.skipped[f.id]?.length}<span class="warnb num" title="Okunamayan dosya var">!</span>{/if}
+                </button>
+                <button class="more" title="Klasör işlemleri" aria-label="{f.name} işlemleri" onclick={(e) => openMenu(e, f)}>
+                  <svg width="14" height="14" viewBox="0 0 16 16"><circle cx="3.5" cy="8" r="1.3" fill="currentColor" /><circle cx="8" cy="8" r="1.3" fill="currentColor" /><circle cx="12.5" cy="8" r="1.3" fill="currentColor" /></svg>
+                </button>
+              </div>
             {/each}
             {#if (app.settings?.folders.length ?? 0) === 0}
               <p class="faint small pad">Henüz klasör yok.</p>
@@ -174,6 +236,16 @@
   {/if}
 
   {#if app.inviteOpen}<InviteModal />{/if}
+  {#if menu}<FolderMenu folder={menu.folder} x={menu.x} y={menu.y} onclose={() => (menu = null)} />{/if}
+  {#if dropping}
+    <div class="drop" aria-hidden="true">
+      <div class="drop-card">
+        <svg width="34" height="34" viewBox="0 0 16 16"><path d="M1.5 4.5v8h13v-6.5H8L6.5 4.5z" fill="none" stroke="currentColor" stroke-width="1.1" stroke-linejoin="round" /><path d="M8 7.5v4M6 9.5h4" stroke="currentColor" stroke-width="1.1" stroke-linecap="round" /></svg>
+        <strong>Bırak, ekiple paylaşalım</strong>
+        <span class="muted">Klasör {app.team?.name} üyeleriyle senkron olur.</span>
+      </div>
+    </div>
+  {/if}
 
   <div class="notices" aria-live="polite">
     {#each app.notices as n (n.id)}
@@ -213,10 +285,22 @@
   .side-head.sub { margin-top: 14px; }
   .icon-btn { width: 26px; height: 26px; padding: 0; display: grid; place-items: center; border-radius: 7px; color: var(--muted); }
   .list { display: flex; flex-direction: column; gap: 2px; }
-  .chan { border: 0; background: transparent; display: flex; align-items: center; gap: 9px; padding: 8px 10px; text-align: left; color: var(--muted); border-radius: 8px; }
-  .chan:hover { color: var(--text); background: rgba(255, 255, 255, 0.04); }
-  .chan.active { color: var(--text); background: var(--glass-hi); }
+  .chan-row { position: relative; display: flex; align-items: center; border-radius: 8px; color: var(--muted); }
+  .chan-row:hover { color: var(--text); background: rgba(255, 255, 255, 0.04); }
+  .chan-row.active { color: var(--text); background: var(--glass-hi); }
+  .chan { flex: 1; min-width: 0; border: 0; background: transparent; display: flex; align-items: center; gap: 9px; padding: 7px 4px 7px 10px; text-align: left; color: inherit; border-radius: 8px; }
+  .chan:hover { background: transparent; }
+  .chan-text { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.3; }
   .chan-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .chan-sub { font-size: 11.5px; color: var(--faint); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .chan-row.active .chan-sub { color: var(--muted); }
+  .more { opacity: 0; width: 26px; height: 26px; padding: 0; margin-right: 4px; display: grid; place-items: center; border: 0; background: transparent; color: var(--muted); border-radius: 6px; flex: none; }
+  .chan-row:hover .more, .chan-row.active .more, .more:focus-visible { opacity: 1; }
+  .more:hover { background: rgba(255, 255, 255, 0.08); color: var(--text); }
+  .warnb { background: var(--warn); color: #241703; font-size: 11px; font-weight: 800; border-radius: 10px; padding: 0 6px; line-height: 17px; }
+  .drop { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; background: rgba(8, 11, 18, 0.72); backdrop-filter: blur(3px); pointer-events: none; }
+  .drop-card { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 34px 46px; border-radius: 20px; border: 2px dashed rgba(91, 140, 255, 0.6); background: rgba(91, 140, 255, 0.08); color: #cfdcff; }
+  .drop-card strong { font-size: 17px; }
   .sdot { width: 8px; height: 8px; border-radius: 50%; flex: none; background: var(--faint); }
   .sdot.ok { background: var(--ok); }
   .sdot.busy { background: var(--accent); }
