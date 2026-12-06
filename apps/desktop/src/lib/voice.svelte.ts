@@ -2,12 +2,70 @@ import { Channel, invoke } from "@tauri-apps/api/core";
 
 const RATE = 48000;
 const FRAME = 960; // 20 ms
+const KEY = "otonomsync.voice";
+/** Ses eşiği açıldıktan sonra bu kadar süre açık kalır (kelime sonları kesilmesin). */
+const HANGOVER_MS = 300;
+
+export type VoiceSettings = {
+  inputId: string;
+  outputId: string;
+  /** Yüzde (0–200). */
+  inputVolume: number;
+  outputVolume: number;
+  echoCancellation: boolean;
+  noiseSuppression: boolean;
+  autoGain: boolean;
+  /** Otomatik hassasiyet: arka plan gürültüsüne göre eşik kendini ayarlar. */
+  autoSensitivity: boolean;
+  /** Elle eşik (dBFS, -80…0). Bunun altındaki ses gönderilmez. */
+  sensitivityDb: number;
+  /** kbit/s */
+  bitrate: number;
+  sounds: boolean;
+  /** Üye başına ses düzeyi (yüzde). */
+  peerVolume: Record<string, number>;
+};
+
+const DEFAULTS: VoiceSettings = {
+  inputId: "default",
+  outputId: "default",
+  inputVolume: 100,
+  outputVolume: 100,
+  echoCancellation: true,
+  noiseSuppression: true,
+  autoGain: true,
+  autoSensitivity: true,
+  sensitivityDb: -50,
+  bitrate: 48,
+  sounds: true,
+  peerVolume: {},
+};
+
+function load(): VoiceSettings {
+  try {
+    const raw = localStorage.getItem(KEY);
+    if (raw) return { ...DEFAULTS, ...JSON.parse(raw) };
+  } catch {}
+  return { ...DEFAULTS };
+}
 
 function rms(a: Float32Array) {
   let s = 0;
   for (let i = 0; i < a.length; i++) s += a[i] * a[i];
   return Math.sqrt(s / a.length);
 }
+const toDb = (r: number) => (r > 0 ? Math.max(-100, 20 * Math.log10(r)) : -100);
+
+function micError(e: unknown): string {
+  const name = (e as { name?: string })?.name ?? "";
+  if (name === "NotAllowedError" || String(e).includes("NotAllowed"))
+    return "Mikrofon izni verilmedi. Windows Ayarlar → Gizlilik ve güvenlik → Mikrofon'da masaüstü uygulamalarına izin ver.";
+  if (name === "NotFoundError") return "Mikrofon bulunamadı. Bir mikrofon tak ya da ses ayarlarından başka bir giriş seç.";
+  if (name === "NotReadableError") return "Mikrofon açılamadı: başka bir uygulama kullanıyor olabilir.";
+  return `Mikrofon açılamadı: ${e}`;
+}
+
+export type Device = { id: string; label: string };
 
 /** Discord tarzı ses kanalı: mikrofon → Opus → motor (iroh datagram) → üyeler. */
 class VoiceState {
@@ -15,25 +73,213 @@ class VoiceState {
   joining = $state(false);
   muted = $state(false);
   deafened = $state(false);
-  /** Konuşan üyeler (kimlik → son ses zamanı ms). */
+  /** Konuşan üyeler. */
   speaking = $state<Record<string, boolean>>({});
   error = $state<string | null>(null);
+  settings = $state<VoiceSettings>(load());
+  inputs = $state<Device[]>([]);
+  outputs = $state<Device[]>([]);
+  /** Anlık mikrofon düzeyi (dBFS) ve şu an gönderiliyor mu (eşik açık). */
+  levelDb = $state(-100);
+  gateOpen = $state(false);
+  /** Otomatik hassasiyetin şu anki eşiği. */
+  autoThresholdDb = $state(-50);
+  /** Ses motoru durumu: "suspended" ise tarayıcı sesi durdurmuştur, bir tıklamayla başlar. */
+  ctxState = $state<AudioContextState | "none">("none");
+  testing = $state(false);
+  hearSelf = $state(false);
+  /** Teşhis sayaçları. */
+  stats = $state({ sent: 0, received: 0, decoded: 0 });
+  meId = "";
 
   private ctx: AudioContext | null = null;
   private stream: MediaStream | null = null;
+  private src: MediaStreamAudioSourceNode | null = null;
+  private inGain: GainNode | null = null;
+  private cap: AudioWorkletNode | null = null;
+  private monitor: GainNode | null = null;
   private encoder: AudioEncoder | null = null;
   private player: AudioWorkletNode | null = null;
   private out: GainNode | null = null;
   private decoders = new Map<string, AudioDecoder>();
   private lastHeard = new Map<string, number>();
   private ts = 0;
+  private openUntil = 0;
+  private noiseFloor = -60;
+  private lastLevelPush = 0;
   private tick: ReturnType<typeof setInterval> | null = null;
-  meId = "";
-  /** Teşhis sayaçları (arayüzde gösterilmez). */
-  stats = { sent: 0, received: 0, decoded: 0 };
+  private resumeOnGesture = () => this.ctx?.state === "suspended" && this.ctx.resume().catch(() => {});
+
+  constructor() {
+    if (typeof navigator !== "undefined" && navigator.mediaDevices) {
+      navigator.mediaDevices.addEventListener?.("devicechange", () => this.refreshDevices());
+    }
+    if (typeof document !== "undefined") {
+      document.addEventListener("pointerdown", this.resumeOnGesture, true);
+      document.addEventListener("keydown", this.resumeOnGesture, true);
+    }
+  }
 
   supported() {
     return typeof AudioEncoder !== "undefined" && typeof AudioDecoder !== "undefined" && !!navigator.mediaDevices?.getUserMedia;
+  }
+
+  // ---------------- Ayarlar ----------------
+
+  save() {
+    try {
+      localStorage.setItem(KEY, JSON.stringify(this.settings));
+    } catch {}
+  }
+
+  async refreshDevices() {
+    try {
+      const all = await navigator.mediaDevices.enumerateDevices();
+      const map = (kind: MediaDeviceKind, def: string) =>
+        all
+          .filter((d) => d.kind === kind && d.deviceId !== "communications")
+          .map((d, i) => ({ id: d.deviceId, label: d.deviceId === "default" ? `Varsayılan${d.label ? ` (${d.label.replace(/^Default - |^Varsayılan - /, "")})` : ""}` : d.label || `${def} ${i + 1}` }));
+      this.inputs = map("audioinput", "Mikrofon");
+      this.outputs = map("audiooutput", "Hoparlör");
+      if (!this.outputs.length) this.outputs = [{ id: "default", label: "Varsayılan" }];
+      if (!this.inputs.length) this.inputs = [{ id: "default", label: "Varsayılan" }];
+    } catch {}
+  }
+
+  /** Ayar değişti: kaydet ve çalışan ses yoluna uygula. */
+  async update(patch: Partial<VoiceSettings>) {
+    const prev = this.settings;
+    this.settings = { ...prev, ...patch };
+    this.save();
+    const s = this.settings;
+    if (this.inGain) this.inGain.gain.value = s.inputVolume / 100;
+    if (this.out) this.out.gain.value = this.deafened ? 0 : s.outputVolume / 100;
+    if (patch.outputId !== undefined && patch.outputId !== prev.outputId) await this.applySink();
+    if (patch.bitrate !== undefined && patch.bitrate !== prev.bitrate && this.joined) this.makeEncoder();
+    const inputChanged = ["inputId", "echoCancellation", "noiseSuppression", "autoGain"].some(
+      (k) => k in patch && (patch as any)[k] !== (prev as any)[k],
+    );
+    if (inputChanged && (this.joined || this.testing)) {
+      try {
+        await this.openMic();
+      } catch (e) {
+        this.error = micError(e);
+      }
+    }
+  }
+
+  setPeerVolume(id: string, pct: number) {
+    this.settings = { ...this.settings, peerVolume: { ...this.settings.peerVolume, [id]: pct } };
+    this.save();
+    this.player?.port.postMessage({ id, gain: pct / 100 });
+  }
+
+  peerVolume(id: string) {
+    return this.settings.peerVolume[id] ?? 100;
+  }
+
+  /** Şu an kullanılan eşik. */
+  thresholdDb() {
+    return this.settings.autoSensitivity ? this.autoThresholdDb : this.settings.sensitivityDb;
+  }
+
+  // ---------------- Ses yolu ----------------
+
+  /** AudioContext'i tıklamanın içinde (await'ten önce) oluşturur ki tarayıcı onu askıya almasın. */
+  private ensureCtx() {
+    if (this.ctx) return this.ctx;
+    const ctx = new AudioContext({ sampleRate: RATE, latencyHint: "interactive" });
+    ctx.resume().catch(() => {});
+    ctx.onstatechange = () => (this.ctxState = ctx.state);
+    this.ctxState = ctx.state;
+    this.ctx = ctx;
+    return ctx;
+  }
+
+  private workletFor: AudioContext | null = null;
+  private async loadWorklet() {
+    if (this.ctx && this.workletFor !== this.ctx) {
+      await this.ctx.audioWorklet.addModule("/voice-worklet.js");
+      this.workletFor = this.ctx;
+    }
+  }
+
+  private async applySink() {
+    const ctx = this.ctx as (AudioContext & { setSinkId?: (id: string) => Promise<void> }) | null;
+    if (!ctx?.setSinkId) return;
+    try {
+      await ctx.setSinkId(this.settings.outputId === "default" ? "" : this.settings.outputId);
+    } catch {
+      // Cihaz çıkarılmış olabilir: varsayılana dön.
+      await ctx.setSinkId("").catch(() => {});
+    }
+  }
+
+  private async getMic() {
+    const s = this.settings;
+    const audio = (id?: string): MediaTrackConstraints => ({
+      ...(id && id !== "default" ? { deviceId: { exact: id } } : {}),
+      echoCancellation: s.echoCancellation,
+      noiseSuppression: s.noiseSuppression,
+      autoGainControl: s.autoGain,
+      channelCount: 1,
+      sampleRate: RATE,
+    });
+    try {
+      return await navigator.mediaDevices.getUserMedia({ audio: audio(s.inputId) });
+    } catch (e) {
+      // Seçili mikrofon artık yoksa varsayılanla dene.
+      if ((e as { name?: string })?.name === "OverconstrainedError" || (e as { name?: string })?.name === "NotFoundError") {
+        if (s.inputId !== "default") return await navigator.mediaDevices.getUserMedia({ audio: audio() });
+      }
+      throw e;
+    }
+  }
+
+  /** Mikrofonu (yeniden) açıp giriş zincirine bağlar: mikrofon → kazanç → yakalama (+ isteğe bağlı kendini duyma). */
+  private async openMic() {
+    const ctx = this.ensureCtx();
+    const stream = await this.getMic();
+    this.stream?.getTracks().forEach((t) => t.stop());
+    this.src?.disconnect();
+    this.stream = stream;
+    this.src = ctx.createMediaStreamSource(stream);
+    if (!this.inGain) {
+      this.inGain = ctx.createGain();
+      this.inGain.gain.value = this.settings.inputVolume / 100;
+      this.cap = new AudioWorkletNode(ctx, "otonom-capture", { numberOfInputs: 1, numberOfOutputs: 0 });
+      this.cap.port.onmessage = (e: MessageEvent<Float32Array<ArrayBuffer>>) => this.onCapture(e.data);
+      this.inGain.connect(this.cap);
+      this.monitor = ctx.createGain();
+      this.monitor.gain.value = this.hearSelf ? 1 : 0;
+      this.inGain.connect(this.monitor).connect(ctx.destination);
+    }
+    this.src.connect(this.inGain);
+    // İzin verildikten sonra cihaz adları görünür.
+    this.refreshDevices();
+  }
+
+  private makeEncoder() {
+    try {
+      this.encoder?.close();
+    } catch {}
+    const enc = new AudioEncoder({
+      output: (chunk) => {
+        const b = new Uint8Array(chunk.byteLength);
+        chunk.copyTo(b);
+        this.stats.sent++;
+        invoke("voice_send", b).catch(() => {});
+      },
+      error: (e) => (this.error = `Ses kodlayıcı: ${e.message}`),
+    });
+    enc.configure({
+      codec: "opus",
+      sampleRate: RATE,
+      numberOfChannels: 1,
+      bitrate: this.settings.bitrate * 1000,
+      opus: { frameDuration: 20000, usedtx: false, useinbandfec: true, packetlossperc: 5 },
+    } as AudioEncoderConfig);
+    this.encoder = enc;
   }
 
   async join(meId: string) {
@@ -41,46 +287,36 @@ class VoiceState {
     this.meId = meId;
     this.error = null;
     if (!this.supported()) {
-      this.error = "Bu sistemde ses kodlama desteklenmiyor (WebView2'yi güncelle).";
+      this.error = "Bu sistemde ses kodlama desteklenmiyor (Microsoft Edge WebView2'yi güncelle).";
       return;
     }
     this.joining = true;
+    // Tıklamanın içinde oluştur: await'ten sonra oluşursa Windows'ta sessiz (askıda) başlayabiliyor.
+    const ctx = this.ensureCtx();
     try {
-      this.stream = await navigator.mediaDevices.getUserMedia({
-        audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1, sampleRate: RATE },
-      });
-      this.ctx = new AudioContext({ sampleRate: RATE, latencyHint: "interactive" });
-      await this.ctx.audioWorklet.addModule("/voice-worklet.js");
-
-      // Gönderme
-      this.encoder = new AudioEncoder({
-        output: (chunk) => {
-          if (this.muted || this.deafened) return;
-          const b = new Uint8Array(chunk.byteLength);
-          chunk.copyTo(b);
-          this.stats.sent++;
-          invoke("voice_send", b).catch(() => {});
-        },
-        error: (e) => (this.error = `Kodlayıcı: ${e.message}`),
-      });
-      this.encoder.configure({ codec: "opus", sampleRate: RATE, numberOfChannels: 1, bitrate: 32000, opus: { frameDuration: 20000 } } as AudioEncoderConfig);
-      const src = this.ctx.createMediaStreamSource(this.stream);
-      const cap = new AudioWorkletNode(this.ctx, "otonom-capture", { numberOfInputs: 1, numberOfOutputs: 0 });
-      cap.port.onmessage = (e: MessageEvent<Float32Array<ArrayBuffer>>) => this.onCapture(e.data);
-      src.connect(cap);
+      await this.loadWorklet();
+      if (!this.inGain) await this.openMic();
+      await this.applySink();
+      this.makeEncoder();
 
       // Alma
-      this.player = new AudioWorkletNode(this.ctx, "otonom-player", { numberOfInputs: 0, numberOfOutputs: 1, outputChannelCount: [2] });
-      this.out = this.ctx.createGain();
-      this.player.connect(this.out).connect(this.ctx.destination);
+      this.player = new AudioWorkletNode(ctx, "otonom-player", { numberOfInputs: 0, numberOfOutputs: 1, outputChannelCount: [2] });
+      this.out = ctx.createGain();
+      this.out.gain.value = this.settings.outputVolume / 100;
+      this.player.connect(this.out).connect(ctx.destination);
+      for (const [id, pct] of Object.entries(this.settings.peerVolume)) this.player.port.postMessage({ id, gain: pct / 100 });
 
       const ch = new Channel<ArrayBuffer | number[]>();
       ch.onmessage = (m) => this.onFrame(m instanceof ArrayBuffer ? new Uint8Array(m) : new Uint8Array(m));
       await invoke("voice_join", { onFrame: ch });
+      await ctx.resume().catch(() => {});
       this.joined = true;
-      this.tick = setInterval(() => this.decay(), 150);
+      this.testing = false;
+      this.stats = { sent: 0, received: 0, decoded: 0 };
+      this.tick ??= setInterval(() => this.decay(), 150);
+      this.chime("join");
     } catch (e) {
-      this.error = String(e).includes("NotAllowed") ? "Mikrofon izni verilmedi." : `Ses kanalına katılınamadı: ${e}`;
+      this.error = (e as { name?: string })?.name ? micError(e) : `Ses kanalına katılınamadı: ${e}`;
       await this.cleanup();
     } finally {
       this.joining = false;
@@ -89,22 +325,87 @@ class VoiceState {
 
   async leave() {
     await invoke("voice_leave").catch(() => {});
+    this.chime("leave");
+    // Ayrılma sesi çalabilsin diye kısa bir süre bekle.
+    await new Promise((r) => setTimeout(r, 180));
     await this.cleanup();
   }
 
   toggleMute() {
+    if (this.deafened) {
+      // Discord gibi: sağırken mikrofonu açmak sağırlığı da kaldırır.
+      this.mutedBeforeDeafen = false;
+      this.toggleDeafen();
+      return;
+    }
     this.muted = !this.muted;
-    if (!this.muted && this.deafened) this.deafened = false;
+    this.chime(this.muted ? "off" : "on");
   }
 
+  private mutedBeforeDeafen = false;
   toggleDeafen() {
     this.deafened = !this.deafened;
-    if (this.out) this.out.gain.value = this.deafened ? 0 : 1;
+    if (this.out) this.out.gain.value = this.deafened ? 0 : this.settings.outputVolume / 100;
+    if (this.deafened) {
+      this.mutedBeforeDeafen = this.muted;
+      this.muted = true;
+    } else {
+      this.muted = this.mutedBeforeDeafen;
+    }
+    this.chime(this.deafened ? "off" : "on");
+  }
+
+  /** Ayarlar ekranındaki mikrofon testi: düzey göstergesi, isteğe bağlı kendini duyma. */
+  async startTest() {
+    if (this.testing || this.joined) return;
+    this.error = null;
+    const ctx = this.ensureCtx();
+    try {
+      await this.loadWorklet();
+      await this.openMic();
+      await this.applySink();
+      this.testing = true;
+      this.tick ??= setInterval(() => this.decay(), 150);
+    } catch (e) {
+      this.error = micError(e);
+      await this.cleanup();
+    }
+  }
+
+  async stopTest() {
+    if (!this.testing) return;
+    this.testing = false;
+    this.setHearSelf(false);
+    if (!this.joined) await this.cleanup();
+  }
+
+  setHearSelf(on: boolean) {
+    this.hearSelf = on;
+    if (this.monitor) this.monitor.gain.value = on ? 1 : 0;
+  }
+
+  async resume() {
+    await this.ctx?.resume().catch(() => {});
   }
 
   private onCapture(pcm: Float32Array<ArrayBuffer>) {
-    if (!this.encoder || this.encoder.state !== "configured") return;
-    if (!this.muted && !this.deafened && rms(pcm) > 0.02) this.lastHeard.set(this.meId, performance.now());
+    const now = performance.now();
+    const db = toDb(rms(pcm));
+    // Arka plan gürültüsü: yavaşça yükselir, hızla düşer.
+    this.noiseFloor = db < this.noiseFloor ? db : this.noiseFloor + 0.05;
+    const auto = Math.min(-30, Math.max(-70, this.noiseFloor + 12));
+    const thr = this.settings.autoSensitivity ? auto : this.settings.sensitivityDb;
+    if (db >= thr) this.openUntil = now + HANGOVER_MS;
+    const open = now < this.openUntil;
+    if (now - this.lastLevelPush > 60) {
+      this.lastLevelPush = now;
+      this.levelDb = db;
+      this.gateOpen = open;
+      this.autoThresholdDb = auto;
+    }
+    const talking = open && !this.muted && !this.deafened;
+    if (talking) this.lastHeard.set(this.meId, now);
+    if (!this.joined || !talking || !this.encoder || this.encoder.state !== "configured") return;
     const data = new AudioData({ format: "f32", sampleRate: RATE, numberOfFrames: FRAME, numberOfChannels: 1, timestamp: this.ts, data: pcm });
     this.ts += 20000;
     this.encoder.encode(data);
@@ -124,7 +425,7 @@ class VoiceState {
           a.copyTo(pcm, { planeIndex: 0, format: "f32-planar" });
           a.close();
           this.stats.decoded++;
-          if (rms(pcm) > 0.02) this.lastHeard.set(id, performance.now());
+          if (rms(pcm) > 0.01) this.lastHeard.set(id, performance.now());
           this.player?.port.postMessage({ id, pcm }, [pcm.buffer]);
         },
         error: () => this.decoders.delete(id),
@@ -143,22 +444,63 @@ class VoiceState {
     if (!same) this.speaking = next;
   }
 
+  /** Kısa bildirim sesleri (katıldı/ayrıldı/mikrofon). */
+  chime(kind: "join" | "leave" | "on" | "off" | "peer-join" | "peer-leave") {
+    if (!this.settings.sounds || !this.ctx || this.ctx.state !== "running") return;
+    const ctx = this.ctx;
+    const notes: Record<typeof kind, number[]> = {
+      join: [523, 784],
+      leave: [784, 523],
+      "peer-join": [659, 880],
+      "peer-leave": [659, 440],
+      on: [880],
+      off: [440],
+    };
+    const t0 = ctx.currentTime + 0.01;
+    notes[kind].forEach((f, i) => {
+      const o = ctx.createOscillator();
+      const g = ctx.createGain();
+      o.type = "sine";
+      o.frequency.value = f;
+      const t = t0 + i * 0.09;
+      g.gain.setValueAtTime(0, t);
+      g.gain.linearRampToValueAtTime(0.12, t + 0.015);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + 0.16);
+      o.connect(g).connect(ctx.destination);
+      o.start(t);
+      o.stop(t + 0.18);
+    });
+  }
+
   private async cleanup() {
     if (this.tick) clearInterval(this.tick);
     this.tick = null;
     this.stream?.getTracks().forEach((t) => t.stop());
     this.stream = null;
-    try { this.encoder?.close(); } catch {}
+    try {
+      this.encoder?.close();
+    } catch {}
     this.encoder = null;
-    for (const d of this.decoders.values()) try { d.close(); } catch {}
+    for (const d of this.decoders.values())
+      try {
+        d.close();
+      } catch {}
     this.decoders.clear();
     await this.ctx?.close().catch(() => {});
     this.ctx = null;
+    this.ctxState = "none";
+    this.src = this.inGain = this.cap = this.monitor = null;
     this.player = null;
     this.out = null;
     this.joined = false;
+    this.testing = false;
+    this.hearSelf = false;
+    this.muted = false;
+    this.deafened = false;
     this.speaking = {};
     this.lastHeard.clear();
+    this.levelDb = -100;
+    this.gateOpen = false;
   }
 }
 

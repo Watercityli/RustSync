@@ -5,6 +5,24 @@
 
   const inside = $derived(app.team?.members.filter((m) => m.in_voice || (m.me && voice.joined)) ?? []);
   const me = $derived(app.team?.members.find((m) => m.me));
+  const waiting = $derived(voice.joined ? inside.filter((m) => !m.me && !m.voice_connected) : []);
+  let volFor = $state<string | null>(null);
+
+  // Biri kanala girince/çıkınca kısa ses.
+  let prev = new Set<string>();
+  $effect(() => {
+    const now = new Set(inside.filter((m) => !m.me).map((m) => m.id));
+    if (voice.joined) {
+      for (const id of now) if (!prev.has(id)) voice.chime("peer-join");
+      for (const id of prev) if (!now.has(id)) voice.chime("peer-leave");
+    }
+    prev = now;
+  });
+
+  function openSettings() {
+    app.open("ayarlar");
+    setTimeout(() => document.getElementById("ses-ayarlari")?.scrollIntoView({ behavior: "smooth", block: "start" }), 60);
+  }
 
   async function join() {
     await voice.join(me?.id ?? "");
@@ -27,18 +45,37 @@
     <ul>
       {#each inside as m (m.id)}
         <li class:talk={!!voice.speaking[m.id]}>
-          <Avatar id={m.id} name={m.name} size={22} speaking={!!voice.speaking[m.id]} />
-          <span class="who">{m.name}{#if m.me}<span class="faint">&nbsp;(sen)</span>{/if}</span>
-          {#if m.me && voice.muted}<span class="faint small" title="Mikrofon kapalı">🔇</span>{/if}
+          <button class="person" disabled={m.me || !voice.joined} onclick={() => (volFor = volFor === m.id ? null : m.id)} title={m.me ? "" : "Ses düzeyini ayarla"}>
+            <Avatar id={m.id} name={m.name} size={22} speaking={!!voice.speaking[m.id]} />
+            <span class="who">{m.name}{#if m.me}<span class="faint">&nbsp;(sen)</span>{/if}</span>
+            {#if m.me && voice.deafened}<span class="tag bad" title="Sağırlaştırıldı">sağır</span>
+            {:else if m.me && voice.muted}<span class="tag bad" title="Mikrofon kapalı">sessiz</span>
+            {:else if !m.me && voice.joined && !m.voice_connected}<span class="tag warn" title="Ses bağlantısı kuruluyor">bağlanıyor</span>
+            {:else if !m.me && voice.peerVolume(m.id) !== 100}<span class="tag num">%{voice.peerVolume(m.id)}</span>{/if}
+          </button>
+          {#if volFor === m.id}
+            <div class="vol">
+              <input type="range" min="0" max="200" step="5" value={voice.peerVolume(m.id)} oninput={(e) => voice.setPeerVolume(m.id, +e.currentTarget.value)} aria-label="{m.name} ses düzeyi" />
+              <span class="num small">%{voice.peerVolume(m.id)}</span>
+            </div>
+          {/if}
         </li>
       {/each}
     </ul>
   {/if}
+  {#if voice.joined && voice.ctxState === "suspended"}
+    <button class="resume" onclick={() => voice.resume()}>Ses durdu, başlatmak için tıkla</button>
+  {/if}
   {#if voice.joined}
-    <div class="bar">
+    <div class="bar" class:pending={waiting.length > 0}>
       <div class="status">
-        <span class="ok">Ses bağlı</span>
-        <span class="faint small">{app.team?.name}</span>
+        {#if waiting.length}
+          <span class="wait">Bağlanıyor…</span>
+          <span class="faint small">{waiting.map((m) => m.name).join(", ")}</span>
+        {:else}
+          <span class="ok">Ses bağlı</span>
+          <span class="faint small">{app.team?.name}</span>
+        {/if}
       </div>
       <button class="ic" class:active={voice.muted} onclick={() => voice.toggleMute()} title={voice.muted ? "Mikrofonu aç" : "Mikrofonu kapat"} aria-pressed={voice.muted}>
         {#if voice.muted}
@@ -49,6 +86,9 @@
       </button>
       <button class="ic" class:active={voice.deafened} onclick={() => voice.toggleDeafen()} title={voice.deafened ? "Sesi aç" : "Sağırlaştır"} aria-pressed={voice.deafened}>
         <svg width="16" height="16" viewBox="0 0 16 16"><path d="M2.5 10V8a5.5 5.5 0 0 1 11 0v2" fill="none" stroke="currentColor" stroke-width="1.4" /><rect x="1.8" y="9" width="3" height="4.5" rx="1" fill="currentColor" /><rect x="11.2" y="9" width="3" height="4.5" rx="1" fill="currentColor" />{#if voice.deafened}<path d="M2 2l12 12" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />{/if}</svg>
+      </button>
+      <button class="ic" onclick={openSettings} title="Ses ayarları">
+        <svg width="16" height="16" viewBox="0 0 16 16"><circle cx="8" cy="8" r="2.2" fill="none" stroke="currentColor" stroke-width="1.4" /><path d="M8 1.5v2M8 12.5v2M1.5 8h2M12.5 8h2M3.4 3.4l1.4 1.4M11.2 11.2l1.4 1.4M3.4 12.6l1.4-1.4M11.2 4.8l1.4-1.4" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" /></svg>
       </button>
       <button class="ic leave" onclick={leave} title="Kanaldan ayrıl">
         <svg width="16" height="16" viewBox="0 0 16 16"><path d="M2 9.5c3.5-3 8.5-3 12 0l-1.6 1.8-2.4-1V8.8a7 7 0 0 0-4 0v1.5l-2.4 1z" fill="currentColor" /></svg>
@@ -65,8 +105,20 @@
   .name { flex: 1; }
   .join { font-size: 12px; color: #a9c1ff; }
   ul { list-style: none; margin: 0 0 4px; padding: 0 0 0 26px; display: flex; flex-direction: column; gap: 6px; }
-  li { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); }
+  li { display: flex; flex-direction: column; font-size: 13px; color: var(--muted); }
+  .person { all: unset; display: flex; align-items: center; gap: 8px; cursor: pointer; border-radius: 6px; padding: 1px 4px 1px 0; }
+  .person:disabled { cursor: default; }
+  .person:not(:disabled):hover { background: rgba(255, 255, 255, 0.04); }
+  .tag { font-size: 10.5px; padding: 0 6px; border-radius: 10px; background: rgba(255, 255, 255, 0.06); color: var(--muted); }
+  .tag.bad { color: var(--bad); background: rgba(248, 113, 113, 0.1); }
+  .tag.warn { color: var(--warn); background: rgba(245, 180, 74, 0.1); }
+  .vol { display: flex; align-items: center; gap: 8px; padding: 4px 4px 2px 30px; }
+  .vol input { flex: 1; accent-color: var(--accent); min-width: 0; }
+  .bar.pending { background: rgba(245, 180, 74, 0.08); border-color: rgba(245, 180, 74, 0.3); }
+  .wait { color: var(--warn); font-size: 12.5px; font-weight: 600; }
+  .resume { font-size: 12.5px; color: var(--warn); border-color: rgba(245, 180, 74, 0.4); background: rgba(245, 180, 74, 0.08); padding: 6px 10px; }
   li.talk { color: var(--text); }
+  li.talk .person { color: var(--text); }
   .who { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .small { font-size: 12px; }
   .bar { display: flex; align-items: center; gap: 4px; padding: 8px; border-radius: 10px; background: rgba(61, 220, 151, 0.08); border: 1px solid rgba(61, 220, 151, 0.25); }

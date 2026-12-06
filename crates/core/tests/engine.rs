@@ -286,7 +286,11 @@ async fn voice_channel_carries_frames_between_members() {
     .expect("ses paketi gelmedi");
     assert_eq!(got.data, b"opus-paketi");
     assert_eq!(got.peer, a_id);
+    // İki taraf da ses bağlantısının kurulduğunu görür (arayüzde "bağlanıyor" yazmasın).
+    until(20, "A'da ses bağlantısı", || aa.team().is_some_and(|t| t.members.iter().any(|m| !m.me && m.voice_connected))).await;
+    until(20, "B'de ses bağlantısı", || bb.team().is_some_and(|t| t.members.iter().any(|m| !m.me && m.voice_connected))).await;
     // A kanaldan çıkınca B bunu görür.
     a.engine.voice_leave().await;
     until(20, "B, A'nın çıktığını görür", || bb.team().is_some_and(|t| t.members.iter().all(|m| m.me || !m.in_voice))).await;
+    until(20, "B'de ses bağlantısı kapanır", || bb.team().is_some_and(|t| t.members.iter().all(|m| !m.voice_connected))).await;
 }

@@ -80,6 +80,8 @@ pub struct MemberDto {
     pub me: bool,
     pub online: Option<bool>,
     pub in_voice: bool,
+    /// Bu üyeyle ses bağlantısı kurulu (sadece ikimiz de kanaldayken).
+    pub voice_connected: bool,
     pub working: Vec<WorkingOn>,
     pub folders: Vec<Uuid>,
 }
@@ -197,6 +199,10 @@ struct Inner {
 struct Voice {
     active: AtomicBool,
     conns: Mutex<HashMap<[u8; 32], Connection>>,
+    /// Bağlantının kurulduğu an: üyenin "kanaldayım" bilgisi bağlantıdan sonra gelirse hemen kapatılmasın.
+    since: Mutex<HashMap<[u8; 32], Instant>>,
+    /// Üyeyi kanalda ama bağlantısız gördüğümüz ilk an (karşı taraf bağlanamazsa biz deneriz).
+    waiting: Mutex<HashMap<[u8; 32], Instant>>,
     tx: Mutex<Option<mpsc::Sender<VoiceFrame>>>,
     seq: std::sync::atomic::AtomicU16,
     /// Bağlantıları yeniden düzenleme isteği (katılma/ayrılma, üye durumu değişti).
@@ -794,6 +800,7 @@ impl Engine {
             _ => (vec![], vec![]),
         };
         let me_voice = self.inner.voice.active.load(Ordering::SeqCst);
+        let vconns: HashSet<[u8; 32]> = self.inner.voice.conns.lock().unwrap().keys().copied().collect();
         let to_working = |w: Vec<(Uuid, Vec<String>)>| w.into_iter().map(|(folder, paths)| WorkingOn { folder, paths }).collect();
         let mut members: Vec<MemberDto> = view
             .members
@@ -807,6 +814,7 @@ impl Engine {
                     me: mine,
                     online: if mine { Some(true) } else { ps.online },
                     in_voice: if mine { me_voice } else { ps.voice && ps.online == Some(true) },
+                    voice_connected: !mine && vconns.contains(&m.node),
                     working: if mine { to_working(my_working.clone()) } else { to_working(ps.working) },
                     folders: if mine { my_folders.clone() } else { ps.folders },
                 }
@@ -822,6 +830,7 @@ impl Engine {
                     me: true,
                     online: Some(true),
                     in_voice: me_voice,
+                    voice_connected: false,
                     working: to_working(my_working),
                     folders: my_folders,
                 },
@@ -836,6 +845,7 @@ impl Engine {
                     me: false,
                     online: ps.online,
                     in_voice: ps.voice && ps.online == Some(true),
+                    voice_connected: vconns.contains(&p.node_id),
                     working: to_working(ps.working),
                     folders: ps.folders,
                 });
@@ -1047,6 +1057,8 @@ impl Engine {
         for (_, c) in self.inner.voice.conns.lock().unwrap().drain() {
             c.close(0u32.into(), b"ayrildi");
         }
+        self.inner.voice.since.lock().unwrap().clear();
+        self.inner.voice.waiting.lock().unwrap().clear();
         self.inner.presence_wake.notify_one();
         self.inner.emit(EngineEvent::TeamChanged);
     }
@@ -1607,6 +1619,10 @@ async fn accept_loop(inner: Arc<Inner>) {
 /// Ses kanalındaki üyelerle bağlantıları kurar ve kanalda olmayanları kapatır.
 /// Çift bağlantı olmasın diye kimliği küçük olan taraf bağlanır.
 async fn voice_reconcile(inner: Arc<Inner>) {
+    /// Yeni bağlantı, karşı tarafın "kanaldayım" bilgisi gelmeden kapatılmasın.
+    const GRACE: Duration = Duration::from_secs(15);
+    /// Kimliği küçük olan bağlanamazsa (NAT vb.) bu süreden sonra diğer taraf da dener.
+    const FALLBACK: Duration = Duration::from_secs(8);
     loop {
         if inner.voice.active.load(Ordering::SeqCst) {
             let me = inner.me();
@@ -1614,33 +1630,43 @@ async fn voice_reconcile(inner: Arc<Inner>) {
                 let g = inner.peers.lock().unwrap();
                 g.iter().filter(|(_, p)| p.voice && p.online == Some(true)).map(|(id, _)| *id).collect()
             };
+            let mut changed = false;
             {
+                let since = inner.voice.since.lock().unwrap();
                 let mut conns = inner.voice.conns.lock().unwrap();
                 conns.retain(|id, c| {
-                    let keep = wanted.contains(id) && c.close_reason().is_none();
+                    let fresh = since.get(id).is_some_and(|t| t.elapsed() < GRACE);
+                    let keep = c.close_reason().is_none() && (wanted.contains(id) || fresh);
                     if !keep {
                         c.close(0u32.into(), b"kanalda-degil");
+                        changed = true;
                     }
                     keep
                 });
             }
+            inner.voice.waiting.lock().unwrap().retain(|id, _| wanted.contains(id));
             for peer in wanted {
-                let have = inner.voice.conns.lock().unwrap().contains_key(&peer);
-                if !have && me < peer {
-                    if let Ok(c) = inner.net.connect_voice(&peer).await {
-                        if inner.voice.active.load(Ordering::SeqCst) {
-                            add_voice_conn(&inner, peer, c);
-                        } else {
-                            c.close(0u32.into(), b"ayrildi");
-                        }
+                if inner.voice.conns.lock().unwrap().contains_key(&peer) {
+                    inner.voice.waiting.lock().unwrap().remove(&peer);
+                    continue;
+                }
+                let waited = *inner.voice.waiting.lock().unwrap().entry(peer).or_insert_with(Instant::now);
+                if me < peer || waited.elapsed() >= FALLBACK {
+                    match inner.net.connect_voice(&peer).await {
+                        Ok(c) if inner.voice.active.load(Ordering::SeqCst) => add_voice_conn(&inner, peer, c),
+                        Ok(c) => c.close(0u32.into(), b"ayrildi"),
+                        Err(_) => {} // birazdan yeniden denenir
                     }
                 }
+            }
+            if changed {
+                inner.emit(EngineEvent::TeamChanged);
             }
         }
         tokio::select! {
             _ = inner.voice.wake.notified() => {}
             // Kanaldayken kopan bağlantıları ara sıra yeniden kur.
-            _ = tokio::time::sleep(Duration::from_secs(5)), if inner.voice.active.load(Ordering::SeqCst) => {}
+            _ = tokio::time::sleep(Duration::from_secs(3)), if inner.voice.active.load(Ordering::SeqCst) => {}
         }
     }
 }
@@ -1649,6 +1675,9 @@ fn add_voice_conn(inner: &Arc<Inner>, peer: [u8; 32], c: Connection) {
     if let Some(old) = inner.voice.conns.lock().unwrap().insert(peer, c.clone()) {
         old.close(0u32.into(), b"yenilendi");
     }
+    inner.voice.since.lock().unwrap().insert(peer, Instant::now());
+    inner.voice.waiting.lock().unwrap().remove(&peer);
+    inner.emit(EngineEvent::TeamChanged);
     let inner = inner.clone();
     tokio::spawn(async move {
         let id = team::hex(&peer);
@@ -1663,9 +1692,19 @@ fn add_voice_conn(inner: &Arc<Inner>, peer: [u8; 32], c: Connection) {
                 let _ = tx.try_send(frame);
             }
         }
-        let mut conns = inner.voice.conns.lock().unwrap();
-        if conns.get(&peer).is_some_and(|x| x.stable_id() == c.stable_id()) {
-            conns.remove(&peer);
+        let removed = {
+            let mut conns = inner.voice.conns.lock().unwrap();
+            if conns.get(&peer).is_some_and(|x| x.stable_id() == c.stable_id()) {
+                conns.remove(&peer);
+                true
+            } else {
+                false
+            }
+        };
+        if removed {
+            inner.emit(EngineEvent::TeamChanged);
+            // Hemen yeniden bağlanmayı dene (üye hâlâ kanaldaysa).
+            inner.voice.wake.notify_one();
         }
     });
 }

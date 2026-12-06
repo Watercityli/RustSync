@@ -27,12 +27,19 @@ class Capture extends AudioWorkletProcessor {
 class Player extends AudioWorkletProcessor {
   constructor() {
     super();
-    this.peers = new Map(); // id -> { q: Float32Array[], off: number, started: boolean }
+    this.peers = new Map(); // id -> { q: Float32Array[], off: number, started: boolean, gain: number }
+    this.gains = new Map(); // id -> üye başına ses düzeyi
     this.port.onmessage = (e) => {
-      const { id, pcm, leave } = e.data;
+      const { id, pcm, leave, gain } = e.data;
       if (leave) { this.peers.delete(id); return; }
+      if (gain !== undefined) {
+        this.gains.set(id, gain);
+        const q = this.peers.get(id);
+        if (q) q.gain = gain;
+        return;
+      }
       let p = this.peers.get(id);
-      if (!p) { p = { q: [], off: 0, started: false }; this.peers.set(id, p); }
+      if (!p) { p = { q: [], off: 0, started: false, gain: this.gains.get(id) ?? 1 }; this.peers.set(id, p); }
       p.q.push(pcm);
       // 200 ms'den fazla birikirse en eskileri at (gecikme büyümesin).
       while (p.q.length > 10) { p.q.shift(); p.off = 0; }
@@ -48,7 +55,7 @@ class Player extends AudioWorkletProcessor {
       while (i < out.length && p.q.length) {
         const cur = p.q[0];
         const take = Math.min(out.length - i, cur.length - p.off);
-        for (let k = 0; k < take; k++) out[i + k] += cur[p.off + k];
+        for (let k = 0; k < take; k++) out[i + k] += cur[p.off + k] * p.gain;
         i += take;
         p.off += take;
         if (p.off >= cur.length) { p.q.shift(); p.off = 0; }

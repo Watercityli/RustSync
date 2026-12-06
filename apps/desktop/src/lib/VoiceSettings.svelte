@@ -1,0 +1,190 @@
+<script lang="ts">
+  import { onDestroy, onMount } from "svelte";
+  import { app } from "./state.svelte";
+  import { voice } from "./voice.svelte";
+  import Avatar from "./Avatar.svelte";
+
+  const s = $derived(voice.settings);
+  const MIN_DB = -80;
+  /** dBFS → göstergedeki yüzde. */
+  const pct = (db: number) => Math.max(0, Math.min(100, ((db - MIN_DB) / -MIN_DB) * 100));
+  const others = $derived(app.team?.members.filter((m) => !m.me) ?? []);
+  const live = $derived(voice.joined || voice.testing);
+
+  onMount(() => voice.refreshDevices());
+  onDestroy(() => voice.stopTest());
+
+  function testToggle() {
+    voice.testing ? voice.stopTest() : voice.startTest();
+  }
+</script>
+
+<div class="group panel" id="ses-ayarlari">
+  <div class="head">
+    <h2>Ses ve mikrofon</h2>
+    {#if voice.joined}<span class="pill ok">Ses kanalındasın</span>{/if}
+  </div>
+
+  <div class="grid">
+    <label class="field">
+      <span class="label">Giriş aygıtı (mikrofon)</span>
+      <select value={s.inputId} onchange={(e) => voice.update({ inputId: e.currentTarget.value })}>
+        {#each voice.inputs.length ? voice.inputs : [{ id: "default", label: "Varsayılan" }] as d (d.id)}
+          <option value={d.id}>{d.label}</option>
+        {/each}
+      </select>
+    </label>
+    <label class="field">
+      <span class="label">Çıkış aygıtı (hoparlör / kulaklık)</span>
+      <select value={s.outputId} onchange={(e) => voice.update({ outputId: e.currentTarget.value })}>
+        {#each voice.outputs.length ? voice.outputs : [{ id: "default", label: "Varsayılan" }] as d (d.id)}
+          <option value={d.id}>{d.label}</option>
+        {/each}
+      </select>
+    </label>
+    <label class="field">
+      <span class="label">Giriş ses düzeyi <span class="num val">%{s.inputVolume}</span></span>
+      <input type="range" min="0" max="200" step="5" value={s.inputVolume} oninput={(e) => voice.update({ inputVolume: +e.currentTarget.value })} />
+    </label>
+    <label class="field">
+      <span class="label">Çıkış ses düzeyi <span class="num val">%{s.outputVolume}</span></span>
+      <input type="range" min="0" max="200" step="5" value={s.outputVolume} oninput={(e) => voice.update({ outputVolume: +e.currentTarget.value })} />
+    </label>
+  </div>
+
+  <div class="field">
+    <div class="row between">
+      <div>
+        <div>Mikrofon testi</div>
+        <div class="faint small">
+          {#if voice.joined}Kanaldayken gösterge canlı sesini gösterir.
+          {:else}Konuş ve çubuğun hareket ettiğini gör. İstersen kendi sesini duy.{/if}
+        </div>
+      </div>
+      <div class="row">
+        {#if voice.testing}
+          <button class:on={voice.hearSelf} class="small" onclick={() => voice.setHearSelf(!voice.hearSelf)} aria-pressed={voice.hearSelf}>
+            {voice.hearSelf ? "Kendimi duymayı kapat" : "Kendimi duy"}
+          </button>
+        {/if}
+        {#if !voice.joined}
+          <button class:primary={!voice.testing} onclick={testToggle}>{voice.testing ? "Testi bitir" : "Mikrofonu test et"}</button>
+        {/if}
+      </div>
+    </div>
+    <div class="meter" class:idle={!live} title="Mikrofon düzeyi">
+      <div class="fill" class:open={voice.gateOpen && live} style:width="{live ? pct(voice.levelDb) : 0}%"></div>
+      <div class="thr" style:left="{pct(voice.thresholdDb())}%" title="Bu çizginin altındaki ses gönderilmez"></div>
+    </div>
+    {#if voice.hearSelf}<small class="warn">Kulaklık tak: hoparlörle kendini duymak yankı yapar.</small>{/if}
+  </div>
+
+  <div class="field">
+    <div class="row between">
+      <div>
+        <div>Giriş hassasiyeti</div>
+        <div class="faint small">Göstergedeki çizginin altındaki sesler (klavye, fan, oda gürültüsü) gönderilmez. Konuşurken çubuk yeşile dönmeli.</div>
+      </div>
+      <button class="toggle" class:on={s.autoSensitivity} onclick={() => voice.update({ autoSensitivity: !s.autoSensitivity })} role="switch" aria-checked={s.autoSensitivity}><span class="knob"></span>Otomatik</button>
+    </div>
+    {#if !s.autoSensitivity}
+      <input type="range" min={MIN_DB} max="0" step="1" value={s.sensitivityDb} oninput={(e) => voice.update({ sensitivityDb: +e.currentTarget.value })} aria-label="Eşik" />
+      <small class="faint num">Eşik: {s.sensitivityDb} dB</small>
+    {/if}
+  </div>
+
+  <div class="field">
+    <span class="label">Ses işleme</span>
+    <div class="checks">
+      <label class="check"><input type="checkbox" checked={s.noiseSuppression} onchange={(e) => voice.update({ noiseSuppression: e.currentTarget.checked })} /><span><b>Gürültü bastırma</b><small class="faint">Fan, klima, klavye gibi sabit sesleri azaltır.</small></span></label>
+      <label class="check"><input type="checkbox" checked={s.echoCancellation} onchange={(e) => voice.update({ echoCancellation: e.currentTarget.checked })} /><span><b>Yankı engelleme</b><small class="faint">Hoparlörden gelen sesin mikrofona geri girmesini önler.</small></span></label>
+      <label class="check"><input type="checkbox" checked={s.autoGain} onchange={(e) => voice.update({ autoGain: e.currentTarget.checked })} /><span><b>Otomatik kazanç</b><small class="faint">Uzak ya da kısık konuşunca sesini dengeler.</small></span></label>
+      <label class="check"><input type="checkbox" checked={s.sounds} onchange={(e) => voice.update({ sounds: e.currentTarget.checked })} /><span><b>Bildirim sesleri</b><small class="faint">Biri kanala girince, çıkınca ve mikrofon açılıp kapanınca kısa ses.</small></span></label>
+    </div>
+  </div>
+
+  <label class="field">
+    <span class="label">Ses kalitesi</span>
+    <select value={String(s.bitrate)} onchange={(e) => voice.update({ bitrate: +e.currentTarget.value })}>
+      <option value="24">Düşük (24 kbit/s): zayıf internet için</option>
+      <option value="48">Normal (48 kbit/s)</option>
+      <option value="96">Yüksek (96 kbit/s): müzik, iyi mikrofon</option>
+    </select>
+  </label>
+
+  {#if others.length}
+    <div class="field">
+      <span class="label">Üye ses düzeyleri</span>
+      <ul class="peers">
+        {#each others as m (m.id)}
+          <li>
+            <Avatar id={m.id} name={m.name} size={24} speaking={!!voice.speaking[m.id]} />
+            <span class="pname">{m.name}</span>
+            <input type="range" min="0" max="200" step="5" value={voice.peerVolume(m.id)} oninput={(e) => voice.setPeerVolume(m.id, +e.currentTarget.value)} aria-label="{m.name} ses düzeyi" />
+            <span class="num val w">%{voice.peerVolume(m.id)}</span>
+          </li>
+        {/each}
+      </ul>
+    </div>
+  {/if}
+
+  {#if voice.joined}
+    <div class="diag">
+      <span class="label">Bağlantı tanısı</span>
+      <div class="faint small num">
+        Gönderilen: {voice.stats.sent} · Alınan: {voice.stats.received} · Çözülen: {voice.stats.decoded} · Ses motoru: {voice.ctxState === "running" ? "çalışıyor" : voice.ctxState}
+      </div>
+      {#each others.filter((m) => m.in_voice) as m (m.id)}
+        <div class="small">{m.name}: {#if m.voice_connected}<span class="okc">bağlı</span>{:else}<span class="warn">bağlanıyor…</span>{/if}</div>
+      {/each}
+    </div>
+  {/if}
+
+  {#if voice.error}<p class="err small">{voice.error}</p>{/if}
+</div>
+
+<style>
+  .group { padding: 20px; display: flex; flex-direction: column; gap: 18px; }
+  .head { display: flex; align-items: center; gap: 10px; }
+  .pill { font-size: 12px; padding: 2px 9px; border-radius: 20px; }
+  .pill.ok { color: var(--ok); background: rgba(61, 220, 151, 0.1); }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px 20px; }
+  @media (max-width: 720px) { .grid { grid-template-columns: 1fr; } }
+  .field { display: flex; flex-direction: column; gap: 7px; }
+  .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .between { justify-content: space-between; flex-wrap: nowrap; align-items: flex-start; }
+  .between > div:first-child { flex: 1; min-width: 0; }
+  .small, button.small { font-size: 12.5px; }
+  button.small { padding: 4px 10px; }
+  button.on { color: var(--ok); border-color: rgba(61, 220, 151, 0.4); }
+  .val { color: var(--text); margin-left: 4px; }
+  select { font: inherit; color: var(--text); background: var(--ink-2); border: 1px solid var(--line); border-radius: var(--r-sm); padding: 7px 9px; min-width: 0; }
+  input[type="range"] { width: 100%; accent-color: var(--accent); }
+  .meter { position: relative; height: 10px; border-radius: 6px; background: rgba(255, 255, 255, 0.06); overflow: hidden; }
+  .meter.idle { opacity: 0.5; }
+  .fill { height: 100%; background: #6b7590; transition: width 60ms linear; border-radius: 6px; }
+  .fill.open { background: var(--ok); }
+  .thr { position: absolute; top: -2px; bottom: -2px; width: 2px; background: var(--warn); }
+  .warn { color: var(--warn); }
+  .okc { color: var(--ok); }
+  .err { color: var(--bad); }
+  .checks { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 20px; }
+  @media (max-width: 720px) { .checks { grid-template-columns: 1fr; } }
+  .check { display: flex; gap: 10px; align-items: flex-start; cursor: pointer; }
+  .check input { margin-top: 3px; accent-color: var(--accent); width: 16px; height: 16px; flex: none; padding: 0; }
+  .check span { flex: 1; min-width: 0; }
+  .check span { display: flex; flex-direction: column; }
+  .check b { font-weight: 500; }
+  .check small { font-size: 12px; }
+  .peers { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+  .peers li { display: grid; grid-template-columns: 24px 140px 1fr 48px; gap: 10px; align-items: center; }
+  .pname { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .w { text-align: right; }
+  .diag { display: flex; flex-direction: column; gap: 4px; padding: 12px; border-radius: var(--r-md); background: rgba(255, 255, 255, 0.03); }
+  .toggle { display: inline-flex; align-items: center; gap: 9px; padding: 6px 12px 6px 6px; border-radius: 20px; color: var(--muted); }
+  .knob { width: 30px; height: 18px; border-radius: 10px; background: rgba(255, 255, 255, 0.12); position: relative; }
+  .knob::after { content: ""; position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 50%; background: #cfd5e2; transition: transform 150ms; }
+  .toggle.on { color: var(--text); }
+  .toggle.on .knob { background: var(--accent); }
+  .toggle.on .knob::after { transform: translateX(12px); background: #fff; }
+</style>

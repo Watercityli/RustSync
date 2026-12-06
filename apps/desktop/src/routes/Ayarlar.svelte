@@ -3,6 +3,7 @@
   import { api, bytes } from "../lib/api";
   import { app } from "../lib/state.svelte";
   import Avatar from "../lib/Avatar.svelte";
+  import VoiceSettings from "../lib/VoiceSettings.svelte";
 
   const folder = $derived(app.settings?.folders.find((f) => f.id === app.selected) ?? null);
   let debounce = $state(20);
@@ -110,6 +111,10 @@
       <span>{app.settings?.device_name}</span>
     </div>
   </div>
+
+  {#if app.team}
+    <VoiceSettings />
+  {/if}
 
   {#if app.team}
     <div class="group panel">

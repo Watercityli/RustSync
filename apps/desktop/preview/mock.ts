@@ -6,7 +6,7 @@ const now = Math.floor(Date.now() / 1000);
 const F = "5f1c0f6e-1111-4a3b-9c1d-000000000001";
 const F2 = "5f1c0f6e-1111-4a3b-9c1d-000000000002";
 const enc = (s: string) => Array.from(new TextEncoder().encode(s));
-const ME = "a1".repeat(16), TOPRAK = "b2".repeat(16), CAN = "c3".repeat(16), DENIZ = "d4".repeat(16);
+const ME = "a1".repeat(32), TOPRAK = "b2".repeat(32), CAN = "c3".repeat(32), DENIZ = "d4".repeat(32);
 
 const conflicts = [
   {
@@ -21,10 +21,10 @@ const team = {
   id: "team",
   name: "Otonom Ekip",
   members: [
-    { id: ME, name: "EREN-PC", me: true, online: true, in_voice: false, working: [], folders: [F] },
-    { id: TOPRAK, name: "Toprak-PC", me: false, online: true, in_voice: true, working: [{ folder: F, paths: ["src/motor/pid.rs", "src/motor/mod.rs"] }], folders: [F] },
-    { id: CAN, name: "Can-Laptop", me: false, online: true, in_voice: false, working: [], folders: [F, F2] },
-    { id: DENIZ, name: "Deniz", me: false, online: false, in_voice: false, working: [], folders: [F] },
+    { id: ME, name: "EREN-PC", me: true, online: true, in_voice: false, voice_connected: false, working: [], folders: [F] },
+    { id: TOPRAK, name: "Toprak-PC", me: false, online: true, in_voice: true, voice_connected: true, working: [{ folder: F, paths: ["src/motor/pid.rs", "src/motor/mod.rs"] }], folders: [F] },
+    { id: CAN, name: "Can-Laptop", me: false, online: true, in_voice: false, voice_connected: false, working: [], folders: [F, F2] },
+    { id: DENIZ, name: "Deniz", me: false, online: false, in_voice: false, voice_connected: false, working: [], folders: [F] },
   ],
   folders: [
     { id: F, name: "otonomkod", shared_by: "EREN-PC", joined: true },
@@ -46,7 +46,7 @@ mockIPC((cmd, args: any) => {
   if (cmd === "voice_join") { voiceCh = args.onFrame; return null; }
   if (cmd === "voice_leave") { voiceCh = null; return null; }
   if (cmd === "voice_send") {
-    if (voiceCh && scene === "voice") {
+    if (voiceCh && (scene === "voice" || scene === "sesayar")) {
       const data = args as Uint8Array;
       const b = new Uint8Array(66 + data.length);
       b.set(new TextEncoder().encode(TOPRAK), 0);
@@ -106,6 +106,10 @@ setTimeout(() => {
   if (scene === "synced") ev({ type: "State", folder: F, state: { type: "Synced", at: now - 40 } });
   if (scene === "manual") ev({ type: "State", folder: F, state: { type: "Manual", pending: true } });
   if (scene === "invite") { app.inviteOpen = true; app.newInvite(); ev({ type: "State", folder: F, state: { type: "Synced", at: now - 40 } }); }
+  if (scene === "sesayar") {
+    app.view = "ayarlar";
+    import("../src/lib/voice.svelte").then(({ voice }) => voice.join(ME));
+  }
   if (scene === "voice") {
     import("../src/lib/voice.svelte").then(({ voice }) => {
       (window as any).__voice = voice;
