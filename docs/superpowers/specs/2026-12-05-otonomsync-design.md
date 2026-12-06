@@ -101,7 +101,7 @@ Hedef: **sadece seçilen klasörü** iki bilgisayar arasında senkron tutan, her
 
 Birleştirme sırasında kullanıcı dosyayı değiştirirse yazma işlemi iptal edilir ve senkron baştan alınır. Uygulama kullanıcının yeni değişikliğinin üstüne asla yazmaz.
 
-### 8.4 İlk senkron, silme ve yeniden adlandırma *(Claude'un kararları)*
+### 8.4 İlk senkron, silme ve yeniden adlandırma
 - **İlk eşleşme:** Klasörü paylaşan taraf "kaynak" olur. Diğer taraf boş bir klasör seçer ve tüm içerik oraya gelir. Seçilen klasör boş değilse kullanıcı uyarılır ve iki seçenek sunulur: boş klasör seç ya da mevcut içerikle birleştir (birleştirmede ortak ata yoktur, farklı dosyalar çakışma olarak gösterilir).
 - **Silme** karşıya da yansır, ama dosya geçmişte kalır ve "Geçmiş" ekranından geri getirilebilir. Bir tarafın sildiği dosyayı diğer taraf değiştirdiyse bu bir çakışmadır ve arayüzde sorulur.
 - **Yeniden adlandırma** Git'in benzerlik tespitiyle yakalanır.
