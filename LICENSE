@@ -1,21 +1,95 @@
-MIT License
+OtonomSync Kullanım Lisansı
+Sürüm 1.0 — 2026
 
-Copyright (c) 2026 Eren Gün
+Telif hakkı (c) 2026 Eren Gün. Tüm hakları saklıdır.
 
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
+Bu lisans, OtonomSync yazılımı ile birlikte gelen kaynak kodu, derlenmiş
+dosyaları, kurulum dosyalarını, belgeleri, görselleri ve diğer tüm
+materyalleri ("Yazılım") kapsar. Yazılımın sahibi Eren Gün'dür ("Hak Sahibi").
 
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
+1. VERİLEN HAK
+   Hak Sahibi, Yazılımı Hak Sahibinden ya da onun yetkilendirdiği bir
+   kaynaktan meşru olarak edinen herkese ("Kullanıcı"), aşağıdaki koşullarla,
+   münhasır olmayan, devredilemeyen, alt lisans verilemeyen, ücretsiz ve geri
+   alınabilir bir kullanım hakkı tanır:
+   a) Yazılımı kendi bilgisayarlarına kurmak ve kişisel, eğitim ya da ticari
+      işlerinde çalıştırmak;
+   b) Yazılımın kaynak kodunu yalnızca incelemek, öğrenmek ve kendi
+      kullanımı için derlemek.
 
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
+2. SAKLI TUTULAN HAKLAR
+   Aşağıdaki haklar yalnızca Hak Sahibine aittir. Hak Sahibinin yazılı izni
+   olmadan Kullanıcı:
+   a) Yazılımı ya da herhangi bir parçasını, değiştirilmiş ya da
+      değiştirilmemiş hâlde yayınlayamaz, dağıtamaz, paylaşamaz, satamaz,
+      kiralayamaz ya da başka bir yolla üçüncü kişilerin erişimine açamaz
+      (kurulum dosyasını ya da kaynak kodunu herkese açık bir depoya, web
+      sitesine, mağazaya veya dosya paylaşım hizmetine yüklemek dahil);
+   b) Yazılımdan türetilmiş bir eser oluşturup bunu yayınlayamaz veya
+      dağıtamaz;
+   c) Yazılımı başka bir ürünün parçası olarak sunamaz ya da hizmet olarak
+      (SaaS) başkalarına sağlayamaz;
+   d) Yazılımın adını, logosunu veya Hak Sahibinin adını, Hak Sahibinin
+      yazılı izni olmadan kendi ürününü tanıtmak için kullanamaz;
+   e) Bu lisansı, telif hakkı bildirimlerini veya Yazılımdaki sahiplik
+      işaretlerini kaldıramaz ya da değiştiremez.
+
+   Yazılımın yeni sürümlerini yayınlama ve dağıtma hakkı yalnızca Hak
+   Sahibine aittir.
+
+3. EKİP İÇİ KULLANIM
+   Yazılımı bir ekip olarak kullanmak (ekip üyelerinin her birinin
+   Yazılımı Hak Sahibinin yayınladığı kaynaktan edinip kurması) bu lisansa
+   uygundur. Bu, ekip üyelerine Yazılımı dağıtma hakkı vermez; her üye
+   Yazılımı Hak Sahibinin yetkilendirdiği kaynaktan edinmelidir.
+
+4. KULLANICI VERİLERİ
+   Kullanıcının Yazılım ile senkronladığı dosyalar ve veriler Kullanıcıya
+   aittir. Bu lisans Hak Sahibine Kullanıcı verileri üzerinde hiçbir hak
+   vermez.
+
+5. LİSANSIN SONA ERMESİ
+   Kullanıcı bu lisansın herhangi bir koşulunu ihlal ederse, verilen
+   kullanım hakkı bildirime gerek olmaksızın kendiliğinden sona erer. Bu
+   durumda Kullanıcı Yazılımı kullanmayı bırakmalı ve elindeki tüm
+   kopyaları silmelidir.
+
+6. GARANTİ VERİLMEMESİ
+   YAZILIM "OLDUĞU GİBİ" SUNULMAKTADIR. HAK SAHİBİ, TİCARİ ELVERİŞLİLİK,
+   BELİRLİ BİR AMACA UYGUNLUK VE HAKLARIN İHLAL EDİLMEMESİ DAHİL ANCAK
+   BUNLARLA SINIRLI OLMAMAK ÜZERE AÇIK YA DA ZIMNİ HİÇBİR GARANTİ VERMEZ.
+
+7. SORUMLULUĞUN SINIRLANDIRILMASI
+   HAK SAHİBİ, YAZILIMIN KULLANIMINDAN YA DA KULLANILAMAMASINDAN DOĞAN VERİ
+   KAYBI DAHİL HİÇBİR DOĞRUDAN, DOLAYLI, ARIZİ YA DA SONUÇSAL ZARARDAN,
+   SÖZLEŞMEDEN, HAKSIZ FİİLDEN YA DA BAŞKA BİR SEBEPTEN DOĞMUŞ OLSUN,
+   YÜRÜRLÜKTEKİ HUKUKUN İZİN VERDİĞİ ÖLÇÜDE SORUMLU TUTULAMAZ. ÖNEMLİ
+   VERİLERİNİZİN AYRICA YEDEĞİNİ ALMANIZ ÖNERİLİR.
+
+8. ÜÇÜNCÜ TARAF BİLEŞENLER
+   Yazılım, kendi lisansları altında dağıtılan açık kaynak bileşenler
+   (ör. Rust kütüphaneleri, libgit2, iroh, Tauri, Svelte) içerir. Bu
+   bileşenler kendi lisanslarına tabidir ve bu lisans onların koşullarını
+   değiştirmez.
+
+9. GENEL HÜKÜMLER
+   Bu lisans Türkiye Cumhuriyeti hukukuna tabidir. Bu lisansın herhangi bir
+   hükmünün geçersiz sayılması diğer hükümlerin geçerliliğini etkilemez.
+   Bu lisansta açıkça verilmeyen tüm haklar Hak Sahibine aittir.
+
+İzin talepleri için: GitHub üzerinden Watercityli hesabıyla iletişime
+geçebilirsiniz.
+
+-------------------------------------------------------------------------------
+
+OtonomSync Usage License (English summary)
+
+Copyright (c) 2026 Eren Gün. All rights reserved.
+
+You may install and run OtonomSync for personal, educational or commercial
+use, and read and build its source code for your own use. You may NOT publish,
+distribute, share, sell, sublicense, host or otherwise make the software or any
+derivative available to others without the copyright holder's written
+permission. Publishing and distribution rights are reserved exclusively to the
+copyright holder. The software is provided "as is", without warranty of any
+kind. In case of any conflict, the Turkish text above prevails.

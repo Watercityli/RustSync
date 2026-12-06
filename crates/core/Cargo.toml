@@ -2,7 +2,7 @@
 name = "otonomsync-core"
 version = "0.3.0"
 edition = "2021"
-license = "MIT"
+license-file = "../../LICENSE"
 repository = "https://github.com/Watercityli/otonomsync"
 authors = ["Eren Gün"]
 

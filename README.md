@@ -11,7 +11,7 @@
 <p align="center">
   <a href="https://github.com/Watercityli/otonomsync/releases/latest"><img src="https://img.shields.io/github/v/release/Watercityli/otonomsync?label=s%C3%BCr%C3%BCm" alt="Son sürüm" /></a>
   <img src="https://img.shields.io/badge/platform-Windows-5b8cff" alt="Platform: Windows" />
-  <a href="LICENSE"><img src="https://img.shields.io/badge/lisans-MIT-3ddc97" alt="Lisans: MIT" /></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/lisans-kullan%C4%B1m%20lisans%C4%B1-3ddc97" alt="Lisans: kullanım lisansı" /></a>
 </p>
 
 <p align="center">
@@ -208,4 +208,6 @@ Bilinen sınırlar:
 
 ## Lisans
 
-[MIT](LICENSE) © 2026 Eren Gün. Kodu kullanabilir, değiştirebilir ve dağıtabilirsin; lisans metnini korumak yeterli.
+Telif hakkı © 2026 Eren Gün. Tüm hakları saklıdır.
+
+OtonomSync'i kurup kullanabilir, kaynak kodunu inceleyip kendi kullanımın için derleyebilirsin. **Yayınlama, dağıtma, paylaşma ve türetilmiş sürüm yayınlama hakları yalnızca hak sahibine aittir.** Ayrıntılar için [LICENSE](LICENSE).

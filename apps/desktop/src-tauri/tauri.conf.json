@@ -46,7 +46,9 @@
         ]
       }
     },
-    "createUpdaterArtifacts": true
+    "createUpdaterArtifacts": true,
+    "copyright": "Copyright (c) 2026 Eren Gün. Tüm hakları saklıdır.",
+    "licenseFile": "../../../LICENSE"
   },
   "plugins": {
     "updater": {
