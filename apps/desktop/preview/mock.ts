@@ -27,8 +27,9 @@ const team = {
     { id: DENIZ, name: "Deniz", me: false, online: false, in_voice: false, voice_connected: false, working: [], folders: [F] },
   ],
   folders: [
-    { id: F, name: "otonomkod", shared_by: "EREN-PC", joined: true },
-    { id: F2, name: "tasarimlar", shared_by: "Can-Laptop", joined: false },
+    { id: F, name: "otonomkod", shared_by: "EREN-PC", joined: scene !== "bos", mine: true, synced_by: ["Toprak-PC", "Can-Laptop"] },
+    { id: F2, name: "tasarimlar", shared_by: "Can-Laptop", joined: false, mine: false, synced_by: ["Can-Laptop"] },
+    ...(scene === "bos" ? [{ id: "5f1c0f6e-1111-4a3b-9c1d-000000000003", name: "portfolio", shared_by: "EREN-PC", joined: false, mine: true, synced_by: ["Toprak-PC"] }] : []),
   ],
 };
 const chat = [
@@ -56,10 +57,11 @@ mockIPC((cmd, args: any) => {
     }
     return null;
   }
-  if (cmd === "open_folder" || cmd === "reveal_file") return null;
+  if (cmd === "open_folder" || cmd === "reveal_file" || cmd === "unshare_folder") return null;
+  if (cmd === "join_shared") return "C:\\Projeler\\tasarimlar";
   switch (cmd) {
     case "get_settings":
-      return { device_name: "EREN-PC", peer_name: null, folders: [{ id: F, path: "C:\\Users\\Eren\\Desktop\\otonomkod", name: "otonomkod", debounce_secs: 20, auto_sync: scene !== "manual" }] };
+      return { device_name: "EREN-PC", peer_name: null, folders: scene === "bos" ? [] : [{ id: F, path: "C:\\Users\\Eren\\Desktop\\otonomkod", name: "otonomkod", debounce_secs: 20, auto_sync: scene !== "manual" }] };
     case "get_team":
       return scene === "welcome" ? null : team;
     case "get_chat":
@@ -117,6 +119,7 @@ setTimeout(() => {
   }
   if (scene === "sesayar") {
     app.view = "ayarlar";
+    app.settingsTab = "ses";
     import("../src/lib/voice.svelte").then(({ voice }) => voice.join(ME));
   }
   if (scene === "voice") {

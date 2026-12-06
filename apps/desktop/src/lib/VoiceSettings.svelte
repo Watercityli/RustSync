@@ -20,10 +20,7 @@
 </script>
 
 <div class="group panel" id="ses-ayarlari">
-  <div class="head">
-    <h2>Ses ve mikrofon</h2>
-    {#if voice.joined}<span class="pill ok">Ses kanalındasın</span>{/if}
-  </div>
+  {#if voice.joined}<div class="head"><span class="pill ok">Ses kanalındasın: değişiklikler hemen uygulanır</span></div>{/if}
 
   <div class="grid">
     <label class="field">
@@ -148,7 +145,7 @@
   .head { display: flex; align-items: center; gap: 10px; }
   .pill { font-size: 12px; padding: 2px 9px; border-radius: 20px; }
   .pill.ok { color: var(--ok); background: rgba(61, 220, 151, 0.1); }
-  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px 20px; }
+  .grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px 20px; }
   @media (max-width: 720px) { .grid { grid-template-columns: 1fr; } }
   .field { display: flex; flex-direction: column; gap: 7px; }
   .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
@@ -158,7 +155,7 @@
   button.small { padding: 4px 10px; }
   button.on { color: var(--ok); border-color: rgba(61, 220, 151, 0.4); }
   .val { color: var(--text); margin-left: 4px; }
-  select { font: inherit; color: var(--text); background: var(--ink-2); border: 1px solid var(--line); border-radius: var(--r-sm); padding: 7px 9px; min-width: 0; }
+  select { font: inherit; color: var(--text); background: var(--ink-2); border: 1px solid var(--line); border-radius: var(--r-sm); padding: 7px 9px; width: 100%; min-width: 0; text-overflow: ellipsis; }
   input[type="range"] { width: 100%; accent-color: var(--accent); }
   .meter { position: relative; height: 10px; border-radius: 6px; background: rgba(255, 255, 255, 0.06); overflow: hidden; }
   .meter.idle { opacity: 0.5; }
@@ -168,7 +165,7 @@
   .warn { color: var(--warn); }
   .okc { color: var(--ok); }
   .err { color: var(--bad); }
-  .checks { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 20px; }
+  .checks { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px 20px; }
   @media (max-width: 720px) { .checks { grid-template-columns: 1fr; } }
   .check { display: flex; gap: 10px; align-items: flex-start; cursor: pointer; }
   .check input { margin-top: 3px; accent-color: var(--accent); width: 16px; height: 16px; flex: none; padding: 0; }
@@ -177,7 +174,7 @@
   .check b { font-weight: 500; }
   .check small { font-size: 12px; }
   .peers { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
-  .peers li { display: grid; grid-template-columns: 24px 140px 1fr 48px; gap: 10px; align-items: center; }
+  .peers li { display: grid; grid-template-columns: 24px minmax(0, 140px) minmax(0, 1fr) 48px; gap: 10px; align-items: center; }
   .pname { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .w { text-align: right; }
   .diag { display: flex; flex-direction: column; gap: 4px; padding: 12px; border-radius: var(--r-md); background: rgba(255, 255, 255, 0.03); }

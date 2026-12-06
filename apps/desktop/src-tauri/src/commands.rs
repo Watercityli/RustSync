@@ -359,3 +359,15 @@ fn open_in_explorer(p: &std::path::Path, select: bool) -> CmdResult<()> {
     let res = std::process::Command::new("xdg-open").arg(if select { p.parent().unwrap_or(p) } else { p }).spawn();
     res.map(|_| ()).map_err(|e| format!("Dosya Gezgini açılamadı: {e}"))
 }
+
+/// Paylaşımı herkes için kapatır (sadece paylaşan).
+#[tauri::command]
+pub async fn unshare_folder(engine: tauri::State<'_, Engine>, folder_id: String) -> CmdResult<()> {
+    engine.unshare_folder(uuid(&folder_id)?).await.map_err(err)
+}
+
+/// Ekipteki bir klasöre katılır; seçilen klasör doluysa içinde alt klasör açar. Katılınan yolu döner.
+#[tauri::command]
+pub async fn join_shared(engine: tauri::State<'_, Engine>, folder_id: String, path: String) -> CmdResult<String> {
+    engine.join_shared(uuid(&folder_id)?, PathBuf::from(path)).await.map(|p| p.display().to_string()).map_err(err)
+}

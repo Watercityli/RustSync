@@ -11,11 +11,11 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Watercityli/otonomsync/releases/latest"><img src="https://img.shields.io/badge/s%C3%BCr%C3%BCm-0.3.1-5b8cff" alt="Sürüm 0.3.1" /></a>
+  <a href="https://github.com/Watercityli/otonomsync/releases/latest"><img src="https://img.shields.io/badge/s%C3%BCr%C3%BCm-0.3.2-5b8cff" alt="Sürüm 0.3.2" /></a>
   <img src="https://img.shields.io/badge/platform-Windows%2010%20%2F%2011-5b8cff" alt="Platform: Windows 10 / 11" />
   <img src="https://img.shields.io/badge/%C3%A7ekirdek-Rust-dea584" alt="Çekirdek: Rust" />
   <img src="https://img.shields.io/badge/aray%C3%BCz-Tauri%202%20%2B%20Svelte%205-24c8db" alt="Arayüz: Tauri 2 + Svelte 5" />
-  <img src="https://img.shields.io/badge/test-111%20ge%C3%A7iyor-3ddc97" alt="111 test geçiyor" />
+  <img src="https://img.shields.io/badge/test-113%20ge%C3%A7iyor-3ddc97" alt="113 test geçiyor" />
   <a href="LICENSE"><img src="https://img.shields.io/badge/lisans-kullan%C4%B1m%20lisans%C4%B1-8b8fa3" alt="Lisans: kullanım lisansı" /></a>
 </p>
 
@@ -43,13 +43,24 @@ OneDrive'a tek bir proje klasörünü paylaştırmak isterken o Masaüstü'nü, 
 - **Hiçbir değişiklik kaybolmaz.** Her senkron bir sürümdür; aynı satıra iki kişi dokunduysa ikisini yan yana görüp sen seçersin.
 - **Ekip tek yerde.** Kim çevrim içi, kim hangi dosyada çalışıyor, sohbet ve ses kanalı aynı pencerede.
 
-## Yenilikler (0.3.1)
+## Yenilikler (0.3.2)
+
+- 🧭 **Daha sade arayüz:** Ayarlar artık bölümlere ayrıldı (Genel, Ses ve mikrofon, Ekip, Klasörler). Üye paneli üstteki düğmeyle açılıp kapanıyor, dar pencerede kendiliğinden gizleniyor.
+- 📂 **Ekipte paylaşılan klasörler:** Kimin paylaştığı ve kimin senkronladığı görünüyor. Senkronunu durdurduğun kendi klasörün "Sen paylaşmıştın · Yeniden katıl" olarak çıkıyor; **×** ile paylaşımı herkes için kapatabiliyorsun.
+- ➕ **Katılmak kolay:** Dolu bir klasör seçersen içinde klasörün adıyla yeni bir klasör açılıp oraya iniyor; oradaki dosyalarına dokunulmuyor.
+- 🗑️ **Senkrondan çıkarırken seçim:** "Sadece bu bilgisayarda durdur" ya da "Paylaşımı herkes için kapat". İkisinde de dosyaların yerinde kalıyor.
+- 🛠️ Ses ayarlarında taşan aygıt listeleri ve diğer arayüz hataları düzeltildi.
+
+<details>
+<summary>0.3.1'de gelenler</summary>
+
 
 - 📦 **Büyük dosyalar sorunsuz:** İki tarafta aynı anda büyük dosya varken senkronun takılması düzeltildi. Aktarım sırasında **gönderilen / alınan MB** görünür. Hâlâ kopyalanan dosya yarım gönderilmez, bitince gider.
 - ☁️ **OneDrive ve kilitli dosyalar senkronu durdurmaz:** Okunamayan dosya (OneDrive'da "yalnızca çevrimiçi", başka programda açık) atlanır, eski hâli korunur, ne yapman gerektiği ekranda yazar ve kendiliğinden yeniden denenir.
 - 🗂️ **Daha rahat klasör yönetimi:** Klasörlerin altında canlı durum satırı, **⋯ menüsü** ve sağ tık (senkronla, Dosya Gezgini'nde aç, otomatik senkron, geçmiş, ayarlar, çıkar), klasörü pencereye **sürükleyip bırakarak** paylaşma, geçmişte **Klasörde göster**.
 - 🎚️ **Ses ayarları:** Mikrofon ve hoparlör seçimi, giriş/çıkış ses düzeyi, mikrofon testi ve kendini duyma, giriş hassasiyeti (otomatik ya da elle), gürültü bastırma / yankı engelleme / otomatik kazanç, ses kalitesi, üye başına ses düzeyi, bildirim sesleri.
 - 🔊 **Ses bağlantısı düzeltmesi:** Windows'ta ses motorunun sessiz başlaması ve bağlantının kurulamaması giderildi; kimin bağlı, kimin "bağlanıyor" olduğu görünür.
+</details>
 
 <details>
 <summary>0.3'te gelenler</summary>
@@ -99,8 +110,10 @@ Rust çekirdek. Boştayken **~17 MB RAM**, açık ağ oturumu ya da sürekli ça
 | <img src="docs/images/ses.png" alt="Ses kanalında iki kişi" /> | <img src="docs/images/sohbet.png" alt="Sohbet ekranı" /> |
 | **Klasör yönetimi ve büyük dosyalar** | **Ses ayarları** |
 | <img src="docs/images/klasor-yonetimi.png" alt="Klasör menüsü, aktarım ilerlemesi ve atlanan dosyalar" /> | <img src="docs/images/ses-ayarlari.png" alt="Ses ve mikrofon ayarları" /> |
-| **Davet kodu** | **Güncelleme bildirimi** |
-| <img src="docs/images/invite.png" alt="Davet penceresi" /> | <img src="docs/images/guncelleme.png" alt="Şimdi güncelle şeridi" /> |
+| **Ekipte paylaşılan klasörler** | **Davet kodu** |
+| <img src="docs/images/klasorler.png" alt="Katılabileceğin klasörler, yeniden katıl ve paylaşımı kapat" /> | <img src="docs/images/invite.png" alt="Davet penceresi" /> |
+| **Güncelleme bildirimi** | |
+| <img src="docs/images/guncelleme.png" alt="Şimdi güncelle şeridi" /> | |
 
 ## Kurulum
 
@@ -132,7 +145,8 @@ Kod **10 dakika** geçerli ve **tek kullanımlık**. Süresi dolunca pencere bun
 ### 3. Klasör paylaş
 
 - **Paylaşan:** Sol alttaki **Klasör paylaş** → klasörü seç (ör. `otonomkod`). Ya da klasörü Dosya Gezgini'nden pencereye **sürükle bırak**.
-- **Diğerleri:** Klasör, **Katılabileceğin klasörler** altında belirir. **Katıl**'a bas, **boş** bir klasör seç; içerik oraya iner.
+- **Diğerleri:** Klasör, kenar çubuğunda **Ekipte paylaşılan** altında (hiç klasörün yoksa ana ekranda) belirir. **Katıl**'a bas ve bir yer seç: boş bir klasör seçersen içerik oraya iner, dolu bir klasör seçersen içinde klasörün adıyla yeni bir klasör açılır.
+- **Paylaşımı kapatmak:** Klasörü paylaşan, **⋯ → Senkrondan çıkar… → Paylaşımı herkes için kapat** ile ya da listedeki **×** ile klasörü ekip listesinden kaldırabilir. Dosyalara ve zaten senkronlayanların kopyalarına dokunulmaz.
 
 ### 4. Çalış
 
@@ -162,7 +176,7 @@ Pencereyi kapatmak uygulamayı kapatmaz, tepside çalışmaya devam eder. Tamame
 2. Kanaldakiler altta listelenir, konuşanın avatarı yeşil halkayla yanar. Bir üyenin adına tıklayıp sesini kısıp açabilirsin.
 3. Alttaki çubuktan mikrofonu kapat/aç, sesi kes, ⚙ ile ses ayarlarını aç ya da kanaldan ayrıl.
 
-**Ses ayarları** (Ayarlar → Ses ve mikrofon): mikrofon ve hoparlör seçimi, giriş/çıkış ses düzeyi, **Mikrofonu test et** ve **Kendimi duy**, giriş hassasiyeti (göstergedeki çizginin altındaki sesler gönderilmez), gürültü bastırma, yankı engelleme, otomatik kazanç, ses kalitesi ve üye başına ses düzeyi. Bir üye "bağlanıyor" olarak kalırsa altta **Bağlantı tanısı** neyin gidip gelmediğini gösterir.
+**Ses ayarları** (Ayarlar → **Ses ve mikrofon** sekmesi): mikrofon ve hoparlör seçimi, giriş/çıkış ses düzeyi, **Mikrofonu test et** ve **Kendimi duy**, giriş hassasiyeti (göstergedeki çizginin altındaki sesler gönderilmez), gürültü bastırma, yankı engelleme, otomatik kazanç, ses kalitesi ve üye başına ses düzeyi. Bir üye "bağlanıyor" olarak kalırsa altta **Bağlantı tanısı** neyin gidip gelmediğini gösterir.
 
 5–6 kişiye kadar rahat çalışır.
 
@@ -184,7 +198,7 @@ Uygulama açılışta yeni sürüm olup olmadığına bakar; **Ayarlar → Günc
 
 ### Senkronlanmayan dosyalar
 
-`node_modules/`, `target/`, `build/`, `dist/`, `.git/`, `.vs/`, `.idea/`, `*.tmp`, `desktop.ini`, `Thumbs.db` ve `~$*` zaten hariç. Kendi kurallarını **Ayarlar → Senkronlanmayacak dosyalar** alanına ya da klasör kökündeki `.otonomsyncignore` dosyasına `.gitignore` sözdizimiyle yaz. Zaten senkronlanan bir dosyayı sonradan hariç tutarsan kimsede silinmez, son hâlinde kalır.
+`node_modules/`, `target/`, `build/`, `dist/`, `.git/`, `.vs/`, `.idea/`, `*.tmp`, `desktop.ini`, `Thumbs.db` ve `~$*` zaten hariç. Kendi kurallarını **Ayarlar → Klasörler → Senkronlanmayacak dosyalar** alanına ya da klasör kökündeki `.otonomsyncignore` dosyasına `.gitignore` sözdizimiyle yaz. Zaten senkronlanan bir dosyayı sonradan hariç tutarsan kimsede silinmez, son hâlinde kalır.
 
 ## Nasıl çalışır?
 
@@ -269,7 +283,7 @@ set OTONOMSYNC_DATA_DIR=C:\temp\otonomsync-ikinci
 npx tauri dev
 ```
 
-Tauri olmadan, sahte verilerle sadece arayüzü görmek için `apps/desktop` içinde `npx vite` çalıştırıp `http://localhost:5173/preview/index.html?s=pano` adresini aç. `s` şunlardan biri olabilir: `pano`, `syncing`, `synced`, `manual`, `gecmis`, `cakisma`, `sohbet`, `ayarlar`, `welcome`, `invite`, `update`, `voice`, `sesayar`, `buyuk`.
+Tauri olmadan, sahte verilerle sadece arayüzü görmek için `apps/desktop` içinde `npx vite` çalıştırıp `http://localhost:5173/preview/index.html?s=pano` adresini aç. `s` şunlardan biri olabilir: `pano`, `syncing`, `synced`, `manual`, `gecmis`, `cakisma`, `sohbet`, `ayarlar`, `welcome`, `invite`, `update`, `voice`, `sesayar`, `buyuk`, `bos`.
 
 ### Sürüm yayınlama
 
@@ -293,7 +307,7 @@ otonomsync/
 
 ## Durum
 
-Sürüm **0.3.1**. Senkron motoru 111 otomatik testle doğrulanıyor: birleştirme, çakışma, yarıda kesilen ve eşzamanlı senkron, güvensiz dosya yolları, davet saldırıları, 2 ve 3 cihazlı rastgele stres testleri (herkesin aynı sonuca varması ve hiçbir sürümün kaybolmaması) ve üç motorun gerçek ağ üzerinden uçtan uca ekip senkronu. Testler her gönderimde Windows'ta da çalışır.
+Sürüm **0.3.2**. Senkron motoru 113 otomatik testle doğrulanıyor: birleştirme, çakışma, yarıda kesilen ve eşzamanlı senkron, güvensiz dosya yolları, davet saldırıları, 2 ve 3 cihazlı rastgele stres testleri (herkesin aynı sonuca varması ve hiçbir sürümün kaybolmaması) ve üç motorun gerçek ağ üzerinden uçtan uca ekip senkronu. Testler her gönderimde Windows'ta da çalışır.
 
 Bilinen sınırlar:
 - Windows için tasarlandı; macOS ve Linux derlenir ama test edilmedi.

@@ -61,7 +61,7 @@ export type Commit = { id: string; author: string; time: number; merge: boolean;
 export type Diff = { before: string | null; after: string | null; binary: boolean; too_large?: boolean };
 export type WorkingOn = { folder: string; paths: string[] };
 export type Member = { id: string; name: string; me: boolean; online: boolean | null; in_voice: boolean; voice_connected: boolean; working: WorkingOn[]; folders: string[] };
-export type TeamFolder = { id: string; name: string; shared_by: string; joined: boolean };
+export type TeamFolder = { id: string; name: string; shared_by: string; joined: boolean; mine: boolean; synced_by: string[] };
 export type Team = { id: string; name: string; members: Member[]; folders: TeamFolder[] };
 export type Invite = { ticket: string; expires_at: number };
 
@@ -69,6 +69,8 @@ export const api = {
   settings: () => invoke<Settings>("get_settings"),
   syncNow: (folderId: string) => invoke<void>("sync_now", { folderId }),
   openFolder: (folderId: string) => invoke<void>("open_folder", { folderId }),
+  unshareFolder: (folderId: string) => invoke<void>("unshare_folder", { folderId }),
+  joinShared: (folderId: string, path: string) => invoke<string>("join_shared", { folderId, path }),
   revealFile: (folderId: string, path: string) => invoke<void>("reveal_file", { folderId, path }),
   addFolder: (path: string, asSource: boolean, id?: string) => invoke<string>("add_folder", { path, asSource, id }),
   removeFolder: (folderId: string) => invoke<void>("remove_folder", { folderId }),

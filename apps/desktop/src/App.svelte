@@ -15,6 +15,7 @@
   import VoicePanel from "./lib/VoicePanel.svelte";
   import { voice } from "./lib/voice.svelte";
   import FolderMenu from "./lib/FolderMenu.svelte";
+  import SharedFolders from "./lib/SharedFolders.svelte";
   import { getCurrentWebview } from "@tauri-apps/api/webview";
 
   let menu = $state<{ folder: Folder; x: number; y: number } | null>(null);
@@ -74,7 +75,18 @@
       })
       .then((f) => (un = f))
       .catch(() => {});
-    return () => un?.();
+    // Dar pencerede üye paneli kendiliğinden kapanır.
+    let wide = window.innerWidth >= 1100;
+    const onResize = () => {
+      const w = window.innerWidth >= 1100;
+      if (w !== wide) app.membersOpen = w;
+      wide = w;
+    };
+    window.addEventListener("resize", onResize);
+    return () => {
+      un?.();
+      window.removeEventListener("resize", onResize);
+    };
   });
 
   const win = getCurrentWindow();
@@ -98,7 +110,7 @@
       default: return "off";
     }
   }
-  const joinable = $derived(app.team?.folders.filter((f) => !f.joined) ?? []);
+  const joinableCount = $derived((app.team?.folders.filter((f) => !f.joined).length ?? 0) + app.offers.length);
   const nav: { id: View; label: string; icon: string }[] = [
     { id: "klasor", label: "Klasörler", icon: "folder" },
     { id: "sohbet", label: "Sohbet", icon: "chat" },
@@ -110,26 +122,18 @@
     if (typeof path !== "string") return;
     await shareAt(path);
   }
-  async function joinFolder(f: { id: string; name: string }) {
-    const path = await open({ directory: true, title: `"${f.name}" nereye kaydedilsin? Boş bir klasör seç.` });
-    if (typeof path !== "string") return;
-    try {
-      await api.addFolder(path, false, f.id);
-      app.offers = app.offers.filter((o) => o.folder !== f.id);
-      await app.reload();
-      app.selected = f.id;
-      app.view = "klasor";
-    } catch (e) {
-      const msg = String(e);
-      app.notify(msg.includes("boş değil") ? "Seçtiğin klasör boş değil. Ekip klasörü için boş bir klasör seç ya da yeni bir klasör oluştur." : msg, "error");
-    }
-  }
 </script>
 
 <div class="shell">
   <header class="titlebar" data-tauri-drag-region>
     <span class="brand" data-tauri-drag-region><Logo size={18} /> {app.team?.name ?? "OtonomSync"}</span>
     <div class="controls">
+      {#if app.team && app.view !== "ayarlar"}
+        <button class="tb-toggle" class:on={app.membersOpen} onclick={() => (app.membersOpen = !app.membersOpen)} title={app.membersOpen ? "Üye panelini gizle" : "Üye panelini göster"} aria-pressed={app.membersOpen}>
+          <svg width="16" height="16" viewBox="0 0 16 16"><circle cx="6" cy="5.5" r="2.4" fill="none" stroke="currentColor" stroke-width="1.3" /><path d="M1.8 13c.6-2.4 2.3-3.6 4.2-3.6s3.6 1.2 4.2 3.6" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" /><path d="M10.5 3.4a2.3 2.3 0 0 1 0 4.3M12 9.6c1.2.4 2 1.5 2.3 3.2" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" /></svg>
+          <span class="num">{app.team.members.filter((m) => m.me || m.online).length}</span>
+        </button>
+      {/if}
       <button aria-label="Küçült" onclick={() => win.minimize()}>
         <svg width="10" height="10"><path d="M1 5h8" stroke="currentColor" stroke-width="1.2" /></svg>
       </button>
@@ -199,27 +203,17 @@
               </div>
             {/each}
             {#if (app.settings?.folders.length ?? 0) === 0}
-              <p class="faint small pad">Henüz klasör yok.</p>
+              <button class="addrow" onclick={share}>
+                <svg width="14" height="14" viewBox="0 0 14 14"><path d="M7 2v10M2 7h10" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" /></svg>
+                Klasör paylaş
+              </button>
             {/if}
           </div>
-          {#if joinable.length || app.offers.length}
-            <div class="side-head sub"><h3>Katılabileceğin klasörler</h3></div>
-            <div class="list">
-              {#each joinable as f (f.id)}
-                <div class="join">
-                  <div class="chan-name">{f.name}<div class="faint small">{f.shared_by} paylaştı</div></div>
-                  <button class="small" onclick={() => joinFolder(f)}>Katıl</button>
-                </div>
-              {/each}
-              {#each app.offers.filter((o) => !joinable.some((j) => j.id === o.folder)) as o (o.folder)}
-                <div class="join">
-                  <div class="chan-name">{o.name}<div class="faint small">paylaşılmak isteniyor</div></div>
-                  <button class="small" onclick={() => joinFolder({ id: o.folder, name: o.name })}>Katıl</button>
-                </div>
-              {/each}
-            </div>
+          {#if joinableCount && (app.settings?.folders.length ?? 0) > 0}
+            <div class="side-head sub"><h3>Ekipte paylaşılan</h3></div>
+            <SharedFolders />
           {/if}
-          <button class="share" onclick={share}>Klasör paylaş</button>
+          <div class="grow"></div>
           <div class="sep"></div>
           <VoicePanel />
         </aside>
@@ -231,7 +225,7 @@
         {:else}<Ayarlar />{/if}
       </main>
 
-      {#if app.view !== "ayarlar"}<Members />{/if}
+      {#if app.view !== "ayarlar" && app.membersOpen}<Members />{/if}
     </div>
   {/if}
 
@@ -308,7 +302,11 @@
   .sdot.manual { background: transparent; border: 1.5px solid var(--muted); }
   .tag { font-size: 10.5px; color: var(--muted); border: 1px solid var(--line); border-radius: 6px; padding: 0 5px; }
   .join { display: flex; align-items: center; gap: 8px; padding: 7px 10px; border-radius: 8px; border: 1px dashed var(--line); }
-  .share { margin-top: auto; }
+  .grow { flex: 1; min-height: 8px; }
+  .addrow { display: flex; align-items: center; gap: 9px; padding: 8px 10px; border: 1px dashed rgba(255, 255, 255, 0.14); background: transparent; color: var(--muted); border-radius: 8px; }
+  .addrow:hover { color: var(--text); border-color: rgba(91, 140, 255, 0.5); }
+  .tb-toggle { width: auto !important; padding: 0 12px !important; display: inline-flex !important; gap: 6px; align-items: center; font-size: 12px; }
+  .tb-toggle.on { color: var(--text) !important; }
   .sep { height: 1px; background: var(--line); margin: 6px 0; }
   .live { position: absolute; top: 6px; right: 12px; width: 8px; height: 8px; border-radius: 50%; background: var(--ok); }
   .pad { padding: 4px 10px; }

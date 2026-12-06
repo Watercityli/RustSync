@@ -98,6 +98,10 @@ pub struct TeamFolderDto {
     pub name: String,
     pub shared_by: String,
     pub joined: bool,
+    /// Bu cihaz paylaştı (paylaşımı herkes için kapatabilir).
+    pub mine: bool,
+    /// Bu klasörü senkronlayan çevrim içi üyelerin adları.
+    pub synced_by: Vec<String>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -655,6 +659,48 @@ impl Engine {
         self.inner.save_settings()
     }
 
+    /// Paylaşımı herkes için kapatır: klasör ekip listesinden kalkar, yeni kimse katılamaz.
+    /// Dosyalara ve zaten senkronlayanların kopyalarına dokunulmaz. Sadece paylaşan yapabilir.
+    pub async fn unshare_folder(&self, id: Uuid) -> Result<()> {
+        let t = self.inner.team_folder().ok_or_else(|| anyhow::anyhow!("bir ekipte değilsin"))?;
+        let view = team::read_view(&t.root);
+        let f = view.folders.iter().find(|f| f.id == id).ok_or_else(|| anyhow::anyhow!("klasör ekip listesinde yok"))?;
+        if f.shared_by != self.inner.me() {
+            anyhow::bail!("paylaşımı sadece klasörü paylaşan kapatabilir");
+        }
+        let rel = PathBuf::from(format!("folders/{id}.json"));
+        std::fs::remove_file(t.root.join(&rel))?;
+        self.team_commit(vec![rel]).await?;
+        self.inner.presence_wake.notify_one();
+        self.inner.emit(EngineEvent::TeamChanged);
+        Ok(())
+    }
+
+    /// Ekipteki bir klasöre katılır. Seçilen klasör boşsa oraya, doluysa içinde klasörün adıyla
+    /// yeni bir alt klasör açılıp oraya (mevcut dosyalara asla dokunulmaz). Katılınan yolu döner.
+    pub async fn join_shared(&self, id: Uuid, parent: PathBuf) -> Result<PathBuf> {
+        let name = self
+            .team()
+            .and_then(|t| t.folders.into_iter().find(|f| f.id == id).map(|f| f.name))
+            .unwrap_or_else(|| "klasor".into());
+        let target = if !parent.exists() || dir_is_empty(&parent) {
+            parent
+        } else {
+            let safe: String = name
+                .chars()
+                .map(|c| if matches!(c, '<' | '>' | ':' | '"' | '/' | '\\' | '|' | '?' | '*') || c.is_control() { '_' } else { c })
+                .collect();
+            let safe = safe.trim().trim_end_matches('.').to_string();
+            let t = parent.join(if safe.is_empty() { "klasor".into() } else { safe });
+            if t.exists() && !dir_is_empty(&t) {
+                anyhow::bail!("{} zaten var ve boş değil; başka bir yer seç", t.display());
+            }
+            t
+        };
+        self.add_folder(target.clone(), false, Some(id)).await?;
+        Ok(target)
+    }
+
     /// İç tetik: senkron dener ama elle moddaki klasörü karşıdan gelen oturumlara açmaz.
     fn trigger(&self, id: Uuid) {
         if let Ok(f) = self.inner.folder(id) {
@@ -894,7 +940,18 @@ impl Engine {
         let folders = view
             .folders
             .iter()
-            .map(|f| TeamFolderDto { id: f.id, name: f.name.clone(), shared_by: name_of(&f.shared_by), joined: local.contains(&f.id) })
+            .map(|f| TeamFolderDto {
+                id: f.id,
+                name: f.name.clone(),
+                shared_by: name_of(&f.shared_by),
+                joined: local.contains(&f.id),
+                mine: f.shared_by == me,
+                synced_by: peers
+                    .iter()
+                    .filter(|(_, p)| p.online == Some(true) && p.folders.contains(&f.id))
+                    .map(|(n, p)| p.name.clone().unwrap_or_else(|| name_of(n)))
+                    .collect(),
+            })
             .collect();
         Some(TeamDto { id: t.id, name: view.name, members, folders })
     }

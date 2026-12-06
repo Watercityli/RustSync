@@ -20,8 +20,7 @@
   });
 
   function openSettings() {
-    app.open("ayarlar");
-    setTimeout(() => document.getElementById("ses-ayarlari")?.scrollIntoView({ behavior: "smooth", block: "start" }), 60);
+    app.openSettings("ses");
   }
 
   async function join() {

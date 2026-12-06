@@ -5,6 +5,7 @@ import { checkForUpdate, installUpdate, currentVersion, type UpdateState } from 
 export type Notice = { id: number; text: string; tone: "info" | "warn" | "error" | "ok"; action?: { label: string; run: () => void } };
 export type View = "klasor" | "sohbet" | "ayarlar";
 export type Tab = "genel" | "gecmis" | "cakisma";
+export type SettingsTab = "genel" | "ses" | "ekip" | "klasor";
 export type InviteState =
   | { kind: "none" }
   | { kind: "open"; invite: Invite }
@@ -26,6 +27,9 @@ class AppState {
   notices = $state<Notice[]>([]);
   view = $state<View>("klasor");
   tab = $state<Tab>("genel");
+  settingsTab = $state<SettingsTab>("genel");
+  /** Sağdaki üye paneli (dar pencerede kendiliğinden kapanır). */
+  membersOpen = $state(typeof window === "undefined" || window.innerWidth >= 1180);
   selected = $state<string | null>(null);
   chat = $state<ChatMsg[]>([]);
   unread = $state(0);
@@ -68,11 +72,57 @@ class AppState {
     if (!action) setTimeout(() => this.dismiss(id), 6000);
   }
 
+  /** Ayarlar'ı belirli bir bölümde açar. */
+  openSettings(tab: SettingsTab, folderId?: string) {
+    if (folderId) this.selected = folderId;
+    this.settingsTab = tab;
+    this.open("ayarlar");
+  }
+
+  /** Ekipteki bir klasöre katılır (seçilen yer doluysa içine alt klasör açılır). */
+  async joinShared(f: { id: string; name: string }) {
+    const { open } = await import("@tauri-apps/plugin-dialog");
+    const path = await open({ directory: true, title: `"${f.name}" nereye indirilsin?` });
+    if (typeof path !== "string") return;
+    try {
+      const at = await api.joinShared(f.id, path);
+      this.offers = this.offers.filter((o) => o.folder !== f.id);
+      await this.reload();
+      this.selected = f.id;
+      this.tab = "genel";
+      this.open("klasor");
+      this.notify(at === path ? `"${f.name}" bu klasöre indiriliyor.` : `"${f.name}" için ${at} oluşturuldu, dosyalar oraya iniyor.`, "ok");
+    } catch (e) {
+      this.notify(String(e), "error");
+    }
+  }
+
+  /** Paylaşımı herkes için kapatır (sadece paylaşan). */
+  async unshare(id: string, name: string) {
+    try {
+      await api.unshareFolder(id);
+      await this.reload();
+      this.notify(`"${name}" artık ekipte paylaşılmıyor. Dosyalara ve zaten senkronlayanların kopyalarına dokunulmadı.`);
+    } catch (e) {
+      this.notify(String(e), "error");
+    }
+  }
+
   /** Klasörü senkrondan çıkarır (dosyalar ve geçmiş yerinde kalır). */
-  async removeFolder(id: string) {
-    await api.removeFolder(id);
-    await this.reload();
-    this.notify("Klasör senkrondan çıkarıldı. Dosyaların ve geçmişi bu bilgisayarda duruyor.");
+  async removeFolder(id: string, unshare = false) {
+    const name = this.settings?.folders.find((f) => f.id === id)?.name ?? "Klasör";
+    try {
+      await api.removeFolder(id);
+      if (unshare) await api.unshareFolder(id);
+      await this.reload();
+      this.notify(
+        unshare
+          ? `"${name}" senkrondan çıkarıldı ve ekipte paylaşımı kapatıldı. Dosyaların bu bilgisayarda duruyor.`
+          : `"${name}" bu bilgisayarda senkrondan çıkarıldı. Dosyaların duruyor; istersen ekip listesinden yeniden katılabilirsin.`,
+      );
+    } catch (e) {
+      this.notify(String(e), "error");
+    }
   }
 
   async toggleAuto(id: string) {

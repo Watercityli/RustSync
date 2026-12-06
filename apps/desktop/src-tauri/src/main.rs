@@ -179,6 +179,8 @@ fn main() {
             commands::voice_send,
             commands::open_folder,
             commands::reveal_file,
+            commands::unshare_folder,
+            commands::join_shared,
         ])
         .on_window_event(|window, event| {
             // Ses kanalındayken pencereyi kapatmak sesi kesmesin: gizle.

@@ -344,3 +344,54 @@ async fn large_files_on_both_sides_sync() {
     }
     assert!(progress, "ilerleme olayı gelmedi");
 }
+
+/// Paylaşan klasörü bu bilgisayarda bırakıp herkes için paylaşımı kapatabilir; liste iki tarafta da temizlenir.
+#[tokio::test]
+async fn sharer_can_unshare_folder_for_everyone() {
+    let mut a = engine().await;
+    let mut b = engine().await;
+    pair(&mut a, &mut b).await;
+    let (_ta, da) = folder_dir();
+    std::fs::write(da.join("x.txt"), "1").unwrap();
+    let id = a.engine.add_folder(da.clone(), true, None).await.unwrap();
+    let bb = b.engine.clone();
+    until(20, "B klasörü görür", || bb.team().is_some_and(|t| t.folders.iter().any(|f| f.id == id))).await;
+    let t = a.engine.team().unwrap();
+    let f = t.folders.iter().find(|f| f.id == id).unwrap();
+    assert!(f.mine && f.joined);
+    // B paylaşımı kapatamaz.
+    assert!(b.engine.unshare_folder(id).await.is_err());
+    a.engine.remove_folder(id).await.unwrap();
+    // Senkronu durdurunca listede "katılabilirsin" olarak kalır (başkası katılmış olabilir).
+    assert!(a.engine.team().unwrap().folders.iter().any(|f| f.id == id && !f.joined));
+    a.engine.unshare_folder(id).await.unwrap();
+    assert!(a.engine.team().unwrap().folders.iter().all(|f| f.id != id));
+    until(20, "B'de de kalkar", || bb.team().is_some_and(|t| t.folders.iter().all(|f| f.id != id))).await;
+    assert_eq!(std::fs::read_to_string(da.join("x.txt")).unwrap(), "1", "dosyalar yerinde kalır");
+}
+
+/// Dolu bir klasör seçilince içine klasör adıyla yeni bir alt klasör açılıp oraya katılınır.
+#[tokio::test]
+async fn join_into_non_empty_parent_creates_subfolder() {
+    let mut a = engine().await;
+    let mut b = engine().await;
+    pair(&mut a, &mut b).await;
+    let (_ta, da) = folder_dir();
+    std::fs::write(da.join("x.txt"), "1").unwrap();
+    let id = a.engine.add_folder(da.clone(), true, None).await.unwrap();
+    let bb = b.engine.clone();
+    until(20, "B klasörü görür", || bb.team().is_some_and(|t| t.folders.iter().any(|f| f.id == id))).await;
+    let parent = tempfile::tempdir().unwrap();
+    std::fs::write(parent.path().join("baska.txt"), "dokunma").unwrap();
+    let got = b.engine.join_shared(id, parent.path().to_path_buf()).await.unwrap();
+    assert_eq!(got, parent.path().join("proje"));
+    until(20, "dosya gelir", || got.join("x.txt").exists()).await;
+    assert_eq!(std::fs::read_to_string(parent.path().join("baska.txt")).unwrap(), "dokunma");
+    // Boş klasör seçilirse doğrudan oraya.
+    let empty = tempfile::tempdir().unwrap();
+    let (_tc, dc) = folder_dir();
+    std::fs::write(dc.join("y.txt"), "1").unwrap();
+    let id2 = a.engine.add_folder(dc.clone(), true, None).await.unwrap();
+    until(20, "ikinci klasör", || bb.team().is_some_and(|t| t.folders.iter().any(|f| f.id == id2))).await;
+    assert_eq!(b.engine.join_shared(id2, empty.path().to_path_buf()).await.unwrap(), empty.path());
+}

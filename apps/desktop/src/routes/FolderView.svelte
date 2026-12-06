@@ -7,6 +7,7 @@
   import Cakisma from "./Cakisma.svelte";
 
   import FolderMenu from "../lib/FolderMenu.svelte";
+  import SharedFolders from "../lib/SharedFolders.svelte";
 
   let { onshare }: { onshare: () => void } = $props();
   const folder = $derived(app.settings?.folders.find((f) => f.id === app.selected) ?? null);
@@ -35,9 +36,17 @@
 
 {#if !folder}
   <section class="empty">
-    <h1>Hangi klasörü paylaşalım?</h1>
-    <p class="muted">Seçtiğin klasör sadece {app.team?.name} üyeleriyle paylaşılır. Masaüstün, belgelerin ve diğer her şey olduğu yerde kalır. Ekipten biri paylaştıysa soldaki <b>Katılabileceğin klasörler</b> bölümünden katılabilirsin.</p>
-    <button class="primary" onclick={onshare}>Klasör paylaş</button>
+    {#if app.team?.folders.some((f) => !f.joined)}
+      <h1>Ekipte seni bekleyen klasörler</h1>
+      <p class="muted">Katılınca dosyalar seçtiğin yere iner. Seçtiğin klasör doluysa içinde klasörün adıyla yeni bir klasör açılır; oradaki dosyalarına dokunulmaz.</p>
+      <div class="cards"><SharedFolders big /></div>
+      <div class="or"><span>ya da</span></div>
+      <button onclick={onshare}>Kendi klasörünü paylaş</button>
+    {:else}
+      <h1>Hangi klasörü paylaşalım?</h1>
+      <p class="muted">Seçtiğin klasör sadece {app.team?.name} üyeleriyle paylaşılır. Masaüstün, belgelerin ve diğer her şey olduğu yerde kalır. Klasörü pencereye sürükleyip bırakabilirsin de.</p>
+      <button class="primary" onclick={onshare}>Klasör paylaş</button>
+    {/if}
   </section>
 {:else}
   <header class="fhead">
@@ -106,7 +115,10 @@
 {/if}
 
 <style>
-  .empty { max-width: 560px; margin: 12vh auto 0; display: flex; flex-direction: column; gap: 14px; align-items: flex-start; }
+  .empty { max-width: 580px; margin: 10vh auto 0; display: flex; flex-direction: column; gap: 14px; align-items: flex-start; }
+  .cards { width: 100%; }
+  .or { width: 100%; display: flex; align-items: center; gap: 10px; color: var(--faint); font-size: 12px; }
+  .or::before, .or::after { content: ""; flex: 1; height: 1px; background: var(--line); }
   .fhead { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; flex-wrap: wrap; }
   .titles { min-width: 0; }
   .path { all: unset; cursor: pointer; font-size: 12.5px; margin-top: 6px; word-break: break-all; color: var(--faint); display: inline-flex; align-items: center; gap: 6px; border-radius: 6px; }
