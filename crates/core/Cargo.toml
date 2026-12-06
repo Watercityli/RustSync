@@ -20,6 +20,7 @@ tokio = { version = "1", features = ["full"] }
 postcard = { version = "1", features = ["alloc"] }
 iroh = "1"
 data-encoding = "2"
+bytes = "1"
 notify = "8"
 
 [dev-dependencies]

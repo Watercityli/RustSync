@@ -3,7 +3,8 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use iroh::endpoint::{presets, Connection, RecvStream, SendStream};
+pub use iroh::endpoint::Connection;
+use iroh::endpoint::{presets, RecvStream, SendStream};
 use iroh::{Endpoint, EndpointAddr, EndpointId, SecretKey};
 use rand::Rng;
 use serde::{Deserialize, Serialize};
@@ -16,6 +17,8 @@ use crate::protocol::ALPN;
 use crate::Result;
 
 pub const PAIR_ALPN: &[u8] = b"otonomsync/pair/1";
+/// Ses kanalı: düşük gecikmeli QUIC datagram'ları.
+pub const VOICE_ALPN: &[u8] = b"otonomsync/voice/1";
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(15);
 const CLOSE_TIMEOUT: Duration = Duration::from_secs(10);
 
@@ -124,6 +127,7 @@ pub struct Net {
     hints: Arc<Mutex<HashMap<EndpointId, EndpointAddr>>>,
     pair_rx: Arc<AsyncMutex<mpsc::Receiver<Connection>>>,
     sync_rx: Arc<AsyncMutex<mpsc::Receiver<([u8; 32], Uuid, String, NetStreamParts)>>>,
+    voice_rx: Arc<AsyncMutex<mpsc::Receiver<([u8; 32], Connection)>>>,
 }
 
 type NetStreamParts = (Connection, SendStream, RecvStream);
@@ -138,11 +142,12 @@ impl Net {
         };
         let ep = builder
             .secret_key(SecretKey::from_bytes(&secret))
-            .alpns(vec![ALPN.to_vec(), PAIR_ALPN.to_vec()])
+            .alpns(vec![ALPN.to_vec(), PAIR_ALPN.to_vec(), VOICE_ALPN.to_vec()])
             .bind()
             .await?;
         let (pair_tx, pair_rx) = mpsc::channel(4);
         let (sync_tx, sync_rx) = mpsc::channel(16);
+        let (voice_tx, voice_rx) = mpsc::channel(16);
         let net = Net {
             ep: ep.clone(),
             peers: Arc::new(Mutex::new(HashMap::new())),
@@ -150,6 +155,7 @@ impl Net {
             hints: Arc::new(Mutex::new(HashMap::new())),
             pair_rx: Arc::new(AsyncMutex::new(pair_rx)),
             sync_rx: Arc::new(AsyncMutex::new(sync_rx)),
+            voice_rx: Arc::new(AsyncMutex::new(voice_rx)),
         };
         let peers = net.peers.clone();
         let pairing_open = net.pairing_open.clone();
@@ -157,6 +163,7 @@ impl Net {
             while let Some(incoming) = ep.accept().await {
                 let pair_tx = pair_tx.clone();
                 let sync_tx = sync_tx.clone();
+                let voice_tx = voice_tx.clone();
                 let peers = peers.clone();
                 let pairing_open = pairing_open.clone();
                 tokio::spawn(async move {
@@ -174,6 +181,10 @@ impl Net {
                     let remote = *conn.remote_id().as_bytes();
                     if !peers.lock().unwrap().contains_key(&remote) {
                         conn.close(1u32.into(), b"eslesmemis");
+                        return;
+                    }
+                    if conn.alpn() == VOICE_ALPN {
+                        let _ = voice_tx.send((remote, conn)).await;
                         return;
                     }
                     let Ok((s, mut r)) = conn.accept_bi().await else { return };
@@ -383,6 +394,21 @@ impl Net {
                 return Ok((folder, name, s));
             }
         }
+    }
+
+    /// Bir üyeye ses bağlantısı açar.
+    pub async fn connect_voice(&self, peer: &[u8; 32]) -> Result<Connection> {
+        if !self.peers.lock().unwrap().contains_key(peer) {
+            anyhow::bail!("takım üyesi değil");
+        }
+        let id = EndpointId::from_bytes(peer)?;
+        let addr = self.hints.lock().unwrap().get(&id).cloned().unwrap_or_else(|| EndpointAddr::new(id));
+        Ok(tokio::time::timeout(CONNECT_TIMEOUT, self.ep.connect(addr, VOICE_ALPN)).await??)
+    }
+
+    /// Bir üyeden gelen bir sonraki ses bağlantısı.
+    pub async fn accept_voice(&self) -> Result<([u8; 32], Connection)> {
+        self.voice_rx.lock().await.recv().await.ok_or_else(|| anyhow::anyhow!("ağ kapandı"))
     }
 
     /// İlk izinli cihaz şu an ulaşılabilir mi (testler için).

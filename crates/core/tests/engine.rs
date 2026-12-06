@@ -260,3 +260,33 @@ async fn readd_removed_folder_starts_fresh() {
     // Eski depo yeniden kullanılsaydı "her şeyi sil" commit'i oluşurdu.
     assert_eq!(e.engine.history(id, 10).await.unwrap().len(), 0);
 }
+
+#[tokio::test]
+async fn voice_channel_carries_frames_between_members() {
+    let mut a = engine().await;
+    let mut b = engine().await;
+    pair(&mut a, &mut b).await;
+    let mut rx_b = b.engine.voice_join().await.unwrap();
+    let _rx_a = a.engine.voice_join().await.unwrap();
+    // İki taraf da birbirini kanalda görür.
+    let (aa, bb) = (a.engine.clone(), b.engine.clone());
+    until(20, "A, B'yi kanalda görür", || aa.team().is_some_and(|t| t.members.iter().any(|m| !m.me && m.in_voice))).await;
+    until(20, "B, A'yı kanalda görür", || bb.team().is_some_and(|t| t.members.iter().any(|m| !m.me && m.in_voice))).await;
+    // A'nın gönderdiği ses paketleri B'ye ulaşır.
+    let a_id = a.engine.team().unwrap().members.iter().find(|m| m.me).unwrap().id.clone();
+    let got = tokio::time::timeout(Duration::from_secs(20), async {
+        loop {
+            a.engine.voice_send(b"opus-paketi");
+            if let Ok(Some(f)) = tokio::time::timeout(Duration::from_millis(100), rx_b.recv()).await {
+                return f;
+            }
+        }
+    })
+    .await
+    .expect("ses paketi gelmedi");
+    assert_eq!(got.data, b"opus-paketi");
+    assert_eq!(got.peer, a_id);
+    // A kanaldan çıkınca B bunu görür.
+    a.engine.voice_leave().await;
+    until(20, "B, A'nın çıktığını görür", || bb.team().is_some_and(|t| t.members.iter().all(|m| m.me || !m.in_voice))).await;
+}

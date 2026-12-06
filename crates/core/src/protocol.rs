@@ -22,7 +22,7 @@ pub enum Msg {
     PackChunk { data: Vec<u8>, last: bool },
     NewHead { head: [u8; 20] },
     /// Üye durumu: adı, katıldığı klasörler ve üzerinde çalıştığı (henüz gönderilmemiş) dosyalar.
-    Presence { name: String, folders: Vec<Uuid>, working: Vec<(Uuid, Vec<String>)>, addrs: Vec<Vec<u8>> },
+    Presence { name: String, folders: Vec<Uuid>, working: Vec<(Uuid, Vec<String>)>, addrs: Vec<Vec<u8>>, voice: bool },
     Done,
     Error(String),
 }
@@ -230,7 +230,7 @@ mod tests {
             Msg::Have { commits: vec![[3; 20], [4; 20]] },
             Msg::PackChunk { data: vec![9; 1000], last: false },
             Msg::NewHead { head: [5; 20] },
-            Msg::Presence { name: "Toprak".into(), folders: vec![uuid::Uuid::nil()], working: vec![(uuid::Uuid::nil(), vec!["a.rs".into()])], addrs: vec![vec![1, 2]] },
+            Msg::Presence { name: "Toprak".into(), folders: vec![uuid::Uuid::nil()], working: vec![(uuid::Uuid::nil(), vec!["a.rs".into()])], addrs: vec![vec![1, 2]], voice: true },
             Msg::Done,
             Msg::Error("x".into()),
         ]

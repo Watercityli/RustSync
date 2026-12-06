@@ -15,7 +15,7 @@ use crate::config::{FolderConfig, PeerInfo, Settings, TeamConfig};
 use crate::debounce::Debouncer;
 use crate::ignore::{IgnoreMatcher, IGNORE_FILE};
 use crate::merge::{Conflict, ConflictKind, HunkChoice, MergeOutcome, Resolution};
-use crate::net::{new_pairing_code, Net, NetMode, NetStream, TeamInfo};
+use crate::net::{new_pairing_code, Connection, Net, NetMode, NetStream, TeamInfo};
 use crate::protocol::{recv, send, Msg};
 use crate::session::{checkout, run_session, SessionOutcome, Side};
 use crate::store::{CommitInfo, Store};
@@ -65,12 +65,21 @@ pub struct WorkingOn {
     pub paths: Vec<String>,
 }
 
+/// Ses kanalından gelen bir paket (Opus çerçevesi).
+#[derive(Debug, Clone)]
+pub struct VoiceFrame {
+    pub peer: String,
+    pub seq: u16,
+    pub data: Vec<u8>,
+}
+
 #[derive(Debug, Clone, Serialize)]
 pub struct MemberDto {
     pub id: String,
     pub name: String,
     pub me: bool,
     pub online: Option<bool>,
+    pub in_voice: bool,
     pub working: Vec<WorkingOn>,
     pub folders: Vec<Uuid>,
 }
@@ -162,6 +171,7 @@ struct Folder {
 #[derive(Default, Clone)]
 struct PeerState {
     online: Option<bool>,
+    voice: bool,
     name: Option<String>,
     folders: Vec<Uuid>,
     working: Vec<(Uuid, Vec<String>)>,
@@ -179,6 +189,18 @@ struct Inner {
     any_online: Mutex<Option<bool>>,
     chat_seen: Mutex<HashSet<String>>,
     presence_wake: Notify,
+    voice: Voice,
+}
+
+/// Ses kanalı durumu. Sadece kanaldayken bağlantı ve iş var; boşta hiçbir şey çalışmaz.
+#[derive(Default)]
+struct Voice {
+    active: AtomicBool,
+    conns: Mutex<HashMap<[u8; 32], Connection>>,
+    tx: Mutex<Option<mpsc::Sender<VoiceFrame>>>,
+    seq: std::sync::atomic::AtomicU16,
+    /// Bağlantıları yeniden düzenleme isteği (katılma/ayrılma, üye durumu değişti).
+    wake: Notify,
 }
 
 #[derive(Clone)]
@@ -316,15 +338,22 @@ impl Inner {
         if let Some(t) = self.team_folder() {
             folders.push(t.id);
         }
-        Msg::Presence { name: self.author(), folders, working, addrs: self.net.known_addrs() }
+        Msg::Presence {
+            name: self.author(),
+            folders,
+            working,
+            addrs: self.net.known_addrs(),
+            voice: self.voice.active.load(Ordering::SeqCst),
+        }
     }
 
     fn apply_presence(&self, peer: [u8; 32], msg: Msg) {
-        if let Msg::Presence { name, folders, working, addrs } = msg {
+        if let Msg::Presence { name, folders, working, addrs, voice } = msg {
             self.net.learn_addrs(&addrs);
             let newly: Vec<Uuid> = {
                 let mut g = self.peers.lock().unwrap();
                 let e = g.entry(peer).or_default();
+                e.voice = voice;
                 let newly = folders.iter().filter(|f| !e.folders.contains(f)).copied().collect();
                 // Çevrim içi durumu burada değil, `set_peer_online`da değişir (yoksa "yeni geldi" tetiği kaybolur).
                 e.name = Some(crate::net::sanitize_name(&name));
@@ -333,6 +362,9 @@ impl Inner {
                     working.into_iter().take(64).map(|(f, p)| (f, p.into_iter().take(WORKING_LIMIT).collect())).collect();
                 newly
             };
+            if self.voice.active.load(Ordering::SeqCst) {
+                self.voice.wake.notify_one();
+            }
             // Üye bizdeki bir klasöre yeni katıldıysa hemen senkronla.
             let local: Vec<Arc<Folder>> =
                 self.folders.lock().unwrap().values().filter(|f| newly.contains(&f.id)).cloned().collect();
@@ -357,6 +389,10 @@ impl Inner {
             let changed = e.online != Some(online);
             e.online = Some(online);
             if !online {
+                if e.voice {
+                    self.voice.wake.notify_one();
+                }
+                e.voice = false;
                 e.working.clear();
                 // Geri gelince durum yeniden öğrenilir; eski klasör listesi "yeni katıldı" tetiğini bastırmasın.
                 e.folders.clear();
@@ -424,6 +460,7 @@ impl Engine {
             any_online: Mutex::new(None),
             chat_seen: Mutex::new(HashSet::new()),
             presence_wake: Notify::new(),
+            voice: Voice::default(),
         });
         let engine = Engine { inner: inner.clone() };
         engine.migrate_legacy()?;
@@ -438,6 +475,7 @@ impl Engine {
             }
         }
         tokio::spawn(accept_loop(inner.clone()));
+        tokio::spawn(voice_accept_loop(inner.clone()));
         tokio::spawn(presence_loop(inner));
         Ok((engine, rx))
     }
@@ -755,6 +793,7 @@ impl Engine {
             Msg::Presence { folders, working, .. } => (folders, working),
             _ => (vec![], vec![]),
         };
+        let me_voice = self.inner.voice.active.load(Ordering::SeqCst);
         let to_working = |w: Vec<(Uuid, Vec<String>)>| w.into_iter().map(|(folder, paths)| WorkingOn { folder, paths }).collect();
         let mut members: Vec<MemberDto> = view
             .members
@@ -767,6 +806,7 @@ impl Engine {
                     name: m.name.clone(),
                     me: mine,
                     online: if mine { Some(true) } else { ps.online },
+                    in_voice: if mine { me_voice } else { ps.voice && ps.online == Some(true) },
                     working: if mine { to_working(my_working.clone()) } else { to_working(ps.working) },
                     folders: if mine { my_folders.clone() } else { ps.folders },
                 }
@@ -781,6 +821,7 @@ impl Engine {
                     name: self.inner.author(),
                     me: true,
                     online: Some(true),
+                    in_voice: me_voice,
                     working: to_working(my_working),
                     folders: my_folders,
                 },
@@ -794,6 +835,7 @@ impl Engine {
                     name: ps.name.clone().unwrap_or(p.name),
                     me: false,
                     online: ps.online,
+                    in_voice: ps.voice && ps.online == Some(true),
                     working: to_working(ps.working),
                     folders: ps.folders,
                 });
@@ -980,6 +1022,52 @@ impl Engine {
         let Some(t) = self.inner.team_folder() else { return vec![] };
         let view = team::read_view(&t.root);
         team::read_chat(&t.root, limit).into_iter().map(|m| chat_dto(&self.inner, &view, m)).collect()
+    }
+
+    // ---------------- Ses kanalı ----------------
+
+    /// Ses kanalına katılır; diğer üyelerden gelen ses paketleri dönen kanaldan okunur.
+    pub async fn voice_join(&self) -> Result<mpsc::Receiver<VoiceFrame>> {
+        if self.inner.team_folder().is_none() {
+            anyhow::bail!("bir ekipte değilsin");
+        }
+        let (tx, rx) = mpsc::channel(512);
+        *self.inner.voice.tx.lock().unwrap() = Some(tx);
+        self.inner.voice.active.store(true, Ordering::SeqCst);
+        self.inner.presence_wake.notify_one();
+        self.inner.voice.wake.notify_one();
+        self.inner.emit(EngineEvent::TeamChanged);
+        Ok(rx)
+    }
+
+    /// Ses kanalından ayrılır; tüm ses bağlantıları kapanır.
+    pub async fn voice_leave(&self) {
+        self.inner.voice.active.store(false, Ordering::SeqCst);
+        self.inner.voice.tx.lock().unwrap().take();
+        for (_, c) in self.inner.voice.conns.lock().unwrap().drain() {
+            c.close(0u32.into(), b"ayrildi");
+        }
+        self.inner.presence_wake.notify_one();
+        self.inner.emit(EngineEvent::TeamChanged);
+    }
+
+    pub fn in_voice(&self) -> bool {
+        self.inner.voice.active.load(Ordering::SeqCst)
+    }
+
+    /// Bir ses çerçevesini kanaldaki herkese gönderir (kayıp tolere edilir, beklenmez).
+    pub fn voice_send(&self, data: &[u8]) {
+        if !self.inner.voice.active.load(Ordering::SeqCst) || data.len() > 1000 {
+            return;
+        }
+        let seq = self.inner.voice.seq.fetch_add(1, Ordering::Relaxed);
+        let mut pkt = Vec::with_capacity(2 + data.len());
+        pkt.extend_from_slice(&seq.to_be_bytes());
+        pkt.extend_from_slice(data);
+        let pkt = bytes::Bytes::from(pkt);
+        for c in self.inner.voice.conns.lock().unwrap().values() {
+            let _ = c.send_datagram(pkt.clone());
+        }
     }
 
     /// Eski API: davet kodu.
@@ -1513,6 +1601,84 @@ async fn accept_loop(inner: Arc<Inner>) {
             };
             inner.set_state(&f, state);
         });
+    }
+}
+
+/// Ses kanalındaki üyelerle bağlantıları kurar ve kanalda olmayanları kapatır.
+/// Çift bağlantı olmasın diye kimliği küçük olan taraf bağlanır.
+async fn voice_reconcile(inner: Arc<Inner>) {
+    loop {
+        if inner.voice.active.load(Ordering::SeqCst) {
+            let me = inner.me();
+            let wanted: Vec<[u8; 32]> = {
+                let g = inner.peers.lock().unwrap();
+                g.iter().filter(|(_, p)| p.voice && p.online == Some(true)).map(|(id, _)| *id).collect()
+            };
+            {
+                let mut conns = inner.voice.conns.lock().unwrap();
+                conns.retain(|id, c| {
+                    let keep = wanted.contains(id) && c.close_reason().is_none();
+                    if !keep {
+                        c.close(0u32.into(), b"kanalda-degil");
+                    }
+                    keep
+                });
+            }
+            for peer in wanted {
+                let have = inner.voice.conns.lock().unwrap().contains_key(&peer);
+                if !have && me < peer {
+                    if let Ok(c) = inner.net.connect_voice(&peer).await {
+                        if inner.voice.active.load(Ordering::SeqCst) {
+                            add_voice_conn(&inner, peer, c);
+                        } else {
+                            c.close(0u32.into(), b"ayrildi");
+                        }
+                    }
+                }
+            }
+        }
+        tokio::select! {
+            _ = inner.voice.wake.notified() => {}
+            // Kanaldayken kopan bağlantıları ara sıra yeniden kur.
+            _ = tokio::time::sleep(Duration::from_secs(5)), if inner.voice.active.load(Ordering::SeqCst) => {}
+        }
+    }
+}
+
+fn add_voice_conn(inner: &Arc<Inner>, peer: [u8; 32], c: Connection) {
+    if let Some(old) = inner.voice.conns.lock().unwrap().insert(peer, c.clone()) {
+        old.close(0u32.into(), b"yenilendi");
+    }
+    let inner = inner.clone();
+    tokio::spawn(async move {
+        let id = team::hex(&peer);
+        while let Ok(d) = c.read_datagram().await {
+            if d.len() < 2 || !inner.voice.active.load(Ordering::SeqCst) {
+                continue;
+            }
+            let frame = VoiceFrame { peer: id.clone(), seq: u16::from_be_bytes([d[0], d[1]]), data: d[2..].to_vec() };
+            let tx = inner.voice.tx.lock().unwrap().clone();
+            if let Some(tx) = tx {
+                // Arayüz yetişemiyorsa eski paketler düşer (ses için beklemekten iyidir).
+                let _ = tx.try_send(frame);
+            }
+        }
+        let mut conns = inner.voice.conns.lock().unwrap();
+        if conns.get(&peer).is_some_and(|x| x.stable_id() == c.stable_id()) {
+            conns.remove(&peer);
+        }
+    });
+}
+
+async fn voice_accept_loop(inner: Arc<Inner>) {
+    tokio::spawn(voice_reconcile(inner.clone()));
+    loop {
+        let Ok((peer, c)) = inner.net.accept_voice().await else { return };
+        if inner.voice.active.load(Ordering::SeqCst) {
+            add_voice_conn(&inner, peer, c);
+        } else {
+            c.close(0u32.into(), b"kanalda-degil");
+        }
     }
 }
 
