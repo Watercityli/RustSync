@@ -1,0 +1,104 @@
+<script lang="ts">
+  import { api } from "./api";
+  import { app } from "./state.svelte";
+  import { voice } from "./voice.svelte";
+
+  let { onclose, onshare }: { onclose: () => void; onshare: () => void } = $props();
+  let q = $state("");
+  let idx = $state(0);
+  let input: HTMLInputElement | undefined = $state();
+
+  type Cmd = { id: string; label: string; hint?: string; group: string; run: () => unknown };
+
+  const cmds = $derived.by<Cmd[]>(() => {
+    const list: Cmd[] = [];
+    const cur = app.settings?.folders.find((f) => f.id === app.selected);
+    for (const f of app.settings?.folders ?? []) {
+      list.push({ id: `f:${f.id}`, group: "Klasörler", label: f.name, hint: "Aç", run: () => { app.selected = f.id; app.tab = "genel"; app.open("klasor"); } });
+    }
+    if (cur) {
+      list.push(
+        { id: "sync", group: cur.name, label: "Şimdi senkronla", hint: "Ctrl+Enter", run: () => api.syncNow(cur.id) },
+        { id: "hist", group: cur.name, label: "Geçmişi göster", run: () => { app.tab = "gecmis"; app.open("klasor"); } },
+        { id: "conf", group: cur.name, label: "Çakışmalar", run: () => { app.tab = "cakisma"; app.open("klasor"); } },
+        { id: "ign", group: cur.name, label: "Hariç tutulanlar", run: () => { app.tab = "haric"; app.open("klasor"); } },
+        { id: "exp", group: cur.name, label: "Dosya Gezgini'nde aç", run: () => app.openFolder(cur.id) },
+        { id: "auto", group: cur.name, label: cur.auto_sync ? "Otomatik senkronu kapat" : "Otomatik senkronu aç", run: () => app.toggleAuto(cur.id) },
+      );
+    }
+    list.push(
+      { id: "share", group: "Ekip", label: "Klasör paylaş", run: onshare },
+      { id: "invite", group: "Ekip", label: "Üye davet et", run: () => { app.inviteOpen = true; if (app.invite.kind !== "open") app.newInvite(); } },
+      { id: "chat", group: "Ekip", label: "Sohbet", hint: "Ctrl+2", run: () => app.open("sohbet") },
+      {
+        id: "voice", group: "Ekip", label: voice.joined ? "Ses kanalından ayrıl" : "Ses kanalına katıl",
+        run: () => (voice.joined ? voice.leave() : voice.join(app.team?.members.find((m) => m.me)?.id ?? "")),
+      },
+      ...(voice.joined ? [{ id: "mute", group: "Ekip", label: voice.muted ? "Mikrofonu aç" : "Mikrofonu kapat", hint: "Ctrl+Shift+M", run: () => voice.toggleMute() }] : []),
+      { id: "set", group: "Uygulama", label: "Ayarlar", hint: "Ctrl+,", run: () => app.openSettings("genel") },
+      { id: "sound", group: "Uygulama", label: "Ses ve mikrofon ayarları", run: () => app.openSettings("ses") },
+      { id: "upd", group: "Uygulama", label: "Güncellemeleri denetle", run: () => app.checkUpdate(false) },
+    );
+    return list;
+  });
+
+  const norm = (s: string) => s.toLocaleLowerCase("tr").normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/ı/g, "i");
+  const shown = $derived(q.trim() ? cmds.filter((c) => norm(`${c.group} ${c.label}`).includes(norm(q.trim()))) : cmds);
+
+  $effect(() => {
+    void q;
+    idx = 0;
+  });
+  $effect(() => {
+    input?.focus();
+  });
+
+  function run(c: Cmd | undefined) {
+    if (!c) return;
+    onclose();
+    c.run();
+  }
+  function key(e: KeyboardEvent) {
+    if (e.key === "ArrowDown") { e.preventDefault(); idx = Math.min(shown.length - 1, idx + 1); }
+    else if (e.key === "ArrowUp") { e.preventDefault(); idx = Math.max(0, idx - 1); }
+    else if (e.key === "Enter") { e.preventDefault(); run(shown[idx]); }
+    else if (e.key === "Escape") { e.preventDefault(); onclose(); }
+  }
+</script>
+
+<div class="scrim" role="presentation" onpointerdown={(e) => e.target === e.currentTarget && onclose()}>
+  <div class="pal" role="dialog" aria-modal="true" aria-label="Komut paleti">
+    <div class="search">
+      <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.6" fill="none" stroke="currentColor" stroke-width="1.5" /><path d="m10.5 10.5 3.5 3.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" /></svg>
+      <input bind:this={input} bind:value={q} onkeydown={key} placeholder="Klasöre git ya da bir komut yaz…" aria-label="Komut ara" />
+      <kbd>Esc</kbd>
+    </div>
+    <ul role="listbox">
+      {#each shown as c, i (c.id)}
+        {#if i === 0 || shown[i - 1].group !== c.group}<li class="grp" role="presentation">{c.group}</li>{/if}
+        <li role="option" aria-selected={i === idx}>
+          <button class:on={i === idx} onpointermove={() => (idx = i)} onclick={() => run(c)}>
+            <span>{c.label}</span>
+            {#if c.hint}<kbd>{c.hint}</kbd>{/if}
+          </button>
+        </li>
+      {:else}
+        <li class="none">Eşleşen bir şey yok.</li>
+      {/each}
+    </ul>
+  </div>
+</div>
+
+<style>
+  .scrim { position: fixed; inset: 0; z-index: 60; background: rgba(5, 7, 12, 0.55); backdrop-filter: blur(2px); display: flex; justify-content: center; align-items: flex-start; padding-top: 14vh; }
+  .pal { width: min(560px, calc(100vw - 40px)); border-radius: 14px; background: #121722; border: 1px solid var(--line-strong); box-shadow: 0 30px 80px -20px rgba(0, 0, 0, 0.9); overflow: hidden; }
+  .search { display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-bottom: 1px solid var(--line); color: var(--muted); }
+  .search input { border: 0; background: transparent; padding: 4px 0; font-size: 15px; outline: none; }
+  .search input:focus-visible { outline: none; }
+  kbd { font: inherit; font-size: 11px; color: var(--muted); border: 1px solid var(--line-strong); border-radius: 5px; padding: 1px 6px; white-space: nowrap; }
+  ul { list-style: none; margin: 0; padding: 6px; max-height: 50vh; overflow: auto; }
+  .grp { font-size: 11.5px; color: var(--faint); padding: 8px 10px 4px; font-weight: 600; }
+  li button { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 10px; border: 0; background: transparent; padding: 8px 10px; border-radius: 8px; text-align: left; }
+  li button.on { background: var(--accent-soft); color: #fff; }
+  .none { padding: 16px 10px; color: var(--muted); }
+</style>

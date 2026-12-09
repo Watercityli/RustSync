@@ -134,7 +134,7 @@ export function hueDeg(id: string): number {
 }
 
 export function hue(id: string): string {
-  return `hsl(${hueDeg(id)} 45% 68%)`;
+  return `hsl(${hueDeg(id)} 65% 62%)`;
 }
 
 export function initials(name: string): string {

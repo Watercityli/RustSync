@@ -11,10 +11,10 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Watercityli/otonomsync/releases/latest"><img src="https://img.shields.io/badge/s%C3%BCr%C3%BCm-0.4.0-d6b47c" alt="Sürüm 0.4.0" /></a>
-  <img src="https://img.shields.io/badge/platform-Windows%2010%20%2F%2011-d6b47c" alt="Platform: Windows 10 / 11" />
+  <a href="https://github.com/Watercityli/otonomsync/releases/latest"><img src="https://img.shields.io/badge/s%C3%BCr%C3%BCm-0.4.0-5b8cff" alt="Sürüm 0.4.0" /></a>
+  <img src="https://img.shields.io/badge/platform-Windows%2010%20%2F%2011-5b8cff" alt="Platform: Windows 10 / 11" />
   <img src="https://img.shields.io/badge/%C3%A7ekirdek-Rust-dea584" alt="Çekirdek: Rust" />
-  <img src="https://img.shields.io/badge/aray%C3%BCz-Tauri%202%20%2B%20Svelte%205-7db4ff" alt="Arayüz: Tauri 2 + Svelte 5" />
+  <img src="https://img.shields.io/badge/aray%C3%BCz-Tauri%202%20%2B%20Svelte%205-24c8db" alt="Arayüz: Tauri 2 + Svelte 5" />
   <img src="https://img.shields.io/badge/test-117%20ge%C3%A7iyor-3ddc97" alt="117 test geçiyor" />
   <a href="LICENSE"><img src="https://img.shields.io/badge/lisans-kullan%C4%B1m%20lisans%C4%B1-8b8fa3" alt="Lisans: kullanım lisansı" /></a>
 </p>
@@ -45,8 +45,9 @@ OneDrive'a tek bir proje klasörünü paylaştırmak isterken o Masaüstü'nü, 
 
 ## Yenilikler (0.4)
 
-- ✨ **Yeni görünüm:** Baştan tasarlanan arayüz. Gece mavisi zemin, pirinç vurgular, yeni yazı tipleri ve yeni simge. Senkron düğmesi artık bir kronograf kadranı: çentikler geri sayımı ve senkron durumunu gösteriyor.
-- 🧭 **Tek kenar çubuğu:** Ekip adı, bölümler, klasörler ve ses kanalı tek bir yerde. Ayarlar'dayken de klasörler görünür.
+- ✨ **Baştan tasarlanan arayüz:** Tek kenar çubuğunda ekip, bölümler, klasörler ve ses kanalı. Senkron düğmesi kronograf kadranına dönüştü: çentikler geri sayımı ve durumu gösteriyor. Yeni yazı tipleri, daha sakin ve düzenli ekranlar.
+- ⌨️ **Komut paleti ve kısayollar:** **Ctrl+K** ile her klasöre ve komuta yazarak ulaş. **Ctrl+Enter** senkronlar, **Ctrl+1/2/3** bölümler arasında geçer, **Ctrl+,** ayarları açar, **Ctrl+Shift+M** mikrofonu kapatıp açar.
+- 📊 **Durum çubuğu:** Altta kaç üyenin çevrim içi olduğu, süren aktarım ve ses durumu her an görünüyor.
 - 🗄️ **Açık veritabanı koruması:** Bir program SQLite veritabanını (`.db`, `.sqlite`) açık tutarken yarım hâli gönderilmiyor, karşıdaki açık veritabanının üzerine yazılmıyor. Program kapanınca son hâli gidiyor. `-wal`, `-shm`, `-journal` günlükleri hiç senkronlanmıyor.
 - 🖼️ **Görev çubuğu simgesi:** Bazı bilgisayarlarda görünmeyen simge düzeltildi.
 

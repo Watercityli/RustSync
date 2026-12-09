@@ -81,13 +81,13 @@
   h1 { font-size: 46px; line-height: 1.02; letter-spacing: -0.035em; font-variation-settings: "opsz" 96, "wdth" 88; max-width: 15ch; }
   .lead { font-size: 15.5px; max-width: 54ch; line-height: 1.6; }
   .ornament { width: 240px; height: 240px; }
-  .ornament line { stroke: rgba(198, 212, 240, 0.16); stroke-width: 1; stroke-linecap: round; }
-  .ornament line.major { stroke: rgba(198, 212, 240, 0.3); stroke-width: 1.6; }
-  .ornament line.lit { stroke: rgba(214, 180, 124, 0.75); }
-  .trk { fill: none; stroke: rgba(198, 212, 240, 0.06); stroke-width: 2; }
-  .arc { fill: none; stroke: var(--brass); stroke-width: 2; stroke-linecap: round; }
-  .ring { fill: none; stroke: var(--brass); stroke-width: 2.4; opacity: 0.9; }
-  .pin { fill: var(--brass-hi); }
+  .ornament line { stroke: rgba(255, 255, 255, 0.16); stroke-width: 1; stroke-linecap: round; }
+  .ornament line.major { stroke: rgba(255, 255, 255, 0.3); stroke-width: 1.6; }
+  .ornament line.lit { stroke: rgba(91, 140, 255, 0.75); }
+  .trk { fill: none; stroke: rgba(255, 255, 255, 0.06); stroke-width: 2; }
+  .arc { fill: none; stroke: var(--accent); stroke-width: 2; stroke-linecap: round; }
+  .ring { fill: none; stroke: var(--accent); stroke-width: 2.4; opacity: 0.9; }
+  .pin { fill: var(--accent-hi); }
   .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
   section.panel { padding: 24px; display: flex; flex-direction: column; gap: 12px; align-items: flex-start; }
   .field { display: flex; flex-direction: column; gap: 6px; width: 100%; }

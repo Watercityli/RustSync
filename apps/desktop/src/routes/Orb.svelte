@@ -69,31 +69,31 @@
   .orb:hover { background: transparent !important; }
   .orb:active { transform: scale(0.985); }
   .dial { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
-  .ticks line { stroke: rgba(198, 212, 240, 0.16); stroke-width: 1; stroke-linecap: round; transition: stroke 400ms; }
-  .ticks line.major { stroke: rgba(198, 212, 240, 0.3); stroke-width: 1.6; }
+  .ticks line { stroke: rgba(255, 255, 255, 0.16); stroke-width: 1; stroke-linecap: round; transition: stroke 400ms; }
+  .ticks line.major { stroke: rgba(255, 255, 255, 0.3); stroke-width: 1.6; }
   .ok .ticks line.lit { stroke: rgba(95, 211, 160, 0.55); }
-  .busy .ticks line.lit { stroke: var(--brass); }
+  .busy .ticks line.lit { stroke: var(--accent); }
   .bad .ticks line.lit { stroke: rgba(255, 125, 115, 0.6); }
-  .track { fill: none; stroke: rgba(198, 212, 240, 0.06); stroke-width: 3; }
+  .track { fill: none; stroke: rgba(255, 255, 255, 0.06); stroke-width: 3; }
   .ring { fill: none; stroke-width: 3; stroke-linecap: round; transition: stroke-dasharray 900ms linear, stroke 300ms; }
   .ok .ring { stroke: var(--ok); }
-  .busy .ring { stroke: var(--brass); }
+  .busy .ring { stroke: var(--accent); }
   .bad .ring { stroke: var(--bad); }
   .off .ring { stroke: var(--faint); }
-  .syncing .ring { stroke: rgba(214, 180, 124, 0.18); }
-  .comet { fill: none; stroke: var(--brass-hi); stroke-width: 3.5; stroke-linecap: round; filter: drop-shadow(0 0 6px rgba(214, 180, 124, 0.7)); }
+  .syncing .ring { stroke: rgba(91, 140, 255, 0.18); }
+  .comet { fill: none; stroke: var(--accent-hi); stroke-width: 3.5; stroke-linecap: round; filter: drop-shadow(0 0 6px rgba(91, 140, 255, 0.7)); }
   .sweep { transform-origin: 100px 100px; animation: spin 1.4s linear infinite; }
   .face {
     position: relative; width: 70%; height: 70%; border-radius: 50%;
     display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px;
-    background: radial-gradient(circle at 50% 30%, #1c2742 0%, #131b2e 55%, #0c1221 100%);
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07), inset 0 -10px 24px rgba(0, 0, 0, 0.35), 0 0 0 1px rgba(214, 180, 124, 0.16), 0 24px 50px -24px rgba(0, 0, 0, 0.9);
+    background: radial-gradient(circle at 50% 30%, #1a2030 0%, #121722 55%, #0d111a 100%);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07), inset 0 -10px 24px rgba(0, 0, 0, 0.35), 0 0 0 1px rgba(91, 140, 255, 0.16), 0 24px 50px -24px rgba(0, 0, 0, 0.9);
     transition: box-shadow 300ms, background 300ms;
   }
-  .orb:hover .face { box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.09), inset 0 -10px 24px rgba(0, 0, 0, 0.3), 0 0 0 1px rgba(214, 180, 124, 0.45), 0 0 40px -8px rgba(214, 180, 124, 0.25), 0 24px 50px -24px rgba(0, 0, 0, 0.9); }
+  .orb:hover .face { box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.09), inset 0 -10px 24px rgba(0, 0, 0, 0.3), 0 0 0 1px rgba(91, 140, 255, 0.45), 0 0 40px -8px rgba(91, 140, 255, 0.25), 0 24px 50px -24px rgba(0, 0, 0, 0.9); }
   .orb:focus-visible { outline: none; }
   .orb:focus-visible .face { box-shadow: 0 0 0 2px var(--signal); }
-  .glyph { color: var(--brass); transition: transform 400ms; }
+  .glyph { color: var(--accent); transition: transform 400ms; }
   .orb:hover .glyph { transform: rotate(-30deg); }
   .syncing .glyph { animation: spin 1.4s linear infinite; }
   .txt { font-family: var(--display); font-size: 17px; font-weight: 620; letter-spacing: -0.01em; font-variation-settings: "opsz" 24; }

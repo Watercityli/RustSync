@@ -16,6 +16,46 @@
   import { voice } from "./lib/voice.svelte";
   import FolderMenu from "./lib/FolderMenu.svelte";
   import SharedFolders from "./lib/SharedFolders.svelte";
+  import CommandPalette from "./lib/CommandPalette.svelte";
+
+  let palette = $state(false);
+  // Klavye kısayolları (ekipteyken).
+  function onKey(e: KeyboardEvent) {
+    if (!app.team) return;
+    const mod = e.ctrlKey || e.metaKey;
+    if (!mod) return;
+    const k = e.key.toLowerCase();
+    if (k === "k") {
+      e.preventDefault();
+      palette = !palette;
+    } else if (k === "enter" && app.selected) {
+      e.preventDefault();
+      api.syncNow(app.selected);
+      app.notify("Senkron başlatıldı.", "info", undefined, "kisayol-sync");
+    } else if (k === ",") {
+      e.preventDefault();
+      app.openSettings("genel");
+    } else if (["1", "2", "3"].includes(e.key) && !e.shiftKey) {
+      e.preventDefault();
+      app.open((["klasor", "sohbet", "ayarlar"] as const)[+e.key - 1]);
+    } else if (e.shiftKey && k === "m" && voice.joined) {
+      e.preventDefault();
+      voice.toggleMute();
+    }
+  }
+  const onlineOthers = $derived(app.team?.members.filter((m) => !m.me && m.online).length ?? 0);
+  const totalOthers = $derived(app.team?.members.filter((m) => !m.me).length ?? 0);
+  const activeTransfer = $derived.by(() => {
+    for (const f of app.settings?.folders ?? []) {
+      if (app.states[f.id]?.type === "Syncing") {
+        const t = app.transfers[f.id];
+        if (t?.to_send && t.sent < t.to_send) return `${f.name}: gönderiliyor %${Math.floor((t.sent / t.to_send) * 100)}`;
+        if (t?.received) return `${f.name}: alınıyor ${bytes(t.received)}`;
+        return `${f.name}: aktarılıyor`;
+      }
+    }
+    return null;
+  });
   import { getCurrentWebview } from "@tauri-apps/api/webview";
 
   let menu = $state<{ folder: Folder; x: number; y: number } | null>(null);
@@ -124,6 +164,8 @@
   }
 </script>
 
+<svelte:window onkeydown={onKey} />
+
 <div class="shell" class:solo={!ready || !app.team}>
   {#if ready && app.team}
     <aside class="sidebar">
@@ -134,6 +176,12 @@
           <span>{app.team.members.filter((m) => m.me || m.online).length} / {app.team.members.length} üye çevrim içi</span>
         </div>
       </div>
+
+      <button class="search" onclick={() => (palette = true)}>
+        <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.6" fill="none" stroke="currentColor" stroke-width="1.5" /><path d="m10.5 10.5 3.5 3.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" /></svg>
+        <span>Git ya da komut ara</span>
+        <kbd>Ctrl K</kbd>
+      </button>
 
       <nav class="nav" aria-label="Bölümler">
         {#each nav as n}
@@ -237,10 +285,22 @@
         </main>
         {#if app.view !== "ayarlar" && app.membersOpen}<Members />{/if}
       </div>
+      <footer class="statusbar">
+        <span class="sb-item" title="Ekipte çevrim içi üyeler">
+          <span class="sb-dot" class:on={onlineOthers > 0}></span>
+          {totalOthers === 0 ? "Ekipte başka üye yok" : onlineOthers ? `${onlineOthers} / ${totalOthers} üye çevrim içi` : "Çevrim içi üye yok"}
+        </span>
+        {#if activeTransfer}<span class="sb-item busy">{activeTransfer}</span>{/if}
+        <span class="sb-grow"></span>
+        {#if voice.joined}<span class="sb-item voice">Ses kanalında{voice.muted ? ", mikrofon kapalı" : ""}</span>{/if}
+        <span class="sb-item faint">Uçtan uca şifreli</span>
+        <button class="sb-item sb-btn" onclick={() => (palette = true)} title="Komut paleti">Ctrl K</button>
+      </footer>
     {/if}
   </div>
 
   {#if app.inviteOpen}<InviteModal />{/if}
+  {#if palette}<CommandPalette onclose={() => (palette = false)} onshare={share} />{/if}
   {#if menu}<FolderMenu folder={menu.folder} x={menu.x} y={menu.y} onclose={() => (menu = null)} />{/if}
   {#if dropping}
     <div class="drop" aria-hidden="true">
@@ -275,7 +335,7 @@
   .controls button { border: 0; border-radius: 0; background: transparent; width: 46px; height: 100%; display: grid; place-items: center; color: var(--muted); }
   .controls button:hover { background: var(--glass-hi); color: var(--text); }
   .controls .close:hover { background: #c42b1c; color: #fff; }
-  .update { display: flex; align-items: center; justify-content: center; gap: 14px; padding: 7px 14px; background: linear-gradient(90deg, rgba(214, 180, 124, 0.06), rgba(214, 180, 124, 0.16), rgba(214, 180, 124, 0.06)); border-bottom: 1px solid rgba(214, 180, 124, 0.28); font-size: 13px; }
+  .update { display: flex; align-items: center; justify-content: center; gap: 14px; padding: 7px 14px; background: linear-gradient(90deg, rgba(91, 140, 255, 0.06), rgba(91, 140, 255, 0.16), rgba(91, 140, 255, 0.06)); border-bottom: 1px solid rgba(91, 140, 255, 0.28); font-size: 13px; }
   .bar { width: 160px; height: 4px; border-radius: 2px; background: rgba(255, 255, 255, 0.1); overflow: hidden; }
   .bar span { display: block; height: 100%; background: var(--accent); transition: width 300ms; }
   .center { flex: 1; display: grid; place-items: center; }
@@ -285,12 +345,24 @@
   .bt { display: flex; flex-direction: column; min-width: 0; line-height: 1.25; }
   .bt strong { font-family: var(--display); font-size: 17px; font-weight: 640; letter-spacing: -0.015em; font-variation-settings: "opsz" 28, "wdth" 94; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .bt span { font-size: 12px; color: var(--muted); }
+  .search { display: flex; align-items: center; gap: 9px; margin: 2px 0 10px; padding: 7px 10px; border-radius: 8px; color: var(--faint); background: rgba(255, 255, 255, 0.03); border: 1px solid var(--line); text-align: left; font-size: 13px; }
+  .search:hover { color: var(--muted); border-color: var(--line-strong); }
+  .search span { flex: 1; }
+  kbd { font: inherit; font-size: 10.5px; color: var(--muted); border: 1px solid var(--line-strong); border-radius: 5px; padding: 0 5px; }
+  .statusbar { height: 28px; flex: none; display: flex; align-items: center; gap: 16px; padding: 0 14px; border-top: 1px solid var(--line); font-size: 12px; color: var(--muted); background: rgba(0, 0, 0, 0.15); }
+  .sb-item { display: inline-flex; align-items: center; gap: 7px; white-space: nowrap; }
+  .sb-item.busy { color: var(--signal); }
+  .sb-item.voice { color: var(--ok); }
+  .sb-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--faint); }
+  .sb-dot.on { background: var(--ok); }
+  .sb-grow { flex: 1; }
+  .sb-btn { border: 1px solid var(--line-strong); background: transparent; padding: 0 6px; border-radius: 5px; font-size: 11px; color: var(--muted); }
   .nav { display: flex; flex-direction: column; gap: 1px; margin-bottom: 14px; }
   .nav-row { position: relative; display: flex; align-items: center; gap: 11px; padding: 8px 10px; border: 0; background: transparent; color: var(--muted); border-radius: 8px; text-align: left; }
-  .nav-row:hover { color: var(--text); background: rgba(198, 212, 240, 0.05) !important; }
-  .nav-row.active { color: var(--text); background: rgba(198, 212, 240, 0.06); }
-  .nav-row.active::before { content: ""; position: absolute; left: -12px; top: 8px; bottom: 8px; width: 2px; border-radius: 0 2px 2px 0; background: var(--brass); }
-  .nav-row.active :global(svg) { color: var(--brass); }
+  .nav-row:hover { color: var(--text); background: rgba(255, 255, 255, 0.05) !important; }
+  .nav-row.active { color: var(--text); background: rgba(255, 255, 255, 0.06); }
+  .nav-row.active::before { content: ""; position: absolute; left: -12px; top: 8px; bottom: 8px; width: 2px; border-radius: 0 2px 2px 0; background: var(--accent); }
+  .nav-row.active :global(svg) { color: var(--accent); }
   .nav-row span:not(.badge) { flex: 1; }
   .side-head { display: flex; align-items: center; justify-content: space-between; padding: 0 6px; }
   .side-head h3 { font-family: inherit; font-size: 12.5px; color: var(--faint); font-weight: 600; letter-spacing: 0.01em; }
@@ -298,8 +370,8 @@
   .icon-btn { width: 26px; height: 26px; padding: 0; display: grid; place-items: center; border-radius: 7px; color: var(--muted); }
   .list { display: flex; flex-direction: column; gap: 2px; }
   .chan-row { position: relative; display: flex; align-items: center; border-radius: 8px; color: var(--muted); }
-  .chan-row:hover { color: var(--text); background: rgba(198, 212, 240, 0.045); }
-  .chan-row.active { color: var(--text); background: rgba(198, 212, 240, 0.075); box-shadow: inset 0 0 0 1px var(--line); }
+  .chan-row:hover { color: var(--text); background: rgba(255, 255, 255, 0.045); }
+  .chan-row.active { color: var(--text); background: rgba(255, 255, 255, 0.075); box-shadow: inset 0 0 0 1px var(--line); }
   .chan { flex: 1; min-width: 0; border: 0; background: transparent; display: flex; align-items: center; gap: 9px; padding: 7px 4px 7px 10px; text-align: left; color: inherit; border-radius: 8px; }
   .chan:hover { background: transparent; }
   .chan-text { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.3; }
@@ -311,18 +383,18 @@
   .more:hover { background: rgba(255, 255, 255, 0.08); color: var(--text); }
   .warnb { background: var(--warn); color: #241703; font-size: 11px; font-weight: 800; border-radius: 10px; padding: 0 6px; line-height: 17px; }
   .drop { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; background: rgba(8, 11, 18, 0.72); backdrop-filter: blur(3px); pointer-events: none; }
-  .drop-card { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 34px 46px; border-radius: 20px; border: 2px dashed rgba(125, 180, 255, 0.6); background: rgba(125, 180, 255, 0.08); color: var(--brass-hi); }
+  .drop-card { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 34px 46px; border-radius: 20px; border: 2px dashed rgba(91, 140, 255, 0.6); background: rgba(91, 140, 255, 0.08); color: var(--accent-hi); }
   .drop-card strong { font-size: 17px; }
   .sdot { width: 8px; height: 8px; border-radius: 50%; flex: none; background: var(--faint); }
   .sdot.ok { background: var(--ok); }
-  .sdot.busy { background: var(--brass); box-shadow: 0 0 0 3px rgba(214, 180, 124, 0.18); }
+  .sdot.busy { background: var(--accent); box-shadow: 0 0 0 3px rgba(91, 140, 255, 0.18); }
   .sdot.bad { background: var(--bad); }
   .sdot.manual { background: transparent; border: 1.5px solid var(--muted); }
   .tag { font-size: 10.5px; color: var(--muted); border: 1px solid var(--line); border-radius: 6px; padding: 0 5px; }
   .join { display: flex; align-items: center; gap: 8px; padding: 7px 10px; border-radius: 8px; border: 1px dashed var(--line); }
   .grow { flex: 1; min-height: 8px; }
   .addrow { display: flex; align-items: center; gap: 9px; padding: 8px 10px; border: 1px dashed rgba(255, 255, 255, 0.14); background: transparent; color: var(--muted); border-radius: 8px; }
-  .addrow:hover { color: var(--text); border-color: rgba(125, 180, 255, 0.5); }
+  .addrow:hover { color: var(--text); border-color: rgba(91, 140, 255, 0.5); }
   .tb-toggle { width: auto !important; padding: 0 12px !important; display: inline-flex !important; gap: 7px; align-items: center; font-size: 12.5px; }
   .tb-toggle.on { color: var(--text) !important; }
   .live { position: absolute; top: 6px; right: 12px; width: 8px; height: 8px; border-radius: 50%; background: var(--ok); }
