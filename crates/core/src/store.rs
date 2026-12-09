@@ -84,6 +84,27 @@ fn io_reason(code: Option<i32>, kind: std::io::ErrorKind, msg: &str) -> String {
 }
 
 /// Git yollarını her zaman `/` ile yazar.
+pub const DB_IN_USE_REASON: &str = "Veritabanı şu an açık (bir program kullanıyor); program kapanınca gönderilecek";
+
+/// SQLite veritabanı şu an açık mı? Açıkken kopyalanırsa yarım/bozuk bir hâli gider; karşıda da açıkken
+/// üzerine yazılırsa oradaki `-wal` günlüğü yeni dosyaya uygulanıp onu bozar.
+/// İz: yanında boş olmayan `-wal` ya da bir `-journal` dosyası durur (program kapanınca silinir/boşalır).
+pub fn db_in_use(abs: &Path) -> bool {
+    let is_db = abs
+        .extension()
+        .and_then(|e| e.to_str())
+        .is_some_and(|e| matches!(e.to_ascii_lowercase().as_str(), "db" | "sqlite" | "sqlite3" | "db3"));
+    if !is_db {
+        return false;
+    }
+    let side = |suffix: &str| {
+        let mut s = abs.as_os_str().to_owned();
+        s.push(suffix);
+        std::fs::metadata(PathBuf::from(s)).ok()
+    };
+    side("-wal").is_some_and(|m| m.len() > 0) || side("-journal").is_some()
+}
+
 /// Büyük bir dosya en son bu kadar önce değiştiyse hâlâ yazılıyor sayılır.
 const STILL_WRITING: std::time::Duration = std::time::Duration::from_secs(3);
 pub const WRITING_REASON: &str = "Dosya hâlâ kopyalanıyor ya da yazılıyor; bitince gönderilecek";
@@ -175,6 +196,10 @@ impl Store {
         let fresh = meta.modified().ok().and_then(|t| t.elapsed().ok()).is_some_and(|d| d < STILL_WRITING);
         if meta.len() > 16 * 1024 * 1024 && fresh {
             self.skipped.borrow_mut().push(Skipped { path: rel.to_path_buf(), reason: WRITING_REASON.into() });
+            return Ok(());
+        }
+        if db_in_use(&self.root.join(rel)) {
+            self.skipped.borrow_mut().push(Skipped { path: rel.to_path_buf(), reason: DB_IN_USE_REASON.into() });
             return Ok(());
         }
         match self.add_raw(index, rel, meta) {
@@ -608,6 +633,32 @@ mod skip_tests {
         assert!(index.get_path(Path::new("a.bin"), 0).is_some());
         assert_eq!(st.commit_index(&mut index, "x").unwrap(), None);
         assert_eq!(st.head(), Some(first));
+    }
+
+    #[test]
+    fn open_database_is_not_committed_until_closed() {
+        let t = tempfile::tempdir().unwrap();
+        let work = t.path().join("w");
+        std::fs::create_dir_all(&work).unwrap();
+        std::fs::write(work.join("app.db"), b"v1").unwrap();
+        let mut st = Store::open_or_init(&t.path().join("g"), &work).unwrap();
+        let ign = IgnoreMatcher::new(&work).unwrap();
+        let first = st.commit_full_scan(&ign, "x").unwrap().unwrap();
+        // Program veritabanını açtı ve yazıyor: -wal dolu.
+        std::fs::write(work.join("app.db"), b"v2-yarim").unwrap();
+        std::fs::write(work.join("app.db-wal"), b"gunluk").unwrap();
+        std::fs::write(work.join("app.db-shm"), b"bellek").unwrap();
+        assert_eq!(st.commit_paths(&[PathBuf::from("app.db")], &ign, "x").unwrap(), None);
+        assert_eq!(st.skipped()[0].reason, DB_IN_USE_REASON);
+        // Günlük dosyaları hiçbir zaman senkronlanmaz.
+        assert!(ign.is_ignored(Path::new("app.db-wal"), false) && ign.is_ignored(Path::new("app.db-shm"), false));
+        assert_eq!(st.head(), Some(first));
+        // Program kapandı: günlük silindi, son hâl gider.
+        std::fs::remove_file(work.join("app.db-wal")).unwrap();
+        std::fs::remove_file(work.join("app.db-shm")).unwrap();
+        std::fs::write(work.join("app.db"), b"v2").unwrap();
+        assert!(st.commit_paths(&[PathBuf::from("app.db")], &ign, "x").unwrap().is_some());
+        assert!(st.skipped().is_empty());
     }
 
     #[test]

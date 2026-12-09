@@ -168,3 +168,18 @@ fn self_writes_match_any_separator() {
     assert!(sw.contains(&native));
     assert!(sw.is_self(&native, &[2; 32]));
 }
+
+#[test]
+fn open_database_on_receiver_is_not_overwritten() {
+    let mut fx = Fx::new();
+    fx.write("app.db", "eski");
+    let from = fx.commit(&["app.db"]).unwrap();
+    let to = fake_commit(&fx.store, Some(from), &[("app.db", Some(b"yeni")), ("not.txt", Some(b"n"))]);
+    // Bu bilgisayarda bir program veritabanını açık tutuyor.
+    fx.write("app.db-wal", "gunluk");
+    let snap = snapshot(&fx.work, &paths(&["app.db", "not.txt"])).unwrap();
+    let r = apply_tree(&fx.store, Some(from), to, &snap, &SelfWrites::default()).unwrap();
+    assert!(matches!(&r, ApplyResult::Pending(p) if p == &paths(&["app.db"])), "{r:?}");
+    assert_eq!(fx.read("app.db").unwrap(), "eski");
+    assert_eq!(fx.read("not.txt").unwrap(), "n");
+}

@@ -243,6 +243,11 @@ pub fn apply_tree(
         if !twin && !snap.unchanged(root, rel) {
             return Ok(ApplyResult::Aborted { changed: rel.clone() });
         }
+        // Bu bilgisayarda açık bir veritabanının üzerine yazma: kapanınca yazılır.
+        if crate::store::db_in_use(&root.join(Path::new(&git_path(rel)))) {
+            pending.push(rel.clone());
+            continue;
+        }
         let blob = repo.find_blob(*id)?;
         let data = blob.content();
         let abs = root.join(Path::new(&git_path(rel)));

@@ -16,8 +16,10 @@
   let menu = $state<{ x: number; y: number } | null>(null);
   let showSkipped = $state(false);
   const skipped = $derived(folder ? (app.skipped[folder.id] ?? []) : []);
+  const waits = (s: { reason: string }) => s.reason.includes("kopyalanıyor") || s.reason.includes("Veritabanı");
   const writing = $derived(skipped.filter((s) => s.reason.includes("kopyalanıyor")));
-  const blocked = $derived(skipped.filter((s) => !s.reason.includes("kopyalanıyor")));
+  const dbs = $derived(skipped.filter((s) => s.reason.includes("Veritabanı")));
+  const blocked = $derived(skipped.filter((s) => !waits(s)));
   const cloud = $derived(blocked.some((s) => s.reason.includes("OneDrive")));
   const conflicts = $derived(st?.type === "Conflict" ? st.conflicts.length : 0);
   const tabs: { id: Tab; label: string }[] = [
@@ -99,6 +101,12 @@
     <div class="banner info" role="status">
       <span class="spin"></span>
       <span class="small">{writing.length === 1 ? writing[0].path : `${writing.length} büyük dosya`} hâlâ kopyalanıyor; bitince kendiliğinden gönderilecek.</span>
+    </div>
+  {/if}
+  {#if dbs.length}
+    <div class="banner info" role="status">
+      <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><ellipse cx="8" cy="3.8" rx="5" ry="2" fill="none" stroke="currentColor" stroke-width="1.3" /><path d="M3 3.8v8.4c0 1.1 2.2 2 5 2s5-.9 5-2V3.8M3 8c0 1.1 2.2 2 5 2s5-.9 5-2" fill="none" stroke="currentColor" stroke-width="1.3" /></svg>
+      <span class="small">{dbs.length === 1 ? dbs[0].path : `${dbs.length} veritabanı`} şu an bir program tarafından açık. Yarım hâli gönderilmiyor; program kapanınca son hâli gidecek.</span>
     </div>
   {/if}
   <nav class="tabs" aria-label="Klasör sekmeleri">

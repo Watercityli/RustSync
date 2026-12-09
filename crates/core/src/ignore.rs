@@ -9,6 +9,9 @@ pub const DEFAULT_IGNORES: &[&str] = &[
     "node_modules/", "target/", "build/", "dist/", ".git/", "*.tmp", ".vs/", ".idea/",
     "desktop.ini", "Thumbs.db", "~$*", ".otonomsync-tmp-*",
     // Sürekli yeniden üretilen önbellekler (her çalıştırmada değişir, senkronu boşuna meşgul eder).
+    // Açık SQLite veritabanlarının geçici günlükleri (kopyalanırsa karşıda veritabanını bozar).
+    "*.db-wal", "*.db-shm", "*.db-journal", "*.sqlite-wal", "*.sqlite-shm", "*.sqlite-journal",
+    "*.sqlite3-wal", "*.sqlite3-shm", "*.sqlite3-journal", "*.db3-wal", "*.db3-shm", "*.db3-journal",
     "__pycache__/", "*.pyc", ".pytest_cache/", ".mypy_cache/", ".ruff_cache/", ".venv/", "venv/", ".next/", ".turbo/",
 ];
 
