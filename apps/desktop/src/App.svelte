@@ -31,11 +31,11 @@
         if (tr?.received) return `Alınıyor ${bytes(tr.received)}`;
         return "Aktarılıyor…";
       case "Waiting": return `${s.remaining_secs} sn sonra gönderilecek`;
-      case "Synced": return skipped ? `${skipped} dosya bekliyor` : `Senkron · ${ago(s.at)}`;
+      case "Synced": return skipped ? `${skipped} dosya bekliyor` : `Senkron, ${ago(s.at)}`;
       case "Conflict": return `${s.conflicts.length} çakışma`;
       case "PeerConflict": return "Üye çakışma çözüyor";
       case "PeerOffline": return "Çevrim içi üye yok";
-      case "Manual": return s.pending ? "Elle · gönderilmedi" : "Elle senkron";
+      case "Manual": return s.pending ? "Elle, gönderilmedi" : "Elle senkron";
       case "Pending": return `${s.paths.length} dosya kilitli`;
       case "Error": return "Hata";
       case "Idle": return "Hazır";
@@ -124,110 +124,121 @@
   }
 </script>
 
-<div class="shell">
-  <header class="titlebar" data-tauri-drag-region>
-    <span class="brand" data-tauri-drag-region><Logo size={18} /> {app.team?.name ?? "OtonomSync"}</span>
-    <div class="controls">
-      {#if app.team && app.view !== "ayarlar"}
-        <button class="tb-toggle" class:on={app.membersOpen} onclick={() => (app.membersOpen = !app.membersOpen)} title={app.membersOpen ? "Üye panelini gizle" : "Üye panelini göster"} aria-pressed={app.membersOpen}>
-          <svg width="16" height="16" viewBox="0 0 16 16"><circle cx="6" cy="5.5" r="2.4" fill="none" stroke="currentColor" stroke-width="1.3" /><path d="M1.8 13c.6-2.4 2.3-3.6 4.2-3.6s3.6 1.2 4.2 3.6" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" /><path d="M10.5 3.4a2.3 2.3 0 0 1 0 4.3M12 9.6c1.2.4 2 1.5 2.3 3.2" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" /></svg>
-          <span class="num">{app.team.members.filter((m) => m.me || m.online).length}</span>
-        </button>
-      {/if}
-      <button aria-label="Küçült" onclick={() => win.minimize()}>
-        <svg width="10" height="10"><path d="M1 5h8" stroke="currentColor" stroke-width="1.2" /></svg>
-      </button>
-      <button aria-label="Büyüt" onclick={() => win.toggleMaximize()}>
-        <svg width="10" height="10"><rect x="1.5" y="1.5" width="7" height="7" fill="none" stroke="currentColor" stroke-width="1.2" /></svg>
-      </button>
-      <button class="close" aria-label="Kapat" onclick={() => win.close()}>
-        <svg width="10" height="10"><path d="M1.5 1.5l7 7M8.5 1.5l-7 7" stroke="currentColor" stroke-width="1.2" /></svg>
-      </button>
-    </div>
-  </header>
+<div class="shell" class:solo={!ready || !app.team}>
+  {#if ready && app.team}
+    <aside class="sidebar">
+      <div class="brandblock" data-tauri-drag-region>
+        <Logo size={30} />
+        <div class="bt" data-tauri-drag-region>
+          <strong title={app.team.name}>{app.team.name}</strong>
+          <span>{app.team.members.filter((m) => m.me || m.online).length} / {app.team.members.length} üye çevrim içi</span>
+        </div>
+      </div>
 
-  {#if app.update.kind === "available" || app.update.kind === "downloading" || app.update.kind === "installing"}
-    <div class="update">
-      {#if app.update.kind === "available"}
-        <span>OtonomSync {app.update.version} hazır.</span>
-        <button class="primary small" onclick={() => app.installUpdate()}>Şimdi güncelle</button>
-      {:else if app.update.kind === "downloading"}
-        <span>Güncelleme indiriliyor… %{app.update.percent}</span>
-        <span class="bar"><span style="width:{app.update.percent}%"></span></span>
-      {:else}
-        <span>Kuruluyor, uygulama yeniden başlayacak…</span>
-      {/if}
-    </div>
-  {/if}
-
-  {#if !ready}
-    <div class="center muted">Yükleniyor…</div>
-  {:else if !app.team}
-    <Welcome />
-  {:else}
-    <div class="body">
-      <nav class="appbar" aria-label="Bölümler">
+      <nav class="nav" aria-label="Bölümler">
         {#each nav as n}
-          <button class="app-btn" class:active={app.view === n.id} onclick={() => app.open(n.id)} aria-current={app.view === n.id ? "page" : undefined} title={n.label}>
-            <Icon name={n.icon} size={20} />
+          <button class="nav-row" class:active={app.view === n.id} onclick={() => app.open(n.id)} aria-current={app.view === n.id ? "page" : undefined}>
+            <Icon name={n.icon} size={18} />
             <span>{n.label}</span>
             {#if n.id === "sohbet" && app.unread > 0}<span class="badge num">{app.unread}</span>{/if}
-            {#if n.id === "ayarlar" && voice.joined && app.view === "ayarlar"}<span class="live" title="Ses kanalındasın"></span>{/if}
           </button>
         {/each}
       </nav>
 
-      {#if app.view !== "ayarlar"}
-        <aside class="sidebar">
-          <div class="side-head">
-            <h3>Klasörler</h3>
-            <button class="icon-btn" title="Klasör paylaş" aria-label="Klasör paylaş" onclick={share}>
-              <svg width="14" height="14" viewBox="0 0 14 14"><path d="M7 2v10M2 7h10" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" /></svg>
+      <div class="side-head">
+        <h3>Klasörler</h3>
+        <button class="icon-btn" title="Klasör paylaş" aria-label="Klasör paylaş" onclick={share}>
+          <svg width="14" height="14" viewBox="0 0 14 14"><path d="M7 2v10M2 7h10" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" /></svg>
+        </button>
+      </div>
+      <div class="list">
+        {#each app.settings?.folders ?? [] as f (f.id)}
+          <div class="chan-row" class:active={app.view === "klasor" && app.selected === f.id}>
+            <button class="chan" onclick={() => { app.selected = f.id; app.view = "klasor"; }} oncontextmenu={(e) => openMenu(e, f)} title={f.path}>
+              <span class="sdot {dot(f.id)}"></span>
+              <span class="chan-text">
+                <span class="chan-name">{f.name}</span>
+                <span class="chan-sub">{statusLine(f.id)}</span>
+              </span>
+              {#if conflictCount(f.id)}<span class="badge num">{conflictCount(f.id)}</span>
+              {:else if app.skipped[f.id]?.length}<span class="warnb num" title="Okunamayan dosya var">!</span>{/if}
+            </button>
+            <button class="more" title="Klasör işlemleri" aria-label="{f.name} işlemleri" onclick={(e) => openMenu(e, f)}>
+              <svg width="14" height="14" viewBox="0 0 16 16"><circle cx="3.5" cy="8" r="1.3" fill="currentColor" /><circle cx="8" cy="8" r="1.3" fill="currentColor" /><circle cx="12.5" cy="8" r="1.3" fill="currentColor" /></svg>
             </button>
           </div>
-          <div class="list">
-            {#each app.settings?.folders ?? [] as f (f.id)}
-              <div class="chan-row" class:active={app.view === "klasor" && app.selected === f.id}>
-                <button class="chan" onclick={() => { app.selected = f.id; app.view = "klasor"; }} oncontextmenu={(e) => openMenu(e, f)} title={f.path}>
-                  <span class="sdot {dot(f.id)}"></span>
-                  <span class="chan-text">
-                    <span class="chan-name">{f.name}</span>
-                    <span class="chan-sub">{statusLine(f.id)}</span>
-                  </span>
-                  {#if conflictCount(f.id)}<span class="badge num">{conflictCount(f.id)}</span>
-                  {:else if app.skipped[f.id]?.length}<span class="warnb num" title="Okunamayan dosya var">!</span>{/if}
-                </button>
-                <button class="more" title="Klasör işlemleri" aria-label="{f.name} işlemleri" onclick={(e) => openMenu(e, f)}>
-                  <svg width="14" height="14" viewBox="0 0 16 16"><circle cx="3.5" cy="8" r="1.3" fill="currentColor" /><circle cx="8" cy="8" r="1.3" fill="currentColor" /><circle cx="12.5" cy="8" r="1.3" fill="currentColor" /></svg>
-                </button>
-              </div>
-            {/each}
-            {#if (app.settings?.folders.length ?? 0) === 0}
-              <button class="addrow" onclick={share}>
-                <svg width="14" height="14" viewBox="0 0 14 14"><path d="M7 2v10M2 7h10" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" /></svg>
-                Klasör paylaş
-              </button>
-            {/if}
-          </div>
-          {#if joinableCount && (app.settings?.folders.length ?? 0) > 0}
-            <div class="side-head sub"><h3>Ekipte paylaşılan</h3></div>
-            <SharedFolders />
-          {/if}
-          <div class="grow"></div>
-          <div class="sep"></div>
-          <VoicePanel />
-        </aside>
+        {/each}
+        {#if (app.settings?.folders.length ?? 0) === 0}
+          <button class="addrow" onclick={share}>
+            <svg width="14" height="14" viewBox="0 0 14 14"><path d="M7 2v10M2 7h10" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" /></svg>
+            Klasör paylaş
+          </button>
+        {/if}
+      </div>
+      {#if joinableCount && (app.settings?.folders.length ?? 0) > 0}
+        <div class="side-head sub"><h3>Ekipte paylaşılan</h3></div>
+        <SharedFolders />
       {/if}
-
-      <main>
-        {#if app.view === "klasor"}<FolderView onshare={share} />
-        {:else if app.view === "sohbet"}<Sohbet />
-        {:else}<Ayarlar />{/if}
-      </main>
-
-      {#if app.view !== "ayarlar" && app.membersOpen}<Members />{/if}
-    </div>
+      <div class="grow"></div>
+      <VoicePanel />
+    </aside>
   {/if}
+
+  <div class="col">
+    <header class="titlebar" data-tauri-drag-region>
+      {#if !ready || !app.team}
+        <span class="brand" data-tauri-drag-region><Logo size={18} /> OtonomSync</span>
+      {:else}
+        <span data-tauri-drag-region></span>
+      {/if}
+      <div class="controls">
+        {#if app.team && app.view !== "ayarlar"}
+          <button class="tb-toggle" class:on={app.membersOpen} onclick={() => (app.membersOpen = !app.membersOpen)} title={app.membersOpen ? "Üye panelini gizle" : "Üye panelini göster"} aria-pressed={app.membersOpen}>
+            <svg width="16" height="16" viewBox="0 0 16 16"><circle cx="6" cy="5.5" r="2.4" fill="none" stroke="currentColor" stroke-width="1.3" /><path d="M1.8 13c.6-2.4 2.3-3.6 4.2-3.6s3.6 1.2 4.2 3.6" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" /><path d="M10.5 3.4a2.3 2.3 0 0 1 0 4.3M12 9.6c1.2.4 2 1.5 2.3 3.2" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" /></svg>
+            Üyeler
+          </button>
+        {/if}
+        <button aria-label="Küçült" onclick={() => win.minimize()}>
+          <svg width="10" height="10"><path d="M1 5h8" stroke="currentColor" stroke-width="1.2" /></svg>
+        </button>
+        <button aria-label="Büyüt" onclick={() => win.toggleMaximize()}>
+          <svg width="10" height="10"><rect x="1.5" y="1.5" width="7" height="7" fill="none" stroke="currentColor" stroke-width="1.2" /></svg>
+        </button>
+        <button class="close" aria-label="Kapat" onclick={() => win.close()}>
+          <svg width="10" height="10"><path d="M1.5 1.5l7 7M8.5 1.5l-7 7" stroke="currentColor" stroke-width="1.2" /></svg>
+        </button>
+      </div>
+    </header>
+
+    {#if app.update.kind === "available" || app.update.kind === "downloading" || app.update.kind === "installing"}
+      <div class="update">
+        {#if app.update.kind === "available"}
+          <span>OtonomSync {app.update.version} hazır.</span>
+          <button class="primary small" onclick={() => app.installUpdate()}>Şimdi güncelle</button>
+        {:else if app.update.kind === "downloading"}
+          <span>Güncelleme indiriliyor… %{app.update.percent}</span>
+          <span class="bar"><span style="width:{app.update.percent}%"></span></span>
+        {:else}
+          <span>Kuruluyor, uygulama yeniden başlayacak…</span>
+        {/if}
+      </div>
+    {/if}
+
+    {#if !ready}
+      <div class="center muted">Yükleniyor…</div>
+    {:else if !app.team}
+      <Welcome />
+    {:else}
+      <div class="body">
+        <main>
+          {#if app.view === "klasor"}<FolderView onshare={share} />
+          {:else if app.view === "sohbet"}<Sohbet />
+          {:else}<Ayarlar />{/if}
+        </main>
+        {#if app.view !== "ayarlar" && app.membersOpen}<Members />{/if}
+      </div>
+    {/if}
+  </div>
 
   {#if app.inviteOpen}<InviteModal />{/if}
   {#if menu}<FolderMenu folder={menu.folder} x={menu.x} y={menu.y} onclose={() => (menu = null)} />{/if}
@@ -255,37 +266,44 @@
 </div>
 
 <style>
-  .shell { height: 100%; display: flex; flex-direction: column; }
-  .titlebar { height: 40px; flex: none; display: flex; align-items: center; justify-content: space-between; padding-left: 14px; border-bottom: 1px solid var(--line); user-select: none; }
-  .brand { font-weight: 650; letter-spacing: -0.02em; display: flex; align-items: center; gap: 8px; font-size: 13px; }
+  .shell { height: 100%; display: flex; }
+  .col { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+  .titlebar { height: 38px; flex: none; display: flex; align-items: center; justify-content: space-between; padding-left: 14px; user-select: none; }
+  .solo .titlebar { border-bottom: 1px solid var(--line); }
+  .brand { font-family: var(--display); font-weight: 620; display: flex; align-items: center; gap: 8px; font-size: 13.5px; }
   .controls { display: flex; height: 100%; }
   .controls button { border: 0; border-radius: 0; background: transparent; width: 46px; height: 100%; display: grid; place-items: center; color: var(--muted); }
   .controls button:hover { background: var(--glass-hi); color: var(--text); }
   .controls .close:hover { background: #c42b1c; color: #fff; }
-  .update { display: flex; align-items: center; justify-content: center; gap: 14px; padding: 7px 14px; background: linear-gradient(90deg, rgba(91, 140, 255, 0.18), rgba(154, 140, 255, 0.18)); border-bottom: 1px solid rgba(91, 140, 255, 0.3); font-size: 13px; }
+  .update { display: flex; align-items: center; justify-content: center; gap: 14px; padding: 7px 14px; background: linear-gradient(90deg, rgba(214, 180, 124, 0.06), rgba(214, 180, 124, 0.16), rgba(214, 180, 124, 0.06)); border-bottom: 1px solid rgba(214, 180, 124, 0.28); font-size: 13px; }
   .bar { width: 160px; height: 4px; border-radius: 2px; background: rgba(255, 255, 255, 0.1); overflow: hidden; }
   .bar span { display: block; height: 100%; background: var(--accent); transition: width 300ms; }
   .center { flex: 1; display: grid; place-items: center; }
   .body { flex: 1; display: flex; min-height: 0; }
-  .appbar { width: 68px; flex: none; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 10px 0; border-right: 1px solid var(--line); background: rgba(0, 0, 0, 0.18); }
-  .app-btn { position: relative; width: 58px; padding: 8px 0 6px; border: 0; background: transparent; color: var(--muted); display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 10.5px; border-radius: 10px; }
-  .app-btn:hover { color: var(--text); background: rgba(255, 255, 255, 0.04); }
-  .app-btn.active { color: #cfdcff; background: var(--accent-soft); }
-  .app-btn.active::before { content: ""; position: absolute; left: -5px; top: 10px; bottom: 10px; width: 3px; border-radius: 0 3px 3px 0; background: linear-gradient(var(--accent), var(--violet)); }
-  .app-btn .badge { position: absolute; top: 2px; right: 8px; }
-  .sidebar { width: 232px; flex: none; border-right: 1px solid var(--line); padding: 16px 10px 12px; display: flex; flex-direction: column; gap: 8px; overflow: auto; }
+  .sidebar { width: 272px; flex: none; background: var(--side); border-right: 1px solid var(--line); padding: 0 12px 12px; display: flex; flex-direction: column; gap: 6px; overflow: auto; }
+  .brandblock { display: flex; align-items: center; gap: 12px; padding: 18px 8px 16px; margin: 0 -12px 6px; padding-left: 20px; border-bottom: 1px solid var(--line); }
+  .bt { display: flex; flex-direction: column; min-width: 0; line-height: 1.25; }
+  .bt strong { font-family: var(--display); font-size: 17px; font-weight: 640; letter-spacing: -0.015em; font-variation-settings: "opsz" 28, "wdth" 94; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .bt span { font-size: 12px; color: var(--muted); }
+  .nav { display: flex; flex-direction: column; gap: 1px; margin-bottom: 14px; }
+  .nav-row { position: relative; display: flex; align-items: center; gap: 11px; padding: 8px 10px; border: 0; background: transparent; color: var(--muted); border-radius: 8px; text-align: left; }
+  .nav-row:hover { color: var(--text); background: rgba(198, 212, 240, 0.05) !important; }
+  .nav-row.active { color: var(--text); background: rgba(198, 212, 240, 0.06); }
+  .nav-row.active::before { content: ""; position: absolute; left: -12px; top: 8px; bottom: 8px; width: 2px; border-radius: 0 2px 2px 0; background: var(--brass); }
+  .nav-row.active :global(svg) { color: var(--brass); }
+  .nav-row span:not(.badge) { flex: 1; }
   .side-head { display: flex; align-items: center; justify-content: space-between; padding: 0 6px; }
-  .side-head h3 { font-size: 13px; color: var(--muted); font-weight: 600; }
+  .side-head h3 { font-family: inherit; font-size: 12.5px; color: var(--faint); font-weight: 600; letter-spacing: 0.01em; }
   .side-head.sub { margin-top: 14px; }
   .icon-btn { width: 26px; height: 26px; padding: 0; display: grid; place-items: center; border-radius: 7px; color: var(--muted); }
   .list { display: flex; flex-direction: column; gap: 2px; }
   .chan-row { position: relative; display: flex; align-items: center; border-radius: 8px; color: var(--muted); }
-  .chan-row:hover { color: var(--text); background: rgba(255, 255, 255, 0.04); }
-  .chan-row.active { color: var(--text); background: var(--glass-hi); }
+  .chan-row:hover { color: var(--text); background: rgba(198, 212, 240, 0.045); }
+  .chan-row.active { color: var(--text); background: rgba(198, 212, 240, 0.075); box-shadow: inset 0 0 0 1px var(--line); }
   .chan { flex: 1; min-width: 0; border: 0; background: transparent; display: flex; align-items: center; gap: 9px; padding: 7px 4px 7px 10px; text-align: left; color: inherit; border-radius: 8px; }
   .chan:hover { background: transparent; }
   .chan-text { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.3; }
-  .chan-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .chan-name { font-weight: 550; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .chan-sub { font-size: 11.5px; color: var(--faint); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .chan-row.active .chan-sub { color: var(--muted); }
   .more { opacity: 0; width: 26px; height: 26px; padding: 0; margin-right: 4px; display: grid; place-items: center; border: 0; background: transparent; color: var(--muted); border-radius: 6px; flex: none; }
@@ -293,29 +311,28 @@
   .more:hover { background: rgba(255, 255, 255, 0.08); color: var(--text); }
   .warnb { background: var(--warn); color: #241703; font-size: 11px; font-weight: 800; border-radius: 10px; padding: 0 6px; line-height: 17px; }
   .drop { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; background: rgba(8, 11, 18, 0.72); backdrop-filter: blur(3px); pointer-events: none; }
-  .drop-card { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 34px 46px; border-radius: 20px; border: 2px dashed rgba(91, 140, 255, 0.6); background: rgba(91, 140, 255, 0.08); color: #cfdcff; }
+  .drop-card { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 34px 46px; border-radius: 20px; border: 2px dashed rgba(125, 180, 255, 0.6); background: rgba(125, 180, 255, 0.08); color: var(--brass-hi); }
   .drop-card strong { font-size: 17px; }
   .sdot { width: 8px; height: 8px; border-radius: 50%; flex: none; background: var(--faint); }
   .sdot.ok { background: var(--ok); }
-  .sdot.busy { background: var(--accent); }
+  .sdot.busy { background: var(--brass); box-shadow: 0 0 0 3px rgba(214, 180, 124, 0.18); }
   .sdot.bad { background: var(--bad); }
   .sdot.manual { background: transparent; border: 1.5px solid var(--muted); }
   .tag { font-size: 10.5px; color: var(--muted); border: 1px solid var(--line); border-radius: 6px; padding: 0 5px; }
   .join { display: flex; align-items: center; gap: 8px; padding: 7px 10px; border-radius: 8px; border: 1px dashed var(--line); }
   .grow { flex: 1; min-height: 8px; }
   .addrow { display: flex; align-items: center; gap: 9px; padding: 8px 10px; border: 1px dashed rgba(255, 255, 255, 0.14); background: transparent; color: var(--muted); border-radius: 8px; }
-  .addrow:hover { color: var(--text); border-color: rgba(91, 140, 255, 0.5); }
-  .tb-toggle { width: auto !important; padding: 0 12px !important; display: inline-flex !important; gap: 6px; align-items: center; font-size: 12px; }
+  .addrow:hover { color: var(--text); border-color: rgba(125, 180, 255, 0.5); }
+  .tb-toggle { width: auto !important; padding: 0 12px !important; display: inline-flex !important; gap: 7px; align-items: center; font-size: 12.5px; }
   .tb-toggle.on { color: var(--text) !important; }
-  .sep { height: 1px; background: var(--line); margin: 6px 0; }
   .live { position: absolute; top: 6px; right: 12px; width: 8px; height: 8px; border-radius: 50%; background: var(--ok); }
   .pad { padding: 4px 10px; }
   .small { font-size: 12px; }
   button.small { padding: 4px 10px; font-size: 12.5px; }
   .badge { background: var(--bad); color: #1a0d0d; font-size: 11px; font-weight: 700; border-radius: 10px; padding: 0 6px; line-height: 17px; }
-  main { flex: 1; overflow: auto; padding: 24px 30px 36px; min-width: 0; }
+  main { flex: 1; overflow: auto; padding: 14px 40px 40px; min-width: 0; }
   .notices { position: fixed; right: 18px; bottom: 18px; display: flex; flex-direction: column; gap: 8px; max-width: 420px; z-index: 30; }
-  .notice { display: flex; gap: 10px; align-items: center; padding: 10px 12px; border-radius: var(--r-md); background: rgba(19, 24, 36, 0.96); border: 1px solid var(--line); box-shadow: 0 14px 40px -18px rgba(0, 0, 0, 0.9); }
+  .notice { display: flex; gap: 10px; align-items: center; padding: 11px 12px 11px 14px; border-radius: var(--r-md); background: rgba(20, 28, 46, 0.97); border: 1px solid var(--line); box-shadow: 0 14px 40px -18px rgba(0, 0, 0, 0.9); }
   .notice span { flex: 1; min-width: 0; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 3; line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
   .notice.warn { border-color: rgba(245, 180, 74, 0.35); }
   .notice.error { border-color: rgba(248, 113, 113, 0.45); }

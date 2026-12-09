@@ -127,10 +127,14 @@ export function bytes(n: number): string {
 }
 
 /** Ada göre sabit, okunaklı bir renk. */
-export function hue(id: string): string {
+export function hueDeg(id: string): number {
   let h = 0;
   for (const c of id) h = (h * 31 + c.charCodeAt(0)) >>> 0;
-  return `hsl(${h % 360} 65% 62%)`;
+  return h % 360;
+}
+
+export function hue(id: string): string {
+  return `hsl(${hueDeg(id)} 45% 68%)`;
 }
 
 export function initials(name: string): string {

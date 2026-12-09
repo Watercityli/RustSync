@@ -20,7 +20,7 @@
 <aside class="members">
   <div class="head">
     <h3>Üyeler <span class="faint num">{team?.members.length ?? 0}</span></h3>
-    <button class="primary small" onclick={() => { app.inviteOpen = true; if (app.invite.kind !== "open") app.newInvite(); }}>Davet et</button>
+    <button class="outline small" onclick={() => { app.inviteOpen = true; if (app.invite.kind !== "open") app.newInvite(); }}>Davet et</button>
   </div>
   <ul>
     {#each sorted as m (m.id)}
@@ -50,9 +50,9 @@
 </aside>
 
 <style>
-  .members { width: 260px; flex: none; border-left: 1px solid var(--line); padding: 18px 14px; display: flex; flex-direction: column; gap: 14px; overflow: auto; background: rgba(255, 255, 255, 0.012); }
+  .members { width: 260px; flex: none; border-left: 1px solid var(--line); padding: 18px 14px; display: flex; flex-direction: column; gap: 14px; overflow: auto; background: transparent; }
   .head { display: flex; justify-content: space-between; align-items: center; }
-  h3 { font-size: 14px; }
+  h3 { font-size: 16px; }
   .small { font-size: 12px; }
   button.small { padding: 5px 10px; font-size: 12.5px; }
   ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px; }
@@ -61,7 +61,7 @@
   .info { min-width: 0; }
   .name { font-weight: 550; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .vic { color: var(--ok); margin-left: 6px; vertical-align: -1px; }
-  .working { display: flex; align-items: center; gap: 6px; font-size: 12px; color: #bfe9d6; min-width: 0; }
+  .working { display: flex; align-items: center; gap: 6px; font-size: 12px; color: #b9e6d2; min-width: 0; }
   .file { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .pulse { width: 6px; height: 6px; border-radius: 50%; background: var(--ok); flex: none; animation: pulse 1.6s ease-in-out infinite; }
   @keyframes pulse { 50% { opacity: 0.35; } }

@@ -58,7 +58,7 @@
         const parts = [];
         if (tr.to_send) parts.push(`Gönderilen ${bytes(tr.sent)} / ${bytes(tr.to_send)}`);
         if (tr.received) parts.push(`Alınan ${bytes(tr.received)}`);
-        return parts.join(" · ");
+        return parts.join(", ");
       }
       case "Synced": return `Son senkron ${ago(st.at)}.`;
       case "Waiting": return "Kaydetmeye devam ettikçe sayaç baştan başlar.";
@@ -81,14 +81,14 @@
 </script>
 
 {#if folder}
-  <section class="stage panel">
+  <section class="stage">
     <div class="device">
       <span class="dev-ico"><Icon name="pc" size={20} /></span>
       <strong>{app.settings?.device_name}</strong>
       <span class="label">Bu bilgisayar</span>
     </div>
     <div class="wire left {link}"><span class="pulse"></span></div>
-    <Orb state={st} {progress} onsync={sync} size={184} />
+    <Orb state={st} {progress} onsync={sync} size={228} />
     <div class="wire right {link}"><span class="pulse"></span></div>
     <div class="device" class:dim={link === "down"}>
       <span class="stack">
@@ -122,7 +122,7 @@
               <span class="stats num">
                 {#if f.additions !== null}<span class="add">+{f.additions}</span> <span class="del">−{f.deletions}</span>{/if}
               </span>
-              <span class="faint small meta">{f.author} {kindLabel[f.kind]} · {ago(f.time)}</span>
+              <span class="faint small meta">{f.author} {kindLabel[f.kind]}, {ago(f.time)}</span>
             </li>
           {/each}
         </ul>
@@ -141,44 +141,48 @@
 {/if}
 
 <style>
-  .stage { padding: 26px 24px; display: flex; align-items: center; justify-content: center; }
-  .device { display: flex; flex-direction: column; align-items: center; gap: 6px; width: 150px; text-align: center; transition: opacity 300ms; }
-  .device strong { font-weight: 600; max-width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .device.dim { opacity: 0.5; }
-  .dev-ico { width: 44px; height: 44px; border-radius: 14px; display: grid; place-items: center; background: rgba(255, 255, 255, 0.05); border: 1px solid var(--line); color: var(--muted); margin-bottom: 4px; }
-  .stack { display: flex; margin-bottom: 4px; height: 44px; align-items: center; }
-  .stack :global(.av) { margin-left: -8px; box-shadow: 0 0 0 2px #121722; }
+  .stage { padding: 18px 8px 6px; display: flex; align-items: center; justify-content: center; }
+  .device { display: flex; flex-direction: column; align-items: center; gap: 4px; width: 150px; text-align: center; transition: opacity 300ms; }
+  .device strong { font-family: var(--display); font-weight: 600; font-size: 15px; max-width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .device.dim { opacity: 0.45; }
+  .dev-ico { width: 46px; height: 46px; border-radius: 50%; display: grid; place-items: center; background: var(--ink-2); border: 1px solid var(--line-strong); color: var(--muted); margin-bottom: 6px; }
+  .stack { display: flex; margin-bottom: 6px; height: 46px; align-items: center; }
+  .stack :global(.av) { margin-left: -9px; box-shadow: 0 0 0 2px var(--ink); }
   .stack :global(.av:first-child) { margin-left: 0; }
-  .wire { position: relative; flex: 1; min-width: 24px; max-width: 150px; height: 2px; background: linear-gradient(90deg, rgba(91, 140, 255, 0.15), rgba(91, 140, 255, 0.5)); overflow: hidden; }
-  .wire.right { background: linear-gradient(90deg, rgba(91, 140, 255, 0.5), rgba(91, 140, 255, 0.15)); }
-  .wire.down { background: repeating-linear-gradient(90deg, var(--faint) 0 6px, transparent 6px 12px); opacity: 0.6; }
-  .pulse { position: absolute; top: -2px; left: -30%; width: 30%; height: 6px; border-radius: 3px; background: radial-gradient(closest-side, #cfe0ff, transparent); opacity: 0; }
-  .flow .pulse { opacity: 1; animation: travel 1.1s linear infinite; }
-  .right.flow .pulse { animation-delay: 0.55s; }
+  .wire { position: relative; flex: 1; min-width: 24px; max-width: 160px; height: 1px; background: linear-gradient(90deg, rgba(214, 180, 124, 0.08), rgba(214, 180, 124, 0.45)); overflow: visible; }
+  .wire.right { background: linear-gradient(90deg, rgba(214, 180, 124, 0.45), rgba(214, 180, 124, 0.08)); }
+  .wire.down { background: repeating-linear-gradient(90deg, var(--faint) 0 4px, transparent 4px 10px); opacity: 0.5; }
+  .pulse { position: absolute; top: -2px; left: -20%; width: 20%; height: 5px; border-radius: 3px; background: radial-gradient(closest-side, var(--brass-hi), transparent); opacity: 0; }
+  .flow .pulse { opacity: 1; animation: travel 1.2s linear infinite; }
+  .right.flow .pulse { animation-delay: 0.6s; }
   @keyframes travel { to { left: 100%; } }
-  .status { margin: 20px 0 22px; display: flex; flex-direction: column; gap: 6px; align-items: center; text-align: center; }
-  .status h2 { font-size: 21px; letter-spacing: -0.02em; }
+  .status { margin: 14px 0 30px; display: flex; flex-direction: column; gap: 6px; align-items: center; text-align: center; }
+  .status h2 { font-size: 26px; letter-spacing: -0.02em; font-weight: 600; font-variation-settings: "opsz" 48, "wdth" 94; }
+  .status p { max-width: 520px; }
   .grid { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(250px, 1fr); gap: 16px; }
-  .block { padding: 18px 20px; display: flex; flex-direction: column; gap: 12px; min-width: 0; }
-  .block-head { display: flex; justify-content: space-between; align-items: center; }
-  .link { border: 0; background: transparent; padding: 0; color: #a9c1ff; font-size: 13px; }
-  .link:hover { color: #fff; background: transparent !important; }
-  .files { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
-  .files li { display: grid; grid-template-columns: auto 1fr auto; grid-template-rows: auto auto; column-gap: 10px; align-items: center; }
+  .block { padding: 18px 20px; display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+  .block-head { display: flex; justify-content: space-between; align-items: baseline; }
+  .link { border: 0; background: transparent; padding: 0; color: var(--brass); font-size: 13px; }
+  .link:hover { color: var(--brass-hi); background: transparent !important; }
+  .files { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+  .files li { display: grid; grid-template-columns: auto 1fr auto; grid-template-rows: auto auto; column-gap: 12px; align-items: center; padding: 9px 0; border-top: 1px solid var(--line); }
+  .files li:first-child { border-top: 0; padding-top: 0; }
   .files .chip { grid-row: span 2; }
-  .fname { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13.5px; }
+  .fname { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13.5px; font-weight: 500; }
   .stats { font-size: 12.5px; font-weight: 600; text-align: right; }
   .meta { grid-column: 2 / 4; }
   .add { color: var(--ok); }
   .del { color: var(--bad); }
-  .chip { width: 34px; height: 34px; border-radius: 9px; display: grid; place-items: center; font-size: 10.5px; font-weight: 700; color: var(--muted); background: rgba(255, 255, 255, 0.05); border: 1px solid var(--line); }
-  .chip.added { color: var(--ok); }
-  .chip.deleted { color: var(--bad); }
-  .chip.modified { color: #a9c1ff; }
-  .chip.renamed { color: var(--warn); }
+  .chip { width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; font-size: 10px; font-weight: 700; letter-spacing: 0.02em; color: var(--muted); background: var(--ink-3); border: 1px solid var(--line); }
+  .chip.added { color: var(--ok); border-color: rgba(95, 211, 160, 0.3); }
+  .chip.deleted { color: var(--bad); border-color: rgba(255, 125, 115, 0.3); }
+  .chip.modified { color: var(--brass); border-color: rgba(214, 180, 124, 0.3); }
+  .chip.renamed { color: var(--signal); }
   .small { font-size: 12px; }
-  dl { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 10px 16px; }
+  dl { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 0; }
+  dt, dd { padding: 10px 0; border-top: 1px solid var(--line); }
+  dt:first-of-type, dd:first-of-type { border-top: 0; padding-top: 2px; }
   dt { color: var(--muted); white-space: nowrap; }
-  dd { margin: 0; text-align: right; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+  dd { margin: 0; text-align: right; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; font-weight: 500; }
   @media (max-width: 1100px) { .grid { grid-template-columns: 1fr; } .device { width: 110px; } }
 </style>

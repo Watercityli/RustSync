@@ -1,4 +1,5 @@
-import "@fontsource-variable/inter";
+import "@fontsource-variable/hanken-grotesk";
+import "@fontsource-variable/bricolage-grotesque";
 import "./app.css";
 import { mount } from "svelte";
 import App from "./App.svelte";

@@ -212,7 +212,7 @@
   .w { text-align: right; }
   .diag { display: flex; flex-direction: column; gap: 6px; padding: 12px; border-radius: var(--r-md); background: rgba(255, 255, 255, 0.03); }
   .peer { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; }
-  .note { margin: 0; color: #a9c1ff; background: rgba(91, 140, 255, 0.08); border: 1px solid rgba(91, 140, 255, 0.25); padding: 8px 10px; border-radius: var(--r-sm); }
+  .note { margin: 0; color: var(--signal); background: rgba(125, 180, 255, 0.08); border: 1px solid rgba(125, 180, 255, 0.25); padding: 8px 10px; border-radius: var(--r-sm); }
   .tiny { font-size: 11.5px; margin: 0; }
   .toggle { display: inline-flex; align-items: center; gap: 9px; padding: 6px 12px 6px 6px; border-radius: 20px; color: var(--muted); }
   .knob { width: 30px; height: 18px; border-radius: 10px; background: rgba(255, 255, 255, 0.12); position: relative; }

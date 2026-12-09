@@ -102,7 +102,7 @@
   .chan:hover { color: var(--text); background: rgba(255, 255, 255, 0.04); }
   .chan.on { color: var(--text); }
   .name { flex: 1; }
-  .join { font-size: 12px; color: #a9c1ff; }
+  .join { font-size: 12px; color: var(--brass); font-weight: 600; }
   ul { list-style: none; margin: 0 0 4px; padding: 0 0 0 26px; display: flex; flex-direction: column; gap: 6px; }
   li { display: flex; flex-direction: column; font-size: 13px; color: var(--muted); }
   .person { all: unset; display: flex; align-items: center; gap: 8px; cursor: pointer; border-radius: 6px; padding: 1px 4px 1px 0; }

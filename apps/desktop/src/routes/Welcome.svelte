@@ -37,13 +37,28 @@
 </script>
 
 <div class="welcome">
-  <Logo size={48} />
-  <h1>OtonomSync'e hoş geldin</h1>
-  <p class="muted lead">Bir ekip kur ve arkadaşlarını davet et ya da sana gönderilen davet koduyla bir ekibe katıl. Klasörlerin sadece ekip üyeleri arasında, doğrudan ve şifreli olarak senkronlanır.</p>
+  <section class="hero">
+    <div class="copy">
+      <Logo size={40} />
+      <h1>Klasörlerin ekibinle aynı anda, arada bulut olmadan.</h1>
+      <p class="lead muted">OtonomSync seçtiğin klasörleri ekipteki bilgisayarlar arasında doğrudan ve şifreli taşır. Her değişikliği sürüm olarak saklar, hiçbir dosyayı kaybettirmez.</p>
+    </div>
+    <svg class="ornament" viewBox="0 0 200 200" aria-hidden="true">
+      {#each Array.from({ length: 60 }, (_, i) => i) as i}
+        <line x1="100" y1={i % 5 === 0 ? 6 : 9} x2="100" y2={i % 5 === 0 ? 17 : 13} transform="rotate({i * 6} 100 100)" class:major={i % 5 === 0} class:lit={i < 42} />
+      {/each}
+      <circle cx="100" cy="100" r="74" class="trk" />
+      <circle cx="100" cy="100" r="74" class="arc" stroke-dasharray="325 465" transform="rotate(-90 100 100)" />
+      <circle cx="78" cy="100" r="26" class="ring" />
+      <circle cx="122" cy="100" r="26" class="ring" />
+      <circle cx="100" cy="100" r="4" class="pin" />
+    </svg>
+  </section>
+
   <div class="cols">
     <section class="panel">
-      <h2>Ekip kur</h2>
-      <p class="muted">İlk üye sen olursun. Sonra davet kodlarıyla istediğin kadar kişi ekleyebilirsin.</p>
+      <h2>Yeni ekip kur</h2>
+      <p class="muted">İlk üye sen olursun. Sonra davet koduyla istediğin kadar kişi eklersin.</p>
       <label class="field">
         <span class="label">Ekip adı</span>
         <input bind:value={teamName} placeholder="ör. Otonom Ekip" maxlength="60" onkeydown={(e) => e.key === "Enter" && create()} />
@@ -52,18 +67,29 @@
     </section>
     <section class="panel">
       <h2>Davetle katıl</h2>
-      <p class="muted">Ekipten birinin gönderdiği kodu yapıştır.</p>
-      <textarea rows="4" bind:value={code} placeholder="Davet kodunu buraya yapıştır"></textarea>
-      <button class="primary" disabled={!code.trim() || busy !== ""} onclick={join}>{busy === "join" ? "Bağlanıyor…" : "Katıl"}</button>
+      <p class="muted">Ekipten birinin gönderdiği kodu yapıştır. Kod 10 dakika geçerli ve tek kullanımlık.</p>
+      <textarea rows="3" bind:value={code} placeholder="Davet kodunu buraya yapıştır"></textarea>
+      <button class="outline" disabled={!code.trim() || busy !== ""} onclick={join}>{busy === "join" ? "Bağlanıyor…" : "Ekibe katıl"}</button>
     </section>
   </div>
 </div>
 
 <style>
-  .welcome { max-width: 900px; margin: 9vh auto 0; padding: 0 32px 40px; display: flex; flex-direction: column; gap: 12px; overflow: auto; }
-  .lead { max-width: 640px; margin-bottom: 16px; }
+  .welcome { flex: 1; overflow: auto; width: 100%; max-width: 980px; margin: 0 auto; padding: 7vh 40px 48px; display: flex; flex-direction: column; gap: 36px; }
+  .hero { display: grid; grid-template-columns: minmax(0, 1fr) 240px; gap: 40px; align-items: center; }
+  .copy { display: flex; flex-direction: column; gap: 18px; align-items: flex-start; }
+  h1 { font-size: 46px; line-height: 1.02; letter-spacing: -0.035em; font-variation-settings: "opsz" 96, "wdth" 88; max-width: 15ch; }
+  .lead { font-size: 15.5px; max-width: 54ch; line-height: 1.6; }
+  .ornament { width: 240px; height: 240px; }
+  .ornament line { stroke: rgba(198, 212, 240, 0.16); stroke-width: 1; stroke-linecap: round; }
+  .ornament line.major { stroke: rgba(198, 212, 240, 0.3); stroke-width: 1.6; }
+  .ornament line.lit { stroke: rgba(214, 180, 124, 0.75); }
+  .trk { fill: none; stroke: rgba(198, 212, 240, 0.06); stroke-width: 2; }
+  .arc { fill: none; stroke: var(--brass); stroke-width: 2; stroke-linecap: round; }
+  .ring { fill: none; stroke: var(--brass); stroke-width: 2.4; opacity: 0.9; }
+  .pin { fill: var(--brass-hi); }
   .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
-  section { padding: 22px; display: flex; flex-direction: column; gap: 12px; align-items: flex-start; }
+  section.panel { padding: 24px; display: flex; flex-direction: column; gap: 12px; align-items: flex-start; }
   .field { display: flex; flex-direction: column; gap: 6px; width: 100%; }
-  @media (max-width: 760px) { .cols { grid-template-columns: 1fr; } }
+  @media (max-width: 820px) { .cols, .hero { grid-template-columns: 1fr; } .ornament { display: none; } h1 { font-size: 38px; } }
 </style>

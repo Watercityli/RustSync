@@ -138,7 +138,7 @@
   .iconb:hover { color: var(--text); }
   .banner { margin-top: 16px; padding: 12px 14px; border-radius: var(--r-md); display: flex; flex-direction: column; gap: 8px; }
   .banner.warn { background: rgba(245, 180, 74, 0.08); border: 1px solid rgba(245, 180, 74, 0.3); }
-  .banner.info { flex-direction: row; align-items: center; gap: 10px; background: rgba(91, 140, 255, 0.08); border: 1px solid rgba(91, 140, 255, 0.25); }
+  .banner.info { flex-direction: row; align-items: center; gap: 10px; background: rgba(125, 180, 255, 0.08); border: 1px solid rgba(125, 180, 255, 0.25); }
   .bhead { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
   .bhead strong { color: var(--warn); font-weight: 600; }
   .bhead .muted { flex: 1; min-width: 200px; }
@@ -150,7 +150,7 @@
   .skips li { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr) auto; gap: 10px; align-items: center; }
   .sp { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; }
   .link { border: 0; background: transparent; color: var(--accent); }
-  .spin { width: 14px; height: 14px; border-radius: 50%; border: 2px solid rgba(91, 140, 255, 0.3); border-top-color: var(--accent); animation: spin 0.9s linear infinite; flex: none; }
+  .spin { width: 14px; height: 14px; border-radius: 50%; border: 2px solid rgba(125, 180, 255, 0.3); border-top-color: var(--accent); animation: spin 0.9s linear infinite; flex: none; }
   @keyframes spin { to { transform: rotate(360deg); } }
   @media (prefers-reduced-motion: reduce) { .spin { animation: none; } }
   .actions { display: flex; gap: 10px; align-items: center; }
