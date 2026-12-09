@@ -11,11 +11,11 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Watercityli/otonomsync/releases/latest"><img src="https://img.shields.io/badge/s%C3%BCr%C3%BCm-0.3.3-5b8cff" alt="Sürüm 0.3.3" /></a>
-  <img src="https://img.shields.io/badge/platform-Windows%2010%20%2F%2011-5b8cff" alt="Platform: Windows 10 / 11" />
+  <a href="https://github.com/Watercityli/otonomsync/releases/latest"><img src="https://img.shields.io/badge/s%C3%BCr%C3%BCm-0.4.0-d6b47c" alt="Sürüm 0.4.0" /></a>
+  <img src="https://img.shields.io/badge/platform-Windows%2010%20%2F%2011-d6b47c" alt="Platform: Windows 10 / 11" />
   <img src="https://img.shields.io/badge/%C3%A7ekirdek-Rust-dea584" alt="Çekirdek: Rust" />
-  <img src="https://img.shields.io/badge/aray%C3%BCz-Tauri%202%20%2B%20Svelte%205-24c8db" alt="Arayüz: Tauri 2 + Svelte 5" />
-  <img src="https://img.shields.io/badge/test-115%20ge%C3%A7iyor-3ddc97" alt="115 test geçiyor" />
+  <img src="https://img.shields.io/badge/aray%C3%BCz-Tauri%202%20%2B%20Svelte%205-7db4ff" alt="Arayüz: Tauri 2 + Svelte 5" />
+  <img src="https://img.shields.io/badge/test-117%20ge%C3%A7iyor-3ddc97" alt="117 test geçiyor" />
   <a href="LICENSE"><img src="https://img.shields.io/badge/lisans-kullan%C4%B1m%20lisans%C4%B1-8b8fa3" alt="Lisans: kullanım lisansı" /></a>
 </p>
 
@@ -43,13 +43,23 @@ OneDrive'a tek bir proje klasörünü paylaştırmak isterken o Masaüstü'nü, 
 - **Hiçbir değişiklik kaybolmaz.** Her senkron bir sürümdür; aynı satıra iki kişi dokunduysa ikisini yan yana görüp sen seçersin.
 - **Ekip tek yerde.** Kim çevrim içi, kim hangi dosyada çalışıyor, sohbet ve ses kanalı aynı pencerede.
 
-## Yenilikler (0.3.3)
+## Yenilikler (0.4)
+
+- ✨ **Yeni görünüm:** Baştan tasarlanan arayüz. Gece mavisi zemin, pirinç vurgular, yeni yazı tipleri ve yeni simge. Senkron düğmesi artık bir kronograf kadranı: çentikler geri sayımı ve senkron durumunu gösteriyor.
+- 🧭 **Tek kenar çubuğu:** Ekip adı, bölümler, klasörler ve ses kanalı tek bir yerde. Ayarlar'dayken de klasörler görünür.
+- 🗄️ **Açık veritabanı koruması:** Bir program SQLite veritabanını (`.db`, `.sqlite`) açık tutarken yarım hâli gönderilmiyor, karşıdaki açık veritabanının üzerine yazılmıyor. Program kapanınca son hâli gidiyor. `-wal`, `-shm`, `-journal` günlükleri hiç senkronlanmıyor.
+- 🖼️ **Görev çubuğu simgesi:** Bazı bilgisayarlarda görünmeyen simge düzeltildi.
+
+<details>
+<summary>0.3.3'te gelenler</summary>
+
 
 - 🚫 **Hariç tutulanlar sekmesi:** Klasördeki dosya ve klasörleri gez, hangisinin senkronlandığını, hangisinin hangi kural yüzünden hariç tutulduğunu gör. Birini ya da topluca seçip **Hariç tut** / **Dahil et**. Kuralları listeden topluca kaldır, yeni kural ekle.
 - 🔔 **Bildirimler toparlandı:** Aynı kişinin mesajları tek bildirimde birleşir, en fazla 4 bildirim görünür ve hepsi kendiliğinden kapanır. Sürekli değişen dosyalar tek tek değil, ortak klasörüyle tek öneri olarak gelir ("Hariç tut" tüm klasörü kapsar).
 - 🧹 **Önbellekler varsayılan olarak hariç:** `__pycache__/`, `*.pyc`, `.venv/`, `.next/` gibi her çalıştırmada değişen klasörler artık senkronlanmaz.
 - 🎧 **Bluetooth kulaklıkla ses:** Bluetooth kulaklıkta mikrofon açılınca Windows stereo çıkışı susturuyordu; ses artık kendiliğinden kulaklığın "Kulaklık (…)" çıkışından veriliyor.
 - 🩺 **Ses bağlantı tanısı:** Üye başına gönderilen/alınan paket, bağlantı hatası ve **Tanıyı kopyala**.
+</details>
 
 <details>
 <summary>0.3.2'de gelenler</summary>
@@ -211,7 +221,7 @@ Uygulama açılışta yeni sürüm olup olmadığına bakar; **Ayarlar → Günc
 
 Klasördeki **Hariç tutulanlar** sekmesi klasörünü dosya dosya gösterir: her satırda "Senkronlanıyor" ya da "Hariç · kural" yazar. Etikete tıklayarak tek tek, ya da kutucuklarla seçip **Hariç tut** / **Dahil et** ile topluca değiştirebilirsin. Sağdaki (dar pencerede alttaki) **Kurallar** listesinden kuralları topluca kaldırabilir, yenisini ekleyebilirsin. Kurallar ekipteki herkes için geçerlidir ve hariç tutmak hiçbir yerde dosya silmez.
 
-`node_modules/`, `target/`, `build/`, `dist/`, `.git/`, `.vs/`, `.idea/`, `__pycache__/`, `*.pyc`, `.venv/`, `venv/`, `.next/`, `.pytest_cache/`, `*.tmp`, `desktop.ini`, `Thumbs.db` ve `~$*` zaten hariç (istersen **Dahil et** ile açabilirsin). Kuralları elle yazmak istersen **Ayarlar → Klasörler → Senkronlanmayacak dosyalar** alanına ya da klasör kökündeki `.otonomsyncignore` dosyasına `.gitignore` sözdizimiyle yaz. Zaten senkronlanan bir dosyayı sonradan hariç tutarsan kimsede silinmez, son hâlinde kalır.
+`node_modules/`, `target/`, `build/`, `dist/`, `.git/`, `.vs/`, `.idea/`, veritabanı günlükleri (`*.db-wal`, `*.db-shm`, `*.db-journal`), `__pycache__/`, `*.pyc`, `.venv/`, `venv/`, `.next/`, `.pytest_cache/`, `*.tmp`, `desktop.ini`, `Thumbs.db` ve `~$*` zaten hariç (istersen **Dahil et** ile açabilirsin). Kuralları elle yazmak istersen **Ayarlar → Klasörler → Senkronlanmayacak dosyalar** alanına ya da klasör kökündeki `.otonomsyncignore` dosyasına `.gitignore` sözdizimiyle yaz. Zaten senkronlanan bir dosyayı sonradan hariç tutarsan kimsede silinmez, son hâlinde kalır.
 
 ## Nasıl çalışır?
 
@@ -321,7 +331,7 @@ otonomsync/
 
 ## Durum
 
-Sürüm **0.3.3**. Senkron motoru 115 otomatik testle doğrulanıyor: birleştirme, çakışma, yarıda kesilen ve eşzamanlı senkron, güvensiz dosya yolları, davet saldırıları, 2 ve 3 cihazlı rastgele stres testleri (herkesin aynı sonuca varması ve hiçbir sürümün kaybolmaması) ve üç motorun gerçek ağ üzerinden uçtan uca ekip senkronu. Testler her gönderimde Windows'ta da çalışır.
+Sürüm **0.4.0**. Senkron motoru 117 otomatik testle doğrulanıyor: birleştirme, çakışma, yarıda kesilen ve eşzamanlı senkron, güvensiz dosya yolları, davet saldırıları, 2 ve 3 cihazlı rastgele stres testleri (herkesin aynı sonuca varması ve hiçbir sürümün kaybolmaması) ve üç motorun gerçek ağ üzerinden uçtan uca ekip senkronu. Testler her gönderimde Windows'ta da çalışır.
 
 Bilinen sınırlar:
 - Windows için tasarlandı; macOS ve Linux derlenir ama test edilmedi.

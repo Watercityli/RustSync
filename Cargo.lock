@@ -3854,7 +3854,7 @@ dependencies = [
 
 [[package]]
 name = "otonomsync"
-version = "0.3.3"
+version = "0.4.0"
 dependencies = [
  "anyhow",
  "dirs 6.0.0",
@@ -3875,7 +3875,7 @@ dependencies = [
 
 [[package]]
 name = "otonomsync-core"
-version = "0.3.3"
+version = "0.4.0"
 dependencies = [
  "anyhow",
  "blake3",
