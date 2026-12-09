@@ -38,6 +38,16 @@ fn data_dir() -> PathBuf {
     dirs::data_dir().unwrap_or_else(|| PathBuf::from(".")).join("OtonomSync")
 }
 
+/// Görev çubuğu simgesi. Kurulumdaki .exe simgesi bazı Windows'larda (simge önbelleği, yeniden
+/// oluşturulan pencere) görev çubuğuna yansımıyor; pencereye açıkça veriyoruz.
+const WINDOW_ICON: &[u8] = include_bytes!("../icons/128x128@2x.png");
+
+fn apply_icon(w: &tauri::WebviewWindow) {
+    if let Ok(img) = Image::from_bytes(WINDOW_ICON) {
+        let _ = w.set_icon(img);
+    }
+}
+
 /// Pencereyi gösterir; kapatılmışsa (WebView yok edilmişse) yeniden oluşturur.
 fn show_window(app: &AppHandle) {
     if let Some(w) = app.get_webview_window("main") {
@@ -49,10 +59,12 @@ fn show_window(app: &AppHandle) {
     let conf = app.config().app.windows.iter().find(|w| w.label == "main").cloned();
     if let Some(conf) = conf {
         if let Ok(b) = WebviewWindowBuilder::from_config(app, &conf) {
-            let _ = b.build();
+            if let Ok(w) = b.build() {
+                apply_icon(&w);
+            }
         }
-    } else {
-        let _ = WebviewWindowBuilder::new(app, "main", WebviewUrl::default()).build();
+    } else if let Ok(w) = WebviewWindowBuilder::new(app, "main", WebviewUrl::default()).build() {
+        apply_icon(&w);
     }
 }
 
@@ -99,6 +111,10 @@ fn main() {
                 tauri::async_runtime::block_on(Engine::start(data_dir(), NetMode::Internet)).map_err(|e| e.to_string())?;
             app.manage(engine.clone());
             app.manage(commands::VoiceActive(std::sync::atomic::AtomicBool::new(false)));
+
+            if let Some(w) = app.get_webview_window("main") {
+                apply_icon(&w);
+            }
 
             let open = MenuItem::with_id(app, "open", "Aç", true, None::<&str>)?;
             let sync = MenuItem::with_id(app, "sync", "Şimdi senkronla", true, None::<&str>)?;
