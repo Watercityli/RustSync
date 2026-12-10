@@ -459,3 +459,39 @@ async fn roles_settings_and_attachments() {
     assert!(a.engine.chat(50).iter().any(|m| m.attachment.as_ref().is_some_and(|x| x.name == "not.txt")));
     assert!(a.engine.read_attachment("../settings.json").is_err());
 }
+
+fn commit_count(data: &std::path::Path, id: uuid::Uuid) -> usize {
+    let repo = git2::Repository::open_bare(data.join("repos").join(format!("{id}.git"))).unwrap();
+    let Ok(head) = repo.head() else { return 0 };
+    let mut w = repo.revwalk().unwrap();
+    w.push(head.target().unwrap()).unwrap();
+    w.count()
+}
+
+#[tokio::test]
+async fn shutdown_stops_tasks_and_frees_dir() {
+    let e = engine().await;
+    let (_t, dir) = folder_dir();
+    let id = e.engine.add_folder(dir.clone(), true, None).await.unwrap();
+    e.engine.set_debounce(id, 1, 3).await.unwrap();
+    std::fs::write(dir.join("a.txt"), "1").unwrap();
+    e.engine.sync_now(id).await;
+    let start = std::time::Instant::now();
+    while e.engine.history(id, 10).await.unwrap().is_empty() {
+        assert!(start.elapsed() < Duration::from_secs(10), "ilk commit oluşmadı");
+        tokio::time::sleep(Duration::from_millis(100)).await;
+    }
+    let before = commit_count(e._data.path(), id);
+
+    e.engine.shutdown().await;
+    // Kapandıktan sonra ne izleyici ne elle tetikleme yeni sürüm yazmalı.
+    std::fs::write(dir.join("b.txt"), "2").unwrap();
+    e.engine.sync_now(id).await;
+    tokio::time::sleep(Duration::from_secs(3)).await;
+    assert_eq!(commit_count(e._data.path(), id), before, "kapanan motor yazmaya devam etti");
+
+    // Aynı veri klasörü yeni bir motorla açılabilir ve klasör yerinde.
+    let (e2, _rx2) = Engine::start(e._data.path().to_path_buf(), NetMode::LocalOnly).await.unwrap();
+    assert!(e2.settings().folders.iter().any(|f| f.id == id));
+    e2.shutdown().await;
+}

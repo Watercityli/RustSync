@@ -238,6 +238,8 @@ struct Inner {
     chat_seen: Mutex<HashSet<String>>,
     /// Saklama ayarı değişti: klasörler bir sonraki fırsatta budansın.
     prune_due: std::sync::atomic::AtomicU64,
+    /// Motor kapatıldı (ekip değiştirme): döngüler biter, olay gönderilmez.
+    closed: AtomicBool,
     presence_wake: Notify,
     voice: Voice,
 }
@@ -331,6 +333,9 @@ impl Inner {
         if matches!(e, EngineEvent::TeamChanged) {
             // Ekip ayarları (saklama sınırı) değişmiş olabilir: klasörler bir dahaki turda yeniden baksın.
             self.prune_due.fetch_add(1, Ordering::SeqCst);
+        }
+        if self.closed.load(Ordering::SeqCst) {
+            return;
         }
         let _ = self.events.try_send(e);
     }
@@ -541,6 +546,7 @@ impl Engine {
             any_online: Mutex::new(None),
             chat_seen: Mutex::new(HashSet::new()),
             prune_due: std::sync::atomic::AtomicU64::new(0),
+            closed: AtomicBool::new(false),
             presence_wake: Notify::new(),
             voice: Voice::default(),
         });
@@ -767,6 +773,42 @@ impl Engine {
     }
 
     /// Kullanıcı "Senkronla"ya bastı.
+    /// Motoru kapatır (ekip değiştirirken). Klasör döngüleri ve izleyiciler durur, süren senkron
+    /// turunun bitmesi en fazla 10 sn beklenir, ağ uç noktası kapanır. Sonra aynı veri klasörü
+    /// yeni bir motorla açılabilir.
+    pub async fn shutdown(&self) {
+        let inner = &self.inner;
+        if inner.closed.swap(true, Ordering::SeqCst) {
+            return;
+        }
+        if inner.voice.active.load(Ordering::SeqCst) {
+            self.voice_leave().await;
+        }
+        if let Some(h) = inner.invite.lock().unwrap().take() {
+            h.abort();
+        }
+        let mut all: Vec<Arc<Folder>> = inner.folders.lock().unwrap().values().cloned().collect();
+        if let Some(t) = inner.team.lock().unwrap().clone() {
+            all.push(t);
+        }
+        for f in &all {
+            f.alive.store(false, Ordering::SeqCst);
+            f._watcher.lock().unwrap().take();
+            f.wake.notify_one();
+        }
+        inner.presence_wake.notify_one();
+        // Süren senkron depo kilidini tutar; bırakılmasını bekle.
+        let _ = tokio::time::timeout(Duration::from_secs(10), async {
+            for f in &all {
+                drop(f.store.lock().await);
+            }
+        })
+        .await;
+        inner.net.shutdown().await;
+        inner.folders.lock().unwrap().clear();
+        inner.team.lock().unwrap().take();
+    }
+
     pub async fn sync_now(&self, id: Uuid) {
         if let Ok(f) = self.inner.folder(id) {
             let mut st = f.st.lock().unwrap();
@@ -1665,6 +1707,9 @@ async fn folder_loop(inner: Arc<Inner>, f: Arc<Folder>) {
 async fn presence_loop(inner: Arc<Inner>) {
     let mut last = Instant::now() - PRESENCE_EVERY;
     loop {
+        if inner.closed.load(Ordering::SeqCst) {
+            return;
+        }
         let gap = last.elapsed();
         if gap < PRESENCE_MIN_GAP {
             tokio::time::sleep(PRESENCE_MIN_GAP - gap).await;
@@ -2033,6 +2078,9 @@ async fn voice_reconcile(inner: Arc<Inner>) {
     /// Kimliği küçük olan bağlanamazsa (NAT vb.) bu süreden sonra diğer taraf da dener.
     const FALLBACK: Duration = Duration::from_secs(8);
     loop {
+        if inner.closed.load(Ordering::SeqCst) {
+            return;
+        }
         if inner.voice.active.load(Ordering::SeqCst) {
             let me = inner.me();
             let wanted: Vec<[u8; 32]> = {
