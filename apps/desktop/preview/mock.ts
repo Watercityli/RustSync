@@ -21,16 +21,20 @@ const team = {
   id: "team",
   name: "Otonom Ekip",
   members: [
-    { id: ME, name: "EREN-PC", me: true, online: true, in_voice: false, voice_connected: false, working: [], folders: [F] },
-    { id: TOPRAK, name: "Toprak-PC", me: false, online: true, in_voice: true, voice_connected: true, working: [{ folder: F, paths: ["src/motor/pid.rs", "src/motor/mod.rs"] }], folders: [F] },
-    { id: CAN, name: "Can-Laptop", me: false, online: true, in_voice: false, voice_connected: false, working: [], folders: [F, F2] },
-    { id: DENIZ, name: "Deniz", me: false, online: false, in_voice: false, voice_connected: false, working: [], folders: [F] },
+    { id: ME, name: "EREN-PC", me: true, online: true, in_voice: false, voice_connected: false, working: [], folders: [F], role: "owner", joined_at: now - 86400 * 60 },
+    { id: TOPRAK, name: "Toprak-PC", me: false, online: true, in_voice: true, voice_connected: true, working: [{ folder: F, paths: ["src/motor/pid.rs", "src/motor/mod.rs"] }], folders: [F], role: "admin", joined_at: now - 86400 * 58 },
+    { id: CAN, name: "Can-Laptop", me: false, online: true, in_voice: false, voice_connected: false, working: [], folders: [F, F2], role: "member", joined_at: now - 86400 * 30 },
+    { id: DENIZ, name: "Deniz", me: false, online: false, in_voice: false, voice_connected: false, working: [], folders: [F], role: "member", joined_at: now - 86400 * 3 },
   ],
   folders: [
     { id: F, name: "otonomkod", shared_by: "EREN-PC", joined: scene !== "bos", mine: true, synced_by: ["Toprak-PC", "Can-Laptop"] },
     { id: F2, name: "tasarimlar", shared_by: "Can-Laptop", joined: false, mine: false, synced_by: ["Can-Laptop"] },
     ...(scene === "bos" ? [{ id: "5f1c0f6e-1111-4a3b-9c1d-000000000003", name: "portfolio", shared_by: "EREN-PC", joined: false, mine: true, synced_by: ["Toprak-PC"] }] : []),
   ],
+  settings: { keep_versions: 25, members_can_invite: true },
+  my_role: "owner",
+  can_manage: true,
+  can_invite: true,
 };
 const chat = [
   { id: "1", from: TOPRAK, name: "Toprak-PC", mine: false, at: now - 3600 * 3, text: "PID katsayılarını güncelledim, test eder misiniz?" },
@@ -137,6 +141,7 @@ setTimeout(() => {
   if (scene === "cakisma") { app.tab = "cakisma"; ev({ type: "State", folder: F, state: { type: "Conflict", conflicts } }); }
   if (scene === "sohbet") app.view = "sohbet";
   if (scene === "ayarlar") app.view = "ayarlar";
+  if (scene === "ekip") { app.view = "ayarlar"; app.settingsTab = "ekip"; }
   if (scene === "pano") ev({ type: "State", folder: F, state: { type: "Waiting", remaining_secs: 13 } });
   if (scene === "syncing") ev({ type: "State", folder: F, state: { type: "Syncing" } });
   if (scene === "synced") ev({ type: "State", folder: F, state: { type: "Synced", at: now - 40 } });

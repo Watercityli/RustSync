@@ -86,6 +86,9 @@
       <button class="ic" class:active={voice.deafened} onclick={() => voice.toggleDeafen()} title={voice.deafened ? "Sesi aç" : "Sağırlaştır"} aria-pressed={voice.deafened}>
         <svg width="16" height="16" viewBox="0 0 16 16"><path d="M2.5 10V8a5.5 5.5 0 0 1 11 0v2" fill="none" stroke="currentColor" stroke-width="1.4" /><rect x="1.8" y="9" width="3" height="4.5" rx="1" fill="currentColor" /><rect x="11.2" y="9" width="3" height="4.5" rx="1" fill="currentColor" />{#if voice.deafened}<path d="M2 2l12 12" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />{/if}</svg>
       </button>
+      <button class="ic" class:hear={voice.hearSelf} onclick={() => voice.setHearSelf(!voice.hearSelf)} title={voice.hearSelf ? "Kendini duymayı kapat" : "Kendini duy (kulaklıkla)"} aria-pressed={voice.hearSelf}>
+        <svg width="16" height="16" viewBox="0 0 16 16"><path d="M5 6.5a3 3 0 1 1 5.2 2c-.9.9-1.7 1.4-1.7 2.8a2 2 0 0 1-3.5 1.3" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" /><path d="M7 7a1 1 0 0 1 2 0" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" />{#if voice.hearSelf}<path d="M12.5 3.5a5 5 0 0 1 0 6" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" />{/if}</svg>
+      </button>
       <button class="ic" onclick={openSettings} title="Ses ayarları">
         <svg width="16" height="16" viewBox="0 0 16 16"><circle cx="8" cy="8" r="2.2" fill="none" stroke="currentColor" stroke-width="1.4" /><path d="M8 1.5v2M8 12.5v2M1.5 8h2M12.5 8h2M3.4 3.4l1.4 1.4M11.2 11.2l1.4 1.4M3.4 12.6l1.4-1.4M11.2 4.8l1.4-1.4" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" /></svg>
       </button>
@@ -127,5 +130,6 @@
   .ic { width: 30px; height: 30px; padding: 0; display: grid; place-items: center; border-radius: 8px; border-color: transparent; background: transparent; color: var(--muted); }
   .ic:hover { color: var(--text); background: rgba(255, 255, 255, 0.06); }
   .ic.active { color: var(--bad); }
+  .ic.hear { color: var(--accent-hi); background: var(--accent-soft); }
   .ic.leave:hover { color: #fff; background: #c42b1c; }
 </style>

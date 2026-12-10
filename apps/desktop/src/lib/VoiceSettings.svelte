@@ -71,12 +71,12 @@
       <div>
         <div>Mikrofon testi</div>
         <div class="faint small">
-          {#if voice.joined}Kanaldayken gösterge canlı sesini gösterir.
+          {#if voice.joined}Gösterge canlı sesini gösterir. Kendini duyarak ekibin seni nasıl duyduğunu dinleyebilirsin.
           {:else}Konuş ve çubuğun hareket ettiğini gör. İstersen kendi sesini duy.{/if}
         </div>
       </div>
       <div class="row">
-        {#if voice.testing}
+        {#if voice.testing || voice.joined}
           <button class:on={voice.hearSelf} class="small" onclick={() => voice.setHearSelf(!voice.hearSelf)} aria-pressed={voice.hearSelf}>
             {voice.hearSelf ? "Kendimi duymayı kapat" : "Kendimi duy"}
           </button>

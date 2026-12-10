@@ -1,5 +1,5 @@
 import { listen } from "@tauri-apps/api/event";
-import { api, type ChatMsg, type EngineEvent, type FolderState, type Invite, type Settings, type Skipped, type Team, type Transfer } from "./api";
+import { api, bytes, type ChatMsg, type EngineEvent, type FolderState, type Invite, type Settings, type Skipped, type Team, type Transfer } from "./api";
 import { checkForUpdate, installUpdate, currentVersion, type UpdateState } from "./update";
 
 export type Notice = { id: number; key?: string; text: string; tone: "info" | "warn" | "error" | "ok"; action?: { label: string; run: () => void } };
@@ -320,6 +320,9 @@ class AppState {
         break;
       case "NoisyFile":
         this.onNoisy(e.folder, e.path);
+        break;
+      case "Pruned":
+        if (e.removed > 0) this.notify(`Eski sürümler temizlendi: ${e.removed} dosya sürümü, ${bytes(e.freed_bytes)} yer açıldı.`);
         break;
       case "Error":
         this.notify(e.message, "error");

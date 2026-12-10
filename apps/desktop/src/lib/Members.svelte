@@ -20,7 +20,7 @@
 <aside class="members">
   <div class="head">
     <h3>Üyeler <span class="faint num">{team?.members.length ?? 0}</span></h3>
-    <button class="outline small" onclick={() => { app.inviteOpen = true; if (app.invite.kind !== "open") app.newInvite(); }}>Davet et</button>
+    {#if team?.can_invite !== false}<button class="outline small" onclick={() => { app.inviteOpen = true; if (app.invite.kind !== "open") app.newInvite(); }}>Davet et</button>{/if}
   </div>
   <ul>
     {#each sorted as m (m.id)}
@@ -28,7 +28,7 @@
       <li class:dim={!inFolder(m)}>
         <Avatar id={m.id} name={m.name} size={34} online={m.me ? true : m.online === true} speaking={!!voice.speaking[m.id]} />
         <div class="info">
-          <div class="name">{m.name}{#if m.me}<span class="faint">&nbsp;(sen)</span>{/if}{#if m.in_voice}<span class="vic" title="Ses kanalında"><svg width="12" height="12" viewBox="0 0 16 16"><path d="M3 6h2.5L9 3v10L5.5 10H3z" fill="currentColor"/><path d="M11.5 5.5a3.5 3.5 0 0 1 0 5" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg></span>{/if}</div>
+          <div class="name">{m.name}{#if m.me}<span class="faint">&nbsp;(sen)</span>{/if}{#if m.role === "owner"}<span class="rb" title="Ekip sahibi"><svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor"><path d="M3 18h18l-1.5-10-5 4L12 5l-2.5 7-5-4z"/></svg></span>{:else if m.role === "admin"}<span class="rb adm" title="Yönetici"><svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l8 3.5v6c0 5-3.4 9.3-8 10.5-4.6-1.2-8-5.5-8-10.5v-6z"/></svg></span>{/if}{#if m.in_voice}<span class="vic" title="Ses kanalında"><svg width="12" height="12" viewBox="0 0 16 16"><path d="M3 6h2.5L9 3v10L5.5 10H3z" fill="currentColor"/><path d="M11.5 5.5a3.5 3.5 0 0 1 0 5" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg></span>{/if}</div>
           {#if files.length}
             <div class="working" title={files.join("\n")}>
               <span class="pulse"></span>
@@ -60,6 +60,8 @@
   li.dim { opacity: 0.5; }
   .info { min-width: 0; }
   .name { font-weight: 550; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .rb { color: var(--accent-hi); margin-left: 6px; vertical-align: -1px; }
+  .rb.adm { color: var(--violet); }
   .vic { color: var(--ok); margin-left: 6px; vertical-align: -1px; }
   .working { display: flex; align-items: center; gap: 6px; font-size: 12px; color: #b9e6d2; min-width: 0; }
   .file { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

@@ -2,8 +2,8 @@
   import { enable, disable, isEnabled } from "@tauri-apps/plugin-autostart";
   import { api, bytes } from "../lib/api";
   import { app } from "../lib/state.svelte";
-  import Avatar from "../lib/Avatar.svelte";
   import VoiceSettings from "../lib/VoiceSettings.svelte";
+  import TeamSettings from "../lib/TeamSettings.svelte";
 
   import type { SettingsTab } from "../lib/state.svelte";
 
@@ -20,13 +20,6 @@
   let size = $state<number | null>(null);
   let autostart = $state(false);
   let confirmRemove = $state(false);
-  let confirmLeave = $state(false);
-  let confirmKick = $state<string | null>(null);
-  let teamName = $state("");
-
-  $effect(() => {
-    teamName = app.team?.name ?? "";
-  });
   $effect(() => {
     if (!folder) return;
     debounce = folder.debounce_secs;
@@ -57,30 +50,6 @@
     if (!confirmRemove) { confirmRemove = true; return; }
     confirmRemove = false;
     await app.removeFolder(folder!.id, unshare);
-  }
-  async function rename() {
-    if (!teamName.trim() || teamName === app.team?.name) return;
-    await api.renameTeam(teamName.trim());
-    await app.reload();
-    app.notify("Ekip adı değişti.");
-  }
-  async function kick(id: string, name: string) {
-    if (confirmKick !== id) { confirmKick = id; return; }
-    confirmKick = null;
-    try {
-      await api.removeMember(id);
-      await app.reload();
-      app.notify(`${name} ekipten çıkarıldı. Artık bu ekibin klasörlerine bağlanamaz.`);
-    } catch (e) {
-      app.notify(String(e), "error");
-    }
-  }
-  async function leave() {
-    if (!confirmLeave) { confirmLeave = true; return; }
-    confirmLeave = false;
-    await api.leaveTeam();
-    await app.reload();
-    app.notify("Ekipten ayrıldın. Klasörlerin ve geçmişleri bu bilgisayarda duruyor.");
   }
 </script>
 
@@ -129,35 +98,7 @@
   {:else if app.settingsTab === "ses"}
     <VoiceSettings />
   {:else if app.settingsTab === "ekip" && app.team}
-    <div class="group panel">
-      <h2>Ekip</h2>
-      <label class="field">
-        <span class="label">Ekip adı</span>
-        <div class="row">
-          <input bind:value={teamName} maxlength="60" class="grow" onkeydown={(e) => e.key === "Enter" && rename()} />
-          <button disabled={!teamName.trim() || teamName === app.team.name} onclick={rename}>Kaydet</button>
-        </div>
-      </label>
-      <div class="field">
-        <span class="label">Üyeler</span>
-        <ul class="members">
-          {#each app.team.members as m (m.id)}
-            <li>
-              <Avatar id={m.id} name={m.name} size={28} online={m.me ? true : m.online === true} />
-              <span class="grow">{m.name}{#if m.me}<span class="faint">&nbsp;(sen)</span>{/if}</span>
-              {#if !m.me}
-                <button class="danger small" onclick={() => kick(m.id, m.name)}>{confirmKick === m.id ? "Emin misin? Çıkar" : "Ekipten çıkar"}</button>
-              {/if}
-            </li>
-          {/each}
-        </ul>
-      </div>
-      <div class="row">
-        <button onclick={() => { app.inviteOpen = true; if (app.invite.kind !== "open") app.newInvite(); }}>Davet et</button>
-        <span class="grow"></span>
-        <button class="danger" onclick={leave}>{confirmLeave ? "Emin misin? Ekipten ayrıl" : "Ekipten ayrıl"}</button>
-      </div>
-    </div>
+    <TeamSettings />
 
   {:else if app.settingsTab === "klasor"}
     {#if !folder}
@@ -231,8 +172,6 @@
   .short { width: 90px; }
   .small { font-size: 12px; }
   button.small { padding: 4px 10px; font-size: 12.5px; }
-  .members { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
-  .members li { display: flex; gap: 10px; align-items: center; }
   .toggle { display: inline-flex; align-items: center; gap: 9px; padding: 6px 12px 6px 6px; border-radius: 20px; color: var(--muted); }
   .knob { width: 30px; height: 18px; border-radius: 10px; background: rgba(255, 255, 255, 0.12); position: relative; }
   .knob::after { content: ""; position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 50%; background: #cfd5e2; transition: transform 150ms; }

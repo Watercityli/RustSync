@@ -302,10 +302,11 @@ class VoiceState {
       this.cap.port.onmessage = (e: MessageEvent<Float32Array<ArrayBuffer>>) => this.onCapture(e.data);
       this.inGain.connect(this.cap);
       this.monitor = ctx.createGain();
-      this.monitor.gain.value = this.hearSelf ? 1 : 0;
+      this.monitor.gain.value = 0;
       this.inGain.connect(this.monitor).connect(ctx.destination);
     }
     this.src.connect(this.inGain);
+    this.applyMonitor();
     // İzin verildikten sonra cihaz adları görünür.
     this.refreshDevices();
   }
@@ -399,12 +400,14 @@ class VoiceState {
       return;
     }
     this.muted = !this.muted;
+    this.applyMonitor();
     this.chime(this.muted ? "off" : "on");
   }
 
   private mutedBeforeDeafen = false;
   toggleDeafen() {
     this.deafened = !this.deafened;
+    queueMicrotask(() => this.applyMonitor());
     if (this.out) this.out.gain.value = this.deafened ? 0 : this.settings.outputVolume / 100;
     if (this.deafened) {
       this.mutedBeforeDeafen = this.muted;
@@ -441,7 +444,14 @@ class VoiceState {
 
   setHearSelf(on: boolean) {
     this.hearSelf = on;
-    if (this.monitor) this.monitor.gain.value = on ? 1 : 0;
+    this.applyMonitor();
+  }
+
+  /** Kendini duyma: kanaldayken sessiz ya da sağırken susar, böylece duyduğun gönderilenle aynıdır. */
+  private applyMonitor() {
+    if (!this.monitor) return;
+    const on = this.hearSelf && !(this.joined && (this.muted || this.deafened));
+    this.monitor.gain.setTargetAtTime(on ? 1 : 0, this.monitor.context.currentTime, 0.015);
   }
 
   async resume() {
