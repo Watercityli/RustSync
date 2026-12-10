@@ -7,10 +7,13 @@
 //! - `removed/<node>`                çıkarılan üye (mezar taşı)
 //! - `folders/<uuid>.json`           paylaşılan klasör (paylaşan yazar)
 //! - `chat/<node>.jsonl`             sohbet (her üye sadece kendi dosyasına ekler)
+//! - `attachments/<node>/<id>-<ad>`  sohbet ekleri (gönderen yazar, değişmez)
+//! - `roles/<node>.json`             rol atamaları (sadece sahip yazar; hedef başına en yeni geçerli)
+//! - `settings/<node>.json`          ekip ayarları (sahip/yönetici yazar; en yeni geçerli)
 //!
 //! Okuyucular hoşgörülüdür: birleştirmede iki kayıt yan yana gelirse ilki, bozuk satırlar atlanır.
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::io::Write;
 use std::path::{Path, PathBuf};
 
@@ -41,6 +44,22 @@ pub struct SharedFolder {
     pub at: i64,
 }
 
+pub const MAX_ATTACHMENT_BYTES: u64 = 25 * 1024 * 1024;
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Attachment {
+    /// Gösterilen dosya adı.
+    pub name: String,
+    /// Takım alanı köküne göre göreli yol (`attachments/<node>/...`).
+    pub path: String,
+    pub size: u64,
+    pub mime: String,
+    /// "image" | "audio" | "file"
+    pub kind: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub duration_ms: Option<u64>,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ChatMessage {
     pub id: String,
@@ -48,6 +67,56 @@ pub struct ChatMessage {
     pub from: [u8; 32],
     pub at: i64,
     pub text: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub attachment: Option<Attachment>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Role {
+    Member,
+    Admin,
+    Owner,
+}
+
+/// Ekip ayarları (sahip ya da yönetici değiştirir; herkes için geçerli).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TeamSettings {
+    /// Her dosyanın en fazla kaç sürümü saklansın (yok: sınırsız).
+    #[serde(default)]
+    pub keep_versions: Option<u32>,
+    /// Üyeler de davet edebilir mi (yoksa sadece sahip/yönetici).
+    #[serde(default = "yes")]
+    pub members_can_invite: bool,
+}
+
+fn yes() -> bool {
+    true
+}
+
+impl Default for TeamSettings {
+    fn default() -> Self {
+        TeamSettings { keep_versions: None, members_can_invite: true }
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+struct SettingsFile {
+    #[serde(flatten)]
+    settings: TeamSettings,
+    at: i64,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+struct RolesFile {
+    /// hedef üye (hex) → (rol, zaman)
+    grants: HashMap<String, RoleGrant>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+struct RoleGrant {
+    role: Role,
+    at: i64,
 }
 
 #[derive(Debug, Clone, Default)]
@@ -56,6 +125,8 @@ pub struct TeamView {
     pub members: Vec<Member>,
     pub removed: HashSet<[u8; 32]>,
     pub folders: Vec<SharedFolder>,
+    pub roles: HashMap<[u8; 32], Role>,
+    pub settings: TeamSettings,
 }
 
 impl TeamView {
@@ -64,6 +135,16 @@ impl TeamView {
     }
     pub fn member(&self, node: &[u8; 32]) -> Option<&Member> {
         self.members.iter().find(|m| &m.node == node)
+    }
+    pub fn role(&self, node: &[u8; 32]) -> Role {
+        self.roles.get(node).copied().unwrap_or(Role::Member)
+    }
+    /// Ekip yönetimi (davet ayarı, çıkarma, ad, saklama) yapabilir mi.
+    pub fn can_manage(&self, node: &[u8; 32]) -> bool {
+        self.role(node) >= Role::Admin
+    }
+    pub fn can_invite(&self, node: &[u8; 32]) -> bool {
+        self.can_manage(node) || self.settings.members_can_invite
     }
 }
 
@@ -149,13 +230,50 @@ pub fn write_folder(root: &Path, f: &SharedFolder) -> Result<PathBuf> {
     put(root, &format!("folders/{}.json", f.id), &v)
 }
 
+/// Rol atar (sadece sahip çağırmalı; okuyucu da sahip olmayanın dosyasını yok sayar).
+pub fn write_role(root: &Path, writer: [u8; 32], target: [u8; 32], role: Role, at: i64) -> Result<PathBuf> {
+    let rel = format!("roles/{}.json", hex(&writer));
+    let mut f: RolesFile = first_json(&root.join(&rel)).unwrap_or_default();
+    f.grants.insert(hex(&target), RoleGrant { role, at });
+    let mut v = serde_json::to_vec_pretty(&f)?;
+    v.push(b'\n');
+    put(root, &rel, &v)
+}
+
+/// Ekip ayarlarını yazar (sahip/yönetici).
+pub fn write_settings(root: &Path, writer: [u8; 32], settings: &TeamSettings, at: i64) -> Result<PathBuf> {
+    let mut v = serde_json::to_vec_pretty(&SettingsFile { settings: settings.clone(), at })?;
+    v.push(b'\n');
+    put(root, &format!("settings/{}.json", hex(&writer)), &v)
+}
+
+/// Ek dosyasını takım alanına koyar; göreli yolunu döner.
+pub fn write_attachment(root: &Path, me: [u8; 32], name: &str, data: &[u8]) -> Result<PathBuf> {
+    if data.len() as u64 > MAX_ATTACHMENT_BYTES {
+        anyhow::bail!("dosya çok büyük (en fazla 25 MB)");
+    }
+    let safe: String = name
+        .chars()
+        .map(|c| if c.is_alphanumeric() || matches!(c, '.' | '-' | '_' | ' ') { c } else { '_' })
+        .take(80)
+        .collect();
+    let safe = safe.trim().trim_matches('.').to_string();
+    let rel = format!("attachments/{}/{:012x}-{}", hex(&me), rand::random::<u64>() >> 16, if safe.is_empty() { "dosya".into() } else { safe });
+    put(root, &rel, data)
+}
+
 /// Kendi sohbet dosyasına bir mesaj ekler.
 pub fn append_chat(root: &Path, me: [u8; 32], text: &str, at: i64) -> Result<(PathBuf, ChatMessage)> {
+    append_chat_with(root, me, text, None, at)
+}
+
+/// Kendi sohbet dosyasına (isteğe bağlı ekli) bir mesaj ekler.
+pub fn append_chat_with(root: &Path, me: [u8; 32], text: &str, attachment: Option<Attachment>, at: i64) -> Result<(PathBuf, ChatMessage)> {
     let text: String = text.trim().chars().take(MAX_CHAT_CHARS).collect();
-    if text.is_empty() {
+    if text.is_empty() && attachment.is_none() {
         anyhow::bail!("boş mesaj gönderilemez");
     }
-    let msg = ChatMessage { id: format!("{:016x}", rand::random::<u64>()), from: me, at, text };
+    let msg = ChatMessage { id: format!("{:016x}", rand::random::<u64>()), from: me, at, text, attachment };
     let rel = format!("chat/{}.jsonl", hex(&me));
     let abs = root.join(&rel);
     std::fs::create_dir_all(abs.parent().unwrap())?;
@@ -171,8 +289,7 @@ pub fn read_view(root: &Path) -> TeamView {
         .ok()
         .and_then(|s| s.lines().map(str::trim).find(|l| !l.is_empty()).map(str::to_string))
         .unwrap_or_else(|| "Ekip".into());
-    let removed: HashSet<[u8; 32]> = list(&root.join("removed")).iter().filter_map(|(n, _)| unhex(n)).collect();
-    let mut members: Vec<Member> = list(&root.join("members"))
+    let mut all: Vec<Member> = list(&root.join("members"))
         .into_iter()
         .filter_map(|(n, p)| {
             let node = unhex(n.strip_suffix(".json")?)?;
@@ -180,9 +297,71 @@ pub fn read_view(root: &Path) -> TeamView {
             m.node = node;
             Some(m)
         })
-        .filter(|m| !removed.contains(&m.node))
         .collect();
-    members.sort_by_key(|m| (m.joined_at, m.node));
+    all.sort_by_key(|m| (m.joined_at, m.node));
+
+    // Roller: kurucular (davet edeni olmayan) sahiptir; sahiplerin atamaları hedef başına en yeni olan geçerli.
+    let mut roles: HashMap<[u8; 32], Role> = HashMap::new();
+    let mut owners: Vec<[u8; 32]> = all.iter().filter(|m| m.invited_by.is_none()).map(|m| m.node).collect();
+    if owners.is_empty() {
+        owners.extend(all.first().map(|m| m.node));
+    }
+    for o in &owners {
+        roles.insert(*o, Role::Owner);
+    }
+    let mut latest: HashMap<[u8; 32], (i64, Role)> = HashMap::new();
+    for (n, p) in list(&root.join("roles")) {
+        let Some(writer) = n.strip_suffix(".json").and_then(unhex) else { continue };
+        if !owners.contains(&writer) {
+            continue;
+        }
+        let Some(f) = first_json::<RolesFile>(&p) else { continue };
+        for (t, g) in f.grants {
+            let Some(t) = unhex(&t) else { continue };
+            if latest.get(&t).is_none_or(|(at, _)| g.at > *at) {
+                latest.insert(t, (g.at, g.role));
+            }
+        }
+    }
+    for (t, (_, r)) in latest {
+        if !owners.contains(&t) {
+            // Sahiplik atamayla verilmez/alınmaz.
+            roles.insert(t, if r == Role::Owner { Role::Admin } else { r });
+        }
+    }
+    let role_of = |n: &[u8; 32]| roles.get(n).copied().unwrap_or(Role::Member);
+
+    // Çıkarma: sadece yönetici/sahip birini çıkarabilir, herkes kendini; sahip çıkarılamaz (kendisi ayrılabilir).
+    let removed: HashSet<[u8; 32]> = list(&root.join("removed"))
+        .iter()
+        .filter_map(|(n, p)| {
+            let node = unhex(n)?;
+            let by = std::fs::read_to_string(p).ok().and_then(|s| unhex(s.trim()));
+            let ok = match by {
+                Some(by) if by == node => true,
+                Some(by) => role_of(&by) >= Role::Admin && (role_of(&node) < Role::Owner) && role_of(&by) >= role_of(&node),
+                None => true, // eski sürümlerin kaydı
+            };
+            ok.then_some(node)
+        })
+        .collect();
+    let members: Vec<Member> = all.into_iter().filter(|m| !removed.contains(&m.node)).collect();
+
+    // Ayarlar: sahip/yöneticinin en yeni kaydı.
+    let mut settings = TeamSettings::default();
+    let mut best = i64::MIN;
+    for (n, p) in list(&root.join("settings")) {
+        let Some(writer) = n.strip_suffix(".json").and_then(unhex) else { continue };
+        if role_of(&writer) < Role::Admin {
+            continue;
+        }
+        if let Some(f) = first_json::<SettingsFile>(&p) {
+            if f.at > best {
+                best = f.at;
+                settings = f.settings;
+            }
+        }
+    }
     let mut folders: Vec<SharedFolder> = list(&root.join("folders"))
         .into_iter()
         .filter_map(|(n, p)| {
@@ -193,7 +372,8 @@ pub fn read_view(root: &Path) -> TeamView {
         })
         .collect();
     folders.sort_by_key(|f| f.at);
-    TeamView { name, members, removed, folders }
+    roles.retain(|n, _| members.iter().any(|m| &m.node == n));
+    TeamView { name, members, removed, folders, roles, settings }
 }
 
 /// Son `limit` mesaj, zamana göre sıralı.

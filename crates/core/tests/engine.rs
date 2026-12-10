@@ -426,3 +426,36 @@ async fn unignoring_a_file_commits_it() {
         tokio::time::sleep(Duration::from_millis(200)).await;
     }
 }
+
+/// Roller, ekip ayarları ve sohbet eki iki motor arasında.
+#[tokio::test]
+async fn roles_settings_and_attachments() {
+    use otonomsync_core::team::{Role, TeamSettings};
+    let mut a = engine().await;
+    let mut b = engine().await;
+    pair(&mut a, &mut b).await;
+    let ta = a.engine.team().unwrap();
+    assert_eq!(ta.my_role, Role::Owner);
+    assert!(ta.can_manage);
+    let tb = b.engine.team().unwrap();
+    assert_eq!(tb.my_role, Role::Member);
+    let b_id = tb.members.iter().find(|m| m.me).unwrap().id.clone();
+    let a_id = ta.members.iter().find(|m| m.me).unwrap().id.clone();
+    // Üye ayar değiştiremez, sahibi çıkaramaz.
+    assert!(b.engine.set_team_settings(TeamSettings { keep_versions: Some(5), members_can_invite: true }).await.is_err());
+    assert!(b.engine.remove_member(&a_id).await.is_err());
+    assert!(a.engine.set_team_settings(TeamSettings { keep_versions: Some(1), members_can_invite: true }).await.is_err(), "en az 3");
+    a.engine.set_team_settings(TeamSettings { keep_versions: Some(10), members_can_invite: false }).await.unwrap();
+    let bb = b.engine.clone();
+    until(20, "B ayarı görür", || bb.team().is_some_and(|t| t.settings.keep_versions == Some(10) && !t.can_invite)).await;
+    assert!(b.engine.create_invite().await.is_err(), "üyeler davet edemez");
+    a.engine.set_role(&b_id, Role::Admin).await.unwrap();
+    until(20, "B yönetici olur", || bb.team().is_some_and(|t| t.my_role == Role::Admin && t.can_invite)).await;
+    // Ek: B gönderir, A okur.
+    let sent = b.engine.send_chat_attachment("bak", "not.txt", "text/plain", "file", None, b"merhaba").await.unwrap();
+    let path = sent.attachment.as_ref().unwrap().path.clone();
+    let aa = a.engine.clone();
+    until(20, "A eki görür", || aa.read_attachment(&path).is_ok_and(|d| d == b"merhaba")).await;
+    assert!(a.engine.chat(50).iter().any(|m| m.attachment.as_ref().is_some_and(|x| x.name == "not.txt")));
+    assert!(a.engine.read_attachment("../settings.json").is_err());
+}

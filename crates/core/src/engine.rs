@@ -46,7 +46,8 @@ const MAX_BACKOFF: Duration = Duration::from_secs(300);
 const NOISY_WINDOW: Duration = Duration::from_secs(120);
 const NOISY_COUNT: u32 = 30;
 const MAINTENANCE_IDLE: Duration = Duration::from_secs(600);
-const MAINTENANCE_EVERY: Duration = Duration::from_secs(7 * 24 * 3600);
+/// Bakım + saklama sınırı budaması en fazla bu sıklıkta (boştayken).
+const PRUNE_EVERY: Duration = Duration::from_secs(24 * 3600);
 const WORKING_LIMIT: usize = 20;
 
 #[derive(Debug, Clone, Serialize)]
@@ -90,6 +91,8 @@ pub struct MemberDto {
     pub voice_connected: bool,
     pub working: Vec<WorkingOn>,
     pub folders: Vec<Uuid>,
+    pub role: team::Role,
+    pub joined_at: i64,
 }
 
 /// Hariç tutma ekranındaki bir dosya ya da klasör.
@@ -123,6 +126,11 @@ pub struct TeamDto {
     pub name: String,
     pub members: Vec<MemberDto>,
     pub folders: Vec<TeamFolderDto>,
+    pub settings: team::TeamSettings,
+    /// Bu cihazın rolü ve yapabildikleri.
+    pub my_role: team::Role,
+    pub can_manage: bool,
+    pub can_invite: bool,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -133,6 +141,7 @@ pub struct ChatDto {
     pub mine: bool,
     pub at: i64,
     pub text: String,
+    pub attachment: Option<team::Attachment>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -148,6 +157,8 @@ pub enum EngineEvent {
     LargeFile { folder: Uuid, path: PathBuf },
     /// Senkron sırasında aktarım ilerlemesi.
     Progress { folder: Uuid, transfer: crate::protocol::Transfer },
+    /// Saklama sınırıyla eski sürüm içerikleri silindi.
+    Pruned { folder: Uuid, removed: usize, freed_bytes: u64 },
     /// Okunamadığı için atlanan dosyalar (boş liste: artık atlanan yok). Bir süre sonra yeniden denenir.
     Skipped { folder: Uuid, files: Vec<crate::store::Skipped> },
     NoisyFile { folder: Uuid, path: PathBuf },
@@ -182,6 +193,9 @@ struct FState {
     last_attempt: Option<Instant>,
     last_activity: Instant,
     last_maintenance: Instant,
+    /// Bu klasöre en son uygulanan saklama sınırı.
+    applied_keep: Option<u32>,
+    seen_gen: u64,
     backoff: Duration,
     aborts_in_row: u32,
     rescan: bool,
@@ -222,6 +236,8 @@ struct Inner {
     peers: Mutex<HashMap<[u8; 32], PeerState>>,
     any_online: Mutex<Option<bool>>,
     chat_seen: Mutex<HashSet<String>>,
+    /// Saklama ayarı değişti: klasörler bir sonraki fırsatta budansın.
+    prune_due: std::sync::atomic::AtomicU64,
     presence_wake: Notify,
     voice: Voice,
 }
@@ -261,6 +277,13 @@ pub struct VoicePeerStats {
 pub struct Engine {
     inner: Arc<Inner>,
 }
+
+fn now_millis() -> i64 {
+    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis() as i64).unwrap_or(0)
+}
+
+/// Saklama sınırının en düşük değeri (birleştirme için yakın geçmiş gerekir).
+pub const MIN_KEEP_VERSIONS: u32 = 3;
 
 fn now_secs() -> i64 {
     std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs() as i64).unwrap_or(0)
@@ -305,6 +328,10 @@ fn lossless_resolution(conflicts: &[Conflict]) -> Vec<(PathBuf, Resolution)> {
 
 impl Inner {
     fn emit(&self, e: EngineEvent) {
+        if matches!(e, EngineEvent::TeamChanged) {
+            // Ekip ayarları (saklama sınırı) değişmiş olabilir: klasörler bir dahaki turda yeniden baksın.
+            self.prune_due.fetch_add(1, Ordering::SeqCst);
+        }
         let _ = self.events.try_send(e);
     }
 
@@ -513,6 +540,7 @@ impl Engine {
             peers: Mutex::new(HashMap::new()),
             any_online: Mutex::new(None),
             chat_seen: Mutex::new(HashSet::new()),
+            prune_due: std::sync::atomic::AtomicU64::new(0),
             presence_wake: Notify::new(),
             voice: Voice::default(),
         });
@@ -694,8 +722,8 @@ impl Engine {
         let t = self.inner.team_folder().ok_or_else(|| anyhow::anyhow!("bir ekipte değilsin"))?;
         let view = team::read_view(&t.root);
         let f = view.folders.iter().find(|f| f.id == id).ok_or_else(|| anyhow::anyhow!("klasör ekip listesinde yok"))?;
-        if f.shared_by != self.inner.me() {
-            anyhow::bail!("paylaşımı sadece klasörü paylaşan kapatabilir");
+        if f.shared_by != self.inner.me() && !view.can_manage(&self.inner.me()) {
+            anyhow::bail!("paylaşımı sadece klasörü paylaşan ya da bir yönetici kapatabilir");
         }
         let rel = PathBuf::from(format!("folders/{id}.json"));
         std::fs::remove_file(t.root.join(&rel))?;
@@ -961,6 +989,8 @@ impl Engine {
                     voice_connected: !mine && vconns.contains(&m.node),
                     working: if mine { to_working(my_working.clone()) } else { to_working(ps.working) },
                     folders: if mine { my_folders.clone() } else { ps.folders },
+                    role: view.role(&m.node),
+                    joined_at: m.joined_at,
                 }
             })
             .collect();
@@ -977,6 +1007,8 @@ impl Engine {
                     voice_connected: false,
                     working: to_working(my_working),
                     folders: my_folders,
+                    role: view.role(&me),
+                    joined_at: now_secs(),
                 },
             );
         }
@@ -992,6 +1024,8 @@ impl Engine {
                     voice_connected: vconns.contains(&p.node_id),
                     working: to_working(ps.working),
                     folders: ps.folders,
+                    role: team::Role::Member,
+                    joined_at: 0,
                 });
             }
         }
@@ -1012,7 +1046,17 @@ impl Engine {
                     .collect(),
             })
             .collect();
-        Some(TeamDto { id: t.id, name: view.name, members, folders })
+        let my_role = view.role(&me);
+        Some(TeamDto {
+            id: t.id,
+            can_manage: view.can_manage(&me),
+            can_invite: view.can_invite(&me),
+            settings: view.settings.clone(),
+            my_role,
+            name: view.name,
+            members,
+            folders,
+        })
     }
 
     /// Yeni bir ekip kurar (bu cihaz ilk üye olur). Zaten senkronlanan klasörler ekibe paylaşılır.
@@ -1038,6 +1082,9 @@ impl Engine {
 
     pub async fn rename_team(&self, name: &str) -> Result<()> {
         let t = self.inner.team_folder().ok_or_else(|| anyhow::anyhow!("bir ekipte değilsin"))?;
+        if !team::read_view(&t.root).can_manage(&self.inner.me()) {
+            anyhow::bail!("ekip adını sadece sahip ya da yönetici değiştirebilir");
+        }
         let rel = team::write_name(&t.root, name)?;
         self.team_commit(vec![rel]).await
     }
@@ -1049,6 +1096,12 @@ impl Engine {
             self.create_team(&name).await?;
         }
         let t = self.inner.team_folder().unwrap();
+        {
+            let view = team::read_view(&t.root);
+            if !view.members.is_empty() && view.is_member(&self.inner.me()) && !view.can_invite(&self.inner.me()) {
+                anyhow::bail!("bu ekipte sadece sahip ve yöneticiler davet edebilir");
+            }
+        }
         // Eski sürümden geçişte kendi kaydımız yoksa yaz.
         if let Some(rel) = self.ensure_self_member(&t.root)? {
             self.team_commit(vec![rel]).await?;
@@ -1139,6 +1192,16 @@ impl Engine {
             anyhow::bail!("kendini çıkaramazsın; ekipten ayrılmayı kullan");
         }
         let t = self.inner.team_folder().ok_or_else(|| anyhow::anyhow!("bir ekipte değilsin"))?;
+        {
+            let view = team::read_view(&t.root);
+            let me = self.inner.me();
+            if !view.can_manage(&me) {
+                anyhow::bail!("üyeleri sadece sahip ya da yönetici çıkarabilir");
+            }
+            if view.role(&node) == team::Role::Owner || view.role(&node) > view.role(&me) {
+                anyhow::bail!("bu üyeyi çıkarma yetkin yok");
+            }
+        }
         let rel = team::write_removed(&t.root, node, self.inner.me())?;
         {
             let mut s = self.inner.settings.lock().unwrap();
@@ -1173,6 +1236,74 @@ impl Engine {
         self.inner.peers.lock().unwrap().clear();
         self.inner.emit(EngineEvent::TeamChanged);
         Ok(())
+    }
+
+    /// Bir üyenin rolünü değiştirir (sadece sahip).
+    pub async fn set_role(&self, node_hex: &str, role: team::Role) -> Result<()> {
+        let node = team::unhex(node_hex).ok_or_else(|| anyhow::anyhow!("geçersiz üye"))?;
+        let t = self.inner.team_folder().ok_or_else(|| anyhow::anyhow!("bir ekipte değilsin"))?;
+        let me = self.inner.me();
+        let view = team::read_view(&t.root);
+        if view.role(&me) != team::Role::Owner {
+            anyhow::bail!("rolleri sadece ekip sahibi değiştirebilir");
+        }
+        if role == team::Role::Owner || view.role(&node) == team::Role::Owner {
+            anyhow::bail!("sahiplik değiştirilemez");
+        }
+        let rel = team::write_role(&t.root, me, node, role, now_millis())?;
+        self.team_commit(vec![rel]).await?;
+        self.inner.emit(EngineEvent::TeamChanged);
+        Ok(())
+    }
+
+    /// Ekip ayarlarını değiştirir (sahip/yönetici). Saklama sınırı tüm klasörlerde bir sonraki bakımda uygulanır.
+    pub async fn set_team_settings(&self, settings: team::TeamSettings) -> Result<()> {
+        let t = self.inner.team_folder().ok_or_else(|| anyhow::anyhow!("bir ekipte değilsin"))?;
+        let me = self.inner.me();
+        if !team::read_view(&t.root).can_manage(&me) {
+            anyhow::bail!("ekip ayarlarını sadece sahip ya da yönetici değiştirebilir");
+        }
+        if settings.keep_versions.is_some_and(|n| n < MIN_KEEP_VERSIONS) {
+            anyhow::bail!("en az {MIN_KEEP_VERSIONS} sürüm saklanmalı");
+        }
+        let rel = team::write_settings(&t.root, me, &settings, now_millis())?;
+        self.team_commit(vec![rel]).await?;
+        self.inner.prune_due.fetch_add(1, Ordering::SeqCst);
+        self.inner.emit(EngineEvent::TeamChanged);
+        Ok(())
+    }
+
+    /// Ekli sohbet mesajı gönderir (fotoğraf, ses kaydı, dosya; en fazla 25 MB).
+    pub async fn send_chat_attachment(&self, text: &str, name: &str, mime: &str, kind: &str, duration_ms: Option<u64>, data: &[u8]) -> Result<ChatDto> {
+        let t = self.inner.team_folder().ok_or_else(|| anyhow::anyhow!("bir ekipte değilsin"))?;
+        let me = self.inner.me();
+        let file = team::write_attachment(&t.root, me, name, data)?;
+        let kind = match kind {
+            "image" | "audio" => kind,
+            _ => "file",
+        };
+        let att = team::Attachment {
+            name: name.chars().take(120).collect(),
+            path: crate::store::git_path(&file),
+            size: data.len() as u64,
+            mime: mime.chars().take(100).collect(),
+            kind: kind.into(),
+            duration_ms,
+        };
+        let (rel, msg) = team::append_chat_with(&t.root, me, text, Some(att), now_secs())?;
+        self.inner.chat_seen.lock().unwrap().insert(msg.id.clone());
+        self.team_commit(vec![file, rel]).await?;
+        Ok(chat_dto(&self.inner, &team::read_view(&t.root), msg))
+    }
+
+    /// Bir sohbet ekinin içeriği.
+    pub fn read_attachment(&self, rel: &str) -> Result<Vec<u8>> {
+        let t = self.inner.team_folder().ok_or_else(|| anyhow::anyhow!("bir ekipte değilsin"))?;
+        let p = Path::new(rel);
+        if !rel.starts_with("attachments/") || p.components().any(|c| !matches!(c, std::path::Component::Normal(_))) {
+            anyhow::bail!("geçersiz ek");
+        }
+        std::fs::read(t.root.join(p)).map_err(|e| anyhow::anyhow!("ek henüz gelmedi ya da okunamadı: {e}"))
     }
 
     pub async fn send_chat(&self, text: &str) -> Result<ChatDto> {
@@ -1279,7 +1410,7 @@ impl Engine {
 
 fn chat_dto(inner: &Inner, view: &team::TeamView, m: ChatMessage) -> ChatDto {
     let name = view.member(&m.from).map(|x| x.name.clone()).unwrap_or_else(|| "Bir üye".into());
-    ChatDto { id: m.id, from: team::hex(&m.from), name, mine: m.from == inner.me(), at: m.at, text: m.text }
+    ChatDto { id: m.id, from: team::hex(&m.from), name, mine: m.from == inner.me(), at: m.at, text: m.text, attachment: m.attachment }
 }
 
 fn new_folder(cfg: FolderConfig, store: Store, ign: IgnoreMatcher, internal: bool, name: String) -> Folder {
@@ -1307,6 +1438,8 @@ fn new_folder(cfg: FolderConfig, store: Store, ign: IgnoreMatcher, internal: boo
             last_attempt: None,
             last_activity: Instant::now(),
             last_maintenance: Instant::now(),
+            applied_keep: None,
+            seen_gen: u64::MAX,
             backoff: ABORT_RETRY,
             aborts_in_row: 0,
             rescan: false,
@@ -1524,7 +1657,7 @@ async fn folder_loop(inner: Arc<Inner>, f: Arc<Folder>) {
             let pending = dirty || !f.st.lock().unwrap().pending.is_empty();
             inner.set_state(&f, FolderState::Manual { pending });
         }
-        maybe_maintain(&f).await;
+        maybe_maintain(&inner, &f).await;
     }
 }
 
@@ -1572,16 +1705,39 @@ async fn exchange_presence(inner: &Inner, peer: [u8; 32]) -> Option<Msg> {
     }
 }
 
-async fn maybe_maintain(f: &Folder) {
+async fn maybe_maintain(inner: &Inner, f: &Folder) {
+    // Ekip alanı (sohbet, üyeler) her zaman son 10 sürümle sınırlı: eski hâllerin değeri yok.
+    let keep = if f.internal {
+        Some(10)
+    } else if inner.prune_due.load(Ordering::SeqCst) != f.st.lock().unwrap().seen_gen || f.st.lock().unwrap().last_maintenance.elapsed() > PRUNE_EVERY {
+        f.st.lock().unwrap().seen_gen = inner.prune_due.load(Ordering::SeqCst);
+        inner.team_folder().and_then(|t| team::read_view(&t.root).settings.keep_versions)
+    } else {
+        f.st.lock().unwrap().applied_keep
+    };
     let due = {
         let st = f.st.lock().unwrap();
-        st.last_activity.elapsed() > MAINTENANCE_IDLE && st.last_maintenance.elapsed() > MAINTENANCE_EVERY
+        let idle = st.last_activity.elapsed();
+        // Ayar değiştiyse bir dakikalık sessizlikten sonra hemen, yoksa günde bir boşta.
+        (idle > MAINTENANCE_IDLE && st.last_maintenance.elapsed() > PRUNE_EVERY)
+            || (keep.is_some() && keep != st.applied_keep && idle > Duration::from_secs(60))
     };
-    if due {
-        if let Ok(store) = f.store.try_lock() {
-            let _ = store.maintenance();
-            f.st.lock().unwrap().last_maintenance = Instant::now();
+    if !due {
+        return;
+    }
+    if let Ok(mut store) = f.store.try_lock() {
+        let _ = blocking(|| store.maintenance());
+        if let Some(k) = keep {
+            let now = now_secs();
+            if let Ok(r) = blocking(|| store.prune(k.max(MIN_KEEP_VERSIONS), now)) {
+                if r.removed > 0 && !f.internal {
+                    inner.emit(EngineEvent::Pruned { folder: f.id, removed: r.removed, freed_bytes: r.freed_bytes });
+                }
+            }
         }
+        let mut st = f.st.lock().unwrap();
+        st.last_maintenance = Instant::now();
+        st.applied_keep = keep;
     }
 }
 

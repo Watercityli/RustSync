@@ -74,7 +74,24 @@
   });
   const clock = (t: number) => new Date(t * 1000).toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" });
 
-  const glyph = { added: "+", modified: "~", deleted: "−", renamed: "↻" } as const;
+  const kindLabel = { added: "Eklendi", modified: "Değiştirildi", deleted: "Silindi", renamed: "Yeniden adlandırıldı" } as const;
+  /** GitHub tarzı 5 bölmeli fark çubuğu: her bölme "add" | "del" | "nil". */
+  function blocks(a: number, d: number): ("add" | "del" | "nil")[] {
+    const t = a + d;
+    if (!t) return Array(5).fill("nil");
+    let g = Math.round((a / t) * 5);
+    let r = Math.round((d / t) * 5);
+    if (a && !g) g = 1;
+    if (d && !r) r = 1;
+    while (g + r > 5) g > r ? g-- : r--;
+    // Küçük değişiklikler çubuğu doldurmasın.
+    if (t < 5) { g = Math.min(g, a); r = Math.min(r, d); }
+    return [...Array(g).fill("add"), ...Array(r).fill("del"), ...Array(5 - g - r).fill("nil")];
+  }
+  function split(p: string) {
+    const i = p.lastIndexOf("/");
+    return i < 0 ? { dir: "", base: p } : { dir: p.slice(0, i + 1), base: p.slice(i + 1) };
+  }
   const lines = $derived(diff && !diff.binary ? lineDiff(diff.before ?? "", diff.after ?? "") : []);
 </script>
 
@@ -103,9 +120,26 @@
           <ul>
             {#each c.changed as ch}
               <li>
-                <button class="file {ch.kind}" class:active={sel?.commit.id === c.id && sel?.change.path === ch.path} onclick={() => pick(c, ch)}>
-                  <span class="g">{glyph[ch.kind]}</span><span class="p">{ch.path}{#if ch.from}<span class="faint"> ({ch.from} adından)</span>{/if}</span>
-                  {#if ch.additions !== null}<span class="st num"><span class="add">+{ch.additions}</span> <span class="del">−{ch.deletions}</span></span>{:else}<span class="st faint">ikili</span>{/if}
+                <button class="file {ch.kind}" class:active={sel?.commit.id === c.id && sel?.change.path === ch.path} onclick={() => pick(c, ch)} title="{kindLabel[ch.kind]}: {ch.path}">
+                  <span class="kind {ch.kind}" aria-label={kindLabel[ch.kind]}>
+                    <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true">
+                      {#if ch.kind === "added"}<path d="M5 2v6M2 5h6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" />
+                      {:else if ch.kind === "deleted"}<path d="M2 5h6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" />
+                      {:else if ch.kind === "renamed"}<path d="M2 5h5.5M5.5 2.8 7.8 5 5.5 7.2" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" />
+                      {:else}<circle cx="5" cy="5" r="2" fill="currentColor" />{/if}
+                    </svg>
+                  </span>
+                  <span class="p"><span class="dir">{split(ch.path).dir}</span><span class="base">{split(ch.path).base}</span>{#if ch.from}<span class="from"> ← {ch.from}</span>{/if}</span>
+                  {#if ch.additions !== null}
+                    <span class="st num">
+                      {#if ch.additions}<span class="plus">+{ch.additions}</span>{/if}
+                      {#if ch.deletions}<span class="minus">−{ch.deletions}</span>{/if}
+                      {#if !ch.additions && !ch.deletions}<span class="zero">0</span>{/if}
+                    </span>
+                    <span class="bars" aria-hidden="true">{#each blocks(ch.additions, ch.deletions ?? 0) as b}<i class={b}></i>{/each}</span>
+                  {:else}
+                    <span class="bin">ikili</span>
+                  {/if}
                 </button>
               </li>
             {/each}
@@ -119,7 +153,18 @@
   {#if sel}
     <aside class="diff glass">
       <div class="diff-head">
-        <h3>{sel.change.path}</h3>
+        <div class="dtitle">
+          <span class="kind {sel.change.kind}"><svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true">
+            {#if sel.change.kind === "added"}<path d="M5 2v6M2 5h6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" />
+            {:else if sel.change.kind === "deleted"}<path d="M2 5h6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" />
+            {:else if sel.change.kind === "renamed"}<path d="M2 5h5.5M5.5 2.8 7.8 5 5.5 7.2" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" />
+            {:else}<circle cx="5" cy="5" r="2" fill="currentColor" />{/if}
+          </svg></span>
+          <div class="dt">
+            <h3>{sel.change.path}</h3>
+            <span class="dk">{kindLabel[sel.change.kind]}{#if sel.change.additions !== null}<span class="dot">·</span><span class="num plus-t">+{sel.change.additions}</span> <span class="num minus-t">−{sel.change.deletions}</span>{/if}</span>
+          </div>
+        </div>
         <div class="dacts">
           {#if sel.change.kind !== "deleted"}<button class="ghost" onclick={() => app.reveal(app.selected!, sel!.change.path)} title="Dosya Gezgini'nde göster">Klasörde göster</button>{/if}
           <button onclick={restoreFile}>{sel.change.kind === "deleted" ? "Dosyayı geri getir" : "Bu hâline geri yükle"}</button>
@@ -150,23 +195,49 @@
   .who { font-weight: 600; }
   .ghost { margin-left: auto; border: 0; background: transparent; color: var(--faint); padding: 2px 6px; font-size: 12px; }
   .ghost:hover { color: var(--text); }
-  .ghost.warn { color: var(--warn); }
+  .ghost.warn { color: var(--bad); background: rgba(248, 113, 113, 0.1); }
   .small { font-size: 12px; }
-  ul { list-style: none; padding: 6px 0 0; margin: 0; display: flex; flex-direction: column; gap: 1px; }
-  .file { border: 0; background: transparent; padding: 3px 8px; text-align: left; width: 100%; font-size: 13px; border-radius: 6px; color: var(--muted); display: flex; gap: 6px; align-items: baseline; }
+  ul { list-style: none; padding: 8px 0 0; margin: 0; display: flex; flex-direction: column; gap: 2px; }
+  .file { border: 1px solid transparent; background: transparent; padding: 5px 8px; text-align: left; width: 100%; font-size: 13px; border-radius: 8px; color: var(--muted); display: flex; gap: 10px; align-items: center; }
+  .file:hover:not(:disabled) { background: rgba(255, 255, 255, 0.04); color: var(--text); }
+  .file.active { background: var(--accent-soft); border-color: rgba(91, 140, 255, 0.35); color: var(--text); }
   .p { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .st { font-size: 12px; font-weight: 600; flex: none; }
-  .st .add { color: var(--ok); }
-  .st .del { color: var(--bad); }
-  .file:hover, .file.active { background: var(--glass-hi); color: var(--text); }
-  .g { display: inline-block; width: 16px; font-weight: 700; }
-  .added .g { color: var(--ok); }
-  .modified .g { color: var(--accent); }
-  .deleted .g { color: var(--bad); }
-  .renamed .g { color: var(--warn); }
+  .dir { color: var(--faint); }
+  .base { color: inherit; font-weight: 550; }
+  .file:not(:hover):not(.active) .base { color: #c3cad9; }
+  .file.deleted .base { text-decoration: line-through; text-decoration-color: rgba(248, 113, 113, 0.5); }
+  .from { color: var(--faint); font-size: 12px; }
+  /* Değişiklik türü işareti */
+  .kind { flex: none; width: 18px; height: 18px; border-radius: 6px; display: grid; place-items: center; border: 1px solid; }
+  .kind.added { color: var(--ok); background: rgba(61, 220, 151, 0.1); border-color: rgba(61, 220, 151, 0.28); }
+  .kind.modified { color: var(--accent-hi); background: rgba(91, 140, 255, 0.12); border-color: rgba(91, 140, 255, 0.32); }
+  .kind.deleted { color: var(--bad); background: rgba(248, 113, 113, 0.1); border-color: rgba(248, 113, 113, 0.3); }
+  .kind.renamed { color: var(--violet); background: rgba(154, 140, 255, 0.12); border-color: rgba(154, 140, 255, 0.32); }
+  /* +N −M ve fark çubuğu */
+  .st { flex: none; display: inline-flex; align-items: center; height: 20px; border-radius: 6px; overflow: hidden; border: 1px solid var(--line); background: rgba(0, 0, 0, 0.2); font-size: 11.5px; font-weight: 650; letter-spacing: 0.01em; }
+  .st > span { padding: 0 7px; line-height: 18px; }
+  .st > span + span { border-left: 1px solid var(--line); }
+  .plus { color: var(--ok); background: rgba(61, 220, 151, 0.07); }
+  .minus { color: var(--bad); background: rgba(248, 113, 113, 0.07); }
+  .zero { color: var(--faint); }
+  .bars { flex: none; display: inline-flex; gap: 2px; }
+  .bars i { width: 7px; height: 7px; border-radius: 2px; background: rgba(255, 255, 255, 0.09); }
+  .bars i.add { background: var(--ok); }
+  .bars i.del { background: var(--bad); }
+  .bin { flex: none; font-size: 11px; font-weight: 600; color: var(--muted); border: 1px solid var(--line); border-radius: 6px; padding: 0 7px; line-height: 18px; letter-spacing: 0.02em; }
   .diff { width: 50%; flex: none; padding: 16px; background: rgba(16, 20, 30, 0.85); position: sticky; top: 0; max-height: calc(100vh - 110px); display: flex; flex-direction: column; gap: 12px; }
-  .diff-head { display: flex; justify-content: space-between; gap: 10px; align-items: center; }
-  .diff-head h3 { word-break: break-all; }
+  .diff-head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px 14px; align-items: center; padding-bottom: 12px; border-bottom: 1px solid var(--line); }
+  .diff-head h3 { overflow-wrap: anywhere; font-size: 14px; line-height: 1.35; }
+  .dtitle { flex: 1 1 220px; display: flex; gap: 10px; align-items: flex-start; min-width: 0; }
+  .dtitle .kind { margin-top: 2px; }
+  .dt { display: flex; flex-direction: column; min-width: 0; gap: 2px; }
+  .dk { font-size: 12px; color: var(--muted); }
+  .dk .dot { margin: 0 6px; color: var(--faint); }
+  .dacts button { font-size: 13px; padding: 6px 12px; }
+  .dacts .ghost { margin-left: 0; border: 1px solid var(--line); background: transparent; color: var(--muted); }
+  .dacts .ghost:hover:not(:disabled) { color: var(--text); background: var(--glass); }
+  .plus-t { color: var(--ok); font-weight: 650; }
+  .minus-t { color: var(--bad); font-weight: 650; }
   pre { margin: 0; overflow: auto; flex: 1; line-height: 1.55; }
   .l { white-space: pre; padding-right: 12px; }
   .m { display: inline-block; width: 18px; color: var(--faint); user-select: none; }

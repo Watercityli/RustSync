@@ -130,6 +130,32 @@
   });
 
   const win = getCurrentWindow();
+  // Pencere büyütülmüşse "geri al" simgesi gösterilir.
+  let maximized = $state(false);
+  onMount(() => {
+    let un: (() => void) | undefined;
+    const sync = () => win.isMaximized().then((m) => (maximized = !!m)).catch(() => {});
+    sync();
+    win.onResized(sync).then((f) => (un = f)).catch(() => {});
+    return () => un?.();
+  });
+  function versionClick() {
+    const u = app.update;
+    if (u.kind === "available") app.installUpdate();
+    else if (u.kind !== "downloading" && u.kind !== "installing" && u.kind !== "checking") app.checkUpdate(false);
+  }
+  const versionTitle = $derived.by(() => {
+    const u = app.update;
+    switch (u.kind) {
+      case "available": return `OtonomSync ${u.version} hazır. Tıkla: indir ve kur`;
+      case "downloading": return `Güncelleme indiriliyor… %${u.percent}`;
+      case "installing": return "Kuruluyor, uygulama yeniden başlayacak…";
+      case "checking": return "Güncelleme denetleniyor…";
+      case "none": return "En güncel sürümü kullanıyorsun. Tıkla: yeniden denetle";
+      case "error": return `Güncelleme denetlenemedi: ${u.message}`;
+      default: return "Güncellemeleri denetle";
+    }
+  });
   let ready = $state(false);
   onMount(async () => {
     await app.init();
@@ -246,31 +272,58 @@
             Üyeler
           </button>
         {/if}
-        <button aria-label="Küçült" onclick={() => win.minimize()}>
-          <svg width="10" height="10"><path d="M1 5h8" stroke="currentColor" stroke-width="1.2" /></svg>
-        </button>
-        <button aria-label="Büyüt" onclick={() => win.toggleMaximize()}>
-          <svg width="10" height="10"><rect x="1.5" y="1.5" width="7" height="7" fill="none" stroke="currentColor" stroke-width="1.2" /></svg>
-        </button>
-        <button class="close" aria-label="Kapat" onclick={() => win.close()}>
-          <svg width="10" height="10"><path d="M1.5 1.5l7 7M8.5 1.5l-7 7" stroke="currentColor" stroke-width="1.2" /></svg>
-        </button>
+        {#if app.version}
+          <button
+            class="ver {app.update.kind}"
+            onclick={versionClick}
+            title={versionTitle}
+            aria-label={versionTitle}
+            aria-busy={app.update.kind === "checking" || app.update.kind === "downloading" || app.update.kind === "installing"}
+            style={app.update.kind === "downloading" ? `--p:${app.update.percent}%` : undefined}
+          >
+            {#if app.update.kind === "available"}
+              <span class="ver-pulse" aria-hidden="true"></span>
+              <span class="num">v{app.update.version} hazır</span>
+              <span class="ver-sep" aria-hidden="true"></span>
+              <span class="ver-cta">
+                <svg width="11" height="11" viewBox="0 0 12 12" aria-hidden="true"><path d="M6 1.8v6.4M3.2 5.6 6 8.4l2.8-2.8M2.2 10.4h7.6" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" /></svg>
+                Güncelle
+              </span>
+            {:else if app.update.kind === "downloading"}
+              <span class="ver-fill" aria-hidden="true"></span>
+              <span class="num">İndiriliyor %{app.update.percent}</span>
+            {:else if app.update.kind === "installing"}
+              <span class="ver-spin" aria-hidden="true"></span>
+              <span>Kuruluyor…</span>
+            {:else if app.update.kind === "checking"}
+              <span class="ver-spin" aria-hidden="true"></span>
+              <span class="num">v{app.version}</span>
+            {:else}
+              <span class="ver-dot" aria-hidden="true"></span>
+              <span class="num">v{app.version}</span>
+              {#if app.update.kind === "none"}
+                <svg class="ver-ok" width="10" height="10" viewBox="0 0 12 12" aria-hidden="true"><path d="m2.5 6.2 2.3 2.3 4.7-5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" /></svg>
+              {/if}
+            {/if}
+          </button>
+        {/if}
+        <div class="wc" role="group" aria-label="Pencere">
+          <button class="wc-btn" aria-label="Küçült" title="Küçült" onclick={() => win.minimize()}>
+            <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 6h7" stroke="currentColor" stroke-width="1.1" stroke-linecap="round" /></svg>
+          </button>
+          <button class="wc-btn" aria-label={maximized ? "Geri al" : "Büyüt"} title={maximized ? "Geri al" : "Büyüt"} onclick={() => win.toggleMaximize()}>
+            {#if maximized}
+              <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><rect x="2" y="4" width="6" height="6" rx="1.4" fill="none" stroke="currentColor" stroke-width="1.1" /><path d="M4.2 2.2h4.2a1.4 1.4 0 0 1 1.4 1.4v4.2" fill="none" stroke="currentColor" stroke-width="1.1" stroke-linecap="round" /></svg>
+            {:else}
+              <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><rect x="2.3" y="2.3" width="7.4" height="7.4" rx="1.6" fill="none" stroke="currentColor" stroke-width="1.1" /></svg>
+            {/if}
+          </button>
+          <button class="wc-btn close" aria-label="Kapat" title="Kapat" onclick={() => win.close()}>
+            <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="m3 3 6 6M9 3 3 9" stroke="currentColor" stroke-width="1.1" stroke-linecap="round" /></svg>
+          </button>
+        </div>
       </div>
     </header>
-
-    {#if app.update.kind === "available" || app.update.kind === "downloading" || app.update.kind === "installing"}
-      <div class="update">
-        {#if app.update.kind === "available"}
-          <span>OtonomSync {app.update.version} hazır.</span>
-          <button class="primary small" onclick={() => app.installUpdate()}>Şimdi güncelle</button>
-        {:else if app.update.kind === "downloading"}
-          <span>Güncelleme indiriliyor… %{app.update.percent}</span>
-          <span class="bar"><span style="width:{app.update.percent}%"></span></span>
-        {:else}
-          <span>Kuruluyor, uygulama yeniden başlayacak…</span>
-        {/if}
-      </div>
-    {/if}
 
     {#if !ready}
       <div class="center muted">Yükleniyor…</div>
@@ -331,13 +384,39 @@
   .titlebar { height: 38px; flex: none; display: flex; align-items: center; justify-content: space-between; padding-left: 14px; user-select: none; }
   .solo .titlebar { border-bottom: 1px solid var(--line); }
   .brand { font-family: var(--display); font-weight: 620; display: flex; align-items: center; gap: 8px; font-size: 13.5px; }
-  .controls { display: flex; height: 100%; }
-  .controls button { border: 0; border-radius: 0; background: transparent; width: 46px; height: 100%; display: grid; place-items: center; color: var(--muted); }
-  .controls button:hover { background: var(--glass-hi); color: var(--text); }
-  .controls .close:hover { background: #c42b1c; color: #fff; }
-  .update { display: flex; align-items: center; justify-content: center; gap: 14px; padding: 7px 14px; background: linear-gradient(90deg, rgba(91, 140, 255, 0.06), rgba(91, 140, 255, 0.16), rgba(91, 140, 255, 0.06)); border-bottom: 1px solid rgba(91, 140, 255, 0.28); font-size: 13px; }
-  .bar { width: 160px; height: 4px; border-radius: 2px; background: rgba(255, 255, 255, 0.1); overflow: hidden; }
-  .bar span { display: block; height: 100%; background: var(--accent); transition: width 300ms; }
+  .controls { display: flex; align-items: center; gap: 8px; height: 100%; }
+  /* Sürüm hapı */
+  .ver { position: relative; overflow: hidden; display: inline-flex; align-items: center; gap: 7px; height: 24px; padding: 0 10px; border-radius: 999px; border: 1px solid var(--line); background: rgba(255, 255, 255, 0.025); color: var(--faint); font-size: 11.5px; font-weight: 550; letter-spacing: 0.01em; white-space: nowrap; transition: color 160ms, border-color 160ms, background 160ms, box-shadow 160ms; }
+  .ver:hover:not(:disabled) { color: var(--text); border-color: var(--line-strong); background: rgba(255, 255, 255, 0.05); }
+  .ver > span, .ver > svg { position: relative; }
+  .ver-dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; opacity: 0.55; }
+  .ver.none .ver-dot { background: var(--ok); opacity: 1; }
+  .ver.error .ver-dot { background: var(--bad); opacity: 1; }
+  .ver-ok { color: var(--ok); }
+  .ver.checking { color: var(--muted); cursor: progress; }
+  .ver-spin { width: 10px; height: 10px; border-radius: 50%; border: 1.5px solid rgba(169, 193, 255, 0.25); border-top-color: var(--signal); animation: ver-spin 0.8s linear infinite; }
+  @keyframes ver-spin { to { transform: rotate(360deg); } }
+  .ver.available { color: #e8efff; border-color: rgba(91, 140, 255, 0.55); background: linear-gradient(180deg, rgba(91, 140, 255, 0.3), rgba(91, 140, 255, 0.16)); box-shadow: 0 0 0 3px rgba(91, 140, 255, 0.1), 0 6px 18px -8px rgba(91, 140, 255, 0.8); padding: 0 4px 0 10px; }
+  .ver.available:hover:not(:disabled) { color: #fff; border-color: var(--accent-hi); background: linear-gradient(180deg, rgba(91, 140, 255, 0.42), rgba(91, 140, 255, 0.24)); }
+  .ver-pulse { width: 7px; height: 7px; border-radius: 50%; background: var(--signal); box-shadow: 0 0 0 0 rgba(169, 193, 255, 0.6); animation: ver-pulse 2s ease-out infinite; }
+  @keyframes ver-pulse { 0% { box-shadow: 0 0 0 0 rgba(169, 193, 255, 0.55); } 70%, 100% { box-shadow: 0 0 0 6px rgba(169, 193, 255, 0); } }
+  .ver-sep { width: 1px; height: 12px; background: rgba(169, 193, 255, 0.3); }
+  .ver-cta { display: inline-flex; align-items: center; gap: 5px; height: 18px; padding: 0 8px; border-radius: 999px; background: var(--accent); color: #fff; font-weight: 650; }
+  .ver.available:hover .ver-cta { background: var(--accent-hi); }
+  .ver.downloading, .ver.installing { color: var(--signal); border-color: rgba(91, 140, 255, 0.4); background: rgba(91, 140, 255, 0.08); cursor: progress; }
+  .ver-fill { position: absolute !important; inset: 0 auto 0 0; width: var(--p, 0%); background: linear-gradient(90deg, rgba(91, 140, 255, 0.18), rgba(91, 140, 255, 0.38)); transition: width 300ms ease; }
+  /* Pencere düğmeleri */
+  .wc { display: flex; align-items: stretch; height: 100%; margin-left: 2px; padding-left: 6px; position: relative; }
+  .wc::before { content: ""; position: absolute; left: 0; top: 11px; bottom: 11px; width: 1px; background: var(--line); }
+  .wc-btn { width: 44px; height: 100%; padding: 0; border: 0; border-radius: 0; background: transparent; display: grid; place-items: center; color: var(--muted); transition: background 140ms, color 140ms; }
+  .wc-btn svg { transition: transform 160ms ease; }
+  .wc-btn:hover:not(:disabled) { background: rgba(255, 255, 255, 0.06); color: var(--text); }
+  .wc-btn:active:not(:disabled) { background: rgba(255, 255, 255, 0.1); }
+  .wc-btn:active svg { transform: scale(0.88); }
+  .wc-btn.close:hover:not(:disabled) { background: #e5484d; color: #fff; }
+  .wc-btn.close:active:not(:disabled) { background: #c93a3f; }
+  .wc-btn.close:hover svg { transform: rotate(90deg); }
+  .wc-btn:focus-visible { outline-offset: -3px; }
   .center { flex: 1; display: grid; place-items: center; }
   .body { flex: 1; display: flex; min-height: 0; }
   .sidebar { width: 272px; flex: none; background: var(--side); border-right: 1px solid var(--line); padding: 0 12px 12px; display: flex; flex-direction: column; gap: 6px; overflow: auto; }
@@ -395,8 +474,10 @@
   .grow { flex: 1; min-height: 8px; }
   .addrow { display: flex; align-items: center; gap: 9px; padding: 8px 10px; border: 1px dashed rgba(255, 255, 255, 0.14); background: transparent; color: var(--muted); border-radius: 8px; }
   .addrow:hover { color: var(--text); border-color: rgba(91, 140, 255, 0.5); }
-  .tb-toggle { width: auto !important; padding: 0 12px !important; display: inline-flex !important; gap: 7px; align-items: center; font-size: 12.5px; }
-  .tb-toggle.on { color: var(--text) !important; }
+  .tb-toggle { height: 26px; padding: 0 10px; display: inline-flex; gap: 7px; align-items: center; font-size: 12.5px; border: 1px solid transparent; background: transparent; border-radius: 8px; color: var(--muted); }
+  .tb-toggle:hover:not(:disabled) { color: var(--text); background: rgba(255, 255, 255, 0.05); }
+  .tb-toggle.on { color: var(--text); background: rgba(255, 255, 255, 0.045); border-color: var(--line); }
+  .tb-toggle.on svg { color: var(--signal); }
   .live { position: absolute; top: 6px; right: 12px; width: 8px; height: 8px; border-radius: 50%; background: var(--ok); }
   .pad { padding: 4px 10px; }
   .small { font-size: 12px; }

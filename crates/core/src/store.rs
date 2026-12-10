@@ -1,4 +1,4 @@
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 
 use git2::{
@@ -104,6 +104,19 @@ pub fn db_in_use(abs: &Path) -> bool {
     };
     side("-wal").is_some_and(|m| m.len() > 0) || side("-journal").is_some()
 }
+
+pub const PRUNED_MESSAGE: &str = "Bu sürümün içeriği saklama sınırı nedeniyle artık tutulmuyor";
+
+/// Budama sonucu.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, serde::Serialize)]
+pub struct PruneReport {
+    pub removed: usize,
+    pub freed_bytes: u64,
+}
+
+/// Budamada bu kadar yeni sürümler sınırdan bağımsız korunur (uzun süre çevrimdışı kalmayan
+/// üyelerin birleştirmesi ortak atanın içeriğine ihtiyaç duyar).
+pub const PRUNE_PROTECT_SECS: i64 = 48 * 3600;
 
 /// Büyük bir dosya en son bu kadar önce değiştiyse hâlâ yazılıyor sayılır.
 const STILL_WRITING: std::time::Duration = std::time::Duration::from_secs(3);
@@ -415,7 +428,10 @@ impl Store {
         let mut diff = self.repo.diff_tree_to_tree(old, Some(new), Some(&mut o))?;
         let mut f = DiffFindOptions::new();
         f.renames(true);
-        diff.find_similar(Some(&mut f))?;
+        if diff.find_similar(Some(&mut f)).is_err() {
+            // Saklama sınırıyla eski içerik budanmışsa benzerlik aranamaz: yeniden adlandırmasız göster.
+            diff = self.repo.diff_tree_to_tree(old, Some(new), Some(&mut DiffOptions::new()))?;
+        }
         let mut v = Vec::new();
         for (i, d) in diff.deltas().enumerate() {
             let newp = d.new_file().path().map(Path::to_path_buf);
@@ -429,7 +445,7 @@ impl Store {
             let (additions, deletions) = if stats {
                 // Çok büyük dosyalarda satır sayımı geçmiş ekranını yavaşlatır.
                 let big = d.old_file().size() > MAX_STATS_BYTES || d.new_file().size() > MAX_STATS_BYTES;
-                match if big { None } else { git2::Patch::from_diff(&diff, i)? } {
+                match if big { None } else { git2::Patch::from_diff(&diff, i).ok().flatten() } {
                     Some(p) if !d.flags().is_binary() => {
                         let (_, a, del) = p.line_stats()?;
                         (Some(a), Some(del))
@@ -474,7 +490,11 @@ impl Store {
     pub fn file_at(&self, commit: Oid, path: &Path) -> Result<Option<Vec<u8>>> {
         let tree = self.repo.find_commit(commit)?.tree()?;
         match tree.get_path(Path::new(&git_path(path))) {
-            Ok(e) if e.kind() == Some(ObjectType::Blob) => Ok(Some(self.repo.find_blob(e.id())?.content().to_vec())),
+            Ok(e) if e.kind() == Some(ObjectType::Blob) => match self.repo.find_blob(e.id()) {
+                Ok(b) => Ok(Some(b.content().to_vec())),
+                Err(err) if err.code() == git2::ErrorCode::NotFound => Err(anyhow::anyhow!(PRUNED_MESSAGE)),
+                Err(err) => Err(err.into()),
+            },
             _ => Ok(None),
         }
     }
@@ -559,6 +579,129 @@ impl Store {
             }
         }
         Ok(())
+    }
+
+    /// Her dosyanın en yeni `keep` sürümü (ve son 48 saatte oluşanlar, HEAD'deki hâl) dışındaki eski
+    /// içeriklerini siler. Commit'ler ve klasör yapıları kalır: geçmiş görünür, eski sürümün içeriği yoktur.
+    /// Kimlikler değişmez, bu yüzden diğer üyelerle senkron bozulmaz.
+    pub fn prune(&mut self, keep: u32, now: i64) -> Result<PruneReport> {
+        let keep = keep.max(1) as usize;
+        let Some(head) = self.head() else { return Ok(PruneReport::default()) };
+        let mut walk = self.repo.revwalk()?;
+        // Çocuklar her zaman ebeveynlerinden önce (aynı saniyedeki commit'ler de doğru sıralansın).
+        walk.set_sorting(git2::Sort::TOPOLOGICAL | git2::Sort::TIME)?;
+        walk.push(head)?;
+        // Yol → en yeniden eskiye farklı içerikler.
+        let mut versions: HashMap<String, Vec<Oid>> = HashMap::new();
+        let mut keep_set: HashSet<Oid> = HashSet::new();
+        {
+            let head_tree = self.repo.find_commit(head)?.tree()?;
+            head_tree.walk(TreeWalkMode::PreOrder, |_, e| {
+                if e.kind() == Some(ObjectType::Blob) {
+                    keep_set.insert(e.id());
+                }
+                TreeWalkResult::Ok
+            })?;
+        }
+        let mut all_blobs: HashSet<Oid> = HashSet::new();
+        for id in walk {
+            let c = self.repo.find_commit(id?)?;
+            let recent = now - c.time().seconds() < PRUNE_PROTECT_SECS;
+            let tree = c.tree()?;
+            let parent = if c.parent_count() > 0 { Some(c.parent(0)?.tree()?) } else { None };
+            let diff = self.repo.diff_tree_to_tree(parent.as_ref(), Some(&tree), None)?;
+            for d in diff.deltas() {
+                let nf = d.new_file();
+                if nf.id().is_zero() || d.status() == git2::Delta::Deleted {
+                    continue;
+                }
+                let id = nf.id();
+                all_blobs.insert(id);
+                if recent {
+                    keep_set.insert(id);
+                }
+                let path = nf.path().map(|p| p.to_string_lossy().replace('\\', "/")).unwrap_or_default();
+                let v = versions.entry(path).or_default();
+                if !v.contains(&id) {
+                    v.push(id);
+                }
+            }
+        }
+        for v in versions.values() {
+            keep_set.extend(v.iter().take(keep).copied());
+        }
+        let odb = self.repo.odb()?;
+        let doomed: Vec<Oid> = all_blobs.into_iter().filter(|id| !keep_set.contains(id) && odb.exists(*id)).collect();
+        if doomed.is_empty() {
+            return Ok(PruneReport::default());
+        }
+        let mut freed = 0u64;
+        for id in &doomed {
+            if let Ok((size, _)) = odb.read_header(*id) {
+                freed += size as u64;
+            }
+        }
+        let drop_set: HashSet<Oid> = doomed.iter().copied().collect();
+        // Kalan her nesneyi tek yeni pack'e yaz.
+        let mut all: Vec<Oid> = Vec::new();
+        odb.foreach(|id| {
+            all.push(*id);
+            true
+        })?;
+        all.sort();
+        all.dedup();
+        let packdir = self.repo.path().join("objects/pack");
+        std::fs::create_dir_all(&packdir)?;
+        let old_packs: Vec<PathBuf> = std::fs::read_dir(&packdir)?
+            .flatten()
+            .map(|e| e.path())
+            .filter(|p| p.extension().is_some_and(|x| x == "pack" || x == "idx" || x == "rev"))
+            .collect();
+        let loose: Vec<PathBuf> = self.loose_objects().into_iter().map(|(_, p)| p).collect();
+        let tmpdir = self.repo.path().join("objects/pack-new");
+        let _ = std::fs::remove_dir_all(&tmpdir);
+        std::fs::create_dir_all(&tmpdir)?;
+        {
+            let mut pb = self.repo.packbuilder()?;
+            for id in all.iter().filter(|id| !drop_set.contains(id)) {
+                pb.insert_object(*id, None)?;
+            }
+            pb.write(&tmpdir, 0o644)?;
+        }
+        drop(odb);
+        // Eski pack'leri kapatmak için depoyu yeniden aç (Windows açık dosyayı silmez).
+        let git_dir = self.repo.path().to_path_buf();
+        let root = self.root.clone();
+        *self = Store::open_or_init(&git_dir, &root)?;
+        let trash = self.repo.path().join("objects/pack-old");
+        let _ = std::fs::remove_dir_all(&trash);
+        std::fs::create_dir_all(&trash)?;
+        for p in &old_packs {
+            std::fs::rename(p, trash.join(p.file_name().unwrap()))?;
+        }
+        for e in std::fs::read_dir(&tmpdir)?.flatten() {
+            std::fs::rename(e.path(), packdir.join(e.file_name()))?;
+        }
+        let _ = std::fs::remove_dir(&tmpdir);
+        // Doğrula: kalan her nesne okunabiliyor mu? Değilse eskiye dön.
+        let ok = {
+            let odb = self.repo.odb()?;
+            odb.refresh()?;
+            all.iter().filter(|id| !drop_set.contains(id)).all(|id| odb.read_header(*id).is_ok())
+        };
+        if !ok {
+            *self = Store::open_or_init(&git_dir, &root)?;
+            for e in std::fs::read_dir(&trash)?.flatten() {
+                let _ = std::fs::rename(e.path(), packdir.join(e.file_name()));
+            }
+            anyhow::bail!("budama doğrulanamadı; eski hâline döndürüldü");
+        }
+        for p in loose {
+            let _ = std::fs::remove_file(p);
+        }
+        *self = Store::open_or_init(&git_dir, &root)?;
+        let _ = std::fs::remove_dir_all(&trash);
+        Ok(PruneReport { removed: doomed.len(), freed_bytes: freed })
     }
 
     pub(crate) fn reachable(&self, tip: Oid) -> Result<HashSet<Oid>> {

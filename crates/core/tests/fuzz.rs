@@ -208,6 +208,10 @@ fn check_disk(n: &Node, ctx: &str) {
 }
 
 async fn run(seed: u64, n_nodes: usize, steps: usize) {
+    run_with(seed, n_nodes, steps, false).await
+}
+
+async fn run_with(seed: u64, n_nodes: usize, steps: usize, prune: bool) {
     let mut rng = Rng(seed | 1);
     let mut nodes: Vec<Node> = (0..n_nodes)
         .map(|k| Node { fx: Fx::new(), sw: SelfWrites::default(), node: [k as u8 + 1; 32], dirty: HashSet::new(), conflict: None })
@@ -241,6 +245,10 @@ async fn run(seed: u64, n_nodes: usize, steps: usize) {
                 }
             }
             _ => {
+                if prune && rng.chance(25) {
+                    // Saklama sınırı: her cihaz kendi zamanında budar (tüm commit'ler "eski" sayılır).
+                    nodes[k].fx.store.prune(3, 4_000_000_000).unwrap();
+                }
                 let mut j = rng.below(n_nodes as u64) as usize;
                 if j == k {
                     j = (k + 1) % n_nodes;
@@ -316,4 +324,12 @@ async fn fuzz_three_devices() {
     }
     use std::sync::atomic::Ordering::Relaxed;
     eprintln!("istatistik: senkron={} çakışma={} iptal={}", SYNCED.load(Relaxed), CONFLICTS.load(Relaxed), ABORTED.load(Relaxed));
+}
+
+#[tokio::test]
+async fn fuzz_with_pruning() {
+    let seeds: u64 = std::env::var("FUZZ_SEEDS").ok().and_then(|v| v.parse().ok()).unwrap_or(20);
+    for seed in 1..=seeds {
+        run_with(seed * 15_485_863, 3, 70, true).await;
+    }
 }

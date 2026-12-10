@@ -276,13 +276,78 @@ fn write_pack_at(git_dir: &std::path::Path, have: &[Oid], want: Oid, dir: &std::
     }
     let mut pb = repo.packbuilder()?;
     pb.set_threads(0);
-    pb.insert_walk(&mut walk).context("pack yürüyüşü")?;
+    insert_available(&repo, &mut pb, walk, have).context("pack yürüyüşü")?;
     pb.write(dir, 0o644).context("pack dosyası yazma")?;
     std::fs::read_dir(dir)?
         .flatten()
         .map(|e| e.path())
         .find(|p| p.extension().is_some_and(|x| x == "pack"))
         .ok_or_else(|| anyhow::anyhow!("pack dosyası oluşmadı"))
+}
+
+/// `insert_walk` gibi, ama saklama sınırıyla budanmış (deposunda olmayan) içerikleri atlar.
+/// Karşının zaten sahip olduğu commit'lerde AYNI YOLDA duran nesneler gönderilmez: değişmemiş dosya karşıda ya
+/// vardır (karşı da değiştirmediyse, HEAD'inde durur) ya da gerekmez (karşı değiştirdiyse onun hâli kazanır).
+/// Farklı yolda aynı içerik (kopya, eski hâle dönüş) her zaman gönderilir; karşı onu budamış olabilir.
+fn insert_available(repo: &git2::Repository, pb: &mut git2::PackBuilder<'_>, walk: git2::Revwalk<'_>, have: &[Oid]) -> Result<()> {
+    use std::collections::HashSet;
+    let odb = repo.odb()?;
+    let commits: Vec<Oid> = walk.collect::<std::result::Result<_, _>>()?;
+    let sending: HashSet<Oid> = commits.iter().copied().collect();
+    let mut boundary: Vec<Oid> = have.iter().copied().filter(|h| repo.find_commit(*h).is_ok()).take(1).collect();
+    for c in &commits {
+        for p in repo.find_commit(*c)?.parent_ids() {
+            if !sending.contains(&p) {
+                boundary.push(p);
+            }
+        }
+    }
+    boundary.sort();
+    boundary.dedup();
+    // (yol, nesne) çiftleri; ağaçlar için yol klasör yolu.
+    let mut known: HashSet<(String, Oid)> = HashSet::new();
+    for b in boundary {
+        let Ok(tree) = repo.find_commit(b).and_then(|c| c.tree()) else { continue };
+        if !known.insert((String::new(), tree.id())) {
+            continue;
+        }
+        let _ = tree.walk(git2::TreeWalkMode::PreOrder, |dir, e| {
+            // Klasörler "ad/" biçiminde (gezinmedeki anahtarla aynı).
+            let slash = if e.kind() == Some(git2::ObjectType::Tree) { "/" } else { "" };
+            let path = format!("{dir}{}{slash}", e.name().unwrap_or(""));
+            if known.insert((path, e.id())) { git2::TreeWalkResult::Ok } else { git2::TreeWalkResult::Skip }
+        });
+    }
+    let mut added: HashSet<Oid> = HashSet::new();
+    let mut visited: HashSet<(String, Oid)> = HashSet::new();
+    for c in commits {
+        pb.insert_object(c, None)?;
+        let root = repo.find_commit(c)?.tree_id();
+        let mut stack = vec![(String::new(), root)];
+        while let Some((dir, t)) = stack.pop() {
+            if known.contains(&(dir.clone(), t)) || !visited.insert((dir.clone(), t)) {
+                continue;
+            }
+            if added.insert(t) {
+                pb.insert_object(t, None)?;
+            }
+            let tree = repo.find_tree(t)?;
+            for e in tree.iter() {
+                let id = e.id();
+                let path = format!("{dir}{}", e.name().unwrap_or(""));
+                match e.kind() {
+                    Some(git2::ObjectType::Tree) => stack.push((format!("{path}/"), id)),
+                    Some(git2::ObjectType::Blob) => {
+                        if !known.contains(&(path, id)) && added.insert(id) && odb.exists(id) {
+                            pb.insert_object(id, None)?;
+                        }
+                    }
+                    _ => {}
+                }
+            }
+        }
+    }
+    Ok(())
 }
 
 fn ingest_pack_at(repo: &git2::Repository, path: &std::path::Path) -> Result<()> {

@@ -174,6 +174,11 @@ fn render(segs: &[Segment], choices: &[(usize, HunkChoice)]) -> Result<String> {
     Ok(out)
 }
 
+/// Nesne deposunda olmayan (budanmış) bir içerik yüzünden mi hata verdi.
+fn is_missing(e: &git2::Error) -> bool {
+    e.code() == git2::ErrorCode::NotFound || e.class() == git2::ErrorClass::Odb
+}
+
 fn both_name(path: &Path) -> PathBuf {
     let stem = path.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
     let name = match path.extension() {
@@ -208,10 +213,62 @@ impl Store {
         })
     }
 
+    /// Saklama sınırıyla eski içerikler budanmışken birleştirme. Sırayla:
+    /// 1) yeniden adlandırma aramadan (eski içerikleri okumaz),
+    /// 2) içeriği olmayan ata kayıtlarını atarak (o dosyalar iki yönlü çakışma olur),
+    /// 3) son çare atasız. Hiçbirinde içerik kaybolmaz: emin olunamayan her şey çakışma olarak sorulur.
+    fn merge_pruned(&self, oc: &git2::Commit<'_>, tc: &git2::Commit<'_>) -> Result<Index> {
+        let mut opts = git2::MergeOptions::new();
+        opts.find_renames(false);
+        let ours = oc.tree()?;
+        let theirs = tc.tree()?;
+        let base_tree = match self.repo.merge_base(oc.id(), tc.id()) {
+            Ok(b) => Some(self.repo.find_commit(b)?.tree()?),
+            Err(_) => None,
+        };
+        if let Some(base) = &base_tree {
+            match self.repo.merge_trees(base, &ours, &theirs, Some(&opts)) {
+                Ok(i) => return Ok(i),
+                Err(e) if is_missing(&e) => {}
+                Err(e) => return Err(e.into()),
+            }
+            let odb = self.repo.odb()?;
+            let mut idx = Index::new()?;
+            idx.read_tree(base)?;
+            // Sadece iki tarafın da değiştirdiği (içeriğe gerçekten ihtiyaç duyulan) budanmış ata kayıtları atılır;
+            // tek taraflı değişiklikte ata kalmalı, yoksa değişmeyen tarafın (budanmış) içeriği gerekir.
+            let id_at = |t: &git2::Tree<'_>, p: &str| t.get_path(Path::new(p)).ok().map(|e| e.id());
+            let missing: Vec<PathBuf> = idx
+                .iter()
+                .filter(|e| !odb.exists(e.id))
+                .filter_map(|e| {
+                    let p = String::from_utf8_lossy(&e.path).into_owned();
+                    let both = id_at(&ours, &p) != Some(e.id) && id_at(&theirs, &p) != Some(e.id);
+                    both.then(|| PathBuf::from(p))
+                })
+                .collect();
+            for p in &missing {
+                idx.remove_path(p)?;
+            }
+            let trimmed = self.repo.find_tree(idx.write_tree_to(&self.repo)?)?;
+            match self.repo.merge_trees(&trimmed, &ours, &theirs, Some(&opts)) {
+                Ok(i) => return Ok(i),
+                Err(e) if is_missing(&e) => {}
+                Err(e) => return Err(e.into()),
+            }
+        }
+        let empty = self.repo.find_tree(self.repo.treebuilder(None)?.write()?)?;
+        Ok(self.repo.merge_trees(&empty, &ours, &theirs, Some(&opts))?)
+    }
+
     fn merge_index(&self, ours: Oid, theirs: Oid) -> Result<(Index, Vec<RawConflict>)> {
         let oc = self.repo.find_commit(ours)?;
         let tc = self.repo.find_commit(theirs)?;
-        let index = self.repo.merge_commits(&oc, &tc, None)?;
+        let index = match self.repo.merge_commits(&oc, &tc, None) {
+            Ok(i) => i,
+            Err(e) if is_missing(&e) => self.merge_pruned(&oc, &tc)?,
+            Err(e) => return Err(e.into()),
+        };
         let mut raw = Vec::new();
         if index.has_conflicts() {
             for c in index.conflicts()? {
@@ -227,7 +284,8 @@ impl Store {
     fn describe(&self, r: &RawConflict) -> Result<(Conflict, Vec<Segment>)> {
         let ours = self.blob(&r.ours)?;
         let theirs = self.blob(&r.theirs)?;
-        let base = self.blob(&r.base)?;
+        // Ata içeriği budanmış olabilir: atasız devam et.
+        let base = self.blob(&r.base).ok().flatten();
         let mut segs = Vec::new();
         let kind = match (&ours, &theirs) {
             (None, Some(_)) => ConflictKind::DeleteModify { deleted_by_us: true },

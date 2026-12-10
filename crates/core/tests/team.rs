@@ -76,3 +76,75 @@ fn chat_text_is_limited() {
     assert!(m.text.chars().count() <= team::MAX_CHAT_CHARS);
     assert!(team::append_chat(&r, [1; 32], "   ", 1).is_err());
 }
+
+fn three(r: &std::path::Path) {
+    team::write_member(r, &Member { node: [1; 32], name: "Eren".into(), invited_by: None, joined_at: 10 }).unwrap();
+    team::write_member(r, &Member { node: [2; 32], name: "Toprak".into(), invited_by: Some([1; 32]), joined_at: 20 }).unwrap();
+    team::write_member(r, &Member { node: [3; 32], name: "Can".into(), invited_by: Some([2; 32]), joined_at: 30 }).unwrap();
+}
+
+#[test]
+fn founder_is_owner_and_only_owner_grants_roles() {
+    use team::Role;
+    let (_t, r) = root();
+    three(&r);
+    let v = team::read_view(&r);
+    assert_eq!(v.role(&[1; 32]), Role::Owner);
+    assert_eq!(v.role(&[2; 32]), Role::Member);
+    // Sahip olmayanın atamaları sayılmaz.
+    team::write_role(&r, [2; 32], [3; 32], Role::Admin, 5).unwrap();
+    assert_eq!(team::read_view(&r).role(&[3; 32]), Role::Member);
+    // Sahibin ataması geçerli; aynı hedefe daha yeni atama kazanır.
+    team::write_role(&r, [1; 32], [2; 32], Role::Admin, 10).unwrap();
+    assert_eq!(team::read_view(&r).role(&[2; 32]), Role::Admin);
+    team::write_role(&r, [1; 32], [2; 32], Role::Member, 20).unwrap();
+    assert_eq!(team::read_view(&r).role(&[2; 32]), Role::Member);
+    // Sahiplik atamayla verilemez.
+    team::write_role(&r, [1; 32], [3; 32], Role::Owner, 30).unwrap();
+    assert_eq!(team::read_view(&r).role(&[3; 32]), Role::Admin);
+}
+
+#[test]
+fn removal_needs_authority() {
+    use team::Role;
+    let (_t, r) = root();
+    three(&r);
+    // Sıradan üye başkasını çıkaramaz, kendini çıkarabilir; kimse sahibi çıkaramaz.
+    team::write_removed(&r, [3; 32], [2; 32]).unwrap();
+    team::write_removed(&r, [1; 32], [2; 32]).unwrap();
+    let v = team::read_view(&r);
+    assert!(v.is_member(&[3; 32]) && v.is_member(&[1; 32]));
+    team::write_role(&r, [1; 32], [2; 32], Role::Admin, 1).unwrap();
+    let v = team::read_view(&r);
+    assert!(!v.is_member(&[3; 32]), "yönetici çıkarabilir");
+    assert!(v.is_member(&[1; 32]), "sahip çıkarılamaz");
+}
+
+#[test]
+fn settings_from_managers_latest_wins() {
+    use team::{Role, TeamSettings};
+    let (_t, r) = root();
+    three(&r);
+    assert_eq!(team::read_view(&r).settings, TeamSettings::default());
+    team::write_settings(&r, [2; 32], &TeamSettings { keep_versions: Some(5), members_can_invite: false }, 10).unwrap();
+    assert_eq!(team::read_view(&r).settings.keep_versions, None, "üyenin ayarı sayılmaz");
+    team::write_role(&r, [1; 32], [2; 32], Role::Admin, 1).unwrap();
+    assert_eq!(team::read_view(&r).settings.keep_versions, Some(5));
+    team::write_settings(&r, [1; 32], &TeamSettings { keep_versions: Some(20), members_can_invite: true }, 20).unwrap();
+    let v = team::read_view(&r);
+    assert_eq!(v.settings.keep_versions, Some(20));
+    assert!(v.can_invite(&[3; 32]));
+}
+
+#[test]
+fn chat_attachment_roundtrip() {
+    let (_t, r) = root();
+    let rel = team::write_attachment(&r, [1; 32], "ekran görüntüsü.png", b"\x89PNG..").unwrap();
+    let a = team::Attachment { name: "ekran görüntüsü.png".into(), path: rel.to_string_lossy().replace('\\', "/"), size: 6, mime: "image/png".into(), kind: "image".into(), duration_ms: None };
+    team::append_chat_with(&r, [1; 32], "", Some(a.clone()), 5).unwrap();
+    let msgs = team::read_chat(&r, 10);
+    assert_eq!(msgs[0].attachment.as_ref(), Some(&a));
+    assert_eq!(std::fs::read(r.join(&a.path)).unwrap(), b"\x89PNG..");
+    assert!(team::write_attachment(&r, [1; 32], "buyuk.bin", &vec![0u8; 26 * 1024 * 1024]).is_err());
+    assert!(team::append_chat_with(&r, [1; 32], "  ", None, 6).is_err());
+}

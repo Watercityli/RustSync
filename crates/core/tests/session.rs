@@ -240,3 +240,93 @@ async fn manual_peer_rejects_incoming() {
     assert!(matches!(rb.unwrap(), SessionOutcome::Paused));
     assert!(b.read("n.txt").is_none(), "elle modda gelen değişiklik uygulanmamalı");
 }
+
+// ---------------- Saklama sınırı (budama) ----------------
+
+const FAR: i64 = 4_000_000_000; // budamada tüm commit'ler "eski" sayılsın
+
+fn version_ids(fx: &Fx, path: &str) -> Vec<git2::Oid> {
+    let repo = fx.store.repo();
+    let mut w = repo.revwalk().unwrap();
+    w.set_sorting(git2::Sort::TOPOLOGICAL).unwrap();
+    w.push(fx.store.head().unwrap()).unwrap();
+    let mut v = vec![];
+    for id in w {
+        let t = repo.find_commit(id.unwrap()).unwrap().tree().unwrap();
+        if let Ok(e) = t.get_path(std::path::Path::new(path)) {
+            if !v.contains(&e.id()) {
+                v.push(e.id());
+            }
+        }
+    }
+    v
+}
+
+#[tokio::test]
+async fn prune_keeps_last_versions_and_sync_still_works() {
+    let (mut a, mut b) = based().await;
+    for i in 0..8 {
+        a.write("f.txt", &format!("surum {i}\n"));
+        a.write("kalici.txt", "hic degismedi\n");
+        a.commit(&["f.txt", "kalici.txt"]).unwrap();
+    }
+    a.write("silinen.txt", "son hal\n");
+    a.commit(&["silinen.txt"]).unwrap();
+    std::fs::remove_file(a.work.join("silinen.txt")).unwrap();
+    a.commit(&["silinen.txt"]).unwrap();
+    sync(&mut a, true, &mut b, false).await;
+    let before = a.store.repo_size_bytes();
+    let ids = version_ids(&a, "f.txt");
+    assert_eq!(ids.len(), 9);
+    let r = a.store.prune(3, FAR).unwrap();
+    assert!(r.removed >= 5 && r.freed_bytes > 0, "{r:?}");
+    let _ = before;
+    {
+        let odb = a.store.repo().odb().unwrap();
+        let st: Vec<bool> = ids.iter().map(|id| odb.exists(*id)).collect();
+        assert_eq!(st, (0..9).map(|i| i < 3).collect::<Vec<_>>());
+    }
+    // Geçmiş hâlâ tam; eski içerik açıkça "saklanmıyor" der; silinen dosyanın son hâli geri getirilebilir.
+    let hist = a.store.history(100).unwrap();
+    assert!(hist.len() >= 10);
+    let oldest = hist.iter().rev().find(|c| c.changed.iter().any(|f| f.path.to_string_lossy() == "f.txt")).unwrap();
+    let err = a.store.file_at(oldest.id, std::path::Path::new("f.txt")).unwrap_err();
+    assert!(err.to_string().contains("saklama"), "{err}");
+    let del = hist.iter().find(|c| c.changed.iter().any(|f| f.path.to_string_lossy() == "silinen.txt" && f.kind == otonomsync_core::store::ChangeKind::Added)).unwrap();
+    assert_eq!(a.store.file_at(del.id, std::path::Path::new("silinen.txt")).unwrap().unwrap(), b"son hal\n");
+
+    // Budanmış depoyla iki yönlü senkron ve birleştirme çalışır.
+    a.write("f.txt", "A degistirdi\n");
+    a.commit(&["f.txt"]).unwrap();
+    b.write("b.txt", "B ekledi\n");
+    b.commit(&["b.txt"]).unwrap();
+    sync(&mut a, true, &mut b, true).await;
+    assert_eq!(a.store.head(), b.store.head());
+    assert_eq!(b.read("f.txt").unwrap(), "A degistirdi\n");
+    assert_eq!(a.read("b.txt").unwrap(), "B ekledi\n");
+
+    // B de budar; sonra ikisi de aynı dosyayı değiştirir: ata içeriği yoksa bile çakışma güvenle sorulur.
+    b.store.prune(3, FAR).unwrap();
+    a.write("kalici.txt", "A\n");
+    a.commit(&["kalici.txt"]).unwrap();
+    b.write("kalici.txt", "B\n");
+    b.commit(&["kalici.txt"]).unwrap();
+    let (ra, rb) = sync(&mut a, true, &mut b, true).await;
+    let paused = matches!(ra, SessionOutcome::Conflicted { .. }) || matches!(rb, SessionOutcome::Conflicted { .. });
+    assert!(paused || a.store.head() == b.store.head(), "{ra:?} {rb:?}");
+}
+
+#[tokio::test]
+async fn new_peer_can_join_after_prune() {
+    let (mut a, _b) = based().await;
+    for i in 0..6 {
+        a.write("f.txt", &format!("surum {i}\n"));
+        a.commit(&["f.txt"]).unwrap();
+    }
+    a.store.prune(3, FAR).unwrap();
+    let mut c = Fx::new();
+    sync(&mut a, true, &mut c, false).await;
+    assert_eq!(c.store.head(), a.store.head());
+    assert_eq!(c.read("f.txt").unwrap(), "surum 5\n");
+    assert_eq!(c.store.history(100).unwrap().len(), a.store.history(100).unwrap().len());
+}
