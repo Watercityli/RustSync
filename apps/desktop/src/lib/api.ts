@@ -1,4 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
+import { t, i18n } from "./i18n.svelte";
 
 export type FolderState =
   | { type: "Idle" }
@@ -119,15 +120,15 @@ export function decode(b: number[] | null): string {
 
 export function ago(unix: number): string {
   const s = Math.max(0, Math.round(Date.now() / 1000 - unix));
-  if (s < 10) return "az önce";
-  if (s < 60) return `${s} sn önce`;
-  if (s < 3600) return `${Math.floor(s / 60)} dk önce`;
-  if (s < 86400) return `${Math.floor(s / 3600)} saat önce`;
-  return new Date(unix * 1000).toLocaleDateString("tr-TR", { day: "numeric", month: "long" });
+  if (s < 10) return t("az önce");
+  if (s < 60) return t("{n} sn önce", { n: s });
+  if (s < 3600) return t("{n} dk önce", { n: Math.floor(s / 60) });
+  if (s < 86400) return t("{n} saat önce", { n: Math.floor(s / 3600) });
+  return new Date(unix * 1000).toLocaleDateString(i18n.locale, { day: "numeric", month: "long" });
 }
 
 export function clock(unix: number): string {
-  return new Date(unix * 1000).toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" });
+  return new Date(unix * 1000).toLocaleTimeString(i18n.locale, { hour: "2-digit", minute: "2-digit" });
 }
 
 export function bytes(n: number): string {

@@ -2,6 +2,7 @@
   import { app } from "./state.svelte";
   import { voice } from "./voice.svelte";
   import Avatar from "./Avatar.svelte";
+  import { t } from "./i18n.svelte";
 
   const inside = $derived(app.team?.members.filter((m) => m.in_voice || (m.me && voice.joined)) ?? []);
   const me = $derived(app.team?.members.find((m) => m.me));
@@ -35,26 +36,26 @@
 </script>
 
 <div class="voice">
-  <button class="chan" class:on={voice.joined} onclick={() => (voice.joined ? null : join())} disabled={voice.joining} title={voice.joined ? "Ses kanalındasın" : "Ses kanalına katıl"}>
+  <button class="chan" class:on={voice.joined} onclick={() => (voice.joined ? null : join())} disabled={voice.joining} title={voice.joined ? t("Ses kanalındasın") : t("Ses kanalına katıl")}>
     <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 6h2.5L9 3v10L5.5 10H3z" fill="currentColor" /><path d="M11.5 5.5a3.5 3.5 0 0 1 0 5M13.2 3.8a6 6 0 0 1 0 8.4" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" /></svg>
-    <span class="name">Ses kanalı</span>
-    {#if !voice.joined}<span class="join">{voice.joining ? "Bağlanıyor…" : "Katıl"}</span>{/if}
+    <span class="name">{t("Ses kanalı")}</span>
+    {#if !voice.joined}<span class="join">{voice.joining ? t("Bağlanıyor…") : t("Katıl")}</span>{/if}
   </button>
   {#if inside.length}
     <ul>
       {#each inside as m (m.id)}
         <li class:talk={!!voice.speaking[m.id]}>
-          <button class="person" disabled={m.me || !voice.joined} onclick={() => (volFor = volFor === m.id ? null : m.id)} title={m.me ? "" : "Ses düzeyini ayarla"}>
+          <button class="person" disabled={m.me || !voice.joined} onclick={() => (volFor = volFor === m.id ? null : m.id)} title={m.me ? "" : t("Ses düzeyini ayarla")}>
             <Avatar id={m.id} name={m.name} size={22} speaking={!!voice.speaking[m.id]} />
-            <span class="who">{m.name}{#if m.me}<span class="faint">&nbsp;(sen)</span>{/if}</span>
-            {#if m.me && voice.deafened}<span class="tag bad" title="Sağırlaştırıldı">sağır</span>
-            {:else if m.me && voice.muted}<span class="tag bad" title="Mikrofon kapalı">sessiz</span>
-            {:else if !m.me && voice.joined && !m.voice_connected}<span class="tag warn" title="Ses bağlantısı kuruluyor">bağlanıyor</span>
+            <span class="who">{m.name}{#if m.me}<span class="faint">&nbsp;({t("sen")})</span>{/if}</span>
+            {#if m.me && voice.deafened}<span class="tag bad" title={t("Sağırlaştırıldı")}>{t("sağır")}</span>
+            {:else if m.me && voice.muted}<span class="tag bad" title={t("Mikrofon kapalı")}>{t("sessiz")}</span>
+            {:else if !m.me && voice.joined && !m.voice_connected}<span class="tag warn" title={t("Ses bağlantısı kuruluyor")}>{t("bağlanıyor")}</span>
             {:else if !m.me && voice.peerVolume(m.id) !== 100}<span class="tag num">%{voice.peerVolume(m.id)}</span>{/if}
           </button>
           {#if volFor === m.id}
             <div class="vol">
-              <input type="range" min="0" max="200" step="5" value={voice.peerVolume(m.id)} oninput={(e) => voice.setPeerVolume(m.id, +e.currentTarget.value)} aria-label="{m.name} ses düzeyi" />
+              <input type="range" min="0" max="200" step="5" value={voice.peerVolume(m.id)} oninput={(e) => voice.setPeerVolume(m.id, +e.currentTarget.value)} aria-label={t("{name} ses düzeyi", { name: m.name })} />
               <span class="num small">%{voice.peerVolume(m.id)}</span>
             </div>
           {/if}
@@ -63,36 +64,36 @@
     </ul>
   {/if}
   {#if voice.joined && voice.ctxState === "suspended"}
-    <button class="resume" onclick={() => voice.resume()}>Ses durdu, başlatmak için tıkla</button>
+    <button class="resume" onclick={() => voice.resume()}>{t("Ses durdu, başlatmak için tıkla")}</button>
   {/if}
   {#if voice.joined}
     <div class="bar" class:pending={waiting.length > 0}>
       <div class="status">
         {#if waiting.length}
-          <span class="wait">Bağlanıyor…</span>
+          <span class="wait">{t("Bağlanıyor…")}</span>
           <span class="faint small">{waiting.map((m) => m.name).join(", ")}</span>
         {:else}
-          <span class="ok">Ses bağlı</span>
+          <span class="ok">{t("Ses bağlı")}</span>
           <span class="faint small">{app.team?.name}</span>
         {/if}
       </div>
-      <button class="ic" class:active={voice.muted} onclick={() => voice.toggleMute()} title={voice.muted ? "Mikrofonu aç" : "Mikrofonu kapat"} aria-pressed={voice.muted}>
+      <button class="ic" class:active={voice.muted} onclick={() => voice.toggleMute()} title={voice.muted ? t("Mikrofonu aç") : t("Mikrofonu kapat")} aria-pressed={voice.muted}>
         {#if voice.muted}
           <svg width="16" height="16" viewBox="0 0 16 16"><rect x="5.5" y="1.5" width="5" height="8" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.4" /><path d="M3 7.5a5 5 0 0 0 10 0M8 12.5v2" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" /><path d="M2 2l12 12" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" /></svg>
         {:else}
           <svg width="16" height="16" viewBox="0 0 16 16"><rect x="5.5" y="1.5" width="5" height="8" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.4" /><path d="M3 7.5a5 5 0 0 0 10 0M8 12.5v2" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" /></svg>
         {/if}
       </button>
-      <button class="ic" class:active={voice.deafened} onclick={() => voice.toggleDeafen()} title={voice.deafened ? "Sesi aç" : "Sağırlaştır"} aria-pressed={voice.deafened}>
+      <button class="ic" class:active={voice.deafened} onclick={() => voice.toggleDeafen()} title={voice.deafened ? t("Sesi aç") : t("Sağırlaştır")} aria-pressed={voice.deafened}>
         <svg width="16" height="16" viewBox="0 0 16 16"><path d="M2.5 10V8a5.5 5.5 0 0 1 11 0v2" fill="none" stroke="currentColor" stroke-width="1.4" /><rect x="1.8" y="9" width="3" height="4.5" rx="1" fill="currentColor" /><rect x="11.2" y="9" width="3" height="4.5" rx="1" fill="currentColor" />{#if voice.deafened}<path d="M2 2l12 12" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />{/if}</svg>
       </button>
-      <button class="ic" class:hear={voice.hearSelf} onclick={() => voice.setHearSelf(!voice.hearSelf)} title={voice.hearSelf ? "Kendini duymayı kapat" : "Kendini duy (kulaklıkla)"} aria-pressed={voice.hearSelf}>
+      <button class="ic" class:hear={voice.hearSelf} onclick={() => voice.setHearSelf(!voice.hearSelf)} title={voice.hearSelf ? t("Kendini duymayı kapat") : t("Kendini duy (kulaklıkla)")} aria-pressed={voice.hearSelf}>
         <svg width="16" height="16" viewBox="0 0 16 16"><path d="M5 6.5a3 3 0 1 1 5.2 2c-.9.9-1.7 1.4-1.7 2.8a2 2 0 0 1-3.5 1.3" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" /><path d="M7 7a1 1 0 0 1 2 0" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" />{#if voice.hearSelf}<path d="M12.5 3.5a5 5 0 0 1 0 6" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" />{/if}</svg>
       </button>
-      <button class="ic" onclick={openSettings} title="Ses ayarları">
+      <button class="ic" onclick={openSettings} title={t("Ses ayarları")}>
         <svg width="16" height="16" viewBox="0 0 16 16"><circle cx="8" cy="8" r="2.2" fill="none" stroke="currentColor" stroke-width="1.4" /><path d="M8 1.5v2M8 12.5v2M1.5 8h2M12.5 8h2M3.4 3.4l1.4 1.4M11.2 11.2l1.4 1.4M3.4 12.6l1.4-1.4M11.2 4.8l1.4-1.4" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" /></svg>
       </button>
-      <button class="ic leave" onclick={leave} title="Kanaldan ayrıl">
+      <button class="ic leave" onclick={leave} title={t("Kanaldan ayrıl")}>
         <svg width="16" height="16" viewBox="0 0 16 16"><path d="M2 9.5c3.5-3 8.5-3 12 0l-1.6 1.8-2.4-1V8.8a7 7 0 0 0-4 0v1.5l-2.4 1z" fill="currentColor" /></svg>
       </button>
     </div>

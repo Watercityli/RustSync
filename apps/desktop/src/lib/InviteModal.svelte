@@ -1,13 +1,14 @@
 <script lang="ts">
   import { api } from "./api";
   import { app } from "./state.svelte";
+  import { t } from "./i18n.svelte";
 
   const TOTAL = 10 * 60 * 1000;
   let now = $state(Date.now());
   $effect(() => {
     if (app.invite.kind !== "open") return;
-    const t = setInterval(() => (now = Date.now()), 1000);
-    return () => clearInterval(t);
+    const timer = setInterval(() => (now = Date.now()), 1000);
+    return () => clearInterval(timer);
   });
   const left = $derived(app.invite.kind === "open" ? Math.max(0, app.invite.invite.expires_at * 1000 - now) : 0);
   const mmss = $derived(`${Math.floor(left / 60000)}:${String(Math.floor((left % 60000) / 1000)).padStart(2, "0")}`);
@@ -49,17 +50,17 @@
         <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M19 8v6M22 11h-6"/></svg>
       </div>
       <div>
-        <h2 id="inv-t">Ekibe davet et</h2>
-        <p class="muted">Kodu güvendiğin bir yoldan gönder; karşı taraf <b>Davetle katıl</b> alanına yapıştırsın.</p>
+        <h2 id="inv-t">{t("Ekibe davet et")}</h2>
+        <p class="muted">{t("Kodu güvendiğin bir yoldan gönder; karşı taraf «Davetle katıl» alanına yapıştırsın.")}</p>
       </div>
-      <button class="x" aria-label="Kapat" onclick={close}>
+      <button class="x" aria-label={t("Kapat")} onclick={close}>
         <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
       </button>
     </header>
 
     {#if app.invite.kind === "open" && !expired}
       <div class="ticket">
-        <div class="ring" style="--f:{frac}" title="Kalan süre">
+        <div class="ring" style="--f:{frac}" title={t("Kalan süre")}>
           <svg viewBox="0 0 44 44"><circle class="trk" cx="22" cy="22" r="19"/><circle class="arc" cx="22" cy="22" r="19" pathLength="100" stroke-dasharray="{frac * 100} 100"/></svg>
           <span class="num">{mmss}</span>
         </div>
@@ -67,49 +68,49 @@
           {#if reveal}
             <code class="full">{ticket}</code>
           {:else}
-            <div class="chips" aria-label="Davet kodu (kısaltılmış)">
+            <div class="chips" aria-label={t("Davet kodu (kısaltılmış)")}>
               {#each preview as g, i (i)}
                 {#if g === "…"}<span class="gap">•••</span>{:else}<span class="chip" class:pre={i === 0}>{g}</span>{/if}
               {/each}
             </div>
           {/if}
-          <button class="link" onclick={() => (reveal = !reveal)}>{reveal ? "Kısalt" : "Kodun tamamını göster"}</button>
+          <button class="link" onclick={() => (reveal = !reveal)}>{reveal ? t("Kısalt") : t("Kodun tamamını göster")}</button>
         </div>
       </div>
 
       <button class="primary big" onclick={copy}>
         {#if copied}
-          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5L20 7"/></svg> Kopyalandı
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5L20 7"/></svg> {t("Kopyalandı")}
         {:else}
-          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg> Kodu kopyala
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg> {t("Kodu kopyala")}
         {/if}
       </button>
 
       <ul class="facts">
-        <li>Tek kullanımlık, 10 dakika geçerli</li>
-        <li>Her yeni kod tamamen farklıdır; eskisi hemen geçersiz olur</li>
-        <li>Bilgisayarının adresi kodun içinde şifreli durur</li>
+        <li>{t("Tek kullanımlık, 10 dakika geçerli")}</li>
+        <li>{t("Her yeni kod tamamen farklıdır; eskisi hemen geçersiz olur")}</li>
+        <li>{t("Bilgisayarının adresi kodun içinde şifreli durur")}</li>
       </ul>
 
       <div class="row">
-        <button class="ghost" onclick={cancel}>Kodu iptal et</button>
+        <button class="ghost" onclick={cancel}>{t("Kodu iptal et")}</button>
         <span class="grow"></span>
-        <button onclick={fresh}>Yeni kod</button>
+        <button onclick={fresh}>{t("Yeni kod")}</button>
       </div>
     {:else}
       <div class="closed">
         {#if app.invite.kind === "closed" && app.invite.reason === "used"}
-          <p class="ok">{app.invite.who} ekibe katıldı.</p>
+          <p class="ok">{t("{name} ekibe katıldı.", { name: app.invite.who ?? "" })}</p>
         {:else if expired || (app.invite.kind === "closed" && app.invite.reason === "expired")}
-          <p>Kodun süresi doldu, artık geçersiz.</p>
+          <p>{t("Kodun süresi doldu, artık geçersiz.")}</p>
         {:else if app.invite.kind === "closed" && app.invite.reason === "failed"}
-          <p>Çok fazla hatalı deneme yapıldığı için kod kapatıldı.</p>
+          <p>{t("Çok fazla hatalı deneme yapıldığı için kod kapatıldı.")}</p>
         {:else if app.invite.kind === "closed" && app.invite.reason === "cancelled"}
-          <p>Kod iptal edildi.</p>
+          <p>{t("Kod iptal edildi.")}</p>
         {:else}
-          <p class="muted">Kod hazırlanıyor…</p>
+          <p class="muted">{t("Kod hazırlanıyor…")}</p>
         {/if}
-        <button class="primary" onclick={fresh}>Yeni kod oluştur</button>
+        <button class="primary" onclick={fresh}>{t("Yeni kod oluştur")}</button>
       </div>
     {/if}
   </div>

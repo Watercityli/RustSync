@@ -2,6 +2,7 @@
   import { api, type Member, type Role } from "./api";
   import { app } from "./state.svelte";
   import Avatar from "./Avatar.svelte";
+  import { t, i18n } from "./i18n.svelte";
 
   const team = $derived(app.team!);
   const RANK: Record<Role, number> = { member: 0, admin: 1, owner: 2 };
@@ -32,7 +33,7 @@
   }
   function joined(at: number) {
     if (!at) return "";
-    return new Date(at * (at > 1e12 ? 1 : 1000)).toLocaleDateString("tr-TR", { day: "numeric", month: "short", year: "numeric" });
+    return new Date(at * (at > 1e12 ? 1 : 1000)).toLocaleDateString(i18n.locale, { day: "numeric", month: "short", year: "numeric" });
   }
 
   async function run(f: () => Promise<unknown>, ok?: string) {
@@ -49,11 +50,11 @@
   }
   function rename() {
     if (!teamName.trim() || teamName === team.name) return;
-    run(() => api.renameTeam(teamName.trim()), "Ekip adı değişti.");
+    run(() => api.renameTeam(teamName.trim()), t("Ekip adı değişti."));
   }
   function setRole(m: Member, role: Role) {
     menu = null;
-    run(() => api.setRole(m.id, role), role === "admin" ? `${m.name} artık yönetici.` : `${m.name} artık üye.`);
+    run(() => api.setRole(m.id, role), role === "admin" ? t("{name} artık yönetici.", { name: m.name }) : t("{name} artık üye.", { name: m.name }));
   }
   function kick(m: Member) {
     if (confirmKick !== m.id) {
@@ -62,13 +63,13 @@
     }
     confirmKick = null;
     menu = null;
-    run(() => api.removeMember(m.id), `${m.name} ekipten çıkarıldı. Artık bu ekibin klasörlerine bağlanamaz.`);
+    run(() => api.removeMember(m.id), t("{name} ekipten çıkarıldı. Artık bu ekibin klasörlerine bağlanamaz.", { name: m.name }));
   }
   function setKeep(k: number | null) {
     if (k === team.settings.keep_versions) return;
     run(
       () => api.setTeamSettings({ ...team.settings, keep_versions: k }),
-      k === null ? "Tüm sürümler saklanacak." : `Her dosyanın son ${k} sürümü saklanacak; eskileri boştayken temizlenir.`,
+      k === null ? t("Tüm sürümler saklanacak.") : t("Her dosyanın son {n} sürümü saklanacak; eskileri boştayken temizlenir.", { n: k }),
     );
   }
   function toggleInvite() {
@@ -80,7 +81,7 @@
       return;
     }
     confirmLeave = false;
-    await run(() => api.leaveTeam(), "Ekipten ayrıldın. Klasörlerin ve geçmişleri bu bilgisayarda duruyor.");
+    await run(() => api.leaveTeam(), t("Ekipten ayrıldın. Klasörlerin ve geçmişleri bu bilgisayarda duruyor."));
   }
   function invite() {
     app.inviteOpen = true;
@@ -97,19 +98,19 @@
     <div class="grow">
       {#if team.can_manage}
         <div class="rename">
-          <input bind:value={teamName} maxlength="60" aria-label="Ekip adı" onkeydown={(e) => e.key === "Enter" && rename()} onblur={rename} />
+          <input bind:value={teamName} maxlength="60" aria-label={t("Ekip adı")} onkeydown={(e) => e.key === "Enter" && rename()} onblur={rename} />
         </div>
       {:else}
         <h2>{team.name}</h2>
       {/if}
       <div class="sub muted">
-        {team.members.length} üye · Senin rolün <span class="role r-{team.my_role}">{ROLE_NAME[team.my_role]}</span>
+        {t("{n} üye", { n: team.members.length })} · {t("Senin rolün")} <span class="role r-{team.my_role}">{t(ROLE_NAME[team.my_role])}</span>
       </div>
     </div>
     {#if team.can_invite}
       <button class="primary" onclick={invite}>
         <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14" /></svg>
-        Davet et
+        {t("Davet et")}
       </button>
     {/if}
   </div>
@@ -117,38 +118,38 @@
   <!-- Üyeler -->
   <div class="card">
     <div class="ch">
-      <h3>Üyeler</h3>
-      <span class="faint small">{counts.owner} sahip · {counts.admin} yönetici · {counts.member} üye</span>
+      <h3>{t("Üyeler")}</h3>
+      <span class="faint small">{t("{owner} sahip · {admin} yönetici · {member} üye", { owner: counts.owner, admin: counts.admin, member: counts.member })}</span>
     </div>
     <ul class="list">
       {#each members as m (m.id)}
         <li>
           <Avatar id={m.id} name={m.name} size={34} online={m.me ? true : m.online === true} />
           <div class="who">
-            <div class="nm">{m.name}{#if m.me}<span class="faint">&nbsp;(sen)</span>{/if}</div>
+            <div class="nm">{m.name}{#if m.me}<span class="faint">&nbsp;{t("(sen)")}</span>{/if}</div>
             <div class="faint small">
-              {m.me ? "Bu bilgisayar" : m.online ? "Çevrim içi" : m.online === false ? "Çevrim dışı" : "Bakılıyor"}{#if m.joined_at}&nbsp;· {joined(m.joined_at)} tarihinde katıldı{/if}
+              {m.me ? t("Bu bilgisayar") : m.online ? t("Çevrim içi") : m.online === false ? t("Çevrim dışı") : t("Bakılıyor")}{#if m.joined_at}&nbsp;· {t("{date} tarihinde katıldı", { date: joined(m.joined_at) })}{/if}
             </div>
           </div>
           <span class="role r-{m.role}">
             {#if m.role === "owner"}<svg viewBox="0 0 24 24" width="12" height="12" fill="currentColor"><path d="M3 18h18l-1.5-10-5 4L12 5l-2.5 7-5-4z" /></svg>{/if}
             {#if m.role === "admin"}<svg viewBox="0 0 24 24" width="12" height="12" fill="currentColor"><path d="M12 2l8 3.5v6c0 5-3.4 9.3-8 10.5-4.6-1.2-8-5.5-8-10.5v-6z" /></svg>{/if}
-            {ROLE_NAME[m.role]}
+            {t(ROLE_NAME[m.role])}
           </span>
           {#if (isOwner && !m.me && m.role !== "owner") || canRemove(m)}
             <div class="mw">
-              <button class="more" aria-label="{m.name} için işlemler" aria-expanded={menu === m.id} onclick={(e) => { e.stopPropagation(); menu = menu === m.id ? null : m.id; confirmKick = null; }}>
+              <button class="more" aria-label={t("{name} için işlemler", { name: m.name })} aria-expanded={menu === m.id} onclick={(e) => { e.stopPropagation(); menu = menu === m.id ? null : m.id; confirmKick = null; }}>
                 <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><circle cx="5" cy="12" r="1.8" /><circle cx="12" cy="12" r="1.8" /><circle cx="19" cy="12" r="1.8" /></svg>
               </button>
               {#if menu === m.id}
                 <div class="menu" role="menu" tabindex="-1" onclick={(e) => e.stopPropagation()} onkeydown={(e) => e.key === "Escape" && (menu = null)}>
                   {#if isOwner && m.role === "member"}
-                    <button role="menuitem" disabled={busy} onclick={() => setRole(m, "admin")}>Yönetici yap</button>
+                    <button role="menuitem" disabled={busy} onclick={() => setRole(m, "admin")}>{t("Yönetici yap")}</button>
                   {:else if isOwner && m.role === "admin"}
-                    <button role="menuitem" disabled={busy} onclick={() => setRole(m, "member")}>Üyeliğe indir</button>
+                    <button role="menuitem" disabled={busy} onclick={() => setRole(m, "member")}>{t("Üyeliğe indir")}</button>
                   {/if}
                   {#if canRemove(m)}
-                    <button role="menuitem" class="bad" disabled={busy} onclick={() => kick(m)}>{confirmKick === m.id ? "Emin misin? Çıkar" : "Ekipten çıkar"}</button>
+                    <button role="menuitem" class="bad" disabled={busy} onclick={() => kick(m)}>{confirmKick === m.id ? t("Emin misin? Çıkar") : t("Ekipten çıkar")}</button>
                   {/if}
                 </div>
               {/if}
@@ -164,54 +165,54 @@
   <!-- Kurallar -->
   <div class="card">
     <div class="ch">
-      <h3>Ekip kuralları</h3>
-      {#if !team.can_manage}<span class="faint small">Sadece sahip ve yöneticiler değiştirebilir</span>{/if}
+      <h3>{t("Ekip kuralları")}</h3>
+      {#if !team.can_manage}<span class="faint small">{t("Sadece sahip ve yöneticiler değiştirebilir")}</span>{/if}
     </div>
 
     <div class="rule">
       <div>
-        <div class="rt">Sürüm geçmişi</div>
-        <div class="faint small">Her dosyanın kaç eski sürümü tutulsun? Az tutmak yer kazandırır. Son 48 saatin sürümleri ve dosyaların şu anki hâli her zaman korunur.</div>
+        <div class="rt">{t("Sürüm geçmişi")}</div>
+        <div class="faint small">{t("Her dosyanın kaç eski sürümü tutulsun? Az tutmak yer kazandırır. Son 48 saatin sürümleri ve dosyaların şu anki hâli her zaman korunur.")}</div>
       </div>
-      <div class="seg" role="radiogroup" aria-label="Saklanacak sürüm sayısı">
+      <div class="seg" role="radiogroup" aria-label={t("Saklanacak sürüm sayısı")}>
         {#each KEEP as k (k)}
-          <button role="radio" aria-checked={team.settings.keep_versions === k} class:on={team.settings.keep_versions === k} disabled={!team.can_manage || busy} onclick={() => setKeep(k)}>{k === null ? "Hepsi" : k}</button>
+          <button role="radio" aria-checked={team.settings.keep_versions === k} class:on={team.settings.keep_versions === k} disabled={!team.can_manage || busy} onclick={() => setKeep(k)}>{k === null ? t("Hepsi") : k}</button>
         {/each}
       </div>
     </div>
 
     <div class="rule">
       <div>
-        <div class="rt">Üyeler davet edebilsin</div>
-        <div class="faint small">Kapalıyken sadece sahip ve yöneticiler davet kodu oluşturabilir.</div>
+        <div class="rt">{t("Üyeler davet edebilsin")}</div>
+        <div class="faint small">{t("Kapalıyken sadece sahip ve yöneticiler davet kodu oluşturabilir.")}</div>
       </div>
-      <button class="switch" class:on={team.settings.members_can_invite} role="switch" aria-checked={team.settings.members_can_invite} aria-label="Üyeler davet edebilsin" disabled={!team.can_manage || busy} onclick={toggleInvite}><span></span></button>
+      <button class="switch" class:on={team.settings.members_can_invite} role="switch" aria-checked={team.settings.members_can_invite} aria-label={t("Üyeler davet edebilsin")} disabled={!team.can_manage || busy} onclick={toggleInvite}><span></span></button>
     </div>
   </div>
 
   <!-- Roller -->
   <div class="card">
-    <div class="ch"><h3>Roller ne yapabilir?</h3></div>
+    <div class="ch"><h3>{t("Roller ne yapabilir?")}</h3></div>
     <table class="perm">
-      <thead><tr><th></th><th>Üye</th><th>Yönetici</th><th>Sahip</th></tr></thead>
+      <thead><tr><th></th><th>{t("Üye")}</th><th>{t("Yönetici")}</th><th>{t("Sahip")}</th></tr></thead>
       <tbody>
-        <tr><td>Klasör paylaşma, senkron, sohbet, ses</td><td>✓</td><td>✓</td><td>✓</td></tr>
-        <tr><td>Davet etme</td><td>{team.settings.members_can_invite ? "✓" : "–"}</td><td>✓</td><td>✓</td></tr>
-        <tr><td>Ekip adı ve kurallarını değiştirme</td><td>–</td><td>✓</td><td>✓</td></tr>
-        <tr><td>Üye çıkarma, başkasının klasör paylaşımını kapatma</td><td>–</td><td>✓</td><td>✓</td></tr>
-        <tr><td>Yönetici atama</td><td>–</td><td>–</td><td>✓</td></tr>
+        <tr><td>{t("Klasör paylaşma, senkron, sohbet, ses")}</td><td>✓</td><td>✓</td><td>✓</td></tr>
+        <tr><td>{t("Davet etme")}</td><td>{team.settings.members_can_invite ? "✓" : "–"}</td><td>✓</td><td>✓</td></tr>
+        <tr><td>{t("Ekip adı ve kurallarını değiştirme")}</td><td>–</td><td>✓</td><td>✓</td></tr>
+        <tr><td>{t("Üye çıkarma, başkasının klasör paylaşımını kapatma")}</td><td>–</td><td>✓</td><td>✓</td></tr>
+        <tr><td>{t("Yönetici atama")}</td><td>–</td><td>–</td><td>✓</td></tr>
       </tbody>
     </table>
   </div>
 
   <div class="card danger-zone">
     <div>
-      <div class="rt">Ekipten ayrıl</div>
-      <div class="faint small">Klasörlerin ve geçmişleri bu bilgisayarda kalır; sadece ekiple senkron durur.</div>
+      <div class="rt">{t("Ekipten ayrıl")}</div>
+      <div class="faint small">{t("Klasörlerin ve geçmişleri bu bilgisayarda kalır; sadece ekiple senkron durur.")}</div>
     </div>
     <div class="row">
-      {#if confirmLeave}<button onclick={() => (confirmLeave = false)}>Vazgeç</button>{/if}
-      <button class="danger" onclick={leave}>{confirmLeave ? "Evet, ayrıl" : "Ekipten ayrıl"}</button>
+      {#if confirmLeave}<button onclick={() => (confirmLeave = false)}>{t("Vazgeç")}</button>{/if}
+      <button class="danger" onclick={leave}>{confirmLeave ? t("Evet, ayrıl") : t("Ekipten ayrıl")}</button>
     </div>
   </div>
 </div>

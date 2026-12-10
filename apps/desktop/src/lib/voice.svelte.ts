@@ -1,4 +1,5 @@
 import { Channel, invoke } from "@tauri-apps/api/core";
+import { t } from "./i18n.svelte";
 
 const RATE = 48000;
 const FRAME = 960; // 20 ms
@@ -59,10 +60,10 @@ const toDb = (r: number) => (r > 0 ? Math.max(-100, 20 * Math.log10(r)) : -100);
 function micError(e: unknown): string {
   const name = (e as { name?: string })?.name ?? "";
   if (name === "NotAllowedError" || String(e).includes("NotAllowed"))
-    return "Mikrofon izni verilmedi. Windows Ayarlar → Gizlilik ve güvenlik → Mikrofon'da masaüstü uygulamalarına izin ver.";
-  if (name === "NotFoundError") return "Mikrofon bulunamadı. Bir mikrofon tak ya da ses ayarlarından başka bir giriş seç.";
-  if (name === "NotReadableError") return "Mikrofon açılamadı: başka bir uygulama kullanıyor olabilir.";
-  return `Mikrofon açılamadı: ${e}`;
+    return t("Mikrofon izni verilmedi. Windows Ayarlar → Gizlilik ve güvenlik → Mikrofon'da masaüstü uygulamalarına izin ver.");
+  if (name === "NotFoundError") return t("Mikrofon bulunamadı. Bir mikrofon tak ya da ses ayarlarından başka bir giriş seç.");
+  if (name === "NotReadableError") return t("Mikrofon açılamadı: başka bir uygulama kullanıyor olabilir.");
+  return t("Mikrofon açılamadı: {error}", { error: String(e) });
 }
 
 export type Device = { id: string; label: string };
@@ -140,11 +141,11 @@ class VoiceState {
       const map = (kind: MediaDeviceKind, def: string) =>
         all
           .filter((d) => d.kind === kind && d.deviceId !== "communications")
-          .map((d, i) => ({ id: d.deviceId, label: d.deviceId === "default" ? `Varsayılan${d.label ? ` (${d.label.replace(/^Default - |^Varsayılan - /, "")})` : ""}` : d.label || `${def} ${i + 1}` }));
-      this.inputs = map("audioinput", "Mikrofon");
-      this.outputs = map("audiooutput", "Hoparlör");
-      if (!this.outputs.length) this.outputs = [{ id: "default", label: "Varsayılan" }];
-      if (!this.inputs.length) this.inputs = [{ id: "default", label: "Varsayılan" }];
+          .map((d, i) => ({ id: d.deviceId, label: d.deviceId === "default" ? (d.label ? t("Varsayılan ({name})", { name: d.label.replace(/^Default - |^Varsayılan - /, "") }) : t("Varsayılan")) : d.label || `${def} ${i + 1}` }));
+      this.inputs = map("audioinput", t("Mikrofon"));
+      this.outputs = map("audiooutput", t("Hoparlör"));
+      if (!this.outputs.length) this.outputs = [{ id: "default", label: t("Varsayılan") }];
+      if (!this.inputs.length) this.inputs = [{ id: "default", label: t("Varsayılan") }];
     } catch {}
   }
 
@@ -226,7 +227,7 @@ class VoiceState {
     const headset = this.outputs.find((o) => o.id !== "default" && sameDevice(o.label) && !stereo.test(o.label));
     if (!headset) return null;
     if (def && !stereo.test(def) && sameDevice(def)) return null;
-    this.sinkNote = `Bluetooth kulaklık: mikrofon açıkken ses "${headset.label}" çıkışından veriliyor (stereo çıkış bu sırada susar).`;
+    this.sinkNote = t('Bluetooth kulaklık: mikrofon açıkken ses "{device}" çıkışından veriliyor (stereo çıkış bu sırada susar).', { device: headset.label });
     return headset.id;
   }
 
@@ -291,7 +292,7 @@ class VoiceState {
   private async openMic() {
     const ctx = this.ensureCtx();
     const stream = await this.getMic();
-    this.stream?.getTracks().forEach((t) => t.stop());
+    this.stream?.getTracks().forEach((tr) => tr.stop());
     this.src?.disconnect();
     this.stream = stream;
     this.src = ctx.createMediaStreamSource(stream);
@@ -322,7 +323,7 @@ class VoiceState {
         this.stats.sent++;
         invoke("voice_send", b).catch(() => {});
       },
-      error: (e) => (this.error = `Ses kodlayıcı: ${e.message}`),
+      error: (e) => (this.error = t("Ses kodlayıcı: {error}", { error: e.message })),
     });
     enc.configure({
       codec: "opus",
@@ -339,7 +340,7 @@ class VoiceState {
     this.meId = meId;
     this.error = null;
     if (!this.supported()) {
-      this.error = "Bu sistemde ses kodlama desteklenmiyor (Microsoft Edge WebView2'yi güncelle).";
+      this.error = t("Bu sistemde ses kodlama desteklenmiyor (Microsoft Edge WebView2'yi güncelle).");
       return;
     }
     this.joining = true;
@@ -348,7 +349,7 @@ class VoiceState {
     try {
       const ok = await AudioEncoder.isConfigSupported({ codec: "opus", sampleRate: RATE, numberOfChannels: 1, bitrate: this.settings.bitrate * 1000 });
       if (!ok.supported) {
-        this.error = "Bu sistemde Opus ses kodlaması desteklenmiyor. Microsoft Edge WebView2'yi güncelleyip tekrar dene.";
+        this.error = t("Bu sistemde Opus ses kodlaması desteklenmiyor. Microsoft Edge WebView2'yi güncelleyip tekrar dene.");
         this.joining = false;
         await this.cleanup();
         return;
@@ -377,7 +378,7 @@ class VoiceState {
       this.tick ??= setInterval(() => this.decay(), 150);
       this.chime("join");
     } catch (e) {
-      this.error = (e as { name?: string })?.name ? micError(e) : `Ses kanalına katılınamadı: ${e}`;
+      this.error = (e as { name?: string })?.name ? micError(e) : t("Ses kanalına katılınamadı: {error}", { error: String(e) });
       await this.cleanup();
     } finally {
       this.joining = false;
@@ -532,20 +533,20 @@ class VoiceState {
       const g = ctx.createGain();
       o.type = "sine";
       o.frequency.value = f;
-      const t = t0 + i * 0.09;
-      g.gain.setValueAtTime(0, t);
-      g.gain.linearRampToValueAtTime(0.12, t + 0.015);
-      g.gain.exponentialRampToValueAtTime(0.0001, t + 0.16);
+      const at = t0 + i * 0.09;
+      g.gain.setValueAtTime(0, at);
+      g.gain.linearRampToValueAtTime(0.12, at + 0.015);
+      g.gain.exponentialRampToValueAtTime(0.0001, at + 0.16);
       o.connect(g).connect(ctx.destination);
-      o.start(t);
-      o.stop(t + 0.18);
+      o.start(at);
+      o.stop(at + 0.18);
     });
   }
 
   private async cleanup() {
     if (this.tick) clearInterval(this.tick);
     this.tick = null;
-    this.stream?.getTracks().forEach((t) => t.stop());
+    this.stream?.getTracks().forEach((tr) => tr.stop());
     this.stream = null;
     try {
       this.encoder?.close();

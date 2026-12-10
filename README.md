@@ -4,6 +4,8 @@
 
 <h1 align="center">OtonomSync</h1>
 
+<p align="center"><b>Türkçe</b> · <a href="README.en.md">English</a></p>
+
 <p align="center">
   <b>Ekibinin klasörleri için kendi OneDrive'ın.</b><br />
   Seçtiğin klasörleri ekipteki herkesle senkron tutar, her değişikliğin geçmişini saklar,<br />
@@ -11,11 +13,11 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Watercityli/otonomsync/releases/latest"><img src="https://img.shields.io/badge/s%C3%BCr%C3%BCm-0.4.0-5b8cff" alt="Sürüm 0.4.0" /></a>
+  <a href="https://github.com/Watercityli/otonomsync/releases/latest"><img src="https://img.shields.io/badge/s%C3%BCr%C3%BCm-0.5.0-5b8cff" alt="Sürüm 0.5.0" /></a>
   <img src="https://img.shields.io/badge/platform-Windows%2010%20%2F%2011-5b8cff" alt="Platform: Windows 10 / 11" />
   <img src="https://img.shields.io/badge/%C3%A7ekirdek-Rust-dea584" alt="Çekirdek: Rust" />
   <img src="https://img.shields.io/badge/aray%C3%BCz-Tauri%202%20%2B%20Svelte%205-24c8db" alt="Arayüz: Tauri 2 + Svelte 5" />
-  <img src="https://img.shields.io/badge/test-117%20ge%C3%A7iyor-3ddc97" alt="117 test geçiyor" />
+  <img src="https://img.shields.io/badge/test-126%20ge%C3%A7iyor-3ddc97" alt="126 test geçiyor" />
   <a href="LICENSE"><img src="https://img.shields.io/badge/lisans-kullan%C4%B1m%20lisans%C4%B1-8b8fa3" alt="Lisans: kullanım lisansı" /></a>
 </p>
 
@@ -43,13 +45,27 @@ OneDrive'a tek bir proje klasörünü paylaştırmak isterken o Masaüstü'nü, 
 - **Hiçbir değişiklik kaybolmaz.** Her senkron bir sürümdür; aynı satıra iki kişi dokunduysa ikisini yan yana görüp sen seçersin.
 - **Ekip tek yerde.** Kim çevrim içi, kim hangi dosyada çalışıyor, sohbet ve ses kanalı aynı pencerede.
 
-## Yenilikler (0.4)
+## Yenilikler (0.5)
+
+- 📎 **Sohbette dosya, fotoğraf ve sesli mesaj:** Ataş düğmesiyle ya da sohbet ekranına sürükleyerek 25 MB'a kadar dosya gönder, panodan fotoğraf yapıştır. Mikrofon düğmesine basıp sesli mesaj kaydet. Fotoğraflar büyütülerek açılır, sesli mesajlar dalga çubuğuyla oynatılır, dosyalar tek tıkla kaydedilir.
+- 🛡️ **Ekip rolleri ve yetkiler:** Ekibi kuran **Sahip**, istediğini **Yönetici** yapabilir. Üye çıkarmak, ekip adını ve kurallarını değiştirmek yöneticilere ait; üyelerin davet edip edemeyeceğini ekip belirler. Ayarlar → **Ekip** sekmesi baştan tasarlandı.
+- 🗜️ **Geçmiş artık şişmiyor:** Ekip, her dosyanın son kaç sürümünün saklanacağını seçer (3, 5, 10, 25, 50, 100 ya da hepsi). Eski sürümler uygulama boştayken temizlenir; dosyaların şu anki hâli ve son 48 saat her zaman korunur, senkron bozulmaz.
+- 🔑 **Yeni davet kodu:** `OS1-` ile başlayan, 5'li gruplara ayrılmış kod. Her yeni kod baştan sona farklıdır, bilgisayarının adresi kodun içinde şifreli durur ve eksik kopyalanırsa katılmadan önce fark edilir.
+- 🎧 **Kendini duy:** Ses kanalındayken alt çubuktaki kulak düğmesiyle kendi sesini dinleyip ekibin seni nasıl duyduğunu kontrol edebilirsin.
+- 🌐 **İngilizce arayüz:** Ayarlar → Genel → **Dil**.
+- 🪟 **Yeni başlık çubuğu:** Sürüm rozeti pencere düğmelerinin yanında; güncelleme varsa rozet "Güncelle"ye dönüşür, indirirken dolar. Pencere düğmeleri yenilendi.
+- ✨ Geçmişte modern **+/−** göstergeleri, baştan tasarlanan **Hariç tutulanlar** ekranı, daha küçük ve hızlı derleme.
+
+<details>
+<summary>0.4'te gelenler</summary>
+
 
 - ✨ **Baştan tasarlanan arayüz:** Tek kenar çubuğunda ekip, bölümler, klasörler ve ses kanalı. Senkron düğmesi kronograf kadranına dönüştü: çentikler geri sayımı ve durumu gösteriyor. Yeni yazı tipleri, daha sakin ve düzenli ekranlar.
 - ⌨️ **Komut paleti ve kısayollar:** **Ctrl+K** ile her klasöre ve komuta yazarak ulaş. **Ctrl+Enter** senkronlar, **Ctrl+1/2/3** bölümler arasında geçer, **Ctrl+,** ayarları açar, **Ctrl+Shift+M** mikrofonu kapatıp açar.
 - 📊 **Durum çubuğu:** Altta kaç üyenin çevrim içi olduğu, süren aktarım ve ses durumu her an görünüyor.
 - 🗄️ **Açık veritabanı koruması:** Bir program SQLite veritabanını (`.db`, `.sqlite`) açık tutarken yarım hâli gönderilmiyor, karşıdaki açık veritabanının üzerine yazılmıyor. Program kapanınca son hâli gidiyor. `-wal`, `-shm`, `-journal` günlükleri hiç senkronlanmıyor.
 - 🖼️ **Görev çubuğu simgesi:** Bazı bilgisayarlarda görünmeyen simge düzeltildi.
+</details>
 
 <details>
 <summary>0.3.3'te gelenler</summary>
@@ -104,7 +120,8 @@ Ekip modu (sınırsız üye, sohbet, "kim hangi dosyada" göstergesi), süreli v
 |---|---|
 | **Ekip modu** | Davet koduyla istediğin kadar üye ekle. Klasörler kanal gibi listelenir; her klasöre katılmak zorunlu değil. |
 | **Kim neyle uğraşıyor** | Üye listesinde herkesin çevrim içi olup olmadığını ve **henüz göndermediği değişikliklerin hangi dosyalarda olduğunu** görürsün. Aynı dosyaya girmeden önce haber verirsin, çakışma hiç çıkmaz. |
-| **Sohbet** | Ekip içi mesajlaşma, okunmamış sayacıyla. Mesajlar da diğer her şey gibi doğrudan ve şifreli gider. |
+| **Sohbet** | Ekip içi mesajlaşma, okunmamış sayacıyla. Dosya, fotoğraf ve sesli mesaj gönderilebilir. Mesajlar da diğer her şey gibi doğrudan ve şifreli gider. |
+| **Roller** | Sahip, yönetici ve üye. Kim üye çıkarabilir, kim davet edebilir, kurallar kimde: hepsi Ayarlar → Ekip'te. |
 | **Ses kanalı** | Opus ile sıkıştırılmış, uçtan uca şifreli ses. Mikrofon/hoparlör seçimi, hassasiyet, gürültü bastırma ve üye başına ses düzeyi ayarlanır. Kanaldayken pencereyi kapatsan bile görüşme sürer. |
 
 ### 🛡️ Senkron ve güvenlik
@@ -112,7 +129,7 @@ Ekip modu (sınırsız üye, sohbet, "kim hangi dosyada" göstergesi), süreli v
 | | |
 |---|---|
 | **Otomatik ya da elle** | Kaydedince 20 sn'lik sayaç başlar, değişiklik durunca gönderilir. İstersen klasör başına kapat: o zaman sen **Senkronla**'ya basmadan hiçbir şey gidip gelmez. |
-| **Versiyon geçmişi** | Her senkron bir sürüm. Farkı gör, tek dosyayı ya da tüm klasörü eski hâline döndür. Geri yükleme geçmişi silmez. |
+| **Versiyon geçmişi** | Her senkron bir sürüm. Farkı gör, tek dosyayı ya da tüm klasörü eski hâline döndür. Geri yükleme geçmişi silmez. Ekip isterse her dosyanın sadece son N sürümü saklanır, geçmiş şişmez. |
 | **Akıllı birleştirme** | Farklı satırlardaki değişiklikler kendiliğinden birleşir. Aynı satırdaysa iki sürüm yan yana gelir: **Benimki**, **Onunki**, **İkisi de** ya da **Düzenle**. |
 | **Sıfır veri kaybı** | Kaydettiğin dosya senkron sırasında asla ezilmez. Dosyalar bayt bayt aynen aktarılır. 2 ve 3 cihazlı rastgele stres testleriyle doğrulanır. |
 | **Doğrudan ve şifreli** | Bilgisayarlar [iroh](https://iroh.computer) (QUIC) ile birbirine bağlanır. Port açmak gerekmez, aynı ağda olmanız gerekmez, trafik uçtan uca şifreli. |
@@ -134,8 +151,8 @@ Rust çekirdek. Boştayken **~17 MB RAM**, açık ağ oturumu ya da sürekli ça
 | <img src="docs/images/klasor-yonetimi.png" alt="Klasör menüsü, aktarım ilerlemesi ve atlanan dosyalar" /> | <img src="docs/images/ses-ayarlari.png" alt="Ses ve mikrofon ayarları" /> |
 | **Ekipte paylaşılan klasörler** | **Davet kodu** |
 | <img src="docs/images/klasorler.png" alt="Katılabileceğin klasörler, yeniden katıl ve paylaşımı kapat" /> | <img src="docs/images/invite.png" alt="Davet penceresi" /> |
-| **Hariç tutulanlar** | **Güncelleme bildirimi** |
-| <img src="docs/images/haric.png" alt="Hariç tutulanlar: dosya listesi ve kurallar" /> | <img src="docs/images/guncelleme.png" alt="Şimdi güncelle şeridi" /> |
+| **Hariç tutulanlar** | **Ekip rolleri ve kuralları** |
+| <img src="docs/images/haric.png" alt="Hariç tutulanlar: dosya listesi ve kurallar" /> | <img src="docs/images/ekip.png" alt="Ekip ayarları: üyeler, roller ve sürüm saklama sınırı" /> |
 
 ## Kurulum
 
@@ -162,13 +179,13 @@ Bir kez kurman yeterli: sonraki sürümleri uygulama kendisi bulur ve **Şimdi g
 2. Kodu güvendiğin bir yoldan gönder (WhatsApp, Discord…).
 3. Katılınca pencerede "… ekibe katıldı" yazar.
 
-Kod **10 dakika** geçerli ve **tek kullanımlık**. Süresi dolunca pencere bunu gösterir; **Yeni kod** eskisini geçersiz kılar. Ekipteki herkes davet edebilir, yeni üyeyi herkes otomatik tanır.
+Kod **10 dakika** geçerli ve **tek kullanımlık**. Süresi dolunca pencere bunu gösterir; **Yeni kod** eskisini geçersiz kılar ve her yeni kod tamamen farklıdır. Varsayılan olarak ekipteki herkes davet edebilir; sahip ya da yöneticiler bunu **Ayarlar → Ekip**'ten sadece yöneticilere bırakabilir. Yeni üyeyi herkes otomatik tanır.
 
 ### 3. Klasör paylaş
 
 - **Paylaşan:** Sol alttaki **Klasör paylaş** → klasörü seç (ör. `otonomkod`). Ya da klasörü Dosya Gezgini'nden pencereye **sürükle bırak**.
 - **Diğerleri:** Klasör, kenar çubuğunda **Ekipte paylaşılan** altında (hiç klasörün yoksa ana ekranda) belirir. **Katıl**'a bas ve bir yer seç: boş bir klasör seçersen içerik oraya iner, dolu bir klasör seçersen içinde klasörün adıyla yeni bir klasör açılır.
-- **Paylaşımı kapatmak:** Klasörü paylaşan, **⋯ → Senkrondan çıkar… → Paylaşımı herkes için kapat** ile ya da listedeki **×** ile klasörü ekip listesinden kaldırabilir. Dosyalara ve zaten senkronlayanların kopyalarına dokunulmaz.
+- **Paylaşımı kapatmak:** Klasörü paylaşan (ya da bir yönetici), **⋯ → Senkrondan çıkar… → Paylaşımı herkes için kapat** ile ya da listedeki **×** ile klasörü ekip listesinden kaldırabilir. Dosyalara ve zaten senkronlayanların kopyalarına dokunulmaz.
 
 ### 4. Çalış
 
@@ -192,11 +209,15 @@ Pencereyi kapatmak uygulamayı kapatmaz, tepside çalışmaya devam eder. Tamame
 | 🔴 Kırmızı | Çakışma ya da hata var, uygulamayı aç |
 | ⚪ Gri | Ekipte çevrim içi kimse yok |
 
+### Sohbet
+
+Yaz, Enter'a bas. Ek göndermek için ataş düğmesini kullan, dosyaları sohbete sürükle ya da fotoğrafı yapıştır. Mikrofon düğmesine bir kez basınca sesli mesaj kaydı başlar; **Gönder** ya da **Vazgeç**. Ekler en fazla 25 MB; daha büyük dosyalar için paylaşılan bir klasör kullan.
+
 ### Ses kanalı
 
 1. Sol alttaki **Ses kanalı** → **Katıl**. İlk seferde Windows mikrofon izni isteyebilir.
 2. Kanaldakiler altta listelenir, konuşanın avatarı yeşil halkayla yanar. Bir üyenin adına tıklayıp sesini kısıp açabilirsin.
-3. Alttaki çubuktan mikrofonu kapat/aç, sesi kes, ⚙ ile ses ayarlarını aç ya da kanaldan ayrıl.
+3. Alttaki çubuktan mikrofonu kapat/aç, sesi kes, 👂 ile kendi sesini duy (kulaklıkla), ⚙ ile ses ayarlarını aç ya da kanaldan ayrıl.
 
 **Ses ayarları** (Ayarlar → **Ses ve mikrofon** sekmesi): mikrofon ve hoparlör seçimi, giriş/çıkış ses düzeyi, **Mikrofonu test et** ve **Kendimi duy**, giriş hassasiyeti (göstergedeki çizginin altındaki sesler gönderilmez), gürültü bastırma, yankı engelleme, otomatik kazanç, ses kalitesi ve üye başına ses düzeyi. Bir üye "bağlanıyor" olarak kalırsa altta **Bağlantı tanısı** neyin gidip gelmediğini gösterir.
 
@@ -216,7 +237,7 @@ Pencereyi kapatmak uygulamayı kapatmaz, tepside çalışmaya devam eder. Tamame
 
 ### Güncelleme
 
-Uygulama açılışta yeni sürüm olup olmadığına bakar; **Ayarlar → Güncellemeleri denetle** ile elle de bakabilirsin. Yeni sürüm varsa üstte **Şimdi güncelle** çıkar, basınca kendisi indirip kurar ve yeniden başlar.
+Uygulama açılışta yeni sürüm olup olmadığına bakar; **Ayarlar → Güncellemeleri denetle** ile elle de bakabilirsin. Yeni sürüm varsa başlık çubuğundaki sürüm rozeti **Güncelle**'ye dönüşür; basınca kendisi indirip kurar ve yeniden başlar.
 
 ### Senkronlanmayan dosyalar (Hariç tutulanlar)
 
@@ -257,6 +278,12 @@ Klasör OneDrive'ın eşitlediği bir yerde ve bazı dosyalar sadece bulutta dur
 </details>
 
 <details>
+<summary><b>Geçmiş çok yer kaplıyor, ne yapabilirim?</b></summary>
+
+Sahip ya da bir yönetici **Ayarlar → Ekip → Sürüm geçmişi**'nden her dosyanın kaç eski sürümünün tutulacağını seçer (ör. 10). Uygulama boştayken fazlası temizlenir ve ne kadar yer açıldığı bildirilir. Dosyaların şu anki hâli ve son 48 saatin sürümleri her zaman korunur. Temizlenen bir sürüm geçmişte görünmeye devam eder ama içeriği açılamaz.
+</details>
+
+<details>
 <summary><b>Farklı şehirlerdeysek de çalışır mı?</b></summary>
 
 Evet. iroh önce bilgisayarları doğrudan bağlamayı dener, olmazsa ücretsiz bir aktarma (relay) sunucusundan geçer. İki durumda da trafik uçtan uca şifreli; aktarma sunucusu içeriği göremez.
@@ -265,13 +292,13 @@ Evet. iroh önce bilgisayarları doğrudan bağlamayı dener, olmazsa ücretsiz 
 <details>
 <summary><b>Bir üye ekipten çıkarılırsa ne olur?</b></summary>
 
-Çıkarılan üye artık kimseye bağlanamaz. Onun bilgisayarındaki dosyalar ve geçmiş olduğu gibi kalır. Kendin **Ayarlar → Ekipten ayrıl** dersen de dosyaların yerinde durur, sadece senkron durur.
+Üyeleri sahip ve yöneticiler çıkarabilir (yönetici, sahibi çıkaramaz). Çıkarılan üye artık kimseye bağlanamaz. Onun bilgisayarındaki dosyalar ve geçmiş olduğu gibi kalır. Kendin **Ayarlar → Ekipten ayrıl** dersen de dosyaların yerinde durur, sadece senkron durur.
 </details>
 
 <details>
 <summary><b>Davet kodu çalışmıyor.</b></summary>
 
-Kod 10 dakika geçerli ve tek kullanımlık. Tamamını kopyaladığından ve davet edenin uygulamasının açık olduğundan emin ol. Olmazsa **Yeni kod** iste.
+Kod 10 dakika geçerli ve tek kullanımlık. Kod kutusu kodun biçimini hemen kontrol eder; "davet kodu gibi görünmüyor" diyorsa eksik kopyalanmıştır. 0.4 ve öncesinin uzun kodları da hâlâ çalışır. Tamamını kopyaladığından ve davet edenin uygulamasının açık olduğundan emin ol. Olmazsa **Yeni kod** iste.
 </details>
 
 <details>
@@ -308,12 +335,12 @@ set OTONOMSYNC_DATA_DIR=C:\temp\otonomsync-ikinci
 npx tauri dev
 ```
 
-Tauri olmadan, sahte verilerle sadece arayüzü görmek için `apps/desktop` içinde `npx vite` çalıştırıp `http://localhost:5173/preview/index.html?s=pano` adresini aç. `s` şunlardan biri olabilir: `pano`, `syncing`, `synced`, `manual`, `gecmis`, `cakisma`, `sohbet`, `ayarlar`, `welcome`, `invite`, `update`, `voice`, `sesayar`, `buyuk`, `bos`, `haric`.
+Tauri olmadan, sahte verilerle sadece arayüzü görmek için `apps/desktop` içinde `npx vite` çalıştırıp `http://localhost:5173/preview/index.html?s=pano` adresini aç. `s` şunlardan biri olabilir: `pano`, `syncing`, `synced`, `manual`, `gecmis`, `cakisma`, `sohbet`, `ayarlar`, `welcome`, `invite`, `update`, `voice`, `sesayar`, `buyuk`, `bos`, `haric`, `ekip`.
 
 ### Sürüm yayınlama
 
 1. Sürüm numarasını `apps/desktop/src-tauri/tauri.conf.json`, `apps/desktop/package.json` ve iki `Cargo.toml` içinde artır, commit'le ve gönder.
-2. GitHub'da **Actions → Release → Run workflow**, etikete sürümü yaz (ör. `v0.3.2`). Ya da terminalden `git tag v0.3.2 && git push origin v0.3.2`.
+2. GitHub'da **Actions → Release → Run workflow**, etikete sürümü yaz (ör. `v0.5.0`). Ya da terminalden `git tag v0.5.0 && git push origin v0.5.0`.
 
 İş akışı Windows'ta testleri çalıştırır, kurulum dosyasını üretir, güncelleme için imzalar ve `latest.json` ile birlikte Releases'e yükler. İmzalama için depo ayarlarında `TAURI_SIGNING_PRIVATE_KEY` gizli değeri tanımlı olmalı.
 
@@ -332,7 +359,7 @@ otonomsync/
 
 ## Durum
 
-Sürüm **0.4.0**. Senkron motoru 117 otomatik testle doğrulanıyor: birleştirme, çakışma, yarıda kesilen ve eşzamanlı senkron, güvensiz dosya yolları, davet saldırıları, 2 ve 3 cihazlı rastgele stres testleri (herkesin aynı sonuca varması ve hiçbir sürümün kaybolmaması) ve üç motorun gerçek ağ üzerinden uçtan uca ekip senkronu. Testler her gönderimde Windows'ta da çalışır.
+Sürüm **0.5.0**. Senkron motoru 126 otomatik testle doğrulanıyor: birleştirme, çakışma, eski sürümleri temizledikten sonra senkron ve yeni üye katılımı, roller ve yetkiler, yarıda kesilen ve eşzamanlı senkron, güvensiz dosya yolları, davet saldırıları, 2 ve 3 cihazlı rastgele stres testleri (herkesin aynı sonuca varması ve hiçbir sürümün kaybolmaması) ve üç motorun gerçek ağ üzerinden uçtan uca ekip senkronu. Testler her gönderimde Windows'ta da çalışır.
 
 Bilinen sınırlar:
 - Windows için tasarlandı; macOS ve Linux derlenir ama test edilmedi.

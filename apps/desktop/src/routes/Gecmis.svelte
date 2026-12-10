@@ -2,6 +2,7 @@
   import { api, ago, type Change, type Commit, type Diff } from "../lib/api";
   import { lineDiff } from "../lib/linediff";
   import { app } from "../lib/state.svelte";
+  import { t, i18n } from "../lib/i18n.svelte";
 
   const folderId = $derived(app.selected);
   let commits = $state<Commit[]>([]);
@@ -32,7 +33,7 @@
     const { commit, change } = sel;
     try {
       await api.restore(folderId!, commit.id, change.path);
-      app.notify(`${change.path} geri yüklendi.`);
+      app.notify(t("{path} geri yüklendi.", { path: change.path }));
       await load();
     } catch (e) {
       app.notify(String(e), "error");
@@ -47,21 +48,21 @@
     confirmAll = null;
     try {
       await api.restore(folderId!, c.id);
-      app.notify("Klasör bu sürüme döndürüldü. Önceki hâli geçmişte duruyor.");
+      app.notify(t("Klasör bu sürüme döndürüldü. Önceki hâli geçmişte duruyor."));
       await load();
     } catch (e) {
       app.notify(String(e), "error");
     }
   }
 
-  function dayLabel(t: number) {
-    const d = new Date(t * 1000);
+  function dayLabel(ts: number) {
+    const d = new Date(ts * 1000);
     const today = new Date();
     const y = new Date();
     y.setDate(today.getDate() - 1);
-    if (d.toDateString() === today.toDateString()) return "Bugün";
-    if (d.toDateString() === y.toDateString()) return "Dün";
-    return d.toLocaleDateString("tr-TR", { day: "numeric", month: "long", year: d.getFullYear() === today.getFullYear() ? undefined : "numeric" });
+    if (d.toDateString() === today.toDateString()) return t("Bugün");
+    if (d.toDateString() === y.toDateString()) return t("Dün");
+    return d.toLocaleDateString(i18n.locale, { day: "numeric", month: "long", year: d.getFullYear() === today.getFullYear() ? undefined : "numeric" });
   }
   const groups = $derived.by(() => {
     const out: { day: string; items: Commit[] }[] = [];
@@ -72,20 +73,20 @@
     }
     return out;
   });
-  const clock = (t: number) => new Date(t * 1000).toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" });
+  const clock = (ts: number) => new Date(ts * 1000).toLocaleTimeString(i18n.locale, { hour: "2-digit", minute: "2-digit" });
 
   const kindLabel = { added: "Eklendi", modified: "Değiştirildi", deleted: "Silindi", renamed: "Yeniden adlandırıldı" } as const;
   /** GitHub tarzı 5 bölmeli fark çubuğu: her bölme "add" | "del" | "nil". */
   function blocks(a: number, d: number): ("add" | "del" | "nil")[] {
-    const t = a + d;
-    if (!t) return Array(5).fill("nil");
-    let g = Math.round((a / t) * 5);
-    let r = Math.round((d / t) * 5);
+    const total = a + d;
+    if (!total) return Array(5).fill("nil");
+    let g = Math.round((a / total) * 5);
+    let r = Math.round((d / total) * 5);
     if (a && !g) g = 1;
     if (d && !r) r = 1;
     while (g + r > 5) g > r ? g-- : r--;
     // Küçük değişiklikler çubuğu doldurmasın.
-    if (t < 5) { g = Math.min(g, a); r = Math.min(r, d); }
+    if (total < 5) { g = Math.min(g, a); r = Math.min(r, d); }
     return [...Array(g).fill("add"), ...Array(r).fill("del"), ...Array(5 - g - r).fill("nil")];
   }
   function split(p: string) {
@@ -98,9 +99,9 @@
 <div class="layout">
   <section class="timeline">
     {#if loading && commits.length === 0}
-      <p class="muted">Yükleniyor…</p>
+      <p class="muted">{t("Yükleniyor…")}</p>
     {:else if commits.length === 0}
-      <p class="muted">Henüz kayıtlı bir sürüm yok. Klasörde bir dosyayı değiştirdiğinde burada görünecek.</p>
+      <p class="muted">{t("Henüz kayıtlı bir sürüm yok. Klasörde bir dosyayı değiştirdiğinde burada görünecek.")}</p>
     {/if}
     {#each groups as g (g.day)}
     <h3 class="day">{g.day}</h3>
@@ -111,17 +112,17 @@
             <span class="who">{c.author}</span>
             <span class="faint num" title={ago(c.time)}>{clock(c.time)}</span>
             <button class="ghost" class:warn={confirmAll === c.id} onclick={() => restoreAll(c)}>
-              {confirmAll === c.id ? "Emin misin? Döndür" : "Bu sürüme döndür"}
+              {confirmAll === c.id ? t("Emin misin? Döndür") : t("Bu sürüme döndür")}
             </button>
           </div>
           {#if c.merge}
-            <p class="faint small">{c.changed.length ? "Birleştirme: çakışan dosyalar elle çözüldü" : "Değişiklikler birleştirildi"}</p>
+            <p class="faint small">{c.changed.length ? t("Birleştirme: çakışan dosyalar elle çözüldü") : t("Değişiklikler birleştirildi")}</p>
           {/if}
           <ul>
             {#each c.changed as ch}
               <li>
-                <button class="file {ch.kind}" class:active={sel?.commit.id === c.id && sel?.change.path === ch.path} onclick={() => pick(c, ch)} title="{kindLabel[ch.kind]}: {ch.path}">
-                  <span class="kind {ch.kind}" aria-label={kindLabel[ch.kind]}>
+                <button class="file {ch.kind}" class:active={sel?.commit.id === c.id && sel?.change.path === ch.path} onclick={() => pick(c, ch)} title="{t(kindLabel[ch.kind])}: {ch.path}">
+                  <span class="kind {ch.kind}" aria-label={t(kindLabel[ch.kind])}>
                     <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true">
                       {#if ch.kind === "added"}<path d="M5 2v6M2 5h6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" />
                       {:else if ch.kind === "deleted"}<path d="M2 5h6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" />
@@ -138,7 +139,7 @@
                     </span>
                     <span class="bars" aria-hidden="true">{#each blocks(ch.additions, ch.deletions ?? 0) as b}<i class={b}></i>{/each}</span>
                   {:else}
-                    <span class="bin">ikili</span>
+                    <span class="bin">{t("ikili")}</span>
                   {/if}
                 </button>
               </li>
@@ -162,20 +163,20 @@
           </svg></span>
           <div class="dt">
             <h3>{sel.change.path}</h3>
-            <span class="dk">{kindLabel[sel.change.kind]}{#if sel.change.additions !== null}<span class="dot">·</span><span class="num plus-t">+{sel.change.additions}</span> <span class="num minus-t">−{sel.change.deletions}</span>{/if}</span>
+            <span class="dk">{t(kindLabel[sel.change.kind])}{#if sel.change.additions !== null}<span class="dot">·</span><span class="num plus-t">+{sel.change.additions}</span> <span class="num minus-t">−{sel.change.deletions}</span>{/if}</span>
           </div>
         </div>
         <div class="dacts">
-          {#if sel.change.kind !== "deleted"}<button class="ghost" onclick={() => app.reveal(app.selected!, sel!.change.path)} title="Dosya Gezgini'nde göster">Klasörde göster</button>{/if}
-          <button onclick={restoreFile}>{sel.change.kind === "deleted" ? "Dosyayı geri getir" : "Bu hâline geri yükle"}</button>
+          {#if sel.change.kind !== "deleted"}<button class="ghost" onclick={() => app.reveal(app.selected!, sel!.change.path)} title={t("Dosya Gezgini'nde göster")}>{t("Klasörde göster")}</button>{/if}
+          <button onclick={restoreFile}>{sel.change.kind === "deleted" ? t("Dosyayı geri getir") : t("Bu hâline geri yükle")}</button>
         </div>
       </div>
       {#if !diff}
-        <p class="muted">Yükleniyor…</p>
+        <p class="muted">{t("Yükleniyor…")}</p>
       {:else if diff.too_large}
-        <p class="muted">Dosya çok büyük (2 MB üstü); farkı burada gösterilmiyor. Geri yükleyebilirsin.</p>
+        <p class="muted">{t("Dosya çok büyük (2 MB üstü); farkı burada gösterilmiyor. Geri yükleyebilirsin.")}</p>
       {:else if diff.binary}
-        <p class="muted">İkili dosya; içerik farkı gösterilemiyor.</p>
+        <p class="muted">{t("İkili dosya; içerik farkı gösterilemiyor.")}</p>
       {:else}
         <pre>{#each lines as l}<div class="l {l.kind}"><span class="m">{l.kind === "add" ? "+" : l.kind === "del" ? "−" : " "}</span>{l.text}</div>{/each}</pre>
       {/if}

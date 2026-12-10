@@ -1,10 +1,11 @@
 <script lang="ts">
   import { api, type Folder } from "./api";
   import { app } from "./state.svelte";
+  import { t } from "./i18n.svelte";
 
   let { folder, x, y, onclose }: { folder: Folder; x: number; y: number; onclose: () => void } = $props();
   let confirmRemove = $state(false);
-  const mine = $derived(app.team?.folders.find((t) => t.id === folder.id)?.mine ?? false);
+  const mine = $derived(app.team?.folders.find((tf) => tf.id === folder.id)?.mine ?? false);
   let el: HTMLDivElement | undefined = $state();
 
   // Ekrandan taşmasın.
@@ -41,45 +42,45 @@
   <div class="title">{folder.name}</div>
   <button role="menuitem" onclick={() => run(() => api.syncNow(folder.id))}>
     <svg width="15" height="15" viewBox="0 0 16 16"><path d="M13 6.5A5 5 0 0 0 4 4.2M3 9.5a5 5 0 0 0 9 2.3" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" /><path d="M3.5 1.8v2.8h2.8M12.5 14.2v-2.8H9.7" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" /></svg>
-    Şimdi senkronla
+    {t("Şimdi senkronla")}
   </button>
   <button role="menuitem" onclick={() => run(() => app.openFolder(folder.id))}>
     <svg width="15" height="15" viewBox="0 0 16 16"><path d="M1.5 4.5v8h13v-6.5H8L6.5 4.5z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" /></svg>
-    Dosya Gezgini'nde aç
+    {t("Dosya Gezgini'nde aç")}
   </button>
   <button role="menuitem" onclick={() => run(() => app.toggleAuto(folder.id))}>
     <span class="sw" class:on={folder.auto_sync}><span></span></span>
-    {folder.auto_sync ? "Otomatik senkronu kapat" : "Otomatik senkronu aç"}
+    {folder.auto_sync ? t("Otomatik senkronu kapat") : t("Otomatik senkronu aç")}
   </button>
   <button role="menuitem" onclick={() => run(() => { app.selected = folder.id; app.tab = "gecmis"; app.open("klasor"); })}>
     <svg width="15" height="15" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" stroke-width="1.4" /><path d="M8 4.8V8l2.2 1.6" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" /></svg>
-    Geçmişi göster
+    {t("Geçmişi göster")}
   </button>
   <button role="menuitem" onclick={() => run(() => { app.selected = folder.id; app.tab = "haric"; app.open("klasor"); })}>
     <svg width="15" height="15" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" stroke-width="1.4" /><path d="M3.8 12.2 12.2 3.8" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" /></svg>
-    Hariç tutulanlar
+    {t("Hariç tutulanlar")}
   </button>
   <button role="menuitem" onclick={() => run(() => app.openSettings("klasor", folder.id))}>
     <svg width="15" height="15" viewBox="0 0 16 16"><path d="M2.5 4.5h7M12.5 4.5h1M2.5 11.5h1M6.5 11.5h7" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" /><circle cx="11" cy="4.5" r="1.6" fill="none" stroke="currentColor" stroke-width="1.4" /><circle cx="5" cy="11.5" r="1.6" fill="none" stroke="currentColor" stroke-width="1.4" /></svg>
-    Klasör ayarları
+    {t("Klasör ayarları")}
   </button>
   <div class="sep"></div>
   {#if !confirmRemove}
     <button role="menuitem" class="danger" onclick={() => (confirmRemove = true)}>
       <svg width="15" height="15" viewBox="0 0 16 16"><path d="M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.6 8.5h5.8l.6-8.5" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" /></svg>
-      Senkrondan çıkar…
+      {t("Senkrondan çıkar…")}
     </button>
   {:else}
-    <p class="hint">Dosyalar bu bilgisayarda kalır, hiçbir şey silinmez.</p>
+    <p class="hint">{t("Dosyalar bu bilgisayarda kalır, hiçbir şey silinmez.")}</p>
     <button role="menuitem" class="danger" onclick={() => remove(false)}>
-      <span class="opt"><b>Sadece bu bilgisayarda durdur</b><small>Diğerleri devam eder, sonra yeniden katılabilirsin.</small></span>
+      <span class="opt"><b>{t("Sadece bu bilgisayarda durdur")}</b><small>{t("Diğerleri devam eder, sonra yeniden katılabilirsin.")}</small></span>
     </button>
     {#if mine}
       <button role="menuitem" class="danger" onclick={() => remove(true)}>
-        <span class="opt"><b>Paylaşımı herkes için kapat</b><small>Ekip listesinden kalkar, kimse yeni katılamaz.</small></span>
+        <span class="opt"><b>{t("Paylaşımı herkes için kapat")}</b><small>{t("Ekip listesinden kalkar, kimse yeni katılamaz.")}</small></span>
       </button>
     {/if}
-    <button role="menuitem" onclick={() => (confirmRemove = false)}>Vazgeç</button>
+    <button role="menuitem" onclick={() => (confirmRemove = false)}>{t("Vazgeç")}</button>
   {/if}
 </div>
 

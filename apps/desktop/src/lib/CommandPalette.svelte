@@ -2,6 +2,7 @@
   import { api } from "./api";
   import { app } from "./state.svelte";
   import { voice } from "./voice.svelte";
+  import { t } from "./i18n.svelte";
 
   let { onclose, onshare }: { onclose: () => void; onshare: () => void } = $props();
   let q = $state("");
@@ -14,30 +15,30 @@
     const list: Cmd[] = [];
     const cur = app.settings?.folders.find((f) => f.id === app.selected);
     for (const f of app.settings?.folders ?? []) {
-      list.push({ id: `f:${f.id}`, group: "Klasörler", label: f.name, hint: "Aç", run: () => { app.selected = f.id; app.tab = "genel"; app.open("klasor"); } });
+      list.push({ id: `f:${f.id}`, group: t("Klasörler"), label: f.name, hint: t("Aç"), run: () => { app.selected = f.id; app.tab = "genel"; app.open("klasor"); } });
     }
     if (cur) {
       list.push(
-        { id: "sync", group: cur.name, label: "Şimdi senkronla", hint: "Ctrl+Enter", run: () => api.syncNow(cur.id) },
-        { id: "hist", group: cur.name, label: "Geçmişi göster", run: () => { app.tab = "gecmis"; app.open("klasor"); } },
-        { id: "conf", group: cur.name, label: "Çakışmalar", run: () => { app.tab = "cakisma"; app.open("klasor"); } },
-        { id: "ign", group: cur.name, label: "Hariç tutulanlar", run: () => { app.tab = "haric"; app.open("klasor"); } },
-        { id: "exp", group: cur.name, label: "Dosya Gezgini'nde aç", run: () => app.openFolder(cur.id) },
-        { id: "auto", group: cur.name, label: cur.auto_sync ? "Otomatik senkronu kapat" : "Otomatik senkronu aç", run: () => app.toggleAuto(cur.id) },
+        { id: "sync", group: cur.name, label: t("Şimdi senkronla"), hint: "Ctrl+Enter", run: () => api.syncNow(cur.id) },
+        { id: "hist", group: cur.name, label: t("Geçmişi göster"), run: () => { app.tab = "gecmis"; app.open("klasor"); } },
+        { id: "conf", group: cur.name, label: t("Çakışmalar"), run: () => { app.tab = "cakisma"; app.open("klasor"); } },
+        { id: "ign", group: cur.name, label: t("Hariç tutulanlar"), run: () => { app.tab = "haric"; app.open("klasor"); } },
+        { id: "exp", group: cur.name, label: t("Dosya Gezgini'nde aç"), run: () => app.openFolder(cur.id) },
+        { id: "auto", group: cur.name, label: cur.auto_sync ? t("Otomatik senkronu kapat") : t("Otomatik senkronu aç"), run: () => app.toggleAuto(cur.id) },
       );
     }
     list.push(
-      { id: "share", group: "Ekip", label: "Klasör paylaş", run: onshare },
-      { id: "invite", group: "Ekip", label: "Üye davet et", run: () => { app.inviteOpen = true; if (app.invite.kind !== "open") app.newInvite(); } },
-      { id: "chat", group: "Ekip", label: "Sohbet", hint: "Ctrl+2", run: () => app.open("sohbet") },
+      { id: "share", group: t("Ekip"), label: t("Klasör paylaş"), run: onshare },
+      { id: "invite", group: t("Ekip"), label: t("Üye davet et"), run: () => { app.inviteOpen = true; if (app.invite.kind !== "open") app.newInvite(); } },
+      { id: "chat", group: t("Ekip"), label: t("Sohbet"), hint: "Ctrl+2", run: () => app.open("sohbet") },
       {
-        id: "voice", group: "Ekip", label: voice.joined ? "Ses kanalından ayrıl" : "Ses kanalına katıl",
+        id: "voice", group: t("Ekip"), label: voice.joined ? t("Ses kanalından ayrıl") : t("Ses kanalına katıl"),
         run: () => (voice.joined ? voice.leave() : voice.join(app.team?.members.find((m) => m.me)?.id ?? "")),
       },
-      ...(voice.joined ? [{ id: "mute", group: "Ekip", label: voice.muted ? "Mikrofonu aç" : "Mikrofonu kapat", hint: "Ctrl+Shift+M", run: () => voice.toggleMute() }] : []),
-      { id: "set", group: "Uygulama", label: "Ayarlar", hint: "Ctrl+,", run: () => app.openSettings("genel") },
-      { id: "sound", group: "Uygulama", label: "Ses ve mikrofon ayarları", run: () => app.openSettings("ses") },
-      { id: "upd", group: "Uygulama", label: "Güncellemeleri denetle", run: () => app.checkUpdate(false) },
+      ...(voice.joined ? [{ id: "mute", group: t("Ekip"), label: voice.muted ? t("Mikrofonu aç") : t("Mikrofonu kapat"), hint: "Ctrl+Shift+M", run: () => voice.toggleMute() }] : []),
+      { id: "set", group: t("Uygulama"), label: t("Ayarlar"), hint: "Ctrl+,", run: () => app.openSettings("genel") },
+      { id: "sound", group: t("Uygulama"), label: t("Ses ve mikrofon ayarları"), run: () => app.openSettings("ses") },
+      { id: "upd", group: t("Uygulama"), label: t("Güncellemeleri denetle"), run: () => app.checkUpdate(false) },
     );
     return list;
   });
@@ -67,10 +68,10 @@
 </script>
 
 <div class="scrim" role="presentation" onpointerdown={(e) => e.target === e.currentTarget && onclose()}>
-  <div class="pal" role="dialog" aria-modal="true" aria-label="Komut paleti">
+  <div class="pal" role="dialog" aria-modal="true" aria-label={t("Komut paleti")}>
     <div class="search">
       <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.6" fill="none" stroke="currentColor" stroke-width="1.5" /><path d="m10.5 10.5 3.5 3.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" /></svg>
-      <input bind:this={input} bind:value={q} onkeydown={key} placeholder="Klasöre git ya da bir komut yaz…" aria-label="Komut ara" />
+      <input bind:this={input} bind:value={q} onkeydown={key} placeholder={t("Klasöre git ya da bir komut yaz…")} aria-label={t("Komut ara")} />
       <kbd>Esc</kbd>
     </div>
     <ul role="listbox">
@@ -83,7 +84,7 @@
           </button>
         </li>
       {:else}
-        <li class="none">Eşleşen bir şey yok.</li>
+        <li class="none">{t("Eşleşen bir şey yok.")}</li>
       {/each}
     </ul>
   </div>

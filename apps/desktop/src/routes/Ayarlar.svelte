@@ -4,6 +4,7 @@
   import { app } from "../lib/state.svelte";
   import VoiceSettings from "../lib/VoiceSettings.svelte";
   import TeamSettings from "../lib/TeamSettings.svelte";
+  import { i18n, t, type Lang } from "../lib/i18n.svelte";
 
   import type { SettingsTab } from "../lib/state.svelte";
 
@@ -13,6 +14,10 @@
     { id: "ses", label: "Ses ve mikrofon" },
     { id: "ekip", label: "Ekip" },
     { id: "klasor", label: "Klasörler" },
+  ];
+  const LANGS: { id: Lang; name: string }[] = [
+    { id: "tr", name: "Türkçe" },
+    { id: "en", name: "English" },
   ];
   let debounce = $state(20);
   let ignore = $state("");
@@ -31,12 +36,12 @@
   async function saveDebounce() {
     await api.setDebounce(folder!.id, debounce);
     await app.reload();
-    app.notify(`Değişiklikten ${debounce} sn sonra senkronlanacak.`);
+    app.notify(t("Değişiklikten {n} sn sonra senkronlanacak.", { n: debounce }));
   }
   async function saveIgnore() {
     await api.setIgnore(folder!.id, ignore);
     ignoreSaved = true;
-    app.notify("Hariç tutma listesi kaydedildi.");
+    app.notify(t("Hariç tutma listesi kaydedildi."));
   }
   function toggleAuto() {
     app.toggleAuto(folder!.id);
@@ -54,43 +59,54 @@
 </script>
 
 <section class="wrap">
-  <h1>Ayarlar</h1>
-  <nav class="stabs" aria-label="Ayar bölümleri">
-    {#each tabs as t (t.id)}
-      {#if t.id !== "ekip" && t.id !== "ses" || app.team}
-        <button class:active={app.settingsTab === t.id} onclick={() => (app.settingsTab = t.id)} aria-current={app.settingsTab === t.id ? "page" : undefined}>{t.label}</button>
+  <h1>{t("Ayarlar")}</h1>
+  <nav class="stabs" aria-label={t("Ayar bölümleri")}>
+    {#each tabs as tb (tb.id)}
+      {#if tb.id !== "ekip" && tb.id !== "ses" || app.team}
+        <button class:active={app.settingsTab === tb.id} onclick={() => (app.settingsTab = tb.id)} aria-current={app.settingsTab === tb.id ? "page" : undefined}>{t(tb.label)}</button>
       {/if}
     {/each}
   </nav>
 
   {#if app.settingsTab === "genel"}
   <div class="group panel">
-    <h2>Uygulama</h2>
+    <h2>{t("Uygulama")}</h2>
     <div class="row between">
       <div>
         <div>OtonomSync <span class="num">{app.version}</span></div>
         <div class="faint small">
-          {#if app.update.kind === "checking"}Güncellemeler denetleniyor…
-          {:else if app.update.kind === "none"}En son sürümü kullanıyorsun.
-          {:else if app.update.kind === "available"}Yeni sürüm hazır: {app.update.version}
-          {:else if app.update.kind === "downloading"}İndiriliyor… %{app.update.percent}
-          {:else if app.update.kind === "installing"}Kuruluyor, uygulama yeniden başlayacak…
-          {:else if app.update.kind === "error"}Denetlenemedi: {app.update.message}
-          {:else}Güncellemeler GitHub'dan alınır, imzası doğrulanarak kurulur.{/if}
+          {#if app.update.kind === "checking"}{t("Güncellemeler denetleniyor…")}
+          {:else if app.update.kind === "none"}{t("En son sürümü kullanıyorsun.")}
+          {:else if app.update.kind === "available"}{t("Yeni sürüm hazır: {v}", { v: app.update.version })}
+          {:else if app.update.kind === "downloading"}{t("İndiriliyor… %{p}", { p: app.update.percent })}
+          {:else if app.update.kind === "installing"}{t("Kuruluyor, uygulama yeniden başlayacak…")}
+          {:else if app.update.kind === "error"}{t("Denetlenemedi: {m}", { m: app.update.message })}
+          {:else}{t("Güncellemeler GitHub'dan alınır, imzası doğrulanarak kurulur.")}{/if}
         </div>
       </div>
       {#if app.update.kind === "available"}
-        <button class="primary" onclick={() => app.installUpdate()}>Şimdi güncelle</button>
+        <button class="primary" onclick={() => app.installUpdate()}>{t("Şimdi güncelle")}</button>
       {:else}
-        <button disabled={app.update.kind === "checking" || app.update.kind === "downloading" || app.update.kind === "installing"} onclick={() => app.checkUpdate()}>Güncellemeleri denetle</button>
+        <button disabled={app.update.kind === "checking" || app.update.kind === "downloading" || app.update.kind === "installing"} onclick={() => app.checkUpdate()}>{t("Güncellemeleri denetle")}</button>
       {/if}
     </div>
     <div class="row between">
-      <span>Windows açılınca başlat</span>
-      <button class="toggle" class:on={autostart} onclick={toggleAutostart} role="switch" aria-checked={autostart}><span class="knob"></span>{autostart ? "Açık" : "Kapalı"}</button>
+      <div>
+        <div>{t("Dil")}</div>
+        <div class="faint small">{t("Arayüz dili. Değişiklik hemen uygulanır.")}</div>
+      </div>
+      <div class="seg" role="radiogroup" aria-label={t("Dil")}>
+        {#each LANGS as l (l.id)}
+          <button role="radio" aria-checked={i18n.lang === l.id} class:on={i18n.lang === l.id} onclick={() => i18n.set(l.id)}>{l.name}</button>
+        {/each}
+      </div>
     </div>
     <div class="row between">
-      <span class="muted">Bu bilgisayarın adı</span>
+      <span>{t("Windows açılınca başlat")}</span>
+      <button class="toggle" class:on={autostart} onclick={toggleAutostart} role="switch" aria-checked={autostart}><span class="knob"></span>{autostart ? t("Açık") : t("Kapalı")}</button>
+    </div>
+    <div class="row between">
+      <span class="muted">{t("Bu bilgisayarın adı")}</span>
       <span>{app.settings?.device_name}</span>
     </div>
   </div>
@@ -102,54 +118,54 @@
 
   {:else if app.settingsTab === "klasor"}
     {#if !folder}
-      <div class="group panel"><p class="muted">Henüz senkronlanan klasör yok.</p></div>
+      <div class="group panel"><p class="muted">{t("Henüz senkronlanan klasör yok.")}</p></div>
     {:else}
     <div class="group panel">
       <div class="fpick">
         <label class="field grow">
-          <span class="label">Klasör</span>
+          <span class="label">{t("Klasör")}</span>
           <select value={folder.id} onchange={(e) => { app.selected = e.currentTarget.value; confirmRemove = false; }}>
             {#each app.settings?.folders ?? [] as f (f.id)}<option value={f.id}>{f.name}</option>{/each}
           </select>
         </label>
-        <button onclick={() => app.openFolder(folder.id)}>Dosya Gezgini'nde aç</button>
+        <button onclick={() => app.openFolder(folder.id)}>{t("Dosya Gezgini'nde aç")}</button>
       </div>
       <p class="faint path">{folder.path}</p>
       <div class="row between">
         <div>
-          <div>Otomatik senkron</div>
-          <div class="faint small">Kapalıyken değişiklikler sadece Senkronla'ya bastığında gidip gelir. Sürüm geçmişi yine kaydedilir.</div>
+          <div>{t("Otomatik senkron")}</div>
+          <div class="faint small">{t("Kapalıyken değişiklikler sadece Senkronla'ya bastığında gidip gelir. Sürüm geçmişi yine kaydedilir.")}</div>
         </div>
-        <button class="toggle" class:on={folder.auto_sync} onclick={toggleAuto} role="switch" aria-checked={folder.auto_sync}><span class="knob"></span>{folder.auto_sync ? "Açık" : "Kapalı"}</button>
+        <button class="toggle" class:on={folder.auto_sync} onclick={toggleAuto} role="switch" aria-checked={folder.auto_sync}><span class="knob"></span>{folder.auto_sync ? t("Açık") : t("Kapalı")}</button>
       </div>
       <label class="field">
-        <span class="label">Son değişiklikten sonra bekleme süresi</span>
+        <span class="label">{t("Son değişiklikten sonra bekleme süresi")}</span>
         <div class="row">
           <input type="number" min="3" max="600" bind:value={debounce} class="short num" />
-          <span class="muted">saniye</span>
-          <button disabled={debounce === folder.debounce_secs} onclick={saveDebounce}>Kaydet</button>
+          <span class="muted">{t("saniye")}</span>
+          <button disabled={debounce === folder.debounce_secs} onclick={saveDebounce}>{t("Kaydet")}</button>
         </div>
-        <small class="faint">Sürekli değişiklik olsa bile en geç 2 dakikada bir senkronlanır.</small>
+        <small class="faint">{t("Sürekli değişiklik olsa bile en geç 2 dakikada bir senkronlanır.")}</small>
       </label>
       <label class="field">
-        <span class="label row between">Senkronlanmayacak dosyalar <button class="small" onclick={() => { app.tab = "haric"; app.open("klasor"); }}>Dosya listesinden seç…</button></span>
-        <small class="faint">Her satıra bir kural (.gitignore gibi). node_modules, target, build ve dist zaten hariç.</small>
+        <span class="label row between">{t("Senkronlanmayacak dosyalar")} <button class="small" onclick={() => { app.tab = "haric"; app.open("klasor"); }}>{t("Dosya listesinden seç…")}</button></span>
+        <small class="faint">{t("Her satıra bir kural (.gitignore gibi). node_modules, target, build ve dist zaten hariç.")}</small>
         <textarea rows="5" bind:value={ignore} oninput={() => (ignoreSaved = false)} placeholder={"*.log\nout/"}></textarea>
-        <div class="row"><button disabled={ignoreSaved} onclick={saveIgnore}>Listeyi kaydet</button></div>
+        <div class="row"><button disabled={ignoreSaved} onclick={saveIgnore}>{t("Listeyi kaydet")}</button></div>
       </label>
       <div class="row between">
-        <span class="muted">Geçmişin kapladığı alan: <span class="num">{size === null ? "…" : bytes(size)}</span></span>
+        <span class="muted">{t("Geçmişin kapladığı alan:")} <span class="num">{size === null ? "…" : bytes(size)}</span></span>
         {#if !confirmRemove}
-          <button class="danger" onclick={() => removeFolder()}>Senkrondan çıkar…</button>
+          <button class="danger" onclick={() => removeFolder()}>{t("Senkrondan çıkar…")}</button>
         {:else}
           <div class="row">
-            <button class="danger" onclick={() => removeFolder(false)}>Sadece bu bilgisayarda durdur</button>
-            {#if mineShared}<button class="danger" onclick={() => removeFolder(true)}>Herkes için paylaşımı kapat</button>{/if}
-            <button onclick={() => (confirmRemove = false)}>Vazgeç</button>
+            <button class="danger" onclick={() => removeFolder(false)}>{t("Sadece bu bilgisayarda durdur")}</button>
+            {#if mineShared}<button class="danger" onclick={() => removeFolder(true)}>{t("Herkes için paylaşımı kapat")}</button>{/if}
+            <button onclick={() => (confirmRemove = false)}>{t("Vazgeç")}</button>
           </div>
         {/if}
       </div>
-      {#if confirmRemove}<small class="faint">Dosyaların ve geçmişi bu bilgisayarda kalır; hiçbir şey silinmez.</small>{/if}
+      {#if confirmRemove}<small class="faint">{t("Dosyaların ve geçmişi bu bilgisayarda kalır; hiçbir şey silinmez.")}</small>{/if}
     </div>
     {/if}
   {/if}
@@ -172,6 +188,9 @@
   .short { width: 90px; }
   .small { font-size: 12px; }
   button.small { padding: 4px 10px; font-size: 12.5px; }
+  .seg { display: flex; padding: 3px; border-radius: 10px; background: var(--ink); border: 1px solid var(--line); }
+  .seg button { border: none; background: transparent; padding: 6px 14px; border-radius: 7px; font-size: 13px; color: var(--muted); }
+  .seg button.on { background: var(--accent); color: #fff; }
   .toggle { display: inline-flex; align-items: center; gap: 9px; padding: 6px 12px 6px 6px; border-radius: 20px; color: var(--muted); }
   .knob { width: 30px; height: 18px; border-radius: 10px; background: rgba(255, 255, 255, 0.12); position: relative; }
   .knob::after { content: ""; position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 50%; background: #cfd5e2; transition: transform 150ms; }

@@ -16,6 +16,7 @@
   import { save } from "@tauri-apps/plugin-dialog";
   import { api, bytes, type Attachment } from "./api";
   import { app } from "./state.svelte";
+  import { t } from "./i18n.svelte";
 
   let { a, mine = false }: { a: Attachment; mine?: boolean } = $props();
 
@@ -36,7 +37,7 @@
     if (!dest) return;
     try {
       await api.saveAttachment(a.path, dest);
-      app.notify(`"${a.name}" kaydedildi.`, "ok");
+      app.notify(t("\"{name}\" kaydedildi.", { name: a.name }), "ok");
     } catch (e) {
       app.notify(String(e), "error");
     }
@@ -73,7 +74,7 @@
 </script>
 
 {#if a.kind === "image"}
-  <button class="img" onclick={() => url && (zoom = true)} aria-label="Görseli büyüt: {a.name}">
+  <button class="img" onclick={() => url && (zoom = true)} aria-label={t("Görseli büyüt: {name}", { name: a.name })}>
     {#if url}<img src={url} alt={a.name} loading="lazy" />{:else if failed}<span class="miss">{failed}</span>{:else}<span class="ph"></span>{/if}
   </button>
   {#if zoom && url}
@@ -81,14 +82,14 @@
       <img src={url} alt={a.name} />
       <div class="lb-bar" role="presentation" onclick={(e) => e.stopPropagation()}>
         <span>{a.name} · {bytes(a.size)}</span>
-        <button onclick={saveAs}>Kaydet</button>
-        <button onclick={() => (zoom = false)}>Kapat</button>
+        <button onclick={saveAs}>{t("Kaydet")}</button>
+        <button onclick={() => (zoom = false)}>{t("Kapat")}</button>
       </div>
     </div>
   {/if}
 {:else if a.kind === "audio"}
   <div class="voice" class:mine>
-    <button class="play" onclick={toggle} disabled={!url} aria-label={playing ? "Duraklat" : "Oynat"}>
+    <button class="play" onclick={toggle} disabled={!url} aria-label={playing ? t("Duraklat") : t("Oynat")}>
       {#if playing}
         <svg viewBox="0 0 24 24" width="14" height="14"><rect x="6" y="5" width="4" height="14" rx="1" fill="currentColor" /><rect x="14" y="5" width="4" height="14" rx="1" fill="currentColor" /></svg>
       {:else}
@@ -114,12 +115,12 @@
   </div>
 {:else}
   <div class="file">
-    <span class="ext">{ext || "DOSYA"}</span>
+    <span class="ext">{ext || t("DOSYA")}</span>
     <div class="meta">
       <strong title={a.name}>{a.name}</strong>
       <span class="faint">{bytes(a.size)}</span>
     </div>
-    <button class="dl" onclick={saveAs} aria-label="Kaydet: {a.name}">
+    <button class="dl" onclick={saveAs} aria-label={t("Kaydet: {name}", { name: a.name })}>
       <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 10l5 5 5-5M5 20h14" /></svg>
     </button>
   </div>

@@ -1,6 +1,7 @@
 <script lang="ts">
   import { api, decode, type Conflict, type HunkChoice, type Resolution } from "../lib/api";
   import { app } from "../lib/state.svelte";
+  import { t } from "../lib/i18n.svelte";
 
   const folderId = $derived(app.selected);
   let conflicts = $state<Conflict[]>([]);
@@ -9,7 +10,7 @@
   let fileChoice = $state<Record<string, Resolution>>({});
   let editing = $state<Record<string, string>>({});
   let busy = $state(false);
-  const peer = "Diğer üye";
+  const peer = $derived(t("Diğer üye"));
 
   $effect(() => {
     const s = app.states[folderId ?? ""];
@@ -22,8 +23,8 @@
   function choose(path: string, id: number, c: HunkChoice) {
     hunkChoice = { ...hunkChoice, [path]: { ...(hunkChoice[path] ?? {}), [id]: c } };
   }
-  function isChosen(path: string, id: number, t: HunkChoice["type"]) {
-    return hunkChoice[path]?.[id]?.type === t;
+  function isChosen(path: string, id: number, kind: HunkChoice["type"]) {
+    return hunkChoice[path]?.[id]?.type === kind;
   }
   function done(c: Conflict) {
     if (c.kind.type === "Text") return c.hunks.every((h) => hunkChoice[c.path]?.[h.id]);
@@ -40,7 +41,7 @@
     );
     try {
       await api.resolve(folderId!, res);
-      app.notify("Çakışmalar çözüldü, senkron devam ediyor.");
+      app.notify(t("Çakışmalar çözüldü, senkron devam ediyor."));
       conflicts = [];
       hunkChoice = {};
       fileChoice = {};
@@ -58,16 +59,16 @@
   <div class="top">
     <div>
       {#if conflicts.length > 0}
-        <p class="muted">İkiniz aynı yerleri değiştirdiniz. Her parça için hangisinin kalacağını seç; sonra Uygula.</p>
+        <p class="muted">{t("İkiniz aynı yerleri değiştirdiniz. Her parça için hangisinin kalacağını seç; sonra Uygula.")}</p>
       {/if}
     </div>
     {#if conflicts.length > 0}
-      <button class="primary" disabled={!allDone || busy} onclick={apply}>Uygula</button>
+      <button class="primary" disabled={!allDone || busy} onclick={apply}>{t("Uygula")}</button>
     {/if}
   </div>
 
   {#if conflicts.length === 0}
-    <p class="muted">Çözülmeyi bekleyen çakışma yok.</p>
+    <p class="muted">{t("Çözülmeyi bekleyen çakışma yok.")}</p>
   {/if}
 
   {#each conflicts as c (c.path)}
@@ -78,25 +79,25 @@
           <div class="hunk">
             <div class="cols">
               <div class="col" class:picked={isChosen(c.path, h.id, "Ours") || isChosen(c.path, h.id, "Both")}>
-                <div class="who">Senin</div>
-                <pre>{join(h.ours) || "(boş)"}</pre>
+                <div class="who">{t("Senin")}</div>
+                <pre>{join(h.ours) || t("(boş)")}</pre>
               </div>
               <div class="col" class:picked={isChosen(c.path, h.id, "Theirs") || isChosen(c.path, h.id, "Both")}>
                 <div class="who">{peer}</div>
-                <pre>{join(h.theirs) || "(boş)"}</pre>
+                <pre>{join(h.theirs) || t("(boş)")}</pre>
               </div>
             </div>
-            {#if h.base.length}<p class="faint base">Önceki hâli: <code>{join(h.base)}</code></p>{/if}
+            {#if h.base.length}<p class="faint base">{t("Önceki hâli:")} <code>{join(h.base)}</code></p>{/if}
             <div class="row">
-              <button class:chosen={isChosen(c.path, h.id, "Ours")} onclick={() => choose(c.path, h.id, { type: "Ours" })}>Benimki</button>
-              <button class:chosen={isChosen(c.path, h.id, "Theirs")} onclick={() => choose(c.path, h.id, { type: "Theirs" })}>Onunki</button>
-              <button class:chosen={isChosen(c.path, h.id, "Both")} onclick={() => choose(c.path, h.id, { type: "Both" })}>İkisi de</button>
+              <button class:chosen={isChosen(c.path, h.id, "Ours")} onclick={() => choose(c.path, h.id, { type: "Ours" })}>{t("Benimki")}</button>
+              <button class:chosen={isChosen(c.path, h.id, "Theirs")} onclick={() => choose(c.path, h.id, { type: "Theirs" })}>{t("Onunki")}</button>
+              <button class:chosen={isChosen(c.path, h.id, "Both")} onclick={() => choose(c.path, h.id, { type: "Both" })}>{t("İkisi de")}</button>
               <button
                 class:chosen={isChosen(c.path, h.id, "Custom")}
                 onclick={() => {
                   editing = { ...editing, [key(c.path, h.id)]: editing[key(c.path, h.id)] ?? h.ours.join("") + h.theirs.join("") };
                   choose(c.path, h.id, { type: "Custom", text: editing[key(c.path, h.id)] });
-                }}>Düzenle</button>
+                }}>{t("Düzenle")}</button>
             </div>
             {#if isChosen(c.path, h.id, "Custom")}
               <textarea
@@ -113,23 +114,23 @@
       {:else}
         <p class="muted">
           {#if c.kind.type === "Binary"}
-            İkili dosya; satır satır birleştirilemez.
+            {t("İkili dosya; satır satır birleştirilemez.")}
           {:else if c.kind.deleted_by_us}
-            Sen bu dosyayı sildin, {peer} değiştirdi.
+            {t("Sen bu dosyayı sildin, {peer} değiştirdi.", { peer })}
           {:else}
-            {peer} bu dosyayı sildi, sen değiştirdin.
+            {t("{peer} bu dosyayı sildi, sen değiştirdin.", { peer })}
           {/if}
         </p>
         <div class="row">
           <button class:chosen={fileChoice[c.path]?.type === "KeepOurs"} onclick={() => (fileChoice = { ...fileChoice, [c.path]: { type: "KeepOurs" } })}>
-            {c.ours ? "Benimkini tut" : "Silinmiş kalsın"}
+            {c.ours ? t("Benimkini tut") : t("Silinmiş kalsın")}
           </button>
           <button class:chosen={fileChoice[c.path]?.type === "KeepTheirs"} onclick={() => (fileChoice = { ...fileChoice, [c.path]: { type: "KeepTheirs" } })}>
-            {c.theirs ? "Onunkini tut" : "Silinmiş kalsın"}
+            {c.theirs ? t("Onunkini tut") : t("Silinmiş kalsın")}
           </button>
           {#if c.kind.type === "Binary"}
             <button class:chosen={fileChoice[c.path]?.type === "KeepBoth"} onclick={() => (fileChoice = { ...fileChoice, [c.path]: { type: "KeepBoth" } })}>
-              İkisini de sakla
+              {t("İkisini de sakla")}
             </button>
           {/if}
         </div>

@@ -2,6 +2,7 @@
   import { api, bytes, type BrowseEntry } from "../lib/api";
   import { app } from "../lib/state.svelte";
   import { fly, slide } from "svelte/transition";
+  import { t } from "../lib/i18n.svelte";
 
   const folder = $derived(app.settings?.folders.find((f) => f.id === app.selected) ?? null);
   let dir = $state("");
@@ -89,7 +90,7 @@
       await app.addIgnoreRules(folder.id, list.map(ruleFor), true);
       await new Promise((r) => setTimeout(r, 250));
       await load();
-      app.notify(list.length === 1 ? `${list[0].name} artık senkronlanmayacak. Diğer üyelerdeki kopyası silinmez.` : `${list.length} öğe hariç tutuldu. Diğer üyelerdeki kopyaları silinmez.`, "ok");
+      app.notify(list.length === 1 ? t("{name} artık senkronlanmayacak. Diğer üyelerdeki kopyası silinmez.", { name: list[0].name }) : t("{n} öğe hariç tutuldu. Diğer üyelerdeki kopyaları silinmez.", { n: list.length }), "ok");
     } finally {
       busy = false;
     }
@@ -118,9 +119,9 @@
       await save(kept.join("\n"));
       const still = entries.filter((x) => list.some((e) => e.path === x.path) && x.ignored);
       if (still.length) {
-        app.notify(`${still.map((x) => x.name).join(", ")} dahil edilemedi: üst klasörü hariç tutuluyor. Önce üst klasörü dahil et.`, "warn");
+        app.notify(t("{names} dahil edilemedi: üst klasörü hariç tutuluyor. Önce üst klasörü dahil et.", { names: still.map((x) => x.name).join(", ") }), "warn");
       } else {
-        app.notify(list.length === 1 ? `${list[0].name} yeniden senkronlanacak.` : `${list.length} öğe yeniden senkronlanacak.`, "ok");
+        app.notify(list.length === 1 ? t("{name} yeniden senkronlanacak.", { name: list[0].name }) : t("{n} öğe yeniden senkronlanacak.", { n: list.length }), "ok");
       }
       picked = {};
     } finally {
@@ -135,7 +136,7 @@
       const drop = new Set(list);
       await save(rulesText.split(/\r?\n/).filter((l) => !drop.has(l.trim())).join("\n"));
       pickedRules = {};
-      app.notify(`${drop.size} kural kaldırıldı; eşleşen dosyalar yeniden senkronlanacak.`, "ok");
+      app.notify(t("{n} kural kaldırıldı; eşleşen dosyalar yeniden senkronlanacak.", { n: drop.size }), "ok");
     } finally {
       busy = false;
     }
@@ -169,7 +170,7 @@
   <div class="hwrap"><div class="haric">
     <section class="browser panel">
       <header class="bhead">
-        <nav class="crumbs" aria-label="Konum">
+        <nav class="crumbs" aria-label={t("Konum")}>
           <button class="crumb root" class:cur={!dir} onclick={() => go("")} title={folder.path}>
             <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><path d="M1.75 4.25c0-.55.45-1 1-1h3.3l1.5 1.5h5.7c.55 0 1 .45 1 1v6.5c0 .55-.45 1-1 1H2.75c-.55 0-1-.45-1-1z" fill="currentColor" fill-opacity=".14" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round" /></svg>
             <span>{folder.name}</span>
@@ -179,20 +180,20 @@
             <button class="crumb" class:cur={i === crumbs.length - 1} onclick={() => go(crumbs.slice(0, i + 1).join("/"))}>{c}</button>
           {/each}
         </nav>
-        <div class="seg" role="radiogroup" aria-label="Göster">
+        <div class="seg" role="radiogroup" aria-label={t("Göster")}>
           {#each filters as f}
             <button role="radio" aria-checked={filter === f.id} class:on={filter === f.id} onclick={() => (filter = f.id)}>
-              {f.label}<span class="cnt num">{counts[f.id]}</span>
+              {t(f.label)}<span class="cnt num">{counts[f.id]}</span>
             </button>
           {/each}
         </div>
       </header>
 
       <div class="cols">
-        {@render check(allPicked, somePicked, "Tümünü seç", toggleAll, !shown.length)}
-        <span>Ad</span>
-        <span class="c-size">Boyut</span>
-        <span class="c-stat">Durum</span>
+        {@render check(allPicked, somePicked, t("Tümünü seç"), toggleAll, !shown.length)}
+        <span>{t("Ad")}</span>
+        <span class="c-size">{t("Boyut")}</span>
+        <span class="c-stat">{t("Durum")}</span>
       </div>
 
       {#if error}
@@ -201,7 +202,7 @@
           <span>{error}</span>
         </div>
       {:else if loading && !entries.length}
-        <div class="empty"><span class="spin" aria-hidden="true"></span><span>Yükleniyor…</span></div>
+        <div class="empty"><span class="spin" aria-hidden="true"></span><span>{t("Yükleniyor…")}</span></div>
       {:else}
         <ul class="rows" class:dim={loading}>
           {#if dir}
@@ -209,18 +210,18 @@
               <span></span>
               <button class="name" onclick={() => go(crumbs.slice(0, -1).join("/"))}>
                 <span class="ico up-ico"><svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><path d="M7 4 3 8l4 4M3.5 8H13" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" /></svg></span>
-                <span class="nm">Üst klasör</span>
+                <span class="nm">{t("Üst klasör")}</span>
               </button>
             </li>
           {/if}
           {#each shown as e (e.path)}
             <li class="row" class:off={e.ignored} class:on={picked[e.path]}>
-              {@render check(!!picked[e.path], false, `${e.name} seç`, () => togglePick(e.path))}
+              {@render check(!!picked[e.path], false, t("{name} seç", { name: e.name }), () => togglePick(e.path))}
               {#if e.is_dir}
-                <button class="name dir" onclick={() => go(e.path)} title="Aç">
+                <button class="name dir" onclick={() => go(e.path)} title={t("Aç")}>
                   <span class="ico folder"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M1.75 4.25c0-.55.45-1 1-1h3.3l1.5 1.5h5.7c.55 0 1 .45 1 1v6.5c0 .55-.45 1-1 1H2.75c-.55 0-1-.45-1-1z" fill="currentColor" fill-opacity=".18" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round" /></svg></span>
                   <span class="nm">{e.name}</span>
-                  {#if e.ignored && e.rule}<code class="rule" class:def={e.default_rule} title={e.default_rule ? "Varsayılan kural" : "Senin kuralın"}>{e.rule}</code>{/if}
+                  {#if e.ignored && e.rule}<code class="rule" class:def={e.default_rule} title={e.default_rule ? t("Varsayılan kural") : t("Senin kuralın")}>{e.rule}</code>{/if}
                   <svg class="go" width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="m4.5 2.5 3.5 3.5-3.5 3.5" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" /></svg>
                 </button>
               {:else}
@@ -230,7 +231,7 @@
                   </span>
                   <span class="nm">{e.name}</span>
                   {#if extOf(e.name)}<span class="ext">{extOf(e.name)}</span>{/if}
-                  {#if e.ignored && e.rule}<code class="rule" class:def={e.default_rule} title={e.default_rule ? "Varsayılan kural" : "Senin kuralın"}>{e.rule}</code>{/if}
+                  {#if e.ignored && e.rule}<code class="rule" class:def={e.default_rule} title={e.default_rule ? t("Varsayılan kural") : t("Senin kuralın")}>{e.rule}</code>{/if}
                 </span>
               {/if}
               <span class="size num">{e.size !== null ? bytes(e.size) : "—"}</span>
@@ -241,72 +242,72 @@
                 aria-checked={!e.ignored}
                 disabled={busy}
                 onclick={() => (e.ignored ? include([e]) : exclude([e]))}
-                title={e.ignored ? `${e.default_rule ? "Varsayılan kural" : "Senin kuralın"}: ${e.rule}. Tıkla: dahil et` : "Tıkla: hariç tut"}
+                title={e.ignored ? t("{kind}: {rule}. Tıkla: dahil et", { kind: e.default_rule ? t("Varsayılan kural") : t("Senin kuralın"), rule: e.rule ?? "" }) : t("Tıkla: hariç tut")}
               >
                 <span class="track" aria-hidden="true"><span class="knob"></span></span>
-                <span class="lbl">{e.ignored ? "Hariç" : "Senkronlanıyor"}</span>
+                <span class="lbl">{e.ignored ? t("Hariç") : t("Senkronlanıyor")}</span>
               </button>
             </li>
           {:else}
             <li class="empty">
               <svg width="22" height="22" viewBox="0 0 16 16" aria-hidden="true"><path d="M1.75 4.25c0-.55.45-1 1-1h3.3l1.5 1.5h5.7c.55 0 1 .45 1 1v6.5c0 .55-.45 1-1 1H2.75c-.55 0-1-.45-1-1z" fill="none" stroke="currentColor" stroke-width="1.1" stroke-linejoin="round" /></svg>
-              <span>{filter === "ignored" ? "Bu klasörde hariç tutulan bir şey yok." : filter === "synced" ? "Burada senkronlanan dosya yok." : "Bu klasör boş."}</span>
+              <span>{filter === "ignored" ? t("Bu klasörde hariç tutulan bir şey yok.") : filter === "synced" ? t("Burada senkronlanan dosya yok.") : t("Bu klasör boş.")}</span>
             </li>
           {/each}
         </ul>
       {/if}
 
       {#if sel.length}
-        <div class="bulk" transition:fly={{ y: 10, duration: 160 }} role="toolbar" aria-label="Seçili öğeler">
-          <span class="bcount"><span class="num">{sel.length}</span> seçili</span>
+        <div class="bulk" transition:fly={{ y: 10, duration: 160 }} role="toolbar" aria-label={t("Seçili öğeler")}>
+          <span class="bcount"><span class="num">{sel.length}</span> {t("seçili")}</span>
           <span class="bdiv" aria-hidden="true"></span>
           <button class="bbtn ex" disabled={busy || !selSynced.length} onclick={() => exclude(selSynced)}>
             <svg width="13" height="13" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="5.6" fill="none" stroke="currentColor" stroke-width="1.4" /><path d="m4.2 11.8 7.6-7.6" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" /></svg>
-            Hariç tut{#if selSynced.length}<span class="bn num">{selSynced.length}</span>{/if}
+            {t("Hariç tut")}{#if selSynced.length}<span class="bn num">{selSynced.length}</span>{/if}
           </button>
           <button class="bbtn in" disabled={busy || !selIgnored.length} onclick={() => include(selIgnored)}>
             <svg width="13" height="13" viewBox="0 0 16 16" aria-hidden="true"><path d="m3.5 8.4 3 3 6-6.6" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" /></svg>
-            Dahil et{#if selIgnored.length}<span class="bn num">{selIgnored.length}</span>{/if}
+            {t("Dahil et")}{#if selIgnored.length}<span class="bn num">{selIgnored.length}</span>{/if}
           </button>
           <span class="grow"></span>
-          <button class="bclear" onclick={() => (picked = {})}>Seçimi temizle</button>
+          <button class="bclear" onclick={() => (picked = {})}>{t("Seçimi temizle")}</button>
         </div>
       {/if}
     </section>
 
     <aside class="rules panel">
       <div class="rhead">
-        <h3>Kurallar</h3>
+        <h3>{t("Kurallar")}</h3>
         {#if rules.length}<span class="rcount num">{rules.length}</span>{/if}
       </div>
-      <p class="rdesc">Ekipteki herkes için geçerlidir (<code>.otonomsyncignore</code>). Hariç tutmak hiçbir yerde dosya silmez.</p>
+      <p class="rdesc">{t("Ekipteki herkes için geçerlidir")} (<code>.otonomsyncignore</code>). {t("Hariç tutmak hiçbir yerde dosya silmez.")}</p>
       <form class="add" onsubmit={(ev) => { ev.preventDefault(); addRule(); }}>
         <svg width="13" height="13" viewBox="0 0 14 14" aria-hidden="true"><path d="M7 2.5v9M2.5 7h9" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" /></svg>
-        <input bind:value={newRule} placeholder="ör. *.log, /cikti/" aria-label="Yeni kural" spellcheck="false" autocomplete="off" />
-        <button disabled={!newRule.trim() || busy}>Ekle</button>
+        <input bind:value={newRule} placeholder={t("ör. *.log, /cikti/")} aria-label={t("Yeni kural")} spellcheck="false" autocomplete="off" />
+        <button disabled={!newRule.trim() || busy}>{t("Ekle")}</button>
       </form>
       {#if rules.length}
         <ul class="chips">
           {#each rules as r (r)}
             <li class="chip" class:neg={r.startsWith("!")} class:on={pickedRules[r]}>
-              <button class="ctext" onclick={() => (pickedRules = { ...pickedRules, [r]: !pickedRules[r] })} aria-pressed={!!pickedRules[r]} title={r.startsWith("!") ? "Ters kural: yeniden dahil eder. Tıkla: seç" : "Tıkla: seç"}><code>{r}</code></button>
-              <button class="cx" disabled={busy} onclick={() => removeRules([r])} aria-label="{r} kuralını kaldır" title="Kaldır">
+              <button class="ctext" onclick={() => (pickedRules = { ...pickedRules, [r]: !pickedRules[r] })} aria-pressed={!!pickedRules[r]} title={r.startsWith("!") ? t("Ters kural: yeniden dahil eder. Tıkla: seç") : t("Tıkla: seç")}><code>{r}</code></button>
+              <button class="cx" disabled={busy} onclick={() => removeRules([r])} aria-label={t("{r} kuralını kaldır", { r })} title={t("Kaldır")}>
                 <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="m2.5 2.5 5 5M7.5 2.5l-5 5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" /></svg>
               </button>
             </li>
           {/each}
         </ul>
         {#if selRules.length}
-          <button class="rremove" transition:slide={{ duration: 140 }} disabled={busy} onclick={() => removeRules()}>Seçilen kuralları kaldır <span class="num">({selRules.length})</span></button>
+          <button class="rremove" transition:slide={{ duration: 140 }} disabled={busy} onclick={() => removeRules()}>{t("Seçilen kuralları kaldır")} <span class="num">({selRules.length})</span></button>
         {/if}
-        <p class="hint"><code class="negc">!</code> ile başlayan kural, başka bir kurala takılan öğeyi yeniden dahil eder.</p>
+        <p class="hint">{#each t("{mark} ile başlayan kural, başka bir kurala takılan öğeyi yeniden dahil eder.").split("{mark}") as part, i (i)}{#if i}<code class="negc">!</code>{/if}{part}{/each}</p>
       {:else}
-        <div class="rempty">Henüz kural yok. Soldan dosya ya da klasör seçip <b>Hariç tut</b>'a bas.</div>
+        <div class="rempty">{t("Henüz kural yok.")} {t("Soldan dosya ya da klasör seçip «Hariç tut» düğmesine bas.")}</div>
       {/if}
       <div class="defs">
         <button class="dtoggle" aria-expanded={showDefaults} onclick={() => (showDefaults = !showDefaults)}>
           <svg class:open={showDefaults} width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="m4.5 2.5 3.5 3.5-3.5 3.5" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" /></svg>
-          Varsayılan kurallar
+          {t("Varsayılan kurallar")}
           <span class="rcount num">{defaults.length}</span>
         </button>
         {#if showDefaults}
@@ -314,7 +315,7 @@
             <ul class="chips def">
               {#each defaults as d}<li class="chip def"><code>{d}</code></li>{/each}
             </ul>
-            <p class="hint">Bunlar da soldan <b>Dahil et</b> ile açılabilir.</p>
+            <p class="hint">{t("Bunlar da soldan «Dahil et» ile açılabilir.")}</p>
           </div>
         {/if}
       </div>

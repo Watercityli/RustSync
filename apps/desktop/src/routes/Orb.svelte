@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { FolderState } from "../lib/api";
+  import { t } from "../lib/i18n.svelte";
 
   let { state, progress, onsync, size = 224 }: { state: FolderState | undefined; progress: number | null; onsync: () => void; size?: number } = $props();
 
@@ -20,18 +21,18 @@
   const lit = $derived(Math.round(frac * 60));
   const sub = $derived.by(() => {
     switch (state?.type) {
-      case "Waiting": return `${state.remaining_secs} sn`;
-      case "Synced": case "Idle": return "güncel";
-      case "Manual": return state.pending ? "bekleyen var" : "elle";
-      case "Conflict": return "çakışma";
-      case "PeerOffline": return "kimse yok";
-      case "Error": return "hata";
+      case "Waiting": return t("{n} sn", { n: state.remaining_secs });
+      case "Synced": case "Idle": return t("güncel");
+      case "Manual": return state.pending ? t("bekleyen var") : t("elle");
+      case "Conflict": return t("çakışma");
+      case "PeerOffline": return t("kimse yok");
+      case "Error": return t("hata");
       default: return "";
     }
   });
 </script>
 
-<button class="orb {tone}" class:syncing style="--s:{size}px" onclick={onsync} aria-label="Şimdi senkronla">
+<button class="orb {tone}" class:syncing style="--s:{size}px" onclick={onsync} aria-label={t("Şimdi senkronla")}>
   <svg class="dial" viewBox="0 0 200 200" aria-hidden="true">
     <g class="ticks">
       {#each TICKS as i}
@@ -56,7 +57,7 @@
       <path d="M19 8a8 8 0 0 0-14.3 1.5M5 16a8 8 0 0 0 14.3-1.5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" />
       <path d="M19 3.5V8h-4.5M5 20.5V16h4.5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" />
     </svg>
-    <span class="txt">{syncing ? "Aktarılıyor" : "Senkronla"}</span>
+    <span class="txt">{syncing ? t("Aktarılıyor") : t("Senkronla")}</span>
     {#if sub && !syncing}<span class="sub num">{sub}</span>{/if}
   </span>
 </button>

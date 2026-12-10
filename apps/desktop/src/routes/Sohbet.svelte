@@ -4,6 +4,7 @@
   import { app } from "../lib/state.svelte";
   import Avatar from "../lib/Avatar.svelte";
   import ChatAttachment from "../lib/ChatAttachment.svelte";
+  import { t, i18n } from "../lib/i18n.svelte";
 
   const MAX = 25 * 1024 * 1024;
   let text = $state("");
@@ -20,7 +21,7 @@
   }
   function stage(file: Blob, name: string, extra: Partial<Staged> = {}) {
     if (file.size > MAX) {
-      app.notify(`"${name}" 25 MB'tan büyük; büyük dosyaları paylaşılan bir klasörle gönder.`, "error");
+      app.notify(t("\"{name}\" 25 MB'tan büyük; büyük dosyaları paylaşılan bir klasörle gönder.", { name }), "error");
       return;
     }
     const mime = file.type || "application/octet-stream";
@@ -80,7 +81,7 @@
       stopTimer = () => {
         clearInterval(iv);
         ctx.close().catch(() => {});
-        stream.getTracks().forEach((t) => t.stop());
+        stream.getTracks().forEach((tr) => tr.stop());
       };
       recorder.ondataavailable = (e) => e.data.size && chunks.push(e.data);
       recorder.onstop = () => {
@@ -94,7 +95,7 @@
       };
       recorder.start(250);
     } catch {
-      app.notify("Mikrofona erişilemedi. Ses ayarlarından mikrofon iznini kontrol et.", "error");
+      app.notify(t("Mikrofona erişilemedi. Ses ayarlarından mikrofon iznini kontrol et."), "error");
     }
   }
   function stopRec(cancel = false) {
@@ -103,14 +104,14 @@
   }
   const recLen = $derived(rec ? Math.max(0, recNow - rec.start) : 0);
 
-  function dayLabel(t: number) {
-    const d = new Date(t * 1000);
+  function dayLabel(ts: number) {
+    const d = new Date(ts * 1000);
     const today = new Date();
     const y = new Date();
     y.setDate(today.getDate() - 1);
-    if (d.toDateString() === today.toDateString()) return "Bugün";
-    if (d.toDateString() === y.toDateString()) return "Dün";
-    return d.toLocaleDateString("tr-TR", { day: "numeric", month: "long" });
+    if (d.toDateString() === today.toDateString()) return t("Bugün");
+    if (d.toDateString() === y.toDateString()) return t("Dün");
+    return d.toLocaleDateString(i18n.locale, { day: "numeric", month: "long" });
   }
   // Aynı kişinin art arda (5 dk içinde) mesajları tek blokta.
   const blocks = $derived.by(() => {
@@ -137,14 +138,14 @@
   function push(m: typeof app.chat[number]) {
     if (!app.chat.some((x) => x.id === m.id)) app.chat = [...app.chat, m];
   }
-  async function sendNow(items: Staged[], t = "") {
+  async function sendNow(items: Staged[], body = "") {
     sending = true;
     try {
       // Yazı ilk ekin açıklaması olur; ek yoksa düz mesaj.
-      if (!items.length) push(await api.sendChat(t));
+      if (!items.length) push(await api.sendChat(body));
       for (const [i, s] of items.entries()) {
         const data = new Uint8Array(await s.file.arrayBuffer());
-        push(await api.sendAttachment(data, { text: i === 0 ? t : "", name: s.name, mime: s.mime, kind: s.kind, duration_ms: s.duration_ms }));
+        push(await api.sendAttachment(data, { text: i === 0 ? body : "", name: s.name, mime: s.mime, kind: s.kind, duration_ms: s.duration_ms }));
         if (s.preview) URL.revokeObjectURL(s.preview);
       }
       return true;
@@ -156,10 +157,10 @@
     }
   }
   async function send() {
-    const t = text.trim();
-    if ((!t && !staged.length) || sending) return;
+    const body = text.trim();
+    if ((!body && !staged.length) || sending) return;
     const items = staged;
-    if (await sendNow(items, t)) {
+    if (await sendNow(items, body)) {
       text = "";
       staged = [];
     }
@@ -168,14 +169,14 @@
 
 <section class="chat">
   <header>
-    <h1>Sohbet</h1>
-    <p class="muted">{app.team?.name} · Mesajlar çevrim dışı üyelere açıldıklarında ulaşır.</p>
+    <h1>{t("Sohbet")}</h1>
+    <p class="muted">{app.team?.name} · {t("Mesajlar çevrim dışı üyelere açıldıklarında ulaşır.")}</p>
   </header>
   <div class="list" bind:this={list} onloadcapture={() => list && list.scrollHeight - list.scrollTop - list.clientHeight < 400 && list.scrollTo({ top: list.scrollHeight })}>
     {#if app.chat.length === 0}
       <div class="empty">
-        <p>Henüz mesaj yok.</p>
-        <p class="muted">Yazabilir, dosya ya da fotoğraf sürükleyebilir, mikrofon düğmesine basıp sesli mesaj bırakabilirsin.</p>
+        <p>{t("Henüz mesaj yok.")}</p>
+        <p class="muted">{t("Yazabilir, dosya ya da fotoğraf sürükleyebilir, mikrofon düğmesine basıp sesli mesaj bırakabilirsin.")}</p>
       </div>
     {/if}
     {#each blocks as b, i (b.items[0].id)}
@@ -183,7 +184,7 @@
       <div class="block" class:mine={b.mine}>
         <Avatar id={b.from} name={b.name} size={32} />
         <div class="body">
-          <div class="who"><strong>{b.mine ? "Sen" : b.name}</strong> <span class="faint num">{clock(b.at)}</span></div>
+          <div class="who"><strong>{b.mine ? t("Sen") : b.name}</strong> <span class="faint num">{clock(b.at)}</span></div>
           {#each b.items as m (m.id)}
             {#if m.text}<p class="msg">{m.text}</p>{/if}
             {#if m.attachment}<div class="att"><ChatAttachment a={m.attachment} mine={m.mine} /></div>{/if}
@@ -200,7 +201,7 @@
           <div class="st">
             {#if s.preview}<img src={s.preview} alt="" />{:else}<span class="st-ic">{s.kind === "audio" ? "♪" : (s.name.split(".").pop() ?? "").slice(0, 4).toUpperCase()}</span>{/if}
             <div class="st-m"><span title={s.name}>{s.name}</span><small class="faint">{bytes(s.file.size)}</small></div>
-            <button type="button" class="st-x" aria-label="Kaldır: {s.name}" onclick={() => unstage(s.id)}>×</button>
+            <button type="button" class="st-x" aria-label={t("Kaldır: {name}", { name: s.name })} onclick={() => unstage(s.id)}>×</button>
           </div>
         {/each}
       </div>
@@ -210,12 +211,12 @@
         <span class="dot" style="--l:{rec.level}"></span>
         <span class="num">{Math.floor(recLen / 60000)}:{String(Math.floor((recLen % 60000) / 1000)).padStart(2, "0")}</span>
         <span class="lvl"><span style="width:{Math.round(rec.level * 100)}%"></span></span>
-        <button type="button" class="ghost" onclick={() => stopRec(true)}>Vazgeç</button>
-        <button type="button" class="primary" onclick={() => stopRec()}>Gönder</button>
+        <button type="button" class="ghost" onclick={() => stopRec(true)}>{t("Vazgeç")}</button>
+        <button type="button" class="primary" onclick={() => stopRec()}>{t("Gönder")}</button>
       </div>
     {:else}
       <div class="box">
-        <button type="button" class="icon" title="Dosya ya da fotoğraf ekle" aria-label="Dosya ekle" onclick={() => picker?.click()}>
+        <button type="button" class="icon" title={t("Dosya ya da fotoğraf ekle")} aria-label={t("Dosya ekle")} onclick={() => picker?.click()}>
           <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21.4 11.1l-9.2 9.2a6 6 0 0 1-8.5-8.5l9.2-9.2a4 4 0 0 1 5.7 5.7l-9.2 9.2a2 2 0 0 1-2.8-2.8l8.5-8.5" /></svg>
         </button>
         <input bind:this={picker} type="file" multiple hidden onchange={picked} />
@@ -223,16 +224,16 @@
           rows="1"
           maxlength="2000"
           bind:value={text}
-          placeholder={staged.length ? "Bir açıklama ekle (isteğe bağlı)" : "Ekibe bir mesaj yaz"}
+          placeholder={staged.length ? t("Bir açıklama ekle (isteğe bağlı)") : t("Ekibe bir mesaj yaz")}
           onpaste={pasted}
           onkeydown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(); } }}
         ></textarea>
         {#if text.trim() || staged.length}
-          <button class="send" disabled={sending} aria-label="Gönder">
+          <button class="send" disabled={sending} aria-label={t("Gönder")}>
             <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h13M13 6l6 6-6 6" /></svg>
           </button>
         {:else}
-          <button type="button" class="icon mic" title="Sesli mesaj kaydet" aria-label="Sesli mesaj kaydet" onclick={startRec}>
+          <button type="button" class="icon mic" title={t("Sesli mesaj kaydet")} aria-label={t("Sesli mesaj kaydet")} onclick={startRec}>
             <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="12" rx="3" /><path d="M5 11a7 7 0 0 0 14 0M12 18v3" /></svg>
           </button>
         {/if}

@@ -2,6 +2,7 @@
   import { api } from "../lib/api";
   import { app } from "../lib/state.svelte";
   import Logo from "../lib/Logo.svelte";
+  import { t } from "../lib/i18n.svelte";
 
   let teamName = $state("");
   let code = $state("");
@@ -20,7 +21,7 @@
   async function create() {
     busy = "create";
     try {
-      await api.createTeam(teamName.trim() || `${app.settings?.device_name} ekibi`);
+      await api.createTeam(teamName.trim() || t("{name} ekibi", { name: app.settings?.device_name ?? "" }));
       await app.reload();
     } catch (e) {
       app.notify(String(e), "error");
@@ -33,11 +34,11 @@
     try {
       await api.joinTeam(clean);
       await app.reload();
-      app.notify("Ekibe katıldın. Üyeler ve klasörler birkaç saniye içinde görünecek.", "ok");
+      app.notify(t("Ekibe katıldın. Üyeler ve klasörler birkaç saniye içinde görünecek."), "ok");
     } catch (e) {
       const m = String(e);
       app.notify(
-        m.includes("başka bir ekip") ? m : "Katılamadın. Kodun süresi dolmuş, kullanılmış ya da eksik kopyalanmış olabilir; davet edenden yeni kod iste.",
+        m.includes("başka bir ekip") ? m : t("Katılamadın. Kodun süresi dolmuş, kullanılmış ya da eksik kopyalanmış olabilir; davet edenden yeni kod iste."),
         "error",
       );
     } finally {
@@ -50,8 +51,8 @@
   <section class="hero">
     <div class="copy">
       <Logo size={40} />
-      <h1>Klasörlerin ekibinle aynı anda, arada bulut olmadan.</h1>
-      <p class="lead muted">OtonomSync seçtiğin klasörleri ekipteki bilgisayarlar arasında doğrudan ve şifreli taşır. Her değişikliği sürüm olarak saklar, hiçbir dosyayı kaybettirmez.</p>
+      <h1>{t("Klasörlerin ekibinle aynı anda, arada bulut olmadan.")}</h1>
+      <p class="lead muted">{t("OtonomSync seçtiğin klasörleri ekipteki bilgisayarlar arasında doğrudan ve şifreli taşır. Her değişikliği sürüm olarak saklar, hiçbir dosyayı kaybettirmez.")}</p>
     </div>
     <svg class="ornament" viewBox="0 0 200 200" aria-hidden="true">
       {#each Array.from({ length: 60 }, (_, i) => i) as i}
@@ -67,26 +68,26 @@
 
   <div class="cols">
     <section class="panel">
-      <h2>Yeni ekip kur</h2>
-      <p class="muted">İlk üye sen olursun. Sonra davet koduyla istediğin kadar kişi eklersin.</p>
+      <h2>{t("Yeni ekip kur")}</h2>
+      <p class="muted">{t("İlk üye sen olursun. Sonra davet koduyla istediğin kadar kişi eklersin.")}</p>
       <label class="field">
-        <span class="label">Ekip adı</span>
-        <input bind:value={teamName} placeholder="ör. Otonom Ekip" maxlength="60" onkeydown={(e) => e.key === "Enter" && create()} />
+        <span class="label">{t("Ekip adı")}</span>
+        <input bind:value={teamName} placeholder={t("ör. Otonom Ekip")} maxlength="60" onkeydown={(e) => e.key === "Enter" && create()} />
       </label>
-      <button class="primary" disabled={busy !== ""} onclick={create}>{busy === "create" ? "Kuruluyor…" : "Ekibi kur"}</button>
+      <button class="primary" disabled={busy !== ""} onclick={create}>{busy === "create" ? t("Ekip kuruluyor…") : t("Ekibi kur")}</button>
     </section>
     <section class="panel">
-      <h2>Davetle katıl</h2>
-      <p class="muted">Ekipten birinin gönderdiği kodu yapıştır. Kod 10 dakika geçerli ve tek kullanımlık.</p>
+      <h2>{t("Davetle katıl")}</h2>
+      <p class="muted">{t("Ekipten birinin gönderdiği kodu yapıştır. Kod 10 dakika geçerli ve tek kullanımlık.")}</p>
       <div class="paste" class:ok={looks === "ok"} class:bad={looks === "bad"}>
         <textarea rows="2" bind:value={code} spellcheck="false" placeholder="OS1-…" onkeydown={(e) => e.key === "Enter" && !e.shiftKey && (e.preventDefault(), looks === "ok" && join())}></textarea>
         {#if !code}
-          <button class="pbtn" onclick={paste}>Panodan yapıştır</button>
+          <button class="pbtn" onclick={paste}>{t("Panodan yapıştır")}</button>
         {:else}
-          <span class="hint">{looks === "ok" ? "Kod biçimi doğru" : "Bu bir davet kodu gibi görünmüyor"}</span>
+          <span class="hint">{looks === "ok" ? t("Kod biçimi doğru") : t("Bu bir davet kodu gibi görünmüyor")}</span>
         {/if}
       </div>
-      <button class="outline" disabled={!clean || busy !== ""} onclick={join}>{busy === "join" ? "Bağlanıyor…" : "Ekibe katıl"}</button>
+      <button class="outline" disabled={!clean || busy !== ""} onclick={join}>{busy === "join" ? t("Bağlanıyor…") : t("Ekibe katıl")}</button>
     </section>
   </div>
 </div>

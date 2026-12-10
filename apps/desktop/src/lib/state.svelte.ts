@@ -1,6 +1,7 @@
 import { listen } from "@tauri-apps/api/event";
 import { api, bytes, type ChatMsg, type EngineEvent, type FolderState, type Invite, type Settings, type Skipped, type Team, type Transfer } from "./api";
 import { checkForUpdate, installUpdate, currentVersion, type UpdateState } from "./update";
+import { t } from "./i18n.svelte";
 
 export type Notice = { id: number; key?: string; text: string; tone: "info" | "warn" | "error" | "ok"; action?: { label: string; run: () => void } };
 /** Aynı anda en fazla bu kadar bildirim görünür. */
@@ -91,8 +92,8 @@ class AppState {
   }
 
   private clearTimer(id: number) {
-    const t = this.noticeTimers.get(id);
-    if (t) clearTimeout(t);
+    const tm = this.noticeTimers.get(id);
+    if (tm) clearTimeout(tm);
     this.noticeTimers.delete(id);
   }
 
@@ -111,13 +112,17 @@ class AppState {
         if (this.noisyShown.has(key)) continue;
         this.noisyShown.add(key);
         const rule = dir ? `/${dir}/` : paths.length === 1 ? `/${paths[0]}` : null;
-        const what = dir ? `"${dir}" klasöründeki ${paths.length} dosya` : paths.length === 1 ? `"${paths[0]}"` : `${paths.length} dosya`;
+        const text = dir
+          ? t('"{dir}" klasöründeki {n} dosya sürekli değişiyor (önbellek ya da geçici dosya olabilir). Senkrondan hariç tutmak ister misin?', { dir, n: paths.length })
+          : paths.length === 1
+            ? t('"{path}" sürekli değişiyor (önbellek ya da geçici dosya olabilir). Senkrondan hariç tutmak ister misin?', { path: paths[0] })
+            : t("{n} dosya sürekli değişiyor (önbellek ya da geçici dosya olabilir). Senkrondan hariç tutmak ister misin?", { n: paths.length });
         this.notify(
-          `${what} sürekli değişiyor (önbellek ya da geçici dosya olabilir). Senkrondan hariç tutmak ister misin?`,
+          text,
           "warn",
           rule
-            ? { label: "Hariç tut", run: () => this.addIgnoreRules(f, [rule]) }
-            : { label: "Seç…", run: () => { this.selected = f; this.tab = "haric"; this.open("klasor"); } },
+            ? { label: t("Hariç tut"), run: () => this.addIgnoreRules(f, [rule]) }
+            : { label: t("Seç…"), run: () => { this.selected = f; this.tab = "haric"; this.open("klasor"); } },
           `noisy:${f}`,
         );
       }
@@ -133,7 +138,7 @@ class AppState {
     while (lines.length && !lines[lines.length - 1].trim()) lines.pop();
     for (const r of rules) if (!set.has(r)) lines.push(r);
     await api.setIgnore(folder, lines.join("\n") + "\n");
-    if (!quiet) this.notify(rules.length === 1 ? `${rules[0]} artık senkronlanmayacak.` : `${rules.length} öğe hariç tutuldu.`, "ok");
+    if (!quiet) this.notify(rules.length === 1 ? t("{rule} artık senkronlanmayacak.", { rule: rules[0] }) : t("{n} öğe hariç tutuldu.", { n: rules.length }), "ok");
   }
 
   /** Ayarlar'ı belirli bir bölümde açar. */
@@ -146,7 +151,7 @@ class AppState {
   /** Ekipteki bir klasöre katılır (seçilen yer doluysa içine alt klasör açılır). */
   async joinShared(f: { id: string; name: string }) {
     const { open } = await import("@tauri-apps/plugin-dialog");
-    const path = await open({ directory: true, title: `"${f.name}" nereye indirilsin?` });
+    const path = await open({ directory: true, title: t('"{name}" nereye indirilsin?', { name: f.name }) });
     if (typeof path !== "string") return;
     try {
       const at = await api.joinShared(f.id, path);
@@ -155,7 +160,7 @@ class AppState {
       this.selected = f.id;
       this.tab = "genel";
       this.open("klasor");
-      this.notify(at === path ? `"${f.name}" bu klasöre indiriliyor.` : `"${f.name}" için ${at} oluşturuldu, dosyalar oraya iniyor.`, "ok");
+      this.notify(at === path ? t('"{name}" bu klasöre indiriliyor.', { name: f.name }) : t('"{name}" için {path} oluşturuldu, dosyalar oraya iniyor.', { name: f.name, path: at }), "ok");
     } catch (e) {
       this.notify(String(e), "error");
     }
@@ -166,7 +171,7 @@ class AppState {
     try {
       await api.unshareFolder(id);
       await this.reload();
-      this.notify(`"${name}" artık ekipte paylaşılmıyor. Dosyalara ve zaten senkronlayanların kopyalarına dokunulmadı.`);
+      this.notify(t('"{name}" artık ekipte paylaşılmıyor. Dosyalara ve zaten senkronlayanların kopyalarına dokunulmadı.', { name }));
     } catch (e) {
       this.notify(String(e), "error");
     }
@@ -174,15 +179,15 @@ class AppState {
 
   /** Klasörü senkrondan çıkarır (dosyalar ve geçmiş yerinde kalır). */
   async removeFolder(id: string, unshare = false) {
-    const name = this.settings?.folders.find((f) => f.id === id)?.name ?? "Klasör";
+    const name = this.settings?.folders.find((f) => f.id === id)?.name ?? t("Klasör");
     try {
       await api.removeFolder(id);
       if (unshare) await api.unshareFolder(id);
       await this.reload();
       this.notify(
         unshare
-          ? `"${name}" senkrondan çıkarıldı ve ekipte paylaşımı kapatıldı. Dosyaların bu bilgisayarda duruyor.`
-          : `"${name}" bu bilgisayarda senkrondan çıkarıldı. Dosyaların duruyor; istersen ekip listesinden yeniden katılabilirsin.`,
+          ? t('"{name}" senkrondan çıkarıldı ve ekipte paylaşımı kapatıldı. Dosyaların bu bilgisayarda duruyor.', { name })
+          : t('"{name}" bu bilgisayarda senkrondan çıkarıldı. Dosyaların duruyor; istersen ekip listesinden yeniden katılabilirsin.', { name }),
       );
     } catch (e) {
       this.notify(String(e), "error");
@@ -195,7 +200,7 @@ class AppState {
     try {
       await api.setAutoSync(id, !f.auto_sync);
       await this.reload();
-      this.notify(f.auto_sync ? "Otomatik senkron kapatıldı. Değişiklikler sadece Senkronla'ya bastığında gidip gelecek." : "Otomatik senkron açıldı.");
+      this.notify(f.auto_sync ? t("Otomatik senkron kapatıldı. Değişiklikler sadece Senkronla'ya bastığında gidip gelecek.") : t("Otomatik senkron açıldı."));
     } catch (e) {
       this.notify(String(e), "error");
     }
@@ -290,13 +295,13 @@ class AppState {
           const n = (this.chatCounts.get(key) ?? 0) + 1;
           this.chatCounts.set(key, n);
           const text = m.text.length > 90 ? m.text.slice(0, 90) + "…" : m.text;
-          this.notify(`${m.name}: ${text}${n > 1 ? `  (+${n - 1} mesaj)` : ""}`, "info", { label: "Aç", run: () => this.open("sohbet") }, key);
+          this.notify(`${m.name}: ${text}${n > 1 ? `  ${t("(+{n} mesaj)", { n: n - 1 })}` : ""}`, "info", { label: t("Aç"), run: () => this.open("sohbet") }, key);
         }
         break;
       }
       case "InviteAccepted":
         this.invite = { kind: "closed", reason: "used", who: e.name };
-        this.notify(`${e.name} ekibe katıldı.`, "ok");
+        this.notify(t("{name} ekibe katıldı.", { name: e.name }), "ok");
         this.refreshTeamSoon();
         break;
       case "InviteClosed":
@@ -316,13 +321,13 @@ class AppState {
         this.skipped = { ...this.skipped, [e.folder]: e.files };
         break;
       case "LargeFile":
-        this.notify(`${e.path} büyük bir dosya (50 MB üstü). Gönderilir ama her sürümü geçmişte yer kaplar.`, "warn");
+        this.notify(t("{path} büyük bir dosya (50 MB üstü). Gönderilir ama her sürümü geçmişte yer kaplar.", { path: e.path }), "warn");
         break;
       case "NoisyFile":
         this.onNoisy(e.folder, e.path);
         break;
       case "Pruned":
-        if (e.removed > 0) this.notify(`Eski sürümler temizlendi: ${e.removed} dosya sürümü, ${bytes(e.freed_bytes)} yer açıldı.`);
+        if (e.removed > 0) this.notify(t("Eski sürümler temizlendi: {n} dosya sürümü, {size} yer açıldı.", { n: e.removed, size: bytes(e.freed_bytes) }));
         break;
       case "Error":
         this.notify(e.message, "error");

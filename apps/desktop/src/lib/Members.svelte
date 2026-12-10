@@ -2,11 +2,12 @@
   import { app } from "./state.svelte";
   import Avatar from "./Avatar.svelte";
   import { voice } from "./voice.svelte";
+  import { t, i18n } from "./i18n.svelte";
 
   const team = $derived(app.team);
   const folderId = $derived(app.view === "klasor" ? app.selected : null);
   const sorted = $derived(
-    [...(team?.members ?? [])].sort((a, b) => Number(b.me) - Number(a.me) || Number(!!b.online) - Number(!!a.online) || a.name.localeCompare(b.name, "tr")),
+    [...(team?.members ?? [])].sort((a, b) => Number(b.me) - Number(a.me) || Number(!!b.online) - Number(!!a.online) || a.name.localeCompare(b.name, i18n.locale)),
   );
   function working(m: (typeof sorted)[number]) {
     const all = folderId ? m.working.filter((w) => w.folder === folderId) : m.working;
@@ -19,8 +20,8 @@
 
 <aside class="members">
   <div class="head">
-    <h3>Üyeler <span class="faint num">{team?.members.length ?? 0}</span></h3>
-    {#if team?.can_invite !== false}<button class="outline small" onclick={() => { app.inviteOpen = true; if (app.invite.kind !== "open") app.newInvite(); }}>Davet et</button>{/if}
+    <h3>{t("Üyeler")} <span class="faint num">{team?.members.length ?? 0}</span></h3>
+    {#if team?.can_invite !== false}<button class="outline small" onclick={() => { app.inviteOpen = true; if (app.invite.kind !== "open") app.newInvite(); }}>{t("Davet et")}</button>{/if}
   </div>
   <ul>
     {#each sorted as m (m.id)}
@@ -28,7 +29,7 @@
       <li class:dim={!inFolder(m)}>
         <Avatar id={m.id} name={m.name} size={34} online={m.me ? true : m.online === true} speaking={!!voice.speaking[m.id]} />
         <div class="info">
-          <div class="name">{m.name}{#if m.me}<span class="faint">&nbsp;(sen)</span>{/if}{#if m.role === "owner"}<span class="rb" title="Ekip sahibi"><svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor"><path d="M3 18h18l-1.5-10-5 4L12 5l-2.5 7-5-4z"/></svg></span>{:else if m.role === "admin"}<span class="rb adm" title="Yönetici"><svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l8 3.5v6c0 5-3.4 9.3-8 10.5-4.6-1.2-8-5.5-8-10.5v-6z"/></svg></span>{/if}{#if m.in_voice}<span class="vic" title="Ses kanalında"><svg width="12" height="12" viewBox="0 0 16 16"><path d="M3 6h2.5L9 3v10L5.5 10H3z" fill="currentColor"/><path d="M11.5 5.5a3.5 3.5 0 0 1 0 5" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg></span>{/if}</div>
+          <div class="name">{m.name}{#if m.me}<span class="faint">&nbsp;({t("sen")})</span>{/if}{#if m.role === "owner"}<span class="rb" title={t("Ekip sahibi")}><svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor"><path d="M3 18h18l-1.5-10-5 4L12 5l-2.5 7-5-4z"/></svg></span>{:else if m.role === "admin"}<span class="rb adm" title={t("Yönetici")}><svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l8 3.5v6c0 5-3.4 9.3-8 10.5-4.6-1.2-8-5.5-8-10.5v-6z"/></svg></span>{/if}{#if m.in_voice}<span class="vic" title={t("Ses kanalında")}><svg width="12" height="12" viewBox="0 0 16 16"><path d="M3 6h2.5L9 3v10L5.5 10H3z" fill="currentColor"/><path d="M11.5 5.5a3.5 3.5 0 0 1 0 5" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg></span>{/if}</div>
           {#if files.length}
             <div class="working" title={files.join("\n")}>
               <span class="pulse"></span>
@@ -37,7 +38,7 @@
             </div>
           {:else}
             <div class="faint small">
-              {#if m.me}Bu bilgisayar{:else if !inFolder(m)}Bu klasörde değil{:else if m.online}Çevrim içi{:else if m.online === false}Çevrim dışı{:else}Bakılıyor{/if}
+              {#if m.me}{t("Bu bilgisayar")}{:else if !inFolder(m)}{t("Bu klasörde değil")}{:else if m.online}{t("Çevrim içi")}{:else if m.online === false}{t("Çevrim dışı")}{:else}{t("Bakılıyor")}{/if}
             </div>
           {/if}
         </div>
@@ -45,7 +46,7 @@
     {/each}
   </ul>
   {#if folderId && sorted.some((m) => !m.me && working(m).length)}
-    <p class="hint faint small">Yeşil nokta: üyenin henüz gönderilmemiş değişikliği olan dosya. Aynı dosyada çalışmadan önce haber ver.</p>
+    <p class="hint faint small">{t("Yeşil nokta: üyenin henüz gönderilmemiş değişikliği olan dosya. Aynı dosyada çalışmadan önce haber ver.")}</p>
   {/if}
 </aside>
 

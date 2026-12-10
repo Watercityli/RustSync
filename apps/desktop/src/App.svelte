@@ -17,6 +17,7 @@
   import FolderMenu from "./lib/FolderMenu.svelte";
   import SharedFolders from "./lib/SharedFolders.svelte";
   import CommandPalette from "./lib/CommandPalette.svelte";
+  import { t } from "./lib/i18n.svelte";
 
   let palette = $state(false);
   // Klavye kısayolları (ekipteyken).
@@ -31,7 +32,7 @@
     } else if (k === "enter" && app.selected) {
       e.preventDefault();
       api.syncNow(app.selected);
-      app.notify("Senkron başlatıldı.", "info", undefined, "kisayol-sync");
+      app.notify(t("Senkron başlatıldı."), "info", undefined, "kisayol-sync");
     } else if (k === ",") {
       e.preventDefault();
       app.openSettings("genel");
@@ -48,10 +49,10 @@
   const activeTransfer = $derived.by(() => {
     for (const f of app.settings?.folders ?? []) {
       if (app.states[f.id]?.type === "Syncing") {
-        const t = app.transfers[f.id];
-        if (t?.to_send && t.sent < t.to_send) return `${f.name}: gönderiliyor %${Math.floor((t.sent / t.to_send) * 100)}`;
-        if (t?.received) return `${f.name}: alınıyor ${bytes(t.received)}`;
-        return `${f.name}: aktarılıyor`;
+        const tr = app.transfers[f.id];
+        if (tr?.to_send && tr.sent < tr.to_send) return t("{name}: gönderiliyor %{p}", { name: f.name, p: Math.floor((tr.sent / tr.to_send) * 100) });
+        if (tr?.received) return t("{name}: alınıyor {size}", { name: f.name, size: bytes(tr.received) });
+        return t("{name}: aktarılıyor", { name: f.name });
       }
     }
     return null;
@@ -67,18 +68,18 @@
     const skipped = app.skipped[id]?.length ?? 0;
     switch (s?.type) {
       case "Syncing":
-        if (tr?.to_send && tr.sent < tr.to_send) return `Gönderiliyor ${Math.floor((tr.sent / tr.to_send) * 100)}%`;
-        if (tr?.received) return `Alınıyor ${bytes(tr.received)}`;
-        return "Aktarılıyor…";
-      case "Waiting": return `${s.remaining_secs} sn sonra gönderilecek`;
-      case "Synced": return skipped ? `${skipped} dosya bekliyor` : `Senkron, ${ago(s.at)}`;
-      case "Conflict": return `${s.conflicts.length} çakışma`;
-      case "PeerConflict": return "Üye çakışma çözüyor";
-      case "PeerOffline": return "Çevrim içi üye yok";
-      case "Manual": return s.pending ? "Elle, gönderilmedi" : "Elle senkron";
-      case "Pending": return `${s.paths.length} dosya kilitli`;
-      case "Error": return "Hata";
-      case "Idle": return "Hazır";
+        if (tr?.to_send && tr.sent < tr.to_send) return t("Gönderiliyor {p}%", { p: Math.floor((tr.sent / tr.to_send) * 100) });
+        if (tr?.received) return t("Alınıyor {size}", { size: bytes(tr.received) });
+        return t("Aktarılıyor…");
+      case "Waiting": return t("{n} sn sonra gönderilecek", { n: s.remaining_secs });
+      case "Synced": return skipped ? t("{n} dosya bekliyor", { n: skipped }) : t("Senkron, {ago}", { ago: ago(s.at) });
+      case "Conflict": return t("{n} çakışma", { n: s.conflicts.length });
+      case "PeerConflict": return t("Üye çakışma çözüyor");
+      case "PeerOffline": return t("Çevrim içi üye yok");
+      case "Manual": return s.pending ? t("Elle, gönderilmedi") : t("Elle senkron");
+      case "Pending": return t("{n} dosya kilitli", { n: s.paths.length });
+      case "Error": return t("Hata");
+      case "Idle": return t("Hazır");
       default: return "";
     }
   }
@@ -95,10 +96,10 @@
       app.selected = id;
       app.view = "klasor";
       app.tab = "genel";
-      app.notify(`"${path.split(/[\\/]/).pop()}" ekiple paylaşıldı.`, "ok");
+      app.notify(t('"{name}" ekiple paylaşıldı.', { name: path.split(/[\\/]/).pop() ?? path }), "ok");
     } catch (e) {
       const msg = String(e);
-      app.notify(msg.includes("klasör değil") || msg.includes("Not a directory") ? "Sadece klasör sürükleyebilirsin." : msg, "error");
+      app.notify(msg.includes("klasör değil") || msg.includes("Not a directory") ? t("Sadece klasör sürükleyebilirsin.") : msg, "error");
     }
   }
   async function sendToChat(path: string) {
@@ -156,13 +157,13 @@
   const versionTitle = $derived.by(() => {
     const u = app.update;
     switch (u.kind) {
-      case "available": return `OtonomSync ${u.version} hazır. Tıkla: indir ve kur`;
-      case "downloading": return `Güncelleme indiriliyor… %${u.percent}`;
-      case "installing": return "Kuruluyor, uygulama yeniden başlayacak…";
-      case "checking": return "Güncelleme denetleniyor…";
-      case "none": return "En güncel sürümü kullanıyorsun. Tıkla: yeniden denetle";
-      case "error": return `Güncelleme denetlenemedi: ${u.message}`;
-      default: return "Güncellemeleri denetle";
+      case "available": return t("OtonomSync {v} hazır. Tıkla: indir ve kur", { v: u.version });
+      case "downloading": return t("Güncelleme indiriliyor… %{p}", { p: u.percent });
+      case "installing": return t("Kuruluyor, uygulama yeniden başlayacak…");
+      case "checking": return t("Güncelleme denetleniyor…");
+      case "none": return t("En güncel sürümü kullanıyorsun. Tıkla: yeniden denetle");
+      case "error": return t("Güncelleme denetlenemedi: {message}", { message: u.message });
+      default: return t("Güncellemeleri denetle");
     }
   });
   let ready = $state(false);
@@ -193,7 +194,7 @@
   ];
 
   async function share() {
-    const path = await open({ directory: true, title: "Ekiple paylaşılacak klasörü seç" });
+    const path = await open({ directory: true, title: t("Ekiple paylaşılacak klasörü seç") });
     if (typeof path !== "string") return;
     await shareAt(path);
   }
@@ -208,29 +209,29 @@
         <Logo size={30} />
         <div class="bt" data-tauri-drag-region>
           <strong title={app.team.name}>{app.team.name}</strong>
-          <span>{app.team.members.filter((m) => m.me || m.online).length} / {app.team.members.length} üye çevrim içi</span>
+          <span>{t("{online} / {total} üye çevrim içi", { online: app.team.members.filter((m) => m.me || m.online).length, total: app.team.members.length })}</span>
         </div>
       </div>
 
       <button class="search" onclick={() => (palette = true)}>
         <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.6" fill="none" stroke="currentColor" stroke-width="1.5" /><path d="m10.5 10.5 3.5 3.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" /></svg>
-        <span>Git ya da komut ara</span>
+        <span>{t("Git ya da komut ara")}</span>
         <kbd>Ctrl K</kbd>
       </button>
 
-      <nav class="nav" aria-label="Bölümler">
+      <nav class="nav" aria-label={t("Bölümler")}>
         {#each nav as n}
           <button class="nav-row" class:active={app.view === n.id} onclick={() => app.open(n.id)} aria-current={app.view === n.id ? "page" : undefined}>
             <Icon name={n.icon} size={18} />
-            <span>{n.label}</span>
+            <span>{t(n.label)}</span>
             {#if n.id === "sohbet" && app.unread > 0}<span class="badge num">{app.unread}</span>{/if}
           </button>
         {/each}
       </nav>
 
       <div class="side-head">
-        <h3>Klasörler</h3>
-        <button class="icon-btn" title="Klasör paylaş" aria-label="Klasör paylaş" onclick={share}>
+        <h3>{t("Klasörler")}</h3>
+        <button class="icon-btn" title={t("Klasör paylaş")} aria-label={t("Klasör paylaş")} onclick={share}>
           <svg width="14" height="14" viewBox="0 0 14 14"><path d="M7 2v10M2 7h10" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" /></svg>
         </button>
       </div>
@@ -244,9 +245,9 @@
                 <span class="chan-sub">{statusLine(f.id)}</span>
               </span>
               {#if conflictCount(f.id)}<span class="badge num">{conflictCount(f.id)}</span>
-              {:else if app.skipped[f.id]?.length}<span class="warnb num" title="Okunamayan dosya var">!</span>{/if}
+              {:else if app.skipped[f.id]?.length}<span class="warnb num" title={t("Okunamayan dosya var")}>!</span>{/if}
             </button>
-            <button class="more" title="Klasör işlemleri" aria-label="{f.name} işlemleri" onclick={(e) => openMenu(e, f)}>
+            <button class="more" title={t("Klasör işlemleri")} aria-label={t("{name} işlemleri", { name: f.name })} onclick={(e) => openMenu(e, f)}>
               <svg width="14" height="14" viewBox="0 0 16 16"><circle cx="3.5" cy="8" r="1.3" fill="currentColor" /><circle cx="8" cy="8" r="1.3" fill="currentColor" /><circle cx="12.5" cy="8" r="1.3" fill="currentColor" /></svg>
             </button>
           </div>
@@ -254,12 +255,12 @@
         {#if (app.settings?.folders.length ?? 0) === 0}
           <button class="addrow" onclick={share}>
             <svg width="14" height="14" viewBox="0 0 14 14"><path d="M7 2v10M2 7h10" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" /></svg>
-            Klasör paylaş
+            {t("Klasör paylaş")}
           </button>
         {/if}
       </div>
       {#if joinableCount && (app.settings?.folders.length ?? 0) > 0}
-        <div class="side-head sub"><h3>Ekipte paylaşılan</h3></div>
+        <div class="side-head sub"><h3>{t("Ekipte paylaşılan")}</h3></div>
         <SharedFolders />
       {/if}
       <div class="grow"></div>
@@ -276,9 +277,9 @@
       {/if}
       <div class="controls">
         {#if app.team && app.view !== "ayarlar"}
-          <button class="tb-toggle" class:on={app.membersOpen} onclick={() => (app.membersOpen = !app.membersOpen)} title={app.membersOpen ? "Üye panelini gizle" : "Üye panelini göster"} aria-pressed={app.membersOpen}>
+          <button class="tb-toggle" class:on={app.membersOpen} onclick={() => (app.membersOpen = !app.membersOpen)} title={app.membersOpen ? t("Üye panelini gizle") : t("Üye panelini göster")} aria-pressed={app.membersOpen}>
             <svg width="16" height="16" viewBox="0 0 16 16"><circle cx="6" cy="5.5" r="2.4" fill="none" stroke="currentColor" stroke-width="1.3" /><path d="M1.8 13c.6-2.4 2.3-3.6 4.2-3.6s3.6 1.2 4.2 3.6" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" /><path d="M10.5 3.4a2.3 2.3 0 0 1 0 4.3M12 9.6c1.2.4 2 1.5 2.3 3.2" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" /></svg>
-            Üyeler
+            {t("Üyeler")}
           </button>
         {/if}
         {#if app.version}
@@ -292,18 +293,18 @@
           >
             {#if app.update.kind === "available"}
               <span class="ver-pulse" aria-hidden="true"></span>
-              <span class="num">v{app.update.version} hazır</span>
+              <span class="num">{t("v{v} hazır", { v: app.update.version })}</span>
               <span class="ver-sep" aria-hidden="true"></span>
               <span class="ver-cta">
                 <svg width="11" height="11" viewBox="0 0 12 12" aria-hidden="true"><path d="M6 1.8v6.4M3.2 5.6 6 8.4l2.8-2.8M2.2 10.4h7.6" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" /></svg>
-                Güncelle
+                {t("Güncelle")}
               </span>
             {:else if app.update.kind === "downloading"}
               <span class="ver-fill" aria-hidden="true"></span>
-              <span class="num">İndiriliyor %{app.update.percent}</span>
+              <span class="num">{t("İndiriliyor %{p}", { p: app.update.percent })}</span>
             {:else if app.update.kind === "installing"}
               <span class="ver-spin" aria-hidden="true"></span>
-              <span>Kuruluyor…</span>
+              <span>{t("Kuruluyor…")}</span>
             {:else if app.update.kind === "checking"}
               <span class="ver-spin" aria-hidden="true"></span>
               <span class="num">v{app.version}</span>
@@ -316,18 +317,18 @@
             {/if}
           </button>
         {/if}
-        <div class="wc" role="group" aria-label="Pencere">
-          <button class="wc-btn" aria-label="Küçült" title="Küçült" onclick={() => win.minimize()}>
+        <div class="wc" role="group" aria-label={t("Pencere")}>
+          <button class="wc-btn" aria-label={t("Küçült")} title={t("Küçült")} onclick={() => win.minimize()}>
             <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 6h7" stroke="currentColor" stroke-width="1.1" stroke-linecap="round" /></svg>
           </button>
-          <button class="wc-btn" aria-label={maximized ? "Geri al" : "Büyüt"} title={maximized ? "Geri al" : "Büyüt"} onclick={() => win.toggleMaximize()}>
+          <button class="wc-btn" aria-label={maximized ? t("Geri al") : t("Büyüt")} title={maximized ? t("Geri al") : t("Büyüt")} onclick={() => win.toggleMaximize()}>
             {#if maximized}
               <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><rect x="2" y="4" width="6" height="6" rx="1.4" fill="none" stroke="currentColor" stroke-width="1.1" /><path d="M4.2 2.2h4.2a1.4 1.4 0 0 1 1.4 1.4v4.2" fill="none" stroke="currentColor" stroke-width="1.1" stroke-linecap="round" /></svg>
             {:else}
               <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><rect x="2.3" y="2.3" width="7.4" height="7.4" rx="1.6" fill="none" stroke="currentColor" stroke-width="1.1" /></svg>
             {/if}
           </button>
-          <button class="wc-btn close" aria-label="Kapat" title="Kapat" onclick={() => win.close()}>
+          <button class="wc-btn close" aria-label={t("Kapat")} title={t("Kapat")} onclick={() => win.close()}>
             <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="m3 3 6 6M9 3 3 9" stroke="currentColor" stroke-width="1.1" stroke-linecap="round" /></svg>
           </button>
         </div>
@@ -335,7 +336,7 @@
     </header>
 
     {#if !ready}
-      <div class="center muted">Yükleniyor…</div>
+      <div class="center muted">{t("Yükleniyor…")}</div>
     {:else if !app.team}
       <Welcome />
     {:else}
@@ -348,15 +349,15 @@
         {#if app.view !== "ayarlar" && app.membersOpen}<Members />{/if}
       </div>
       <footer class="statusbar">
-        <span class="sb-item" title="Ekipte çevrim içi üyeler">
+        <span class="sb-item" title={t("Ekipte çevrim içi üyeler")}>
           <span class="sb-dot" class:on={onlineOthers > 0}></span>
-          {totalOthers === 0 ? "Ekipte başka üye yok" : onlineOthers ? `${onlineOthers} / ${totalOthers} üye çevrim içi` : "Çevrim içi üye yok"}
+          {totalOthers === 0 ? t("Ekipte başka üye yok") : onlineOthers ? t("{online} / {total} üye çevrim içi", { online: onlineOthers, total: totalOthers }) : t("Çevrim içi üye yok")}
         </span>
         {#if activeTransfer}<span class="sb-item busy">{activeTransfer}</span>{/if}
         <span class="sb-grow"></span>
-        {#if voice.joined}<span class="sb-item voice">Ses kanalında{voice.muted ? ", mikrofon kapalı" : ""}</span>{/if}
-        <span class="sb-item faint">Uçtan uca şifreli</span>
-        <button class="sb-item sb-btn" onclick={() => (palette = true)} title="Komut paleti">Ctrl K</button>
+        {#if voice.joined}<span class="sb-item voice">{voice.muted ? t("Ses kanalında, mikrofon kapalı") : t("Ses kanalında")}</span>{/if}
+        <span class="sb-item faint">{t("Uçtan uca şifreli")}</span>
+        <button class="sb-item sb-btn" onclick={() => (palette = true)} title={t("Komut paleti")}>Ctrl K</button>
       </footer>
     {/if}
   </div>
@@ -369,11 +370,11 @@
       <div class="drop-card">
         <svg width="34" height="34" viewBox="0 0 16 16"><path d="M1.5 4.5v8h13v-6.5H8L6.5 4.5z" fill="none" stroke="currentColor" stroke-width="1.1" stroke-linejoin="round" /><path d="M8 7.5v4M6 9.5h4" stroke="currentColor" stroke-width="1.1" stroke-linecap="round" /></svg>
         {#if app.view === "sohbet"}
-          <strong>Bırak, sohbete gönderelim</strong>
-          <span class="muted">Dosyalar 25 MB'a kadar ek olarak gider.</span>
+          <strong>{t("Bırak, sohbete gönderelim")}</strong>
+          <span class="muted">{t("Dosyalar 25 MB'a kadar ek olarak gider.")}</span>
         {:else}
-          <strong>Bırak, ekiple paylaşalım</strong>
-          <span class="muted">Klasör {app.team?.name} üyeleriyle senkron olur.</span>
+          <strong>{t("Bırak, ekiple paylaşalım")}</strong>
+          <span class="muted">{t("Klasör {team} üyeleriyle senkron olur.", { team: app.team?.name ?? "" })}</span>
         {/if}
       </div>
     </div>
@@ -386,7 +387,7 @@
         {#if n.action}
           <button class="small" onclick={() => { n.action!.run(); app.dismiss(n.id); }}>{n.action.label}</button>
         {/if}
-        <button class="x" aria-label="Kapat" onclick={() => app.dismiss(n.id)}>×</button>
+        <button class="x" aria-label={t("Kapat")} onclick={() => app.dismiss(n.id)}>×</button>
       </div>
     {/each}
   </div>

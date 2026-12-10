@@ -4,6 +4,7 @@
   import Icon from "../lib/Icon.svelte";
   import Avatar from "../lib/Avatar.svelte";
   import Orb from "./Orb.svelte";
+  import { t } from "../lib/i18n.svelte";
 
   const folder = $derived(app.settings?.folders.find((f) => f.id === app.selected) ?? null);
   const st = $derived(folder ? app.states[folder.id] : undefined);
@@ -16,8 +17,8 @@
   $effect(() => {
     if (!deadline) return;
     now = Date.now();
-    const t = setInterval(() => (now = Date.now()), 250);
-    return () => clearInterval(t);
+    const timer = setInterval(() => (now = Date.now()), 250);
+    return () => clearInterval(timer);
   });
   const remaining = $derived(deadline ? Math.max(0, deadline - now) : null);
   const progress = $derived(folder && remaining !== null ? remaining / 1000 / (app.waitTotal[folder.id] || folder.debounce_secs) : null);
@@ -38,17 +39,17 @@
   const tr = $derived(folder ? app.transfers[folder.id] : undefined);
   const headline = $derived.by(() => {
     switch (st?.type) {
-      case "Synced": return "Her şey senkron";
-      case "Idle": return "Hazır";
-      case "Waiting": return remaining !== null ? `${Math.ceil(remaining / 1000)} sn sonra gönderilecek` : "Değişiklik bekleniyor";
-      case "Syncing": return tr && (tr.to_send || tr.received) ? "Dosyalar aktarılıyor" : "Değişiklikler aktarılıyor";
-      case "Conflict": return `${st.conflicts.length} çakışma seni bekliyor`;
-      case "PeerConflict": return "Bir üye çakışma çözüyor";
-      case "PeerOffline": return others.length ? "Ekipte çevrim içi kimse yok" : "Bu klasörde henüz başka üye yok";
-      case "Manual": return st.pending ? "Gönderilmeyi bekleyen değişiklik var" : "Otomatik senkron kapalı";
-      case "Pending": return `${st.paths.length} dosya kilitli`;
-      case "Error": return "Senkron yapılamadı";
-      default: return "Durum alınıyor";
+      case "Synced": return t("Her şey senkron");
+      case "Idle": return t("Hazır");
+      case "Waiting": return remaining !== null ? t("{n} sn sonra gönderilecek", { n: Math.ceil(remaining / 1000) }) : t("Değişiklik bekleniyor");
+      case "Syncing": return tr && (tr.to_send || tr.received) ? t("Dosyalar aktarılıyor") : t("Değişiklikler aktarılıyor");
+      case "Conflict": return t("{n} çakışma seni bekliyor", { n: st.conflicts.length });
+      case "PeerConflict": return t("Bir üye çakışma çözüyor");
+      case "PeerOffline": return others.length ? t("Ekipte çevrim içi kimse yok") : t("Bu klasörde henüz başka üye yok");
+      case "Manual": return st.pending ? t("Gönderilmeyi bekleyen değişiklik var") : t("Otomatik senkron kapalı");
+      case "Pending": return t("{n} dosya kilitli", { n: st.paths.length });
+      case "Error": return t("Senkron yapılamadı");
+      default: return t("Durum alınıyor");
     }
   });
   const detail = $derived.by(() => {
@@ -56,23 +57,23 @@
       case "Syncing": {
         if (!tr) return "";
         const parts = [];
-        if (tr.to_send) parts.push(`Gönderilen ${bytes(tr.sent)} / ${bytes(tr.to_send)}`);
-        if (tr.received) parts.push(`Alınan ${bytes(tr.received)}`);
+        if (tr.to_send) parts.push(t("Gönderilen {sent} / {total}", { sent: bytes(tr.sent), total: bytes(tr.to_send) }));
+        if (tr.received) parts.push(t("Alınan {n}", { n: bytes(tr.received) }));
         return parts.join(", ");
       }
-      case "Synced": return `Son senkron ${ago(st.at)}.`;
-      case "Waiting": return "Kaydetmeye devam ettikçe sayaç baştan başlar.";
-      case "PeerOffline": return others.length ? "Değişikliklerin burada saklanıyor, biri çevrim içi olunca kendiliğinden gidecek." : "Ekipten biri bu klasöre katılınca senkron başlar.";
-      case "PeerConflict": return "O çözünce senkron kendiliğinden devam edecek.";
-      case "Conflict": return "Aynı satırlar değiştirildi. Hangisinin kalacağını sen seç.";
-      case "Manual": return "Hiçbir şey kendiliğinden gidip gelmez. Hazır olduğunda Senkronla'ya bas.";
-      case "Pending": return `Bir program bu dosyaları açık tutuyor: ${st.paths.join(", ")}`;
+      case "Synced": return t("Son senkron {ago}.", { ago: ago(st.at) });
+      case "Waiting": return t("Kaydetmeye devam ettikçe sayaç baştan başlar.");
+      case "PeerOffline": return others.length ? t("Değişikliklerin burada saklanıyor, biri çevrim içi olunca kendiliğinden gidecek.") : t("Ekipten biri bu klasöre katılınca senkron başlar.");
+      case "PeerConflict": return t("O çözünce senkron kendiliğinden devam edecek.");
+      case "Conflict": return t("Aynı satırlar değiştirildi. Hangisinin kalacağını sen seç.");
+      case "Manual": return t("Hiçbir şey kendiliğinden gidip gelmez. Hazır olduğunda Senkronla'ya bas.");
+      case "Pending": return t("Bir program bu dosyaları açık tutuyor: {paths}", { paths: st.paths.join(", ") });
       case "Error": return st.message;
       default: return "";
     }
   });
   const link = $derived(st?.type === "Syncing" ? "flow" : onlineCount === 0 ? "down" : "up");
-  const kindLabel = { added: "ekledi", modified: "değiştirdi", deleted: "sildi", renamed: "taşıdı" } as const;
+  const kindLabel = { added: "{who} ekledi", modified: "{who} değiştirdi", deleted: "{who} sildi", renamed: "{who} taşıdı" } as const;
   const ext = (p: string) => (p.split("/").pop()?.split(".").pop() ?? "").slice(0, 4).toLowerCase();
 
   async function sync() {
@@ -85,7 +86,7 @@
     <div class="device">
       <span class="dev-ico"><Icon name="pc" size={20} /></span>
       <strong>{app.settings?.device_name}</strong>
-      <span class="label">Bu bilgisayar</span>
+      <span class="label">{t("Bu bilgisayar")}</span>
     </div>
     <div class="wire left {link}"><span class="pulse"></span></div>
     <Orb state={st} {progress} onsync={sync} size={228} />
@@ -95,8 +96,8 @@
         {#each others.slice(0, 4) as m (m.id)}<Avatar id={m.id} name={m.name} size={30} online={m.online === true} />{/each}
         {#if others.length === 0}<span class="dev-ico"><Icon name="pc" size={20} /></span>{/if}
       </span>
-      <strong>{others.length ? (others.length === 1 ? others[0].name : `${others.length} üye`) : "Ekip"}</strong>
-      <span class="label">{others.length ? `${onlineCount} çevrim içi` : "Henüz kimse yok"}</span>
+      <strong>{others.length ? (others.length === 1 ? others[0].name : t("{n} üye", { n: others.length })) : t("Ekip")}</strong>
+      <span class="label">{others.length ? t("{n} çevrim içi", { n: onlineCount }) : t("Henüz kimse yok")}</span>
     </div>
   </section>
 
@@ -108,11 +109,11 @@
   <section class="grid">
     <div class="panel block">
       <div class="block-head">
-        <h3>Son değişiklikler</h3>
-        <button class="link" onclick={() => (app.tab = "gecmis")}>Tüm geçmiş</button>
+        <h3>{t("Son değişiklikler")}</h3>
+        <button class="link" onclick={() => (app.tab = "gecmis")}>{t("Tüm geçmiş")}</button>
       </div>
       {#if recentFiles.length === 0}
-        <p class="muted small">Henüz değişiklik yok. Klasörde bir dosyayı kaydettiğinde burada görünecek.</p>
+        <p class="muted small">{t("Henüz değişiklik yok. Klasörde bir dosyayı kaydettiğinde burada görünecek.")}</p>
       {:else}
         <ul class="files">
           {#each recentFiles as f}
@@ -122,19 +123,19 @@
               <span class="stats num">
                 {#if f.additions !== null}<span class="add">+{f.additions}</span> <span class="del">−{f.deletions}</span>{/if}
               </span>
-              <span class="faint small meta">{f.author} {kindLabel[f.kind]}, {ago(f.time)}</span>
+              <span class="faint small meta">{t(kindLabel[f.kind], { who: f.author })}, {ago(f.time)}</span>
             </li>
           {/each}
         </ul>
       {/if}
     </div>
     <div class="panel block">
-      <h3>Klasör</h3>
+      <h3>{t("Klasör")}</h3>
       <dl>
-        <dt>Senkron</dt><dd>{folder.auto_sync ? "Otomatik" : "Elle"}</dd>
-        <dt>Geçmişin boyutu</dt><dd class="num">{size === null ? "…" : bytes(size)}</dd>
-        <dt>Üyeler</dt><dd class="num">{others.length + 1}</dd>
-        <dt>Bağlantı</dt><dd>Şifreli</dd>
+        <dt>{t("Senkron")}</dt><dd>{folder.auto_sync ? t("Otomatik") : t("Elle")}</dd>
+        <dt>{t("Geçmişin boyutu")}</dt><dd class="num">{size === null ? "…" : bytes(size)}</dd>
+        <dt>{t("Üyeler")}</dt><dd class="num">{others.length + 1}</dd>
+        <dt>{t("Bağlantı")}</dt><dd>{t("Şifreli")}</dd>
       </dl>
     </div>
   </section>

@@ -9,6 +9,7 @@
 
   import FolderMenu from "../lib/FolderMenu.svelte";
   import SharedFolders from "../lib/SharedFolders.svelte";
+  import { t } from "../lib/i18n.svelte";
 
   let { onshare }: { onshare: () => void } = $props();
   const folder = $derived(app.settings?.folders.find((f) => f.id === app.selected) ?? null);
@@ -41,33 +42,33 @@
 {#if !folder}
   <section class="empty">
     {#if app.team?.folders.some((f) => !f.joined)}
-      <h1>Ekipte seni bekleyen klasörler</h1>
-      <p class="muted">Katılınca dosyalar seçtiğin yere iner. Seçtiğin klasör doluysa içinde klasörün adıyla yeni bir klasör açılır; oradaki dosyalarına dokunulmaz.</p>
+      <h1>{t("Ekipte seni bekleyen klasörler")}</h1>
+      <p class="muted">{t("Katılınca dosyalar seçtiğin yere iner. Seçtiğin klasör doluysa içinde klasörün adıyla yeni bir klasör açılır; oradaki dosyalarına dokunulmaz.")}</p>
       <div class="cards"><SharedFolders big /></div>
-      <div class="or"><span>ya da</span></div>
-      <button onclick={onshare}>Kendi klasörünü paylaş</button>
+      <div class="or"><span>{t("ya da")}</span></div>
+      <button onclick={onshare}>{t("Kendi klasörünü paylaş")}</button>
     {:else}
-      <h1>Hangi klasörü paylaşalım?</h1>
-      <p class="muted">Seçtiğin klasör sadece {app.team?.name} üyeleriyle paylaşılır. Masaüstün, belgelerin ve diğer her şey olduğu yerde kalır. Klasörü pencereye sürükleyip bırakabilirsin de.</p>
-      <button class="primary" onclick={onshare}>Klasör paylaş</button>
+      <h1>{t("Hangi klasörü paylaşalım?")}</h1>
+      <p class="muted">{t("Seçtiğin klasör sadece {team} üyeleriyle paylaşılır. Masaüstün, belgelerin ve diğer her şey olduğu yerde kalır. Klasörü pencereye sürükleyip bırakabilirsin de.", { team: app.team?.name ?? "" })}</p>
+      <button class="primary" onclick={onshare}>{t("Klasör paylaş")}</button>
     {/if}
   </section>
 {:else}
   <header class="fhead">
     <div class="titles">
       <h1>{folder.name}</h1>
-      <button class="path" onclick={() => app.openFolder(folder.id)} title="Dosya Gezgini'nde aç">
+      <button class="path" onclick={() => app.openFolder(folder.id)} title={t("Dosya Gezgini'nde aç")}>
         {folder.path}
         <svg width="12" height="12" viewBox="0 0 16 16"><path d="M9 2.5h4.5V7M13.5 2.5 7.5 8.5M11.5 9.5v4h-9v-9h4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" /></svg>
       </button>
     </div>
     <div class="actions">
-      <button class="toggle" class:on={folder.auto_sync} onclick={toggleAuto} role="switch" aria-checked={folder.auto_sync} title="Otomatik senkron">
+      <button class="toggle" class:on={folder.auto_sync} onclick={toggleAuto} role="switch" aria-checked={folder.auto_sync} title={t("Otomatik senkron")}>
         <span class="knob"></span>
-        <span>{folder.auto_sync ? "Otomatik senkron" : "Elle senkron"}</span>
+        <span>{folder.auto_sync ? t("Otomatik senkron") : t("Elle senkron")}</span>
       </button>
-      <button class="primary" onclick={() => api.syncNow(folder.id)}><Icon name="sync" /> Senkronla</button>
-      <button class="iconb" onclick={openMenu} title="Klasör işlemleri" aria-label="Klasör işlemleri">
+      <button class="primary" onclick={() => api.syncNow(folder.id)}><Icon name="sync" /> {t("Senkronla")}</button>
+      <button class="iconb" onclick={openMenu} title={t("Klasör işlemleri")} aria-label={t("Klasör işlemleri")}>
         <svg width="16" height="16" viewBox="0 0 16 16"><circle cx="3.5" cy="8" r="1.4" fill="currentColor" /><circle cx="8" cy="8" r="1.4" fill="currentColor" /><circle cx="12.5" cy="8" r="1.4" fill="currentColor" /></svg>
       </button>
     </div>
@@ -77,12 +78,12 @@
   {#if blocked.length}
     <div class="banner warn" role="status">
       <div class="bhead">
-        <strong>{blocked.length} dosya okunamadı, şimdilik atlandı</strong>
-        <span class="muted small">Eski hâlleri korunuyor, kimsede silinmez. 20 sn'de bir yeniden deneniyor.</span>
-        <button class="small" onclick={() => (showSkipped = !showSkipped)}>{showSkipped ? "Gizle" : "Ayrıntılar"}</button>
+        <strong>{t("{n} dosya okunamadı, şimdilik atlandı", { n: blocked.length })}</strong>
+        <span class="muted small">{t("Eski hâlleri korunuyor, kimsede silinmez. 20 sn'de bir yeniden deneniyor.")}</span>
+        <button class="small" onclick={() => (showSkipped = !showSkipped)}>{showSkipped ? t("Gizle") : t("Ayrıntılar")}</button>
       </div>
       {#if cloud}
-        <p class="small tip">Bu dosyalar OneDrive'da "yalnızca çevrimiçi" duruyor ve OneDrive kapalı. Ya OneDrive'ı başlat, ya da dosyaya sağ tıklayıp <b>Bu cihazda her zaman tut</b>'u seç. En iyisi ekip klasörünü OneDrive dışında bir yere (ör. <code>C:\Projeler</code>) almak.</p>
+        <p class="small tip">{t("Bu dosyalar OneDrive'da \"yalnızca çevrimiçi\" duruyor ve OneDrive kapalı. Ya OneDrive'ı başlat, ya da dosyaya sağ tıklayıp «Bu cihazda her zaman tut» seçeneğini seç.")} {#each t("En iyisi ekip klasörünü OneDrive dışında bir yere (ör. {path}) almak.").split("{path}") as part, i (i)}{#if i}<code>C:\Projeler</code>{/if}{part}{/each}</p>
       {/if}
       {#if showSkipped}
         <ul class="skips">
@@ -90,7 +91,7 @@
             <li>
               <span class="sp" title={s.path}>{s.path}</span>
               <span class="faint small">{s.reason}</span>
-              <button class="small link" onclick={() => app.reveal(folder.id, s.path)}>Göster</button>
+              <button class="small link" onclick={() => app.reveal(folder.id, s.path)}>{t("Göster")}</button>
             </li>
           {/each}
         </ul>
@@ -100,20 +101,20 @@
   {#if writing.length}
     <div class="banner info" role="status">
       <span class="spin"></span>
-      <span class="small">{writing.length === 1 ? writing[0].path : `${writing.length} büyük dosya`} hâlâ kopyalanıyor; bitince kendiliğinden gönderilecek.</span>
+      <span class="small">{t("{what} hâlâ kopyalanıyor; bitince kendiliğinden gönderilecek.", { what: writing.length === 1 ? writing[0].path : t("{n} büyük dosya", { n: writing.length }) })}</span>
     </div>
   {/if}
   {#if dbs.length}
     <div class="banner info" role="status">
       <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><ellipse cx="8" cy="3.8" rx="5" ry="2" fill="none" stroke="currentColor" stroke-width="1.3" /><path d="M3 3.8v8.4c0 1.1 2.2 2 5 2s5-.9 5-2V3.8M3 8c0 1.1 2.2 2 5 2s5-.9 5-2" fill="none" stroke="currentColor" stroke-width="1.3" /></svg>
-      <span class="small">{dbs.length === 1 ? dbs[0].path : `${dbs.length} veritabanı`} şu an bir program tarafından açık. Yarım hâli gönderilmiyor; program kapanınca son hâli gidecek.</span>
+      <span class="small">{t("{what} şu an bir program tarafından açık. Yarım hâli gönderilmiyor; program kapanınca son hâli gidecek.", { what: dbs.length === 1 ? dbs[0].path : t("{n} veritabanı", { n: dbs.length }) })}</span>
     </div>
   {/if}
-  <nav class="tabs" aria-label="Klasör sekmeleri">
-    {#each tabs as t}
-      <button class:active={app.tab === t.id} onclick={() => (app.tab = t.id)}>
-        {t.label}
-        {#if t.id === "cakisma" && conflicts}<span class="badge num">{conflicts}</span>{/if}
+  <nav class="tabs" aria-label={t("Klasör sekmeleri")}>
+    {#each tabs as tb}
+      <button class:active={app.tab === tb.id} onclick={() => (app.tab = tb.id)}>
+        {t(tb.label)}
+        {#if tb.id === "cakisma" && conflicts}<span class="badge num">{conflicts}</span>{/if}
       </button>
     {/each}
   </nav>
