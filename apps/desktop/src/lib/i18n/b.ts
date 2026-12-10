@@ -164,7 +164,7 @@ const en: Record<string, string> = {
   "Ekibe katıldın. Üyeler ve klasörler birkaç saniye içinde görünecek.": "You've joined the team. Members and folders will appear in a few seconds.",
   "Katılamadın. Kodun süresi dolmuş, kullanılmış ya da eksik kopyalanmış olabilir; davet edenden yeni kod iste.": "Couldn't join. The code may have expired, already been used or been copied incompletely; ask the inviter for a new code.",
   "Klasörlerin ekibinle aynı anda, arada bulut olmadan.": "Your folders, in sync with your team, with no cloud in between.",
-  "OtonomSync seçtiğin klasörleri ekipteki bilgisayarlar arasında doğrudan ve şifreli taşır. Her değişikliği sürüm olarak saklar, hiçbir dosyayı kaybettirmez.": "OtonomSync moves the folders you choose directly between your team's computers, fully encrypted. Every change is kept as a version, so no file is ever lost.",
+  "RustSync seçtiğin klasörleri ekipteki bilgisayarlar arasında doğrudan ve şifreli taşır. Her değişikliği sürüm olarak saklar, hiçbir dosyayı kaybettirmez.": "RustSync moves the folders you choose directly between your team's computers, fully encrypted. Every change is kept as a version, so no file is ever lost.",
   "Yeni ekip kur": "Create a new team",
   "İlk üye sen olursun. Sonra davet koduyla istediğin kadar kişi eklersin.": "You'll be the first member. Then add as many people as you like with invite codes.",
   "Ekip adı": "Team name",

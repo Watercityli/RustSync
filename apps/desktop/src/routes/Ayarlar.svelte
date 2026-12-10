@@ -73,7 +73,7 @@
     <h2>{t("Uygulama")}</h2>
     <div class="row between">
       <div>
-        <div>OtonomSync <span class="num">{app.version}</span></div>
+        <div>RustSync <span class="num">{app.version}</span></div>
         <div class="faint small">
           {#if app.update.kind === "checking"}{t("Güncellemeler denetleniyor…")}
           {:else if app.update.kind === "none"}{t("En son sürümü kullanıyorsun.")}

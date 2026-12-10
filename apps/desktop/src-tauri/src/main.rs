@@ -2,12 +2,12 @@
 
 mod commands;
 mod profile;
+mod rename;
 
 use std::collections::HashMap;
-use std::path::PathBuf;
 use std::sync::Mutex;
 
-use otonomsync_core::engine::{EngineEvent, FolderState};
+use rustsync_core::engine::{EngineEvent, FolderState};
 use tauri::image::Image;
 use tauri::menu::{Menu, MenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIcon, TrayIconBuilder, TrayIconEvent};
@@ -31,12 +31,6 @@ struct TrayState {
     per_folder: Mutex<HashMap<String, TrayLevel>>,
 }
 
-fn data_dir() -> PathBuf {
-    if let Ok(d) = std::env::var("OTONOMSYNC_DATA_DIR") {
-        return PathBuf::from(d);
-    }
-    dirs::data_dir().unwrap_or_else(|| PathBuf::from(".")).join("OtonomSync")
-}
 
 /// Görev çubuğu simgesi. Kurulumdaki .exe simgesi bazı Windows'larda (simge önbelleği, yeniden
 /// oluşturulan pencere) görev çubuğuna yansımıyor; pencereye açıkça veriyoruz.
@@ -121,10 +115,10 @@ pub(crate) fn update_tray(app: &AppHandle, ev: &EngineEvent) {
         m.values().copied().max().unwrap_or(TrayLevel::Synced)
     };
     let (bytes, tip) = match worst {
-        TrayLevel::Synced => (TRAY_SYNCED, "OtonomSync — senkron"),
-        TrayLevel::Busy => (TRAY_BUSY, "OtonomSync — senkronlanıyor"),
-        TrayLevel::Conflict => (TRAY_CONFLICT, "OtonomSync — dikkat gerekiyor"),
-        TrayLevel::Offline => (TRAY_OFFLINE, "OtonomSync — arkadaşın çevrim dışı"),
+        TrayLevel::Synced => (TRAY_SYNCED, "RustSync — senkron"),
+        TrayLevel::Busy => (TRAY_BUSY, "RustSync — senkronlanıyor"),
+        TrayLevel::Conflict => (TRAY_CONFLICT, "RustSync — dikkat gerekiyor"),
+        TrayLevel::Offline => (TRAY_OFFLINE, "RustSync — arkadaşın çevrim dışı"),
     };
     if let Ok(img) = Image::from_bytes(bytes) {
         let _ = tray.icon.set_icon(Some(img));
@@ -152,7 +146,7 @@ fn main() {
             let menu = Menu::with_items(app, &[&open, &sync, &quit])?;
             let icon = TrayIconBuilder::with_id("tray")
                 .icon(Image::from_bytes(TRAY_OFFLINE)?)
-                .tooltip("OtonomSync")
+                .tooltip("RustSync")
                 .menu(&menu)
                 .show_menu_on_left_click(false)
                 .on_menu_event(move |app, ev| match ev.id().as_ref() {
@@ -193,7 +187,9 @@ fn main() {
             }
 
             // Seçili ekibin motoru (gerekirse eski tek ekipli veri ilk profile taşınır).
-            profile::start(app.handle(), data_dir()).map_err(|e| e.to_string())?;
+            profile::start(app.handle(), rename::data_dir()).map_err(|e| e.to_string())?;
+            let h = app.handle().clone();
+            std::thread::spawn(move || rename::cleanup_old_install(&h));
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -259,7 +255,7 @@ fn main() {
             _ => {}
         })
         .build(tauri::generate_context!())
-        .expect("OtonomSync başlatılamadı");
+        .expect("RustSync başlatılamadı");
 
     app.run(|_app, ev| {
         // Pencere kapanınca uygulama tepside yaşamaya devam eder; pencere (ve WebView) yok edilir.

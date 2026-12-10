@@ -4,10 +4,25 @@ use ignore::gitignore::{Gitignore, GitignoreBuilder};
 
 use crate::Result;
 
-pub const IGNORE_FILE: &str = ".otonomsyncignore";
+pub const IGNORE_FILE: &str = ".rustsyncignore";
+/// RustSync dönemindeki ad; varsa kuralları hâlâ geçerli.
+pub const LEGACY_IGNORE_FILE: &str = ".otonomsyncignore";
+
+/// Klasör kökündeki kural dosyası mı (yeni ya da eski ad).
+pub fn is_ignore_file(rel: &Path) -> bool {
+    rel.parent().is_none_or(|p| p.as_os_str().is_empty())
+        && rel.file_name().map(|n| n == IGNORE_FILE || n == LEGACY_IGNORE_FILE).unwrap_or(false)
+}
+
+/// Kuralların yazılacağı dosya: yalnızca eski ad varsa o, yoksa yeni ad.
+pub fn ignore_file_for(root: &Path) -> PathBuf {
+    let new = root.join(IGNORE_FILE);
+    let old = root.join(LEGACY_IGNORE_FILE);
+    if !new.exists() && old.exists() { old } else { new }
+}
 pub const DEFAULT_IGNORES: &[&str] = &[
     "node_modules/", "target/", "build/", "dist/", ".git/", "*.tmp", ".vs/", ".idea/",
-    "desktop.ini", "Thumbs.db", "~$*", ".otonomsync-tmp-*",
+    "desktop.ini", "Thumbs.db", "~$*", ".rustsync-tmp-*", ".otonomsync-tmp-*",
     // Sürekli yeniden üretilen önbellekler (her çalıştırmada değişir, senkronu boşuna meşgul eder).
     // Açık SQLite veritabanlarının geçici günlükleri (kopyalanırsa karşıda veritabanını bozar).
     "*.db-wal", "*.db-shm", "*.db-journal", "*.sqlite-wal", "*.sqlite-shm", "*.sqlite-journal",
@@ -41,10 +56,12 @@ impl IgnoreMatcher {
         for pat in DEFAULT_IGNORES {
             b.add_line(None, pat)?;
         }
-        let user = self.root.join(IGNORE_FILE);
-        if user.exists() {
-            if let Some(e) = b.add(&user) {
-                return Err(e.into());
+        for name in [LEGACY_IGNORE_FILE, IGNORE_FILE] {
+            let user = self.root.join(name);
+            if user.exists() {
+                if let Some(e) = b.add(&user) {
+                    return Err(e.into());
+                }
             }
         }
         self.gi = b.build()?;
@@ -68,6 +85,21 @@ impl IgnoreMatcher {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn new_and_legacy_ignore_files_both_apply() {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::write(dir.path().join(".rustsyncignore"), "*.log\n").unwrap();
+        std::fs::write(dir.path().join(".otonomsyncignore"), "out/\n").unwrap();
+        let m = IgnoreMatcher::new(dir.path()).unwrap();
+        assert!(m.is_ignored(Path::new("a.log"), false));
+        assert!(m.is_ignored(Path::new("out"), true));
+        assert!(m.is_ignored(Path::new(".rustsync-tmp-1"), false));
+        assert!(m.is_ignored(Path::new(".otonomsync-tmp-1"), false));
+        assert!(is_ignore_file(Path::new(".rustsyncignore")) && is_ignore_file(Path::new(".otonomsyncignore")));
+        assert!(!is_ignore_file(Path::new("sub/.rustsyncignore")));
+        assert_eq!(ignore_file_for(dir.path()), dir.path().join(".rustsyncignore"));
+    }
     use std::path::Path;
 
     #[test]

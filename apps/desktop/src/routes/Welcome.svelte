@@ -70,7 +70,7 @@
     <div class="copy">
       <Logo size={40} />
       <h1>{t("Klasörlerin ekibinle aynı anda, arada bulut olmadan.")}</h1>
-      <p class="lead muted">{t("OtonomSync seçtiğin klasörleri ekipteki bilgisayarlar arasında doğrudan ve şifreli taşır. Her değişikliği sürüm olarak saklar, hiçbir dosyayı kaybettirmez.")}</p>
+      <p class="lead muted">{t("RustSync seçtiğin klasörleri ekipteki bilgisayarlar arasında doğrudan ve şifreli taşır. Her değişikliği sürüm olarak saklar, hiçbir dosyayı kaybettirmez.")}</p>
     </div>
     <svg class="ornament" viewBox="0 0 200 200" aria-hidden="true">
       {#each Array.from({ length: 60 }, (_, i) => i) as i}

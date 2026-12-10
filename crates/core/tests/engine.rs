@@ -1,8 +1,8 @@
 use std::path::PathBuf;
 use std::time::Duration;
 
-use otonomsync_core::engine::{Engine, EngineEvent, FolderState};
-use otonomsync_core::net::NetMode;
+use rustsync_core::engine::{Engine, EngineEvent, FolderState};
+use rustsync_core::net::NetMode;
 use tokio::sync::mpsc::Receiver;
 
 struct E {
@@ -405,7 +405,7 @@ async fn join_into_non_empty_parent_creates_subfolder() {
 async fn unignoring_a_file_commits_it() {
     let e = engine().await;
     let (_t, dir) = folder_dir();
-    std::fs::write(dir.join(".otonomsyncignore"), "*.log\n").unwrap();
+    std::fs::write(dir.join(".rustsyncignore"), "*.log\n").unwrap();
     std::fs::write(dir.join("a.log"), "x").unwrap();
     std::fs::write(dir.join("b.txt"), "y").unwrap();
     let id = e.engine.add_folder(dir.clone(), true, None).await.unwrap();
@@ -415,7 +415,7 @@ async fn unignoring_a_file_commits_it() {
     assert!(log.ignored && log.rule.as_deref() == Some("*.log") && !log.default_rule);
     assert!(!list.iter().find(|x| x.name == "b.txt").unwrap().ignored);
     tokio::time::sleep(Duration::from_millis(300)).await;
-    std::fs::write(dir.join(".otonomsyncignore"), "").unwrap();
+    std::fs::write(dir.join(".rustsyncignore"), "").unwrap();
     let start = std::time::Instant::now();
     loop {
         let h = e.engine.history(id, 10).await.unwrap();
@@ -430,7 +430,7 @@ async fn unignoring_a_file_commits_it() {
 /// Roller, ekip ayarları ve sohbet eki iki motor arasında.
 #[tokio::test]
 async fn roles_settings_and_attachments() {
-    use otonomsync_core::team::{Role, TeamSettings};
+    use rustsync_core::team::{Role, TeamSettings};
     let mut a = engine().await;
     let mut b = engine().await;
     pair(&mut a, &mut b).await;

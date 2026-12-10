@@ -1,8 +1,8 @@
 <p align="center">
-  <img src="docs/images/logo.png" width="84" alt="OtonomSync logosu" />
+  <img src="docs/images/logo.png" width="84" alt="RustSync logosu" />
 </p>
 
-<h1 align="center">OtonomSync</h1>
+<h1 align="center">RustSync</h1>
 
 <p align="center"><b>Türkçe</b> · <a href="README.en.md">English</a></p>
 
@@ -13,16 +13,16 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Watercityli/otonomsync/releases/latest"><img src="https://img.shields.io/badge/s%C3%BCr%C3%BCm-0.5.0-5b8cff" alt="Sürüm 0.5.0" /></a>
+  <a href="https://github.com/Watercityli/rustsync/releases/latest"><img src="https://img.shields.io/badge/s%C3%BCr%C3%BCm-0.6.0-5b8cff" alt="Sürüm 0.6.0" /></a>
   <img src="https://img.shields.io/badge/platform-Windows%2010%20%2F%2011-5b8cff" alt="Platform: Windows 10 / 11" />
   <img src="https://img.shields.io/badge/%C3%A7ekirdek-Rust-dea584" alt="Çekirdek: Rust" />
   <img src="https://img.shields.io/badge/aray%C3%BCz-Tauri%202%20%2B%20Svelte%205-24c8db" alt="Arayüz: Tauri 2 + Svelte 5" />
-  <img src="https://img.shields.io/badge/test-126%20ge%C3%A7iyor-3ddc97" alt="126 test geçiyor" />
+  <img src="https://img.shields.io/badge/test-133%20ge%C3%A7iyor-3ddc97" alt="133 test geçiyor" />
   <a href="LICENSE"><img src="https://img.shields.io/badge/lisans-kullan%C4%B1m%20lisans%C4%B1-8b8fa3" alt="Lisans: kullanım lisansı" /></a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/Watercityli/otonomsync/releases/latest"><b>⬇ İndir</b></a> ·
+  <a href="https://github.com/Watercityli/rustsync/releases/latest"><b>⬇ İndir</b></a> ·
   <a href="#kurulum">Kurulum</a> ·
   <a href="#kullanım">Kullanım</a> ·
   <a href="#ekranlar">Ekranlar</a> ·
@@ -32,20 +32,28 @@
 </p>
 
 <p align="center">
-  <img src="docs/images/pano.png" width="900" alt="OtonomSync ana ekranı: klasör, senkron halkası, son değişiklikler ve üyeler" />
+  <img src="docs/images/pano.png" width="900" alt="RustSync ana ekranı: klasör, senkron halkası, son değişiklikler ve üyeler" />
 </p>
 
 ---
 
 ## Neden?
 
-OneDrive'a tek bir proje klasörünü paylaştırmak isterken o Masaüstü'nü, Belgeler'i ve Resimler'i de yedeklemeye girişiyor, arka planda kaynak yiyor, aynı dosyayı iki kişi düzenleyince "EREN-PC" kopyaları üretiyor. OtonomSync bunun tersini yapmak için yazıldı:
+OneDrive'a tek bir proje klasörünü paylaştırmak isterken o Masaüstü'nü, Belgeler'i ve Resimler'i de yedeklemeye girişiyor, arka planda kaynak yiyor, aynı dosyayı iki kişi düzenleyince "EREN-PC" kopyaları üretiyor. RustSync bunun tersini yapmak için yazıldı:
 
 - **Sadece senin seçtiğin klasörler.** Bilgisayarındaki başka hiçbir şeye dokunmaz.
 - **Hiçbir değişiklik kaybolmaz.** Her senkron bir sürümdür; aynı satıra iki kişi dokunduysa ikisini yan yana görüp sen seçersin.
 - **Ekip tek yerde.** Kim çevrim içi, kim hangi dosyada çalışıyor, sohbet ve ses kanalı aynı pencerede.
 
-## Yenilikler (0.5)
+## Yenilikler (0.6)
+
+- 🦀 **Yeni ad: RustSync.** OtonomSync artık RustSync. Güncelleme kendiliğinden geçer: ekiplerin, klasörlerin, geçmişin ve ayarların olduğu gibi kalır, eski kurulum kaldırılır, "Windows açılınca başlat" ayarı aktarılır.
+- 👥 **Birden fazla ekip:** Aynı bilgisayarda istediğin kadar ekibe üye ol. Kenar çubuğunun en üstündeki ekip adına tıkla, listeden ekibini seç ya da **Ekip ekle** ile yeni ekip kur veya davetle katıl. Kısayol: **Ctrl+Shift+1…9**. Aynı anda yalnızca seçili ekip senkronlanır; diğer ekiplerin değişiklikleri o ekibe geçince gelir. Uygulama hep en son seçtiğin ekiple açılır.
+- 🧠 Daha az bellek: arayüz düşük bellek modunda çalışır, pencere arka plandayken önbelleklerini bırakır.
+
+<details>
+<summary>0.5'te gelenler</summary>
+
 
 - 📎 **Sohbette dosya, fotoğraf ve sesli mesaj:** Ataş düğmesiyle ya da sohbet ekranına sürükleyerek 25 MB'a kadar dosya gönder, panodan fotoğraf yapıştır. Mikrofon düğmesine basıp sesli mesaj kaydet. Fotoğraflar büyütülerek açılır, sesli mesajlar dalga çubuğuyla oynatılır, dosyalar tek tıkla kaydedilir.
 - 🛡️ **Ekip rolleri ve yetkiler:** Ekibi kuran **Sahip**, istediğini **Yönetici** yapabilir. Üye çıkarmak, ekip adını ve kurallarını değiştirmek yöneticilere ait; üyelerin davet edip edemeyeceğini ekip belirler. Ayarlar → **Ekip** sekmesi baştan tasarlandı.
@@ -55,6 +63,7 @@ OneDrive'a tek bir proje klasörünü paylaştırmak isterken o Masaüstü'nü, 
 - 🌐 **İngilizce arayüz:** Ayarlar → Genel → **Dil**.
 - 🪟 **Yeni başlık çubuğu:** Sürüm rozeti pencere düğmelerinin yanında; güncelleme varsa rozet "Güncelle"ye dönüşür, indirirken dolar. Pencere düğmeleri yenilendi.
 - ✨ Geçmişte modern **+/−** göstergeleri, baştan tasarlanan **Hariç tutulanlar** ekranı, daha küçük ve hızlı derleme.
+</details>
 
 <details>
 <summary>0.4'te gelenler</summary>
@@ -134,7 +143,7 @@ Ekip modu (sınırsız üye, sohbet, "kim hangi dosyada" göstergesi), süreli v
 | **Sıfır veri kaybı** | Kaydettiğin dosya senkron sırasında asla ezilmez. Dosyalar bayt bayt aynen aktarılır. 2 ve 3 cihazlı rastgele stres testleriyle doğrulanır. |
 | **Doğrudan ve şifreli** | Bilgisayarlar [iroh](https://iroh.computer) (QUIC) ile birbirine bağlanır. Port açmak gerekmez, aynı ağda olmanız gerekmez, trafik uçtan uca şifreli. |
 | **Büyük dosyalar** | Gigabaytlık dosyalar parça parça, kesintiye dayanıklı gider; ilerleme MB olarak görünür. Okunamayan dosya senkronu durdurmaz, atlanır ve yeniden denenir. |
-| **Projene karışmaz** | Klasöre `.git` ya da gizli dosya koymaz. Geçmiş `%APPDATA%\OtonomSync` altında durur, kendi Git deponuz varsa ona dokunulmaz. |
+| **Projene karışmaz** | Klasöre `.git` ya da gizli dosya koymaz. Geçmiş `%APPDATA%\RustSync` altında durur, kendi Git deponuz varsa ona dokunulmaz. |
 
 ### 🪶 Hafiflik
 
@@ -156,7 +165,7 @@ Rust çekirdek. Boştayken **~17 MB RAM**, açık ağ oturumu ya da sürekli ça
 
 ## Kurulum
 
-1. [**Son sürümü indir**](https://github.com/Watercityli/otonomsync/releases/latest): `OtonomSync_x.y.z_x64-setup.exe` dosyasını indir ve çalıştır. Yönetici izni istemez.
+1. [**Son sürümü indir**](https://github.com/Watercityli/rustsync/releases/latest): `RustSync_x.y.z_x64-setup.exe` dosyasını indir ve çalıştır. Yönetici izni istemez.
 2. Mavi **"Windows bilgisayarınızı korudu"** ekranı çıkarsa **Ek bilgi** → **Yine de çalıştır**. Kurulum dosyası ücretli bir kod imzalama sertifikası taşımadığı için çıkar, bir kez görünür.
 3. Lisansı onayla, **Masaüstü kısayolu oluştur** işaretli kalsın, **Bitir**.
 
@@ -187,6 +196,14 @@ Kod **10 dakika** geçerli ve **tek kullanımlık**. Süresi dolunca pencere bun
 - **Diğerleri:** Klasör, kenar çubuğunda **Ekipte paylaşılan** altında (hiç klasörün yoksa ana ekranda) belirir. **Katıl**'a bas ve bir yer seç: boş bir klasör seçersen içerik oraya iner, dolu bir klasör seçersen içinde klasörün adıyla yeni bir klasör açılır.
 - **Paylaşımı kapatmak:** Klasörü paylaşan (ya da bir yönetici), **⋯ → Senkrondan çıkar… → Paylaşımı herkes için kapat** ile ya da listedeki **×** ile klasörü ekip listesinden kaldırabilir. Dosyalara ve zaten senkronlayanların kopyalarına dokunulmaz.
 
+### Birden fazla ekip
+
+Kenar çubuğunun en üstündeki ekip adına tıklayınca ekiplerin listelenir. Birine tıklayınca (ya da **Ctrl+Shift+1…9**) o ekibe geçersin: senkron, sohbet ve ses o ekibe döner, birkaç saniye sürer. **Ekip ekle** yeni bir ekip kurmanı ya da davet koduyla katılmanı sağlar; vazgeçersen önceki ekibine dönersin.
+
+- Aynı anda yalnızca seçili ekip çalışır. Diğer ekiplerin üyeleri o sırada sana bağlanamaz; değişiklikler sen o ekibe geçince karşılıklı gider.
+- Bir klasör aynı anda tek bir ekipte senkronlanabilir.
+- Uygulama her açılışta en son seçtiğin ekiple başlar.
+
 ### 4. Çalış
 
 - Dosyayı kaydettiğinde halkada 20 saniyelik geri sayım başlar, bitince değişiklik ekibe gider. Kaydetmeye devam ettikçe sayaç baştan başlar.
@@ -198,7 +215,7 @@ Kod **10 dakika** geçerli ve **tek kullanımlık**. Süresi dolunca pencere bun
 
 Klasörün üzerine sağ tıklayınca ya da **⋯** düğmesine basınca kısayollar açılır: şimdi senkronla, Dosya Gezgini'nde aç, otomatik senkronu aç/kapat, geçmiş, klasör ayarları, senkrondan çıkar.
 
-> **OneDrive uyarısı:** Ekip klasörünü OneDrive'ın eşitlediği bir yere (çoğu bilgisayarda Masaüstü ve Belgeler) koyma. OneDrive kapalıyken "yalnızca çevrimiçi" dosyalar okunamaz. OtonomSync bu dosyaları atlayıp uyarır, ama en iyisi klasörü `C:\Projeler` gibi bir yere almak.
+> **OneDrive uyarısı:** Ekip klasörünü OneDrive'ın eşitlediği bir yere (çoğu bilgisayarda Masaüstü ve Belgeler) koyma. OneDrive kapalıyken "yalnızca çevrimiçi" dosyalar okunamaz. RustSync bu dosyaları atlayıp uyarır, ama en iyisi klasörü `C:\Projeler` gibi bir yere almak.
 
 Pencereyi kapatmak uygulamayı kapatmaz, tepside çalışmaya devam eder. Tamamen çıkmak için tepsi simgesine sağ tıkla → **Çıkış**.
 
@@ -243,7 +260,7 @@ Uygulama açılışta yeni sürüm olup olmadığına bakar; **Ayarlar → Günc
 
 Klasördeki **Hariç tutulanlar** sekmesi klasörünü dosya dosya gösterir: her satırda "Senkronlanıyor" ya da "Hariç · kural" yazar. Etikete tıklayarak tek tek, ya da kutucuklarla seçip **Hariç tut** / **Dahil et** ile topluca değiştirebilirsin. Sağdaki (dar pencerede alttaki) **Kurallar** listesinden kuralları topluca kaldırabilir, yenisini ekleyebilirsin. Kurallar ekipteki herkes için geçerlidir ve hariç tutmak hiçbir yerde dosya silmez.
 
-`node_modules/`, `target/`, `build/`, `dist/`, `.git/`, `.vs/`, `.idea/`, veritabanı günlükleri (`*.db-wal`, `*.db-shm`, `*.db-journal`), `__pycache__/`, `*.pyc`, `.venv/`, `venv/`, `.next/`, `.pytest_cache/`, `*.tmp`, `desktop.ini`, `Thumbs.db` ve `~$*` zaten hariç (istersen **Dahil et** ile açabilirsin). Kuralları elle yazmak istersen **Ayarlar → Klasörler → Senkronlanmayacak dosyalar** alanına ya da klasör kökündeki `.otonomsyncignore` dosyasına `.gitignore` sözdizimiyle yaz. Zaten senkronlanan bir dosyayı sonradan hariç tutarsan kimsede silinmez, son hâlinde kalır.
+`node_modules/`, `target/`, `build/`, `dist/`, `.git/`, `.vs/`, `.idea/`, veritabanı günlükleri (`*.db-wal`, `*.db-shm`, `*.db-journal`), `__pycache__/`, `*.pyc`, `.venv/`, `venv/`, `.next/`, `.pytest_cache/`, `*.tmp`, `desktop.ini`, `Thumbs.db` ve `~$*` zaten hariç (istersen **Dahil et** ile açabilirsin). Kuralları elle yazmak istersen **Ayarlar → Klasörler → Senkronlanmayacak dosyalar** alanına ya da klasör kökündeki `.rustsyncignore` dosyasına `.gitignore` sözdizimiyle yaz. Zaten senkronlanan bir dosyayı sonradan hariç tutarsan kimsede silinmez, son hâlinde kalır.
 
 ## Nasıl çalışır?
 
@@ -312,6 +329,12 @@ Kod 10 dakika geçerli ve tek kullanımlık. Kod kutusu kodun biçimini hemen ko
 </details>
 
 <details>
+<summary><b>OtonomSync kullanıyordum, RustSync'e geçince ne olur?</b></summary>
+
+Uygulama kendini güncelleyince RustSync olarak açılır. Ekip, klasörler, geçmiş, sohbet ve ayarlar aynen kalır (veriler `%APPDATA%\RustSync` altına taşınır). Eski OtonomSync kurulumu kendiliğinden kaldırılır. Ekip arkadaşların henüz güncellememiş olsa da birbirinizle senkronlanmaya devam edersiniz.
+</details>
+
+<details>
 <summary><b>0.1 ya da 0.2 kullanıyorduk, ne yapmalıyız?</b></summary>
 
 Yeni sürümü kurmanız yeterli; klasörler, geçmiş ve ekip aynen kalır. 0.1'den geçen iki kişi otomatik olarak aynı ekibe alınır.
@@ -323,7 +346,7 @@ Gereksinimler: [Rust](https://rustup.rs) (stable), Node.js 20+, Windows'ta WebVi
 
 ```bash
 # senkron motorunun testleri (stres testleri dahil)
-cargo test -p otonomsync-core
+cargo test -p rustsync-core
 
 # uygulamayı geliştirme modunda çalıştır
 cd apps/desktop
@@ -331,7 +354,7 @@ npm install
 npx tauri dev
 
 # aynı bilgisayarda ikinci bir örnek (ayrı veri klasörüyle)
-set OTONOMSYNC_DATA_DIR=C:\temp\otonomsync-ikinci
+set RUSTSYNC_DATA_DIR=C:\temp\rustsync-ikinci
 npx tauri dev
 ```
 
@@ -347,7 +370,7 @@ Tauri olmadan, sahte verilerle sadece arayüzü görmek için `apps/desktop` iç
 ### Proje yapısı
 
 ```
-otonomsync/
+rustsync/
 ├── crates/core/          Senkron motoru: depolama, birleştirme, ağ, ekip, ses (tüm testler burada)
 ├── apps/desktop/
 │   ├── src-tauri/        Tauri kabuğu: komutlar, sistem tepsisi, güncelleyici
@@ -359,7 +382,7 @@ otonomsync/
 
 ## Durum
 
-Sürüm **0.5.0**. Senkron motoru 126 otomatik testle doğrulanıyor: birleştirme, çakışma, eski sürümleri temizledikten sonra senkron ve yeni üye katılımı, roller ve yetkiler, yarıda kesilen ve eşzamanlı senkron, güvensiz dosya yolları, davet saldırıları, 2 ve 3 cihazlı rastgele stres testleri (herkesin aynı sonuca varması ve hiçbir sürümün kaybolmaması) ve üç motorun gerçek ağ üzerinden uçtan uca ekip senkronu. Testler her gönderimde Windows'ta da çalışır.
+Sürüm **0.6.0**. Senkron motoru 133 otomatik testle doğrulanıyor: ekip profillerine taşıma ve ekip değiştirirken motorun güvenle kapanması, birleştirme, çakışma, eski sürümleri temizledikten sonra senkron ve yeni üye katılımı, roller ve yetkiler, yarıda kesilen ve eşzamanlı senkron, güvensiz dosya yolları, davet saldırıları, 2 ve 3 cihazlı rastgele stres testleri (herkesin aynı sonuca varması ve hiçbir sürümün kaybolmaması) ve üç motorun gerçek ağ üzerinden uçtan uca ekip senkronu. Testler her gönderimde Windows'ta da çalışır.
 
 Bilinen sınırlar:
 - Windows için tasarlandı; macOS ve Linux derlenir ama test edilmedi.
@@ -369,4 +392,4 @@ Bilinen sınırlar:
 
 Telif hakkı © 2026 Eren Gün. Tüm hakları saklıdır.
 
-OtonomSync'i kurup kullanabilir, kaynak kodunu inceleyip kendi kullanımın için derleyebilirsin. **Yayınlama, dağıtma, paylaşma ve türetilmiş sürüm yayınlama hakları yalnızca hak sahibine aittir.** Ayrıntılar için [LICENSE](LICENSE).
+RustSync'i kurup kullanabilir, kaynak kodunu inceleyip kendi kullanımın için derleyebilirsin. **Yayınlama, dağıtma, paylaşma ve türetilmiş sürüm yayınlama hakları yalnızca hak sahibine aittir.** Ayrıntılar için [LICENSE](LICENSE).

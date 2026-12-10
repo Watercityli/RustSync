@@ -1,8 +1,8 @@
 #![allow(dead_code)]
 use std::path::{Path, PathBuf};
 
-use otonomsync_core::ignore::IgnoreMatcher;
-use otonomsync_core::store::Store;
+use rustsync_core::ignore::IgnoreMatcher;
+use rustsync_core::store::Store;
 use tempfile::TempDir;
 
 pub struct Fx {
@@ -66,7 +66,7 @@ pub fn fake_commit(store: &Store, parent: Option<git2::Oid>, files: &[(&str, Opt
         }
     }
     let tree = repo.find_tree(tb.write().unwrap()).unwrap();
-    let sig = git2::Signature::now("arkadas", "a@otonomsync").unwrap();
+    let sig = git2::Signature::now("arkadas", "a@rustsync").unwrap();
     let parents: Vec<git2::Commit> = parent.iter().map(|p| repo.find_commit(*p).unwrap()).collect();
     let pr: Vec<&git2::Commit> = parents.iter().collect();
     repo.commit(None, &sig, &sig, "theirs", &tree, &pr).unwrap()

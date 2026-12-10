@@ -1,4 +1,4 @@
-# OtonomSync masaüstü uygulaması
+# RustSync masaüstü uygulaması
 
 Tauri 2 kabuğu (`src-tauri/`) ve Svelte 5 arayüzü (`src/`).
 
@@ -15,4 +15,4 @@ npm run check      # tip kontrolü
 - `src/lib/state.svelte.ts`: motordan gelen olayları tutan arayüz durumu
 - `preview/`: Tauri olmadan, sahte verilerle tarayıcı önizlemesi (`npx vite` → `/preview/index.html?s=pano`)
 
-Veri klasörü varsayılan olarak `%APPDATA%\OtonomSync`. `OTONOMSYNC_DATA_DIR` ortam değişkeniyle değiştirilebilir.
+Veri klasörü varsayılan olarak `%APPDATA%\RustSync`. `OTONOMSYNC_DATA_DIR` ortam değişkeniyle değiştirilebilir.

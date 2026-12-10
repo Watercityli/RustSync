@@ -280,7 +280,7 @@
         <h3>{t("Kurallar")}</h3>
         {#if rules.length}<span class="rcount num">{rules.length}</span>{/if}
       </div>
-      <p class="rdesc">{t("Ekipteki herkes için geçerlidir")} (<code>.otonomsyncignore</code>). {t("Hariç tutmak hiçbir yerde dosya silmez.")}</p>
+      <p class="rdesc">{t("Ekipteki herkes için geçerlidir")} (<code>.rustsyncignore</code>). {t("Hariç tutmak hiçbir yerde dosya silmez.")}</p>
       <form class="add" onsubmit={(ev) => { ev.preventDefault(); addRule(); }}>
         <svg width="13" height="13" viewBox="0 0 14 14" aria-hidden="true"><path d="M7 2.5v9M2.5 7h9" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" /></svg>
         <input bind:value={newRule} placeholder={t("ör. *.log, /cikti/")} aria-label={t("Yeni kural")} spellcheck="false" autocomplete="off" />

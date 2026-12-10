@@ -1,9 +1,9 @@
-# otonomsync-core
+# rustsync-core
 
-OtonomSync'in senkron motoru. Tauri'ye ya da herhangi bir arayüze bağlı değildir. Tüm mantık ve testler buradadır.
+RustSync'in senkron motoru. Tauri'ye ya da herhangi bir arayüze bağlı değildir. Tüm mantık ve testler buradadır.
 
 ```bash
-cargo test -p otonomsync-core
+cargo test -p rustsync-core
 ```
 
 Dışarıya açılan ana tip `engine::Engine`'dir: klasör ekleme/çıkarma, senkron, geçmiş, geri yükleme, çakışma çözümü ve eşleşme. Durum değişiklikleri `EngineEvent` kanalından gelir.

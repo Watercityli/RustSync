@@ -21,7 +21,7 @@ const en: Record<string, string> = {
   "Hazır": "Ready",
   '"{name}" ekiple paylaşıldı.': '"{name}" shared with the team.',
   "Sadece klasör sürükleyebilirsin.": "You can only drop folders here.",
-  "OtonomSync {v} hazır. Tıkla: indir ve kur": "OtonomSync {v} is ready. Click to download and install",
+  "RustSync {v} hazır. Tıkla: indir ve kur": "RustSync {v} is ready. Click to download and install",
   "Güncelleme indiriliyor… %{p}": "Downloading update… {p}%",
   "Kuruluyor, uygulama yeniden başlayacak…": "Installing, the app will restart…",
   "Güncelleme denetleniyor…": "Checking for updates…",

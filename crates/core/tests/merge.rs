@@ -1,6 +1,6 @@
 mod common;
 use common::*;
-use otonomsync_core::merge::{ConflictKind, HunkChoice, MergeOutcome, Resolution};
+use rustsync_core::merge::{ConflictKind, HunkChoice, MergeOutcome, Resolution};
 use std::path::PathBuf;
 
 const BASE: &str = "a\nb\nc\nd\ne\n";
@@ -34,7 +34,7 @@ fn different_lines_merge_clean() {
     }
 }
 
-fn same_line_conflict() -> (Fx, git2::Oid, Vec<otonomsync_core::merge::Conflict>) {
+fn same_line_conflict() -> (Fx, git2::Oid, Vec<rustsync_core::merge::Conflict>) {
     let (mut fx, base) = setup();
     let theirs = fake_commit(&fx.store, Some(base), &[("f.txt", Some(b"a\nb\ny\nd\ne\n"))]);
     fx.write("f.txt", "a\nb\nx\nd\ne\n");

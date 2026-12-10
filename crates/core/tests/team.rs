@@ -1,4 +1,4 @@
-use otonomsync_core::team::{self, Member, SharedFolder};
+use rustsync_core::team::{self, Member, SharedFolder};
 
 fn root() -> (tempfile::TempDir, std::path::PathBuf) {
     let t = tempfile::tempdir().unwrap();

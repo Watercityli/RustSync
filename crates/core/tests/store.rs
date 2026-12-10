@@ -1,6 +1,6 @@
 mod common;
 use common::*;
-use otonomsync_core::store::{ChangeKind, Store};
+use rustsync_core::store::{ChangeKind, Store};
 
 #[test]
 fn no_dotgit_in_worktree() {
@@ -121,7 +121,7 @@ fn maintenance_packs_loose_objects() {
 
 #[test]
 fn restore_file_creates_new_commit() {
-    use otonomsync_core::writer::SelfWrites;
+    use rustsync_core::writer::SelfWrites;
     let mut fx = Fx::new();
     fx.write("a.txt", "v1");
     let v1 = fx.commit(&["a.txt"]).unwrap();
@@ -135,7 +135,7 @@ fn restore_file_creates_new_commit() {
 
 #[test]
 fn restore_all_brings_back_deleted() {
-    use otonomsync_core::writer::SelfWrites;
+    use rustsync_core::writer::SelfWrites;
     let mut fx = Fx::new();
     fx.write("a.txt", "a");
     fx.write("b.txt", "b");
@@ -151,7 +151,7 @@ fn restore_all_brings_back_deleted() {
 
 #[test]
 fn restore_refuses_uncommitted_changes() {
-    use otonomsync_core::writer::SelfWrites;
+    use rustsync_core::writer::SelfWrites;
     let mut fx = Fx::new();
     fx.write("a.txt", "v1");
     let v1 = fx.commit(&["a.txt"]).unwrap();
@@ -180,7 +180,7 @@ fn ignoring_tracked_file_keeps_it_tracked() {
     fx.write("x.log", "log");
     fx.write("a.txt", "1");
     fx.store.commit_full_scan(&fx.ign, "t").unwrap().unwrap();
-    fx.write(".otonomsyncignore", "*.log\n");
+    fx.write(".rustsyncignore", "*.log\n");
     fx.ign.reload().unwrap();
     let id = fx.store.commit_full_scan(&fx.ign, "t").unwrap().unwrap();
     // Takipteki dosya, sonradan hariç tutulsa bile geçmişte silme olarak görünmemeli.
@@ -214,7 +214,7 @@ fn history_has_line_stats_and_merge_attribution() {
     // Karşı taraf b.txt'yi değiştirdi; birleştirme commit'i bu değişikliği birleştirene yazmamalı.
     let theirs = fake_commit(&fx.store, Some(base), &[("b.txt", Some(b"y\n"))]);
     let m = match fx.store.merge_with(theirs, "t").unwrap() {
-        otonomsync_core::merge::MergeOutcome::Clean(m) => m,
+        rustsync_core::merge::MergeOutcome::Clean(m) => m,
         o => panic!("{o:?}"),
     };
     fx.store.set_head(m).unwrap();
@@ -253,7 +253,7 @@ fn same_content_committed_twice_and_large_files() {
     // Az önce yazılan büyük dosya "hâlâ yazılıyor" sayılır: yarım hâli kaydedilmez, atlanır.
     assert!(fx.commit(&["big.bin"]).is_none());
     assert_eq!(fx.store.skipped().len(), 1);
-    assert_eq!(fx.store.skipped()[0].reason, otonomsync_core::store::WRITING_REASON);
+    assert_eq!(fx.store.skipped()[0].reason, rustsync_core::store::WRITING_REASON);
     let work = fx.work.clone();
     let settle = |name: &str| {
         let f = std::fs::File::options().write(true).open(work.join(name)).unwrap();

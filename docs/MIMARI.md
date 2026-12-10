@@ -1,6 +1,6 @@
 # Mimari
 
-OtonomSync iki katmandan oluşur. Tüm senkron mantığı `crates/core` içindedir ve arayüzden bağımsız olarak test edilir. `apps/desktop` ise bu motoru çalıştıran ince bir Tauri kabuğu ve Svelte arayüzüdür.
+RustSync iki katmandan oluşur. Tüm senkron mantığı `crates/core` içindedir ve arayüzden bağımsız olarak test edilir. `apps/desktop` ise bu motoru çalıştıran ince bir Tauri kabuğu ve Svelte arayüzüdür.
 
 ```
 ┌─────────────── Bilgisayar A ───────────────┐            ┌──────── Bilgisayar B ────────┐
@@ -19,9 +19,9 @@ OtonomSync iki katmandan oluşur. Tüm senkron mantığı `crates/core` içinded
 | Modül | Görevi |
 |---|---|
 | `config.rs` | Ayarlar (`settings.json`): cihaz adı, gizli anahtar, eşleşilen cihaz, klasörler. Atomik yazılır. |
-| `ignore.rs` | Varsayılan hariç tutma listesi + `.otonomsyncignore` (gitignore sözdizimi). |
+| `ignore.rs` | Varsayılan hariç tutma listesi + `.rustsyncignore` (gitignore sözdizimi). |
 | `debounce.rs` | 20 sn sessizlik / 2 dk tavan zamanlayıcısı. Saf mantık, zamanı dışarıdan alır. |
-| `store.rs` | Sürüm deposu. Bare git deposu `%APPDATA%\OtonomSync\repos\<id>.git` altında durur, çalışma ağacı sadece bellekte kullanıcı klasörüne bağlanır, yani klasöre `.git` yazılmaz. Commit, geçmiş, bakım (gevşek nesneleri pack'leme). |
+| `store.rs` | Sürüm deposu. Bare git deposu `%APPDATA%\RustSync\repos\<id>.git` altında durur, çalışma ağacı sadece bellekte kullanıcı klasörüne bağlanır, yani klasöre `.git` yazılmaz. Commit, geçmiş, bakım (gevşek nesneleri pack'leme). |
 | `merge.rs` | Üç yollu birleştirme. Ağaç seviyesinde git2, çakışan metin dosyalarında diffy (diff3) ile hunk'lar. Çözüm türleri: metin seçimleri, benimki/onunki/ikisi. |
 | `writer.rs` | Diske güvenli yazma: yol doğrulama, önce silmeler sonra yazmalar, geçici dosya + atomik rename, her işlemden hemen önce snapshot kontrolü, kilitli dosyada bekleme, `SelfWrites` (kendi yazdıklarımızı izleyiciden gizleme). |
 | `restore.rs` | Dosya/klasör geri yükleme. Geçmişi silmez, yeni commit atar. |
@@ -53,7 +53,7 @@ A (yönetici)                                   B (takipçi)
 
 ## Ekip modu
 
-- **Takım alanı**, uygulamanın kendi yönettiği gizli bir klasördür (`%APPDATA%\OtonomSync\team\<takım>`). Üye listesi, paylaşılan klasörler ve sohbet burada dosya olarak durur ve diğer klasörlerle aynı senkron motoruyla yayılır. Bu sayede çevrim dışı bir üye, açıldığında hem dosyaları hem mesajları alır.
+- **Takım alanı**, uygulamanın kendi yönettiği gizli bir klasördür (`%APPDATA%\RustSync\team\<takım>`). Üye listesi, paylaşılan klasörler ve sohbet burada dosya olarak durur ve diğer klasörlerle aynı senkron motoruyla yayılır. Bu sayede çevrim dışı bir üye, açıldığında hem dosyaları hem mesajları alır.
 - Çakışma çıkmasın diye her kaydı tek bir üye yazar: herkes sadece kendi sohbet dosyasına ekler, üye kaydını davet eden yazar. Yine de çakışma olursa takım alanı **kayıpsız** otomatik çözülür (metinde ikisi de, diğerlerinde ikisini sakla).
 - Senkron üyeler arasında **ikişerli** oturumlarla olur. Bir oturum HEAD'i ilerletirse değişiklik diğer üyelere de iletilir. Böylece iki üye doğrudan bağlanamasa bile değişiklik aradaki üye üzerinden ulaşır.
 - **Durum alışverişi** (dakikada bir ve kendi durumumuz değişince): ad, katılınan klasörler, henüz gönderilmemiş dosya adları, bilinen üye adresleri. Bir üye bizdeki bir klasöre yeni katıldıysa o klasör hemen senkronlanır.
@@ -82,7 +82,7 @@ A (yönetici)                                   B (takipçi)
 ## Testler
 
 ```bash
-cargo test -p otonomsync-core
+cargo test -p rustsync-core
 ```
 
 | Dosya | Kapsam |

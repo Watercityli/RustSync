@@ -1,17 +1,17 @@
 [package]
-name = "otonomsync"
-version = "0.5.1"
+name = "rustsync"
+version = "0.6.0"
 edition = "2021"
 license-file = "../../../LICENSE"
-repository = "https://github.com/Watercityli/otonomsync"
+repository = "https://github.com/Watercityli/rustsync"
 authors = ["Eren Gün"]
-description = "OtonomSync — iki bilgisayar arasında klasör senkronu"
+description = "RustSync — iki bilgisayar arasında klasör senkronu"
 
 [build-dependencies]
 tauri-build = { version = "2", features = [] }
 
 [dependencies]
-otonomsync-core = { path = "../../../crates/core" }
+rustsync-core = { path = "../../../crates/core" }
 tauri = { version = "2", features = ["tray-icon", "image-png"] }
 tauri-plugin-single-instance = "2"
 tauri-plugin-autostart = "2"

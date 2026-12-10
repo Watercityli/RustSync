@@ -5,9 +5,9 @@ use std::ops::Deref;
 use std::path::PathBuf;
 use std::sync::{Mutex, RwLock};
 
-use otonomsync_core::engine::{Engine, EngineEvent};
-use otonomsync_core::net::NetMode;
-use otonomsync_core::profiles::{self, Device};
+use rustsync_core::engine::{Engine, EngineEvent};
+use rustsync_core::net::NetMode;
+use rustsync_core::profiles::{self, Device};
 use serde::Serialize;
 use tauri::ipc::{CommandArg, CommandItem, InvokeError};
 use tauri::{AppHandle, Emitter, Manager, Runtime};
@@ -78,7 +78,7 @@ pub fn start(app: &AppHandle, root: PathBuf) -> anyhow::Result<()> {
     Ok(())
 }
 
-fn read_settings(root: &std::path::Path, id: Uuid) -> Option<otonomsync_core::config::Settings> {
+fn read_settings(root: &std::path::Path, id: Uuid) -> Option<rustsync_core::config::Settings> {
     std::fs::read(profiles::profile_dir(root, id).join("settings.json")).ok().and_then(|b| serde_json::from_slice(&b).ok())
 }
 

@@ -11,9 +11,9 @@ use common::*;
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::PathBuf;
 
-use otonomsync_core::merge::{ConflictKind, HunkChoice, Resolution};
-use otonomsync_core::session::{checkout, run_session, SessionOutcome, Side};
-use otonomsync_core::writer::{ApplyResult, SelfWrites};
+use rustsync_core::merge::{ConflictKind, HunkChoice, Resolution};
+use rustsync_core::session::{checkout, run_session, SessionOutcome, Side};
+use rustsync_core::writer::{ApplyResult, SelfWrites};
 
 struct Rng(u64);
 impl Rng {
@@ -118,7 +118,7 @@ fn commit_dirty(n: &mut Node, seen: &mut HashSet<git2::Oid>) {
 }
 
 /// Çakışmayı veri kaybetmeyen bir politikayla çözer: metinde "ikisi de", diğerlerinde ikisini/değişeni sakla.
-fn resolve(n: &mut Node, theirs: git2::Oid, conflicts: &[otonomsync_core::merge::Conflict]) -> bool {
+fn resolve(n: &mut Node, theirs: git2::Oid, conflicts: &[rustsync_core::merge::Conflict]) -> bool {
     let res: Vec<(PathBuf, Resolution)> = conflicts
         .iter()
         .map(|c| {
@@ -184,7 +184,7 @@ fn handle(n: &mut Node, out: SessionOutcome, seen: &mut HashSet<git2::Oid>) {
             // Kullanıcı commit'lenmemiş değişikliği varsa önce o kaydedilir (motor da böyle yapar).
             commit_dirty(n, seen);
             let fresh = match n.fx.store.merge_with(theirs, "fuzz").unwrap() {
-                otonomsync_core::merge::MergeOutcome::Conflicted(c) => c,
+                rustsync_core::merge::MergeOutcome::Conflicted(c) => c,
                 _ => conflicts,
             };
             if !resolve(n, theirs, &fresh) {

@@ -1,8 +1,8 @@
 <p align="center">
-  <img src="docs/images/logo.png" width="84" alt="OtonomSync logo" />
+  <img src="docs/images/logo.png" width="84" alt="RustSync logo" />
 </p>
 
-<h1 align="center">OtonomSync</h1>
+<h1 align="center">RustSync</h1>
 
 <p align="center"><a href="README.md">Türkçe</a> · <b>English</b></p>
 
@@ -13,16 +13,16 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Watercityli/otonomsync/releases/latest"><img src="https://img.shields.io/badge/version-0.5.0-5b8cff" alt="Version 0.5.0" /></a>
+  <a href="https://github.com/Watercityli/rustsync/releases/latest"><img src="https://img.shields.io/badge/version-0.6.0-5b8cff" alt="Version 0.6.0" /></a>
   <img src="https://img.shields.io/badge/platform-Windows%2010%20%2F%2011-5b8cff" alt="Platform: Windows 10 / 11" />
   <img src="https://img.shields.io/badge/core-Rust-dea584" alt="Core: Rust" />
   <img src="https://img.shields.io/badge/UI-Tauri%202%20%2B%20Svelte%205-24c8db" alt="UI: Tauri 2 + Svelte 5" />
-  <img src="https://img.shields.io/badge/tests-126%20passing-3ddc97" alt="126 tests passing" />
+  <img src="https://img.shields.io/badge/tests-133%20passing-3ddc97" alt="133 tests passing" />
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-usage%20license-8b8fa3" alt="License: usage license" /></a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/Watercityli/otonomsync/releases/latest"><b>⬇ Download</b></a> ·
+  <a href="https://github.com/Watercityli/rustsync/releases/latest"><b>⬇ Download</b></a> ·
   <a href="#installation">Installation</a> ·
   <a href="#usage">Usage</a> ·
   <a href="#screenshots">Screenshots</a> ·
@@ -32,7 +32,7 @@
 </p>
 
 <p align="center">
-  <img src="docs/images/pano.png" width="900" alt="OtonomSync main screen: folder, sync dial, recent changes and members" />
+  <img src="docs/images/pano.png" width="900" alt="RustSync main screen: folder, sync dial, recent changes and members" />
 </p>
 
 > The screenshots show the Turkish interface. Switch the app to English in **Settings → General → Language**.
@@ -41,13 +41,21 @@
 
 ## Why?
 
-Ask OneDrive to share a single project folder and it starts backing up your Desktop, Documents and Pictures too, eats resources in the background, and produces "EREN-PC" copies whenever two people edit the same file. OtonomSync was written to do the opposite:
+Ask OneDrive to share a single project folder and it starts backing up your Desktop, Documents and Pictures too, eats resources in the background, and produces "EREN-PC" copies whenever two people edit the same file. RustSync was written to do the opposite:
 
 - **Only the folders you pick.** It touches nothing else on your computer.
 - **No change is ever lost.** Every sync is a version; if two people touched the same line, you see both side by side and choose.
 - **The team in one place.** Who's online, who's working on which file, chat and voice, all in the same window.
 
-## What's new (0.5)
+## What's new (0.6)
+
+- 🦀 **New name: RustSync.** OtonomSync is now RustSync. The update switches over by itself: your teams, folders, history and settings stay as they are, the old installation is removed, and "Start with Windows" carries over.
+- 👥 **Multiple teams:** Join as many teams as you like on one computer. Click the team name at the top of the sidebar, pick a team from the list, or use **Add team** to create one or join with an invite. Shortcut: **Ctrl+Shift+1…9**. Only the selected team syncs at a time; other teams' changes arrive when you switch to them. The app always opens with the team you used last.
+- 🧠 Less memory: the UI runs in low-memory mode and releases its caches while the window is in the background.
+
+<details>
+<summary>New in 0.5</summary>
+
 
 - 📎 **Files, photos and voice messages in chat:** Send files up to 25 MB with the paperclip button or by dragging them onto the chat, paste photos from the clipboard, and press the microphone button to record a voice message. Photos open full size, voice messages play with a waveform, and files save in one click.
 - 🛡️ **Team roles and permissions:** Whoever creates the team is the **Owner** and can make anyone an **Admin**. Removing members and changing the team name and rules belong to admins; the team decides whether members can invite. Settings → **Team** has been redesigned.
@@ -57,6 +65,7 @@ Ask OneDrive to share a single project folder and it starts backing up your Desk
 - 🌐 **English interface:** Settings → General → **Language**.
 - 🪟 **New title bar:** The version badge sits next to the window buttons; when an update is available it turns into "Update" and fills up while downloading. The window buttons were redesigned.
 - ✨ Modern **+/−** markers in history, a redesigned **Excluded** screen, and a smaller, faster build.
+</details>
 
 ## Features
 
@@ -80,7 +89,7 @@ Ask OneDrive to share a single project folder and it starts backing up your Desk
 | **Zero data loss** | A file you're saving is never overwritten during sync. Files are transferred byte for byte. Verified with randomized stress tests on 2 and 3 devices. |
 | **Direct and encrypted** | Computers connect to each other with [iroh](https://iroh.computer) (QUIC). No ports to open, no need to be on the same network, and traffic is end-to-end encrypted. |
 | **Large files** | Gigabyte files travel in pieces and survive interruptions; progress is shown in MB. An unreadable file doesn't stop sync; it's skipped and retried. |
-| **Stays out of your project** | No `.git` or hidden files inside your folder. History lives under `%APPDATA%\OtonomSync`, and your own Git repo, if you have one, is left alone. |
+| **Stays out of your project** | No `.git` or hidden files inside your folder. History lives under `%APPDATA%\RustSync`, and your own Git repo, if you have one, is left alone. |
 
 ### 🪶 Lightweight
 
@@ -100,7 +109,7 @@ Rust core. **~17 MB RAM** when idle, no open network session or constantly runni
 
 ## Installation
 
-1. [**Download the latest release**](https://github.com/Watercityli/otonomsync/releases/latest): get `OtonomSync_x.y.z_x64-setup.exe` and run it. It doesn't need admin rights.
+1. [**Download the latest release**](https://github.com/Watercityli/rustsync/releases/latest): get `RustSync_x.y.z_x64-setup.exe` and run it. It doesn't need admin rights.
 2. If a blue **"Windows protected your PC"** screen appears, click **More info** → **Run anyway**. It appears once because the installer doesn't carry a paid code-signing certificate.
 3. Accept the license, leave **Create desktop shortcut** checked, and click **Finish**.
 
@@ -129,6 +138,14 @@ A code is valid for **10 minutes** and **single use**. **New code** invalidates 
 - **Everyone else:** The folder appears in the sidebar under **Shared with the team** (or on the main screen if you have no folders yet). Click **Join** and pick a location: an empty folder receives the contents directly; a non-empty one gets a new subfolder named after the shared folder.
 - **Stop sharing:** The sharer (or an admin) can remove the folder from the team list via **⋯ → Remove from sync… → Stop sharing for everyone**, or the **×** in the list. Files and existing copies on other computers are not touched.
 
+### Multiple teams
+
+Click the team name at the top of the sidebar to list your teams. Click one (or press **Ctrl+Shift+1…9**) to switch: sync, chat and voice move to that team within a few seconds. **Add team** lets you create a team or join with an invite code; cancel and you're back on your previous team.
+
+- Only the selected team runs at a time. Members of your other teams can't reach you meanwhile; changes flow both ways once you switch to that team.
+- A folder can sync in only one team at a time.
+- The app always starts with the team you used last.
+
 ### 4. Work
 
 - When you save a file, a 20-second countdown starts on the dial and the change goes to the team when it ends. Keep saving and the timer restarts.
@@ -138,7 +155,7 @@ A code is valid for **10 minutes** and **single use**. **New code** invalidates 
 
 Right-click a folder or press **⋯** for shortcuts: sync now, open in File Explorer, toggle auto sync, history, folder settings, stop syncing.
 
-> **OneDrive warning:** Don't put a team folder somewhere OneDrive syncs (on most computers, Desktop and Documents). With OneDrive off, "online-only" files can't be read. OtonomSync skips them and warns you, but it's best to move the folder somewhere like `C:\Projects`.
+> **OneDrive warning:** Don't put a team folder somewhere OneDrive syncs (on most computers, Desktop and Documents). With OneDrive off, "online-only" files can't be read. RustSync skips them and warns you, but it's best to move the folder somewhere like `C:\Projects`.
 
 Closing the window doesn't quit the app; it keeps running in the tray. To quit completely, right-click the tray icon → **Quit**.
 
@@ -183,7 +200,7 @@ The app checks for a new version at startup; you can also check from **Settings 
 
 A folder's **Excluded** tab shows it file by file, each marked as syncing or excluded by a rule. Select one or many and click **Exclude** / **Include**. Rules can be removed in bulk or added from the rules list. Rules apply to everyone on the team, and excluding never deletes a file anywhere.
 
-`node_modules/`, `target/`, `build/`, `dist/`, `.git/`, `.vs/`, `.idea/`, database journals (`*.db-wal`, `*.db-shm`, `*.db-journal`), `__pycache__/`, `*.pyc`, `.venv/`, `venv/`, `.next/`, `.pytest_cache/`, `*.tmp`, `desktop.ini`, `Thumbs.db` and `~$*` are excluded by default (you can **Include** them). To write rules by hand, use **Settings → Folders → Files not to sync** or a `.otonomsyncignore` file at the folder root, in `.gitignore` syntax.
+`node_modules/`, `target/`, `build/`, `dist/`, `.git/`, `.vs/`, `.idea/`, database journals (`*.db-wal`, `*.db-shm`, `*.db-journal`), `__pycache__/`, `*.pyc`, `.venv/`, `venv/`, `.next/`, `.pytest_cache/`, `*.tmp`, `desktop.ini`, `Thumbs.db` and `~$*` are excluded by default (you can **Include** them). To write rules by hand, use **Settings → Folders → Files not to sync** or a `.rustsyncignore` file at the folder root, in `.gitignore` syntax.
 
 ## How it works
 
@@ -204,6 +221,12 @@ flowchart LR
 Each folder's history is kept on your computer, outside the folder, as a small Git repository. During sync both sides send each other only the versions the other is missing. Before writing to disk, the app checks the file is still exactly as it was before you touched it; if not, it isn't written and your change is merged in the next round. When the team sets a version limit, file contents beyond it are removed from the history while commits stay intact, so every computer remains compatible.
 
 ## FAQ
+
+<details>
+<summary><b>I used OtonomSync. What happens with RustSync?</b></summary>
+
+After the app updates itself it opens as RustSync. Your team, folders, history, chat and settings stay the same (data moves to `%APPDATA%\RustSync`). The old OtonomSync installation is removed automatically. Teammates who haven't updated yet still sync with you.
+</details>
 
 <details>
 <summary><b>I deleted a file by accident. Can I get it back?</b></summary>
@@ -251,7 +274,7 @@ Requirements: [Rust](https://rustup.rs) (stable), Node.js 20+, WebView2 on Windo
 
 ```bash
 # sync engine tests (including stress tests)
-cargo test -p otonomsync-core
+cargo test -p rustsync-core
 
 # run the app in development mode
 cd apps/desktop
@@ -259,7 +282,7 @@ npm install
 npx tauri dev
 
 # a second instance on the same computer (separate data folder)
-set OTONOMSYNC_DATA_DIR=C:\temp\otonomsync-second
+set RUSTSYNC_DATA_DIR=C:\temp\rustsync-second
 npx tauri dev
 ```
 
@@ -277,7 +300,7 @@ The workflow runs the tests on Windows, builds the installer, signs it for the u
 ### Project layout
 
 ```
-otonomsync/
+rustsync/
 ├── crates/core/          Sync engine: storage, merging, network, team, voice (all tests live here)
 ├── apps/desktop/
 │   ├── src-tauri/        Tauri shell: commands, system tray, updater
@@ -289,7 +312,7 @@ otonomsync/
 
 ## Status
 
-Version **0.5.0**. The sync engine is verified by 126 automated tests: merging, conflicts, interrupted and concurrent syncs, syncing and new members joining after old versions are cleaned up, roles and permissions, unsafe file paths, invite attacks, randomized stress tests on 2 and 3 devices (everyone converging and no version lost, with and without cleanup), and end-to-end team sync between three engines over a real network. Tests also run on Windows for every push.
+Version **0.6.0**. The sync engine is verified by 133 automated tests: migrating to team profiles and shutting the engine down safely when switching teams, merging, conflicts, interrupted and concurrent syncs, syncing and new members joining after old versions are cleaned up, roles and permissions, unsafe file paths, invite attacks, randomized stress tests on 2 and 3 devices (everyone converging and no version lost, with and without cleanup), and end-to-end team sync between three engines over a real network. Tests also run on Windows for every push.
 
 Known limits:
 - Designed for Windows; macOS and Linux compile but are untested.
@@ -300,4 +323,4 @@ Known limits:
 
 Copyright © 2026 Eren Gün. All rights reserved.
 
-You may install and use OtonomSync, and read and build the source code for your own use. **Rights to publish, distribute, share and release derived versions belong solely to the copyright holder.** See [LICENSE](LICENSE) for details.
+You may install and use RustSync, and read and build the source code for your own use. **Rights to publish, distribute, share and release derived versions belong solely to the copyright holder.** See [LICENSE](LICENSE) for details.

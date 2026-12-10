@@ -1,9 +1,9 @@
 use std::path::PathBuf;
 
-use otonomsync_core::engine::{ChatDto, Invite, TeamDto};
+use rustsync_core::engine::{ChatDto, Invite, TeamDto};
 use crate::profile::CurEngine;
-use otonomsync_core::merge::{Conflict, Resolution};
-use otonomsync_core::store::ChangeKind;
+use rustsync_core::merge::{Conflict, Resolution};
+use rustsync_core::store::ChangeKind;
 use serde::Serialize;
 use uuid::Uuid;
 
@@ -206,13 +206,13 @@ pub async fn set_debounce(engine: CurEngine, folder_id: String, secs: u64) -> Cm
 #[tauri::command]
 pub fn get_ignore(engine: CurEngine, folder_id: String) -> CmdResult<String> {
     let root = engine.folder_root(uuid(&folder_id)?).map_err(err)?;
-    Ok(std::fs::read_to_string(root.join(".otonomsyncignore")).unwrap_or_default())
+    Ok(std::fs::read_to_string(rustsync_core::ignore::ignore_file_for(&root)).unwrap_or_default())
 }
 
 #[tauri::command]
 pub fn set_ignore(engine: CurEngine, folder_id: String, text: String) -> CmdResult<()> {
     let root = engine.folder_root(uuid(&folder_id)?).map_err(err)?;
-    std::fs::write(root.join(".otonomsyncignore"), text).map_err(err)
+    std::fs::write(rustsync_core::ignore::ignore_file_for(&root), text).map_err(err)
 }
 
 #[tauri::command]
@@ -324,7 +324,7 @@ pub async fn send_chat_file(engine: CurEngine, path: PathBuf) -> CmdResult<ChatD
     if !meta.is_file() {
         return Err("Sohbete sadece dosya gönderebilirsin.".into());
     }
-    if meta.len() > otonomsync_core::team::MAX_ATTACHMENT_BYTES {
+    if meta.len() > rustsync_core::team::MAX_ATTACHMENT_BYTES {
         return Err("Dosya 25 MB'tan büyük; büyük dosyaları paylaşılan bir klasörle gönder.".into());
     }
     let data = std::fs::read(&path).map_err(|e| e.to_string())?;
@@ -363,12 +363,12 @@ pub fn save_attachment(engine: CurEngine, path: String, dest: PathBuf) -> CmdRes
 }
 
 #[tauri::command]
-pub async fn set_role(engine: CurEngine, member_id: String, role: otonomsync_core::team::Role) -> CmdResult<()> {
+pub async fn set_role(engine: CurEngine, member_id: String, role: rustsync_core::team::Role) -> CmdResult<()> {
     engine.set_role(&member_id, role).await.map_err(err)
 }
 
 #[tauri::command]
-pub async fn set_team_settings(engine: CurEngine, settings: otonomsync_core::team::TeamSettings) -> CmdResult<()> {
+pub async fn set_team_settings(engine: CurEngine, settings: rustsync_core::team::TeamSettings) -> CmdResult<()> {
     engine.set_team_settings(settings).await.map_err(err)
 }
 
@@ -485,12 +485,12 @@ pub async fn join_shared(engine: CurEngine, slot: tauri::State<'_, crate::profil
 
 /// Klasördeki bir dizinin içeriği (hariç tutma bilgisiyle).
 #[tauri::command]
-pub fn browse(engine: CurEngine, folder_id: String, path: String) -> CmdResult<Vec<otonomsync_core::engine::BrowseEntry>> {
+pub fn browse(engine: CurEngine, folder_id: String, path: String) -> CmdResult<Vec<rustsync_core::engine::BrowseEntry>> {
     engine.browse(uuid(&folder_id)?, &PathBuf::from(path)).map_err(err)
 }
 
 /// Ses bağlantısı teşhisi.
 #[tauri::command]
-pub fn voice_stats(engine: CurEngine) -> Vec<otonomsync_core::engine::VoicePeerStats> {
+pub fn voice_stats(engine: CurEngine) -> Vec<rustsync_core::engine::VoicePeerStats> {
     engine.voice_stats()
 }

@@ -25,7 +25,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: cargo test -p otonomsync-core
+      - run: cargo test -p rustsync-core
       - working-directory: apps/desktop
         run: npm ci
       - uses: tauri-apps/tauri-action@v0
@@ -38,7 +38,7 @@ jobs:
         with:
           projectPath: apps/desktop
           tagName: ${{ inputs.tag || github.ref_name }}
-          releaseName: OtonomSync ${{ inputs.tag || github.ref_name }}
+          releaseName: RustSync ${{ inputs.tag || github.ref_name }}
           releaseBody: Windows kurulum dosyası aşağıda. İmzasız olduğu için ilk çalıştırmada SmartScreen uyarısı çıkarsa "Ek bilgi" → "Yine de çalıştır".
           releaseDraft: false
           args: --bundles nsis

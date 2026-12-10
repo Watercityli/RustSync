@@ -13,7 +13,7 @@ use uuid::Uuid;
 
 use crate::config::{FolderConfig, PeerInfo, Settings, TeamConfig};
 use crate::debounce::Debouncer;
-use crate::ignore::{IgnoreMatcher, IGNORE_FILE};
+use crate::ignore::{is_ignore_file, IgnoreMatcher};
 use crate::merge::{Conflict, ConflictKind, HunkChoice, MergeOutcome, Resolution};
 use crate::net::{new_pairing_code, Connection, Net, NetMode, NetStream, TeamInfo};
 use crate::protocol::{recv, send, Msg};
@@ -1509,7 +1509,7 @@ async fn watch_loop(inner: Arc<Inner>, f: Arc<Folder>, mut rx: mpsc::UnboundedRe
         }
         let abs = f.root.join(&rel);
         let is_dir = abs.is_dir();
-        if rel.file_name().map(|n| n == IGNORE_FILE).unwrap_or(false) && rel.parent().is_none_or(|p| p.as_os_str().is_empty()) {
+        if is_ignore_file(&rel) {
             let _ = f.ign.lock().unwrap().reload();
             // Kurallar değişti: artık dahil olan dosyalar da kaydedilsin.
             let mut st = f.st.lock().unwrap();

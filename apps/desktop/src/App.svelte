@@ -165,7 +165,7 @@
   const versionTitle = $derived.by(() => {
     const u = app.update;
     switch (u.kind) {
-      case "available": return t("OtonomSync {v} hazır. Tıkla: indir ve kur", { v: u.version });
+      case "available": return t("RustSync {v} hazır. Tıkla: indir ve kur", { v: u.version });
       case "downloading": return t("Güncelleme indiriliyor… %{p}", { p: u.percent });
       case "installing": return t("Kuruluyor, uygulama yeniden başlayacak…");
       case "checking": return t("Güncelleme denetleniyor…");
@@ -273,7 +273,7 @@
   <div class="col">
     <header class="titlebar" data-tauri-drag-region>
       {#if !ready || !app.team}
-        <span class="brand" data-tauri-drag-region><Logo size={18} /> OtonomSync</span>
+        <span class="brand" data-tauri-drag-region><Logo size={18} /> RustSync</span>
       {:else}
         <span data-tauri-drag-region></span>
       {/if}

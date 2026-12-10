@@ -16,6 +16,7 @@ use crate::config::PeerInfo;
 use crate::protocol::ALPN;
 use crate::Result;
 
+// Ağ kimlikleri OtonomSync döneminden kalma; değişirse eski sürümdeki üyelerle bağlantı kopar.
 pub const PAIR_ALPN: &[u8] = b"otonomsync/pair/1";
 /// Ses kanalı: düşük gecikmeli QUIC datagram'ları.
 pub const VOICE_ALPN: &[u8] = b"otonomsync/voice/1";

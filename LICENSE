@@ -1,9 +1,9 @@
-OtonomSync Kullanım Lisansı
+RustSync Kullanım Lisansı
 Sürüm 1.0 — 2026
 
 Telif hakkı (c) 2026 Eren Gün. Tüm hakları saklıdır.
 
-Bu lisans, OtonomSync yazılımı ile birlikte gelen kaynak kodu, derlenmiş
+Bu lisans, RustSync yazılımı ile birlikte gelen kaynak kodu, derlenmiş
 dosyaları, kurulum dosyalarını, belgeleri, görselleri ve diğer tüm
 materyalleri ("Yazılım") kapsar. Yazılımın sahibi Eren Gün'dür ("Hak Sahibi").
 
@@ -82,11 +82,11 @@ geçebilirsiniz.
 
 -------------------------------------------------------------------------------
 
-OtonomSync Usage License (English summary)
+RustSync Usage License (English summary)
 
 Copyright (c) 2026 Eren Gün. All rights reserved.
 
-You may install and run OtonomSync for personal, educational or commercial
+You may install and run RustSync for personal, educational or commercial
 use, and read and build its source code for your own use. You may NOT publish,
 distribute, share, sell, sublicense, host or otherwise make the software or any
 derivative available to others without the copyright holder's written

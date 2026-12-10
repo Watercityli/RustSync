@@ -3,7 +3,14 @@ import { t } from "./i18n.svelte";
 
 const RATE = 48000;
 const FRAME = 960; // 20 ms
-const KEY = "otonomsync.voice";
+const KEY = "rustsync.voice";
+// OtonomSync dönemindeki anahtar; ayarlar kaybolmasın diye bir kez taşınır.
+try {
+  const old = localStorage.getItem("otonomsync.voice");
+  if (old !== null && localStorage.getItem(KEY) === null) localStorage.setItem(KEY, old);
+} catch {
+  /* depolama yok */
+}
 /** Ses eşiği açıldıktan sonra bu kadar süre açık kalır (kelime sonları kesilmesin). */
 const HANGOVER_MS = 300;
 

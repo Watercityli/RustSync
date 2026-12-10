@@ -40,7 +40,7 @@ fn build_pack_ignores_unknown_haves() {
 
 #[tokio::test]
 async fn large_pack_streams_in_chunks() {
-    use otonomsync_core::protocol::{recv_pack, send_pack, PACK_CHUNK};
+    use rustsync_core::protocol::{recv_pack, send_pack, PACK_CHUNK};
     let mut a = Fx::new();
     let mut b = Fx::new();
     // Sıkıştırılamayan ~3 parça büyüklüğünde veri.

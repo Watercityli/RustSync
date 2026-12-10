@@ -1,6 +1,6 @@
 mod common;
 use common::*;
-use otonomsync_core::writer::{apply_tree, snapshot, ApplyResult, SelfWrites};
+use rustsync_core::writer::{apply_tree, snapshot, ApplyResult, SelfWrites};
 use std::path::PathBuf;
 
 fn paths(v: &[&str]) -> Vec<PathBuf> {
@@ -85,7 +85,7 @@ fn no_partial_files_left() {
     let snap = snapshot(&fx.work, &paths(&["a.txt", "b.txt"])).unwrap();
     apply_tree(&fx.store, Some(from), to, &snap, &SelfWrites::default()).unwrap();
     let leftovers: Vec<_> = std::fs::read_dir(&fx.work).unwrap().flatten()
-        .filter(|e| e.file_name().to_string_lossy().starts_with(".otonomsync-tmp-")).collect();
+        .filter(|e| e.file_name().to_string_lossy().starts_with(".rustsync-tmp-")).collect();
     assert!(leftovers.is_empty());
 }
 

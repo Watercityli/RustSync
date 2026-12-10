@@ -73,7 +73,7 @@ mockIPC((cmd, args: any) => {
       { name: "avi", path: "avi", is_dir: true, size: null, ignored: false, rule: null, default_rule: false },
       { name: "node_modules", path: "node_modules", is_dir: true, size: null, ignored: true, rule: "node_modules/", default_rule: true },
       { name: "src", path: "src", is_dir: true, size: null, ignored: false, rule: null, default_rule: false },
-      { name: ".otonomsyncignore", path: ".otonomsyncignore", is_dir: false, size: 38, ignored: false, rule: null, default_rule: false },
+      { name: ".rustsyncignore", path: ".rustsyncignore", is_dir: false, size: 38, ignored: false, rule: null, default_rule: false },
       { name: "derleme.log", path: "derleme.log", is_dir: false, size: 48211, ignored: true, rule: "*.log", default_rule: false },
       { name: "README.md", path: "README.md", is_dir: false, size: 5120, ignored: false, rule: null, default_rule: false },
     ];

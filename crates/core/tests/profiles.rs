@@ -1,5 +1,5 @@
-use otonomsync_core::config::{FolderConfig, Settings, TeamConfig};
-use otonomsync_core::profiles::{self, Device};
+use rustsync_core::config::{FolderConfig, Settings, TeamConfig};
+use rustsync_core::profiles::{self, Device};
 use std::path::Path;
 use uuid::Uuid;
 

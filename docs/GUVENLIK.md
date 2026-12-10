@@ -1,10 +1,10 @@
 # Güvenlik
 
-OtonomSync küçük ekipler için tasarlandı. Güvenlik modeli de bunu yansıtıyor: ekip üyelerinin cihazları birbirine güvenir, başka hiçbir cihaz bağlanamaz.
+RustSync küçük ekipler için tasarlandı. Güvenlik modeli de bunu yansıtıyor: ekip üyelerinin cihazları birbirine güvenir, başka hiçbir cihaz bağlanamaz.
 
 ## Kimlik
 
-- Her kurulum ilk açılışta rastgele bir **Ed25519 gizli anahtarı** üretir ve `%APPDATA%\OtonomSync\settings.json` içinde saklar. Cihazın kimliği (node ID) bu anahtarın açık anahtarıdır.
+- Her kurulum ilk açılışta rastgele bir **Ed25519 gizli anahtarı** üretir ve `%APPDATA%\RustSync\settings.json` içinde saklar. Cihazın kimliği (node ID) bu anahtarın açık anahtarıdır.
 - Tüm bağlantılar iroh'un QUIC/TLS 1.3 katmanından geçer. Bağlanılan cihazın kimliği TLS el sıkışmasında kriptografik olarak doğrulanır, yani bağlantı taklit edilemez ve aradaki biri trafiği okuyamaz.
 
 ## Davet (eşleşme)

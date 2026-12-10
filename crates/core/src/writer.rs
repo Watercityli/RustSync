@@ -126,7 +126,7 @@ fn with_lock_retry<T>(mut f: impl FnMut() -> std::io::Result<T>) -> std::io::Res
 
 fn tmp_name(dir: &Path) -> PathBuf {
     let n: u64 = rand::thread_rng().gen();
-    dir.join(format!(".otonomsync-tmp-{n:016x}"))
+    dir.join(format!(".rustsync-tmp-{n:016x}"))
 }
 
 fn remove_empty_parents(root: &Path, rel: &Path) {

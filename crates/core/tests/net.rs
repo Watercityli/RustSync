@@ -1,8 +1,8 @@
 mod common;
 use common::*;
-use otonomsync_core::net::{new_pairing_code, Net, NetMode};
-use otonomsync_core::session::{run_session, SessionOutcome, Side};
-use otonomsync_core::writer::SelfWrites;
+use rustsync_core::net::{new_pairing_code, Net, NetMode};
+use rustsync_core::session::{run_session, SessionOutcome, Side};
+use rustsync_core::writer::SelfWrites;
 use std::time::Duration;
 
 async fn two() -> (Net, Net) {
@@ -34,15 +34,15 @@ async fn pair_then_connect() {
     let (mut sb, (f, n, mut sa)) = (conn.unwrap(), acc.unwrap());
     assert_eq!(f, folder);
     assert_eq!(n, "proje");
-    otonomsync_core::protocol::send(&mut sb, &otonomsync_core::protocol::Msg::Done).await.unwrap();
-    assert_eq!(otonomsync_core::protocol::recv(&mut sa).await.unwrap(), otonomsync_core::protocol::Msg::Done);
+    rustsync_core::protocol::send(&mut sb, &rustsync_core::protocol::Msg::Done).await.unwrap();
+    assert_eq!(rustsync_core::protocol::recv(&mut sa).await.unwrap(), rustsync_core::protocol::Msg::Done);
 }
 
 #[tokio::test]
 async fn wrong_code_rejected() {
     let (a, b) = two().await;
     let ticket = a.pairing_ticket("123456");
-    let bad = otonomsync_core::net::encode_ticket(&otonomsync_core::net::decode_ticket(&ticket).unwrap().0, "654321");
+    let bad = rustsync_core::net::encode_ticket(&rustsync_core::net::decode_ticket(&ticket).unwrap().0, "654321");
     let (pa, pb) = tokio::join!(
         tokio::time::timeout(Duration::from_secs(10), a.pair_accept("123456", "A")),
         b.pair_join(&bad, "B")
@@ -57,7 +57,7 @@ async fn rejects_unpaired_node() {
     let c = Net::start([3; 32], NetMode::LocalOnly).await.unwrap();
     // c, a'nın adresini bilir ama eşleşmemiştir
     c.add_addr_hint(a.addr());
-    c.set_peer(Some(otonomsync_core::config::PeerInfo { node_id: a.node_id(), name: "A".into() }));
+    c.set_peer(Some(rustsync_core::config::PeerInfo { node_id: a.node_id(), name: "A".into() }));
     let folder = uuid::Uuid::new_v4();
     let accepted = tokio::spawn(async move {
         let r = tokio::time::timeout(Duration::from_secs(3), a.accept()).await;
@@ -128,7 +128,7 @@ async fn wrong_guess_does_not_block_legit_pairing() {
     let attacker = Net::start([9; 32], NetMode::LocalOnly).await.unwrap();
     let code = new_pairing_code();
     let ticket = a.pairing_ticket(&code);
-    let guess = otonomsync_core::net::encode_ticket(&otonomsync_core::net::decode_ticket(&ticket).unwrap().0, &new_pairing_code());
+    let guess = rustsync_core::net::encode_ticket(&rustsync_core::net::decode_ticket(&ticket).unwrap().0, &new_pairing_code());
     let acc = tokio::spawn({
         let a = a.clone();
         let code = code.clone();
@@ -148,14 +148,14 @@ async fn too_many_wrong_guesses_close_pairing() {
     let attacker = Net::start([9; 32], NetMode::LocalOnly).await.unwrap();
     let code = new_pairing_code();
     let ticket = a.pairing_ticket(&code);
-    let addr = otonomsync_core::net::decode_ticket(&ticket).unwrap().0;
+    let addr = rustsync_core::net::decode_ticket(&ticket).unwrap().0;
     let acc = tokio::spawn({
         let a = a.clone();
         async move { a.pair_accept(&code, "A").await }
     });
     tokio::time::sleep(Duration::from_millis(200)).await;
     for _ in 0..5 {
-        let _ = attacker.pair_join(&otonomsync_core::net::encode_ticket(&addr, &new_pairing_code()), "x").await;
+        let _ = attacker.pair_join(&rustsync_core::net::encode_ticket(&addr, &new_pairing_code()), "x").await;
     }
     let r = tokio::time::timeout(Duration::from_secs(5), acc).await.expect("eşleşme kapanmalıydı").unwrap();
     assert!(r.is_err());
@@ -202,7 +202,7 @@ async fn peer_name_is_sanitized() {
 
 #[tokio::test]
 async fn invite_carries_team_and_multiple_members_connect() {
-    use otonomsync_core::net::TeamInfo;
+    use rustsync_core::net::TeamInfo;
     let (a, b) = two().await;
     let c = Net::start([3; 32], NetMode::LocalOnly).await.unwrap();
     let team = TeamInfo { id: uuid::Uuid::new_v4(), name: "Otonom".into() };
@@ -233,7 +233,7 @@ async fn invite_carries_team_and_multiple_members_connect() {
 
 #[tokio::test]
 async fn invite_code_changes_entirely_and_survives_messy_paste() {
-    use otonomsync_core::net::{decode_ticket, new_pairing_code};
+    use rustsync_core::net::{decode_ticket, new_pairing_code};
     let a = Net::start([1; 32], NetMode::LocalOnly).await.unwrap();
     let c1 = new_pairing_code();
     let c2 = new_pairing_code();

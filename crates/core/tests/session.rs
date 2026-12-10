@@ -1,9 +1,9 @@
 mod common;
 use common::*;
-use otonomsync_core::merge::{HunkChoice, Resolution};
-use otonomsync_core::protocol::{recv, send, Msg};
-use otonomsync_core::session::{run_session, SessionOutcome, Side};
-use otonomsync_core::writer::{apply_tree, snapshot, ApplyResult, SelfWrites};
+use rustsync_core::merge::{HunkChoice, Resolution};
+use rustsync_core::protocol::{recv, send, Msg};
+use rustsync_core::session::{run_session, SessionOutcome, Side};
+use rustsync_core::writer::{apply_tree, snapshot, ApplyResult, SelfWrites};
 
 const NA: [u8; 32] = [1; 32];
 const NB: [u8; 32] = [2; 32];
@@ -165,9 +165,9 @@ async fn interrupted_session_recovers_on_next_sync() {
     let fake_b = async move {
         let pack_msg = Msg::PackChunk { data: pack, last: true };
         let _ = recv(&mut sb).await.unwrap();
-        send(&mut sb, &Msg::Hello { folder: uuid::Uuid::nil(), head: Some(otonomsync_core::protocol::oid_bytes(b_head)), wants_sync: false, node: NB }).await.unwrap();
+        send(&mut sb, &Msg::Hello { folder: uuid::Uuid::nil(), head: Some(rustsync_core::protocol::oid_bytes(b_head)), wants_sync: false, node: NB }).await.unwrap();
         let _ = recv(&mut sb).await.unwrap(); // A'nın Have'i
-        send(&mut sb, &Msg::Have { commits: have.iter().map(|o| otonomsync_core::protocol::oid_bytes(*o)).collect() }).await.unwrap();
+        send(&mut sb, &Msg::Have { commits: have.iter().map(|o| rustsync_core::protocol::oid_bytes(*o)).collect() }).await.unwrap();
         let _ = recv(&mut sb).await.unwrap(); // A'nın Pack'i (tek parça)
         send(&mut sb, &pack_msg).await.unwrap();
         drop(sb);
@@ -218,7 +218,7 @@ async fn ignore_change_does_not_delete_on_peer() {
     a.commit(&["x.log"]).unwrap();
     sync(&mut a, true, &mut b, false).await;
     assert_eq!(b.read("x.log").unwrap(), "a-log");
-    a.write(".otonomsyncignore", "*.log\n");
+    a.write(".rustsyncignore", "*.log\n");
     a.ign.reload().unwrap();
     a.store.commit_full_scan(&a.ign, "A").unwrap().unwrap();
     sync(&mut a, true, &mut b, false).await;
@@ -292,7 +292,7 @@ async fn prune_keeps_last_versions_and_sync_still_works() {
     let oldest = hist.iter().rev().find(|c| c.changed.iter().any(|f| f.path.to_string_lossy() == "f.txt")).unwrap();
     let err = a.store.file_at(oldest.id, std::path::Path::new("f.txt")).unwrap_err();
     assert!(err.to_string().contains("saklama"), "{err}");
-    let del = hist.iter().find(|c| c.changed.iter().any(|f| f.path.to_string_lossy() == "silinen.txt" && f.kind == otonomsync_core::store::ChangeKind::Added)).unwrap();
+    let del = hist.iter().find(|c| c.changed.iter().any(|f| f.path.to_string_lossy() == "silinen.txt" && f.kind == rustsync_core::store::ChangeKind::Added)).unwrap();
     assert_eq!(a.store.file_at(del.id, std::path::Path::new("silinen.txt")).unwrap().unwrap(), b"son hal\n");
 
     // Budanmış depoyla iki yönlü senkron ve birleştirme çalışır.

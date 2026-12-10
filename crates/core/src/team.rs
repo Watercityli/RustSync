@@ -184,7 +184,7 @@ mod opt_hex {
 fn put(root: &Path, rel: &str, data: &[u8]) -> Result<PathBuf> {
     let abs = root.join(rel);
     std::fs::create_dir_all(abs.parent().unwrap())?;
-    let tmp = abs.with_extension("tmp-otonomsync");
+    let tmp = abs.with_extension("tmp-rustsync");
     std::fs::write(&tmp, data)?;
     std::fs::rename(&tmp, &abs)?;
     Ok(PathBuf::from(rel))

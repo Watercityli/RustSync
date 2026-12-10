@@ -4,7 +4,14 @@
 // Sözlükte olmayan metin Türkçe görünür, böylece eksik çeviri arayüzü bozmaz.
 
 export type Lang = "tr" | "en";
-const KEY = "otonomsync.lang";
+const KEY = "rustsync.lang";
+// OtonomSync dönemindeki anahtar; ayarlar kaybolmasın diye bir kez taşınır.
+try {
+  const old = localStorage.getItem("otonomsync.lang");
+  if (old !== null && localStorage.getItem(KEY) === null) localStorage.setItem(KEY, old);
+} catch {
+  /* depolama yok */
+}
 
 function initial(): Lang {
   try {

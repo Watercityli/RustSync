@@ -7,6 +7,7 @@ use crate::store::Store;
 use crate::Result;
 use anyhow::Context;
 
+// OtonomSync döneminden kalma ad: sürümler arası uyum için değiştirilmez.
 pub const ALPN: &[u8] = b"otonomsync/1";
 /// Tek mesaj üst sınırı. Büyük veriler `PackChunk` parçalarıyla gider.
 pub const MAX_FRAME: usize = 16 * 1024 * 1024;
@@ -108,7 +109,7 @@ struct InFile(std::path::PathBuf);
 
 impl InFile {
     fn new() -> Self {
-        InFile(std::env::temp_dir().join(format!("otonomsync-in-{:016x}.pack", rand::random::<u64>())))
+        InFile(std::env::temp_dir().join(format!("rustsync-in-{:016x}.pack", rand::random::<u64>())))
     }
 }
 
@@ -122,7 +123,7 @@ impl Drop for InFile {
 /// Ağır iş (sıkıştırma) ayrı iş parçacığında yapılır; ağ ve arayüz beklemez.
 pub async fn prepare_pack(git_dir: std::path::PathBuf, have: &[Oid], want: Option<Oid>) -> Result<OutPack> {
     let Some(want) = want else { return Ok(OutPack { dir: None, file: None }) };
-    let dir = std::env::temp_dir().join(format!("otonomsync-pack-{:016x}", rand::random::<u64>()));
+    let dir = std::env::temp_dir().join(format!("rustsync-pack-{:016x}", rand::random::<u64>()));
     std::fs::create_dir_all(&dir)?;
     let mut out = OutPack { dir: Some(dir.clone()), file: None };
     let have = have.to_vec();

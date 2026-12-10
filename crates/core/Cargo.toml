@@ -1,9 +1,9 @@
 [package]
-name = "otonomsync-core"
-version = "0.5.1"
+name = "rustsync-core"
+version = "0.6.0"
 edition = "2021"
 license-file = "../../LICENSE"
-repository = "https://github.com/Watercityli/otonomsync"
+repository = "https://github.com/Watercityli/rustsync"
 authors = ["Eren Gün"]
 
 [dependencies]

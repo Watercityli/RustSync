@@ -177,13 +177,13 @@ impl Store {
         let mut index = self.repo.index()?;
         index.read_tree(&tree)?;
         index.write()?;
-        self.repo.reference(BRANCH, id, true, "otonomsync")?;
+        self.repo.reference(BRANCH, id, true, "rustsync")?;
         Ok(())
     }
 
     pub fn signature(author: &str) -> Result<Signature<'static>> {
         let email: String = author.chars().filter(|c| c.is_ascii_alphanumeric()).collect();
-        Ok(Signature::now(author, &format!("{}@otonomsync", if email.is_empty() { "x".into() } else { email }))?)
+        Ok(Signature::now(author, &format!("{}@rustsync", if email.is_empty() { "x".into() } else { email }))?)
     }
 
     /// Stat önbelleğiyle bir dosyayı index'e alır: boyut+mtime aynıysa yeniden hash'lemez.
