@@ -8,3 +8,15 @@ codegen-units = 1
 opt-level = "s"
 strip = true
 panic = "abort"
+
+# Uygulama küçük kalsın diye "s"; sık çalışan hash, şifreleme ve git kısmı hız için tam optimize.
+[profile.release.package.blake3]
+opt-level = 3
+[profile.release.package.libgit2-sys]
+opt-level = 3
+[profile.release.package.libz-sys]
+opt-level = 3
+[profile.release.package.ring]
+opt-level = 3
+[profile.release.package.curve25519-dalek]
+opt-level = 3
