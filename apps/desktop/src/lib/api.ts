@@ -72,6 +72,16 @@ export type TeamFolder = { id: string; name: string; shared_by: string; joined: 
 export type Team = { id: string; name: string; members: Member[]; folders: TeamFolder[]; settings: TeamSettings; my_role: Role; can_manage: boolean; can_invite: boolean };
 export type Invite = { ticket: string; expires_at: number };
 
+/** Ek gövdesi: 4 bayt bilgi uzunluğu + bilgi JSON + dosya baytları (komut tarafında açılır). */
+function packAttachment(data: Uint8Array, meta: object): Uint8Array {
+  const m = new TextEncoder().encode(JSON.stringify(meta));
+  const out = new Uint8Array(4 + m.length + data.length);
+  new DataView(out.buffer).setUint32(0, m.length, true);
+  out.set(m, 4);
+  out.set(data, 4 + m.length);
+  return out;
+}
+
 export const api = {
   settings: () => invoke<Settings>("get_settings"),
   syncNow: (folderId: string) => invoke<void>("sync_now", { folderId }),
@@ -106,9 +116,11 @@ export const api = {
   sendChat: (text: string) => invoke<ChatMsg>("send_chat", { text }),
   chat: (limit = 300) => invoke<ChatMsg[]>("get_chat", { limit }),
   sendAttachment: (data: Uint8Array, meta: { text?: string; name: string; mime: string; kind: Attachment["kind"]; duration_ms?: number }) =>
-    invoke<ChatMsg>("send_chat_attachment", data, { headers: { "x-meta": encodeURIComponent(JSON.stringify(meta)) } }),
+    invoke<ChatMsg>("send_chat_attachment", packAttachment(data, meta)),
   sendChatFile: (path: string) => invoke<ChatMsg>("send_chat_file", { path }),
-  readAttachment: (path: string) => invoke<ArrayBuffer>("read_attachment", { path }),
+  // Yedek IPC yolunda baytlar sayı dizisi olarak gelebilir; ikisini de kabul et.
+  readAttachment: (path: string) =>
+    invoke<ArrayBuffer | number[]>("read_attachment", { path }).then((r) => (r instanceof ArrayBuffer ? r : new Uint8Array(r).buffer)),
   saveAttachment: (path: string, dest: string) => invoke<void>("save_attachment", { path, dest }),
   setRole: (memberId: string, role: Role) => invoke<void>("set_role", { memberId, role }),
   setTeamSettings: (settings: TeamSettings) => invoke<void>("set_team_settings", { settings }),

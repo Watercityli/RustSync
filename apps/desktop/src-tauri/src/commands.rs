@@ -277,35 +277,41 @@ struct AttachMeta {
 
 #[tauri::command]
 pub async fn send_chat_attachment(engine: tauri::State<'_, Engine>, request: tauri::ipc::Request<'_>) -> CmdResult<ChatDto> {
-    let tauri::ipc::InvokeBody::Raw(data) = request.body() else {
-        return Err("ek verisi alınamadı".into());
+    // Gövde: [4 bayt bilgi uzunluğu (LE)] [bilgi JSON] [dosya baytları].
+    // Hızlı yol ham bayt verir; WebView yedek yola düşerse aynı baytlar JSON dizi/nesne olarak gelir.
+    let owned;
+    let body: &[u8] = match request.body() {
+        tauri::ipc::InvokeBody::Raw(b) => b,
+        tauri::ipc::InvokeBody::Json(v) => {
+            owned = json_bytes(v).ok_or_else(|| "ek verisi alınamadı".to_string())?;
+            &owned
+        }
     };
-    let meta = request
-        .headers()
-        .get("x-meta")
-        .and_then(|v| v.to_str().ok())
-        .map(|v| percent_decode(v))
-        .ok_or_else(|| "ek bilgisi eksik".to_string())?;
-    let m: AttachMeta = serde_json::from_str(&meta).map_err(|e| e.to_string())?;
-    engine.send_chat_attachment(&m.text, &m.name, &m.mime, &m.kind, m.duration_ms, data).await.map_err(err)
+    if body.len() < 4 {
+        return Err("ek verisi alınamadı".into());
+    }
+    let n = u32::from_le_bytes([body[0], body[1], body[2], body[3]]) as usize;
+    if body.len() < 4 + n {
+        return Err("ek verisi eksik geldi".into());
+    }
+    let m: AttachMeta = serde_json::from_slice(&body[4..4 + n]).map_err(|e| e.to_string())?;
+    engine.send_chat_attachment(&m.text, &m.name, &m.mime, &m.kind, m.duration_ms, &body[4 + n..]).await.map_err(err)
 }
 
-fn percent_decode(s: &str) -> String {
-    let b = s.as_bytes();
-    let mut out = Vec::with_capacity(b.len());
-    let mut i = 0;
-    while i < b.len() {
-        if b[i] == b'%' && i + 2 < b.len() {
-            if let Ok(v) = u8::from_str_radix(&s[i + 1..i + 3], 16) {
-                out.push(v);
-                i += 3;
-                continue;
+/// Yedek IPC yolunda Uint8Array, `[1,2,...]` ya da `{"0":1,"1":2,...}` olarak gelebilir.
+fn json_bytes(v: &serde_json::Value) -> Option<Vec<u8>> {
+    match v {
+        serde_json::Value::Array(a) => a.iter().map(|x| x.as_u64().map(|n| n as u8)).collect(),
+        serde_json::Value::Object(o) => {
+            let mut out = vec![0u8; o.len()];
+            for (k, x) in o {
+                let i: usize = k.parse().ok()?;
+                *out.get_mut(i)? = x.as_u64()? as u8;
             }
+            Some(out)
         }
-        out.push(b[i]);
-        i += 1;
+        _ => None,
     }
-    String::from_utf8_lossy(&out).into_owned()
 }
 
 /// Sürükle-bırakılan bir dosyayı doğrudan diskten okuyup ek olarak gönderir.
