@@ -52,12 +52,15 @@ impl<'de, R: Runtime> CommandArg<'de, R> for CurEngine {
 /// Uygulama açılışında: kayıt defterini yükler (gerekirse eski düzeni taşır) ve seçili ekibin motorunu açar.
 pub fn start(app: &AppHandle, root: PathBuf) -> anyhow::Result<()> {
     let mut device = profiles::load_or_migrate(&root)?;
-    // Yeni ekip eklerken yarıda kalmış boş profil seçili kaldıysa, ekipli bir profile dön ve boşu sil.
+    // Yeni ekip eklerken yarıda kalmış boş profil seçili kaldıysa, ekipli bir profile dön.
+    // Tamamen boşsa (ekip de klasör de yok) silinir; klasörü olan profile dokunulmaz.
     if let Some(active) = device.active {
         if device.profiles.len() > 1 && !has_team(&root, active) {
             if let Some(other) = device.profiles.iter().find(|p| p.id != active && has_team(&root, p.id)).map(|p| p.id) {
                 profiles::set_active(&root, &mut device, other)?;
-                profiles::remove_profile(&root, &mut device, active)?;
+                if is_empty(&root, active) {
+                    profiles::remove_profile(&root, &mut device, active)?;
+                }
             }
         }
     }
@@ -75,12 +78,16 @@ pub fn start(app: &AppHandle, root: PathBuf) -> anyhow::Result<()> {
     Ok(())
 }
 
+fn read_settings(root: &std::path::Path, id: Uuid) -> Option<otonomsync_core::config::Settings> {
+    std::fs::read(profiles::profile_dir(root, id).join("settings.json")).ok().and_then(|b| serde_json::from_slice(&b).ok())
+}
+
 fn has_team(root: &std::path::Path, id: Uuid) -> bool {
-    std::fs::read(profiles::profile_dir(root, id).join("settings.json"))
-        .ok()
-        .and_then(|b| serde_json::from_slice::<otonomsync_core::config::Settings>(&b).ok())
-        .map(|s| s.team.is_some())
-        .unwrap_or(false)
+    read_settings(root, id).map(|s| s.team.is_some()).unwrap_or(false)
+}
+
+fn is_empty(root: &std::path::Path, id: Uuid) -> bool {
+    read_settings(root, id).map(|s| s.team.is_none() && s.folders.is_empty()).unwrap_or(true)
 }
 
 /// Profilin motorunu açar ve olaylarını arayüze ve tepsiye aktarmaya başlar.
@@ -186,8 +193,8 @@ pub async fn switch_profile(app: AppHandle, id: String) -> Result<(), String> {
     let pending = app.state::<EngineSlot>().pending.lock().unwrap().take();
     switch_to(&app, id).await?;
     if let Some((empty, _)) = pending {
-        if empty != id {
-            let slot = app.state::<EngineSlot>();
+        let slot = app.state::<EngineSlot>();
+        if empty != id && is_empty(&slot.root, empty) {
             let mut d = slot.device.lock().unwrap();
             let _ = profiles::remove_profile(&slot.root, &mut d, empty);
         }
@@ -216,6 +223,9 @@ pub async fn cancel_new_profile(app: AppHandle) -> Result<(), String> {
     let Some((empty, back)) = *slot.pending.lock().unwrap() else { return Ok(()) };
     switch_to(&app, back).await?;
     *slot.pending.lock().unwrap() = None;
+    if !is_empty(&slot.root, empty) {
+        return Ok(());
+    }
     let mut d = slot.device.lock().unwrap();
     profiles::remove_profile(&slot.root, &mut d, empty).map_err(|e| e.to_string())
 }

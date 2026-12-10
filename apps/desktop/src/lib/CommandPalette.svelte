@@ -36,6 +36,8 @@
         run: () => (voice.joined ? voice.leave() : voice.join(app.team?.members.find((m) => m.me)?.id ?? "")),
       },
       ...(voice.joined ? [{ id: "mute", group: t("Ekip"), label: voice.muted ? t("Mikrofonu aç") : t("Mikrofonu kapat"), hint: "Ctrl+Shift+M", run: () => voice.toggleMute() }] : []),
+      ...app.profiles.filter((p) => !p.active && p.team_name).map((p) => ({ id: `team:${p.id}`, group: t("Ekipler"), label: t("Ekibe geç: {team}", { team: p.team_name ?? "" }), run: () => app.switchTeam(p.id) })),
+      { id: "addteam", group: t("Ekipler"), label: t("Ekip ekle"), run: () => app.addTeam() },
       { id: "set", group: t("Uygulama"), label: t("Ayarlar"), hint: "Ctrl+,", run: () => app.openSettings("genel") },
       { id: "sound", group: t("Uygulama"), label: t("Ses ve mikrofon ayarları"), run: () => app.openSettings("ses") },
       { id: "upd", group: t("Uygulama"), label: t("Güncellemeleri denetle"), run: () => app.checkUpdate(false) },

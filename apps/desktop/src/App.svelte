@@ -18,6 +18,7 @@
   import SharedFolders from "./lib/SharedFolders.svelte";
   import CommandPalette from "./lib/CommandPalette.svelte";
   import { t } from "./lib/i18n.svelte";
+  import TeamSwitcher from "./lib/TeamSwitcher.svelte";
 
   let palette = $state(false);
   // Klavye kısayolları (ekipteyken).
@@ -26,6 +27,13 @@
     const mod = e.ctrlKey || e.metaKey;
     if (!mod) return;
     const k = e.key.toLowerCase();
+    const digit = /^Digit([1-9])$/.exec(e.code);
+    if (e.shiftKey && digit) {
+      e.preventDefault();
+      const p = app.profiles[+digit[1] - 1];
+      if (p) app.switchTeam(p.id);
+      return;
+    }
     if (k === "k") {
       e.preventDefault();
       palette = !palette;
@@ -205,13 +213,7 @@
 <div class="shell" class:solo={!ready || !app.team}>
   {#if ready && app.team}
     <aside class="sidebar">
-      <div class="brandblock" data-tauri-drag-region>
-        <Logo size={30} />
-        <div class="bt" data-tauri-drag-region>
-          <strong title={app.team.name}>{app.team.name}</strong>
-          <span>{t("{online} / {total} üye çevrim içi", { online: app.team.members.filter((m) => m.me || m.online).length, total: app.team.members.length })}</span>
-        </div>
-      </div>
+      <TeamSwitcher />
 
       <button class="search" onclick={() => (palette = true)}>
         <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.6" fill="none" stroke="currentColor" stroke-width="1.5" /><path d="m10.5 10.5 3.5 3.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" /></svg>
@@ -363,6 +365,15 @@
   </div>
 
   {#if app.inviteOpen}<InviteModal />{/if}
+  {#if app.switching !== null}
+    <div class="switching" role="status" aria-live="polite">
+      <div class="sw-bar"></div>
+      <div class="sw-card">
+        <span class="sw-spin" aria-hidden="true"></span>
+        {app.switching ? t("{team} ekibine geçiliyor…", { team: app.switching }) : t("Ekip değiştiriliyor…")}
+      </div>
+    </div>
+  {/if}
   {#if palette}<CommandPalette onclose={() => (palette = false)} onshare={share} />{/if}
   {#if menu}<FolderMenu folder={menu.folder} x={menu.x} y={menu.y} onclose={() => (menu = null)} />{/if}
   {#if dropping}
@@ -434,13 +445,15 @@
   .wc-btn.close:hover svg { transform: rotate(90deg); }
   .wc-btn:focus-visible { outline-offset: 1px; }
   @media (prefers-reduced-motion: reduce) { .wc-btn svg { transition: none; } }
+  .switching { position: fixed; inset: 0; z-index: 70; background: rgba(5, 7, 12, 0.5); backdrop-filter: blur(3px); display: grid; place-items: center; }
+  .sw-bar { position: absolute; top: 0; left: 0; height: 2px; width: 40%; background: linear-gradient(90deg, transparent, var(--accent-hi), transparent); animation: sw-bar 1.1s ease-in-out infinite; }
+  @keyframes sw-bar { from { transform: translateX(-100%); } to { transform: translateX(260%); } }
+  .sw-card { display: flex; align-items: center; gap: 12px; padding: 14px 20px; border-radius: 14px; background: var(--ink-3); border: 1px solid var(--line-strong); box-shadow: 0 20px 50px rgba(0, 0, 0, 0.5); font-weight: 600; }
+  .sw-spin { width: 16px; height: 16px; border-radius: 50%; border: 2px solid rgba(169, 193, 255, 0.25); border-top-color: var(--accent-hi); animation: ver-spin 0.8s linear infinite; }
+  @media (prefers-reduced-motion: reduce) { .sw-bar, .sw-spin { animation: none; } }
   .center { flex: 1; display: grid; place-items: center; }
   .body { flex: 1; display: flex; min-height: 0; }
   .sidebar { width: 272px; flex: none; background: var(--side); border-right: 1px solid var(--line); padding: 0 12px 12px; display: flex; flex-direction: column; gap: 6px; overflow: auto; }
-  .brandblock { display: flex; align-items: center; gap: 12px; padding: 18px 8px 16px; margin: 0 -12px 6px; padding-left: 20px; border-bottom: 1px solid var(--line); }
-  .bt { display: flex; flex-direction: column; min-width: 0; line-height: 1.25; }
-  .bt strong { font-family: var(--display); font-size: 17px; font-weight: 640; letter-spacing: -0.015em; font-variation-settings: "opsz" 28, "wdth" 94; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .bt span { font-size: 12px; color: var(--muted); }
   .search { display: flex; align-items: center; gap: 9px; margin: 2px 0 10px; padding: 7px 10px; border-radius: 8px; color: var(--faint); background: rgba(255, 255, 255, 0.03); border: 1px solid var(--line); text-align: left; font-size: 13px; }
   .search:hover { color: var(--muted); border-color: var(--line-strong); }
   .search span { flex: 1; }

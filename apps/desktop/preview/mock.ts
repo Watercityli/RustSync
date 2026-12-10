@@ -101,6 +101,15 @@ mockIPC((cmd, args: any) => {
       const b64 = c.toDataURL("image/png").split(",")[1];
       return Uint8Array.from(atob(b64), (ch) => ch.charCodeAt(0)).buffer;
     }
+    case "list_profiles":
+      return {
+        profiles: [
+          { id: "p1", team_name: "Otonom Ekip", last_opened: now - 60, active: true },
+          { id: "p2", team_name: "Robotik Kulübü", last_opened: now - 3600 * 5, active: false },
+          { id: "p3", team_name: "Bitirme Projesi", last_opened: now - 86400 * 2, active: false },
+        ],
+        returning_to: null,
+      };
     case "get_chat":
       return chat;
     case "get_history":
@@ -141,6 +150,8 @@ setTimeout(() => {
   if (scene === "cakisma") { app.tab = "cakisma"; ev({ type: "State", folder: F, state: { type: "Conflict", conflicts } }); }
   if (scene === "sohbet") app.view = "sohbet";
   if (scene === "ayarlar") app.view = "ayarlar";
+  if (scene === "ekipler") setTimeout(() => (document.querySelector(".ts .cur") as HTMLButtonElement)?.click(), 300);
+  if (scene === "geciliyor") app.switching = "Robotik Kulübü";
   if (scene === "ekip") { app.view = "ayarlar"; app.settingsTab = "ekip"; }
   if (scene === "pano") ev({ type: "State", folder: F, state: { type: "Waiting", remaining_secs: 13 } });
   if (scene === "syncing") ev({ type: "State", folder: F, state: { type: "Syncing" } });

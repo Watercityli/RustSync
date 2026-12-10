@@ -18,6 +18,8 @@ export type VoicePeerStats = { id: string; connected: boolean; sent: number; rec
 export type Transfer = { sent: number; to_send: number; received: number };
 export type Skipped = { path: string; reason: string };
 
+export type ProfileInfo = { id: string; team_name: string | null; last_opened: number; active: boolean };
+export type Profiles = { profiles: ProfileInfo[]; returning_to: string | null };
 export type Attachment = { name: string; path: string; size: number; mime: string; kind: "image" | "audio" | "file"; duration_ms?: number };
 export type ChatMsg = { id: string; from: string; name: string; mine: boolean; at: number; text: string; attachment?: Attachment | null };
 export type Role = "member" | "admin" | "owner";
@@ -122,6 +124,12 @@ export const api = {
   readAttachment: (path: string) =>
     invoke<ArrayBuffer | number[]>("read_attachment", { path }).then((r) => (r instanceof ArrayBuffer ? r : new Uint8Array(r).buffer)),
   saveAttachment: (path: string, dest: string) => invoke<void>("save_attachment", { path, dest }),
+  listProfiles: () => invoke<Profiles>("list_profiles"),
+  switchProfile: (id: string) => invoke<void>("switch_profile", { id }),
+  newProfile: () => invoke<string>("new_profile"),
+  cancelNewProfile: () => invoke<void>("cancel_new_profile"),
+  confirmNewProfile: () => invoke<void>("confirm_new_profile"),
+  forgetProfile: (id: string) => invoke<void>("forget_profile", { id }),
   setRole: (memberId: string, role: Role) => invoke<void>("set_role", { memberId, role }),
   setTeamSettings: (settings: TeamSettings) => invoke<void>("set_team_settings", { settings }),
 };

@@ -1,5 +1,5 @@
 import { listen } from "@tauri-apps/api/event";
-import { api, bytes, type ChatMsg, type EngineEvent, type FolderState, type Invite, type Settings, type Skipped, type Team, type Transfer } from "./api";
+import { api, bytes, type ProfileInfo, type ChatMsg, type EngineEvent, type FolderState, type Invite, type Settings, type Skipped, type Team, type Transfer } from "./api";
 import { checkForUpdate, installUpdate, currentVersion, type UpdateState } from "./update";
 import { t } from "./i18n.svelte";
 
@@ -40,6 +40,12 @@ class AppState {
   inviteOpen = $state(false);
   update = $state<UpdateState>({ kind: "idle" });
   version = $state("");
+  /** Bu bilgisayardaki ekipler; aynı anda yalnızca biri çalışır. */
+  profiles = $state<ProfileInfo[]>([]);
+  /** Yeni ekip eklenirken vazgeçilirse dönülecek ekip. */
+  returningTo = $state<string | null>(null);
+  /** Geçiş sürüyorsa hedef ekibin adı. */
+  switching = $state<string | null>(null);
   private seq = 0;
   private noticeTimers = new Map<number, ReturnType<typeof setTimeout>>();
   private chatCounts = new Map<string, number>();
@@ -53,6 +59,8 @@ class AppState {
     this.chat = await api.chat();
     this.version = await currentVersion();
     await listen<EngineEvent>("engine-event", (e) => this.onEvent(e.payload));
+    await listen<string>("profile-switched", () => this.afterSwitch());
+    await this.loadProfiles();
     // Açılışta sessizce güncelleme denetimi.
     setTimeout(() => this.checkUpdate(true), 4000);
   }
@@ -62,6 +70,84 @@ class AppState {
     this.team = await api.team();
     if (!this.selected || !this.settings.folders.some((f) => f.id === this.selected)) {
       this.selected = this.settings.folders[0]?.id ?? null;
+    }
+  }
+
+  async loadProfiles() {
+    try {
+      const p = await api.listProfiles();
+      this.profiles = p.profiles;
+      this.returningTo = p.returning_to;
+    } catch {
+      /* önizlemede ya da eski kabukta yok */
+    }
+  }
+
+  /** Başka bir ekibe geçer. Ses kanalındaysan önce kanaldan çıkılır. */
+  async switchTeam(id: string) {
+    const target = this.profiles.find((p) => p.id === id);
+    if (!target || target.active || this.switching) return;
+    await this.leaveVoice();
+    this.switching = target.team_name ?? t("Yeni ekip");
+    try {
+      await api.switchProfile(id);
+    } catch (e) {
+      this.switching = null;
+      this.notify(String(e), "error");
+    }
+  }
+
+  /** Yeni ekip kurmak ya da katılmak için boş bir ekip açar (karşılama ekranı gelir). */
+  async addTeam() {
+    if (this.switching) return;
+    await this.leaveVoice();
+    this.switching = t("Yeni ekip");
+    try {
+      await api.newProfile();
+    } catch (e) {
+      this.switching = null;
+      this.notify(String(e), "error");
+    }
+  }
+
+  async cancelAddTeam() {
+    this.switching = this.returningTo ?? "";
+    try {
+      await api.cancelNewProfile();
+    } catch (e) {
+      this.switching = null;
+      this.notify(String(e), "error");
+    }
+  }
+
+  private async leaveVoice() {
+    const { voice } = await import("./voice.svelte");
+    if (voice.joined) await voice.leave();
+  }
+
+  /** Motor yeni ekiple açıldı: önceki ekibin bütün durumunu bırak, yenisini yükle. */
+  private async afterSwitch() {
+    this.states = {};
+    this.deadlines = {};
+    this.waitTotal = {};
+    this.transfers = {};
+    this.skipped = {};
+    this.offers = [];
+    this.chat = [];
+    this.unread = 0;
+    this.chatCounts.clear();
+    this.invite = { kind: "none" };
+    this.inviteOpen = false;
+    this.selected = null;
+    this.view = "klasor";
+    this.tab = "genel";
+    this.peerOnline = null;
+    try {
+      await this.reload();
+      this.chat = await api.chat();
+    } finally {
+      await this.loadProfiles();
+      this.switching = null;
     }
   }
 
@@ -284,6 +370,7 @@ class AppState {
         break;
       case "TeamChanged":
         this.refreshTeamSoon();
+        setTimeout(() => this.loadProfiles(), 400);
         break;
       case "Chat": {
         const { type: _, ...m } = e;

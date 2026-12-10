@@ -22,7 +22,9 @@
     busy = "create";
     try {
       await api.createTeam(teamName.trim() || t("{name} ekibi", { name: app.settings?.device_name ?? "" }));
+      await api.confirmNewProfile().catch(() => {});
       await app.reload();
+      await app.loadProfiles();
     } catch (e) {
       app.notify(String(e), "error");
     } finally {
@@ -33,7 +35,9 @@
     busy = "join";
     try {
       await api.joinTeam(clean);
+      await api.confirmNewProfile().catch(() => {});
       await app.reload();
+      await app.loadProfiles();
       app.notify(t("Ekibe katıldın. Üyeler ve klasörler birkaç saniye içinde görünecek."), "ok");
     } catch (e) {
       const m = String(e);
@@ -48,6 +52,20 @@
 </script>
 
 <div class="welcome">
+  {#if !app.returningTo && app.profiles.some((p) => !p.active && p.team_name)}
+    <div class="others">
+      <span class="muted">{t("Ekiplerine dön:")}</span>
+      {#each app.profiles.filter((p) => !p.active && p.team_name) as p (p.id)}
+        <button class="chip" onclick={() => app.switchTeam(p.id)}>{p.team_name}</button>
+      {/each}
+    </div>
+  {/if}
+  {#if app.returningTo}
+    <button class="back" onclick={() => app.cancelAddTeam()}>
+      <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3.5 5.5 8l4.5 4.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" /></svg>
+      {t("Vazgeç, {team} ekibine dön", { team: app.returningTo })}
+    </button>
+  {/if}
   <section class="hero">
     <div class="copy">
       <Logo size={40} />
@@ -93,6 +111,10 @@
 </div>
 
 <style>
+  .others { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: -16px; font-size: 13px; }
+  .chip { height: 30px; padding: 0 12px; border-radius: 999px; font-size: 13px; }
+  .back { align-self: flex-start; display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px 0 8px; border-radius: 999px; font-size: 13px; color: var(--muted); border: 1px solid var(--line); background: transparent; margin-bottom: -16px; }
+  .back:hover { color: var(--text); border-color: var(--line-strong); }
   .welcome { flex: 1; overflow: auto; width: 100%; max-width: 980px; margin: 0 auto; padding: 7vh 40px 48px; display: flex; flex-direction: column; gap: 36px; }
   .hero { display: grid; grid-template-columns: minmax(0, 1fr) 240px; gap: 40px; align-items: center; }
   .copy { display: flex; flex-direction: column; gap: 18px; align-items: flex-start; }
