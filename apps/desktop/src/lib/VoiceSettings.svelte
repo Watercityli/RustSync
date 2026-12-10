@@ -111,10 +111,10 @@
   <div class="field">
     <span class="label">{t("Ses işleme")}</span>
     <div class="checks">
-      <label class="check"><input type="checkbox" class="sw" checked={s.noiseSuppression} onchange={(e) => voice.update({ noiseSuppression: e.currentTarget.checked })} /><span><b>{t("Gürültü bastırma")}</b><small class="faint">{t("Fan, klima, klavye gibi sabit sesleri azaltır.")}</small></span></label>
-      <label class="check"><input type="checkbox" class="sw" checked={s.echoCancellation} onchange={(e) => voice.update({ echoCancellation: e.currentTarget.checked })} /><span><b>{t("Yankı engelleme")}</b><small class="faint">{t("Hoparlörden gelen sesin mikrofona geri girmesini önler.")}</small></span></label>
-      <label class="check"><input type="checkbox" class="sw" checked={s.autoGain} onchange={(e) => voice.update({ autoGain: e.currentTarget.checked })} /><span><b>{t("Otomatik kazanç")}</b><small class="faint">{t("Uzak ya da kısık konuşunca sesini dengeler.")}</small></span></label>
-      <label class="check"><input type="checkbox" class="sw" checked={s.sounds} onchange={(e) => voice.update({ sounds: e.currentTarget.checked })} /><span><b>{t("Bildirim sesleri")}</b><small class="faint">{t("Biri kanala girince, çıkınca ve mikrofon açılıp kapanınca kısa ses.")}</small></span></label>
+      <label class="check"><input type="checkbox" class="sr" checked={s.noiseSuppression} onchange={(e) => voice.update({ noiseSuppression: e.currentTarget.checked })} /><span class="knob" aria-hidden="true"></span><span><b>{t("Gürültü bastırma")}</b><small class="faint">{t("Fan, klima, klavye gibi sabit sesleri azaltır.")}</small></span></label>
+      <label class="check"><input type="checkbox" class="sr" checked={s.echoCancellation} onchange={(e) => voice.update({ echoCancellation: e.currentTarget.checked })} /><span class="knob" aria-hidden="true"></span><span><b>{t("Yankı engelleme")}</b><small class="faint">{t("Hoparlörden gelen sesin mikrofona geri girmesini önler.")}</small></span></label>
+      <label class="check"><input type="checkbox" class="sr" checked={s.autoGain} onchange={(e) => voice.update({ autoGain: e.currentTarget.checked })} /><span class="knob" aria-hidden="true"></span><span><b>{t("Otomatik kazanç")}</b><small class="faint">{t("Uzak ya da kısık konuşunca sesini dengeler.")}</small></span></label>
+      <label class="check"><input type="checkbox" class="sr" checked={s.sounds} onchange={(e) => voice.update({ sounds: e.currentTarget.checked })} /><span class="knob" aria-hidden="true"></span><span><b>{t("Bildirim sesleri")}</b><small class="faint">{t("Biri kanala girince, çıkınca ve mikrofon açılıp kapanınca kısa ses.")}</small></span></label>
     </div>
   </div>
 
@@ -187,7 +187,7 @@
   .between > div:first-child { flex: 1; min-width: 0; }
   .small, button.small { font-size: 12.5px; }
   button.small { padding: 4px 10px; }
-  button.on { color: var(--ok); border-color: rgba(61, 220, 151, 0.4); }
+  button.on:not(.toggle) { color: var(--ok); border-color: rgba(61, 220, 151, 0.4); }
   .val { color: var(--text); margin-left: 4px; }
   select { font: inherit; color: var(--text); background: var(--ink-2); border: 1px solid var(--line); border-radius: var(--r-sm); padding: 7px 9px; width: 100%; min-width: 0; text-overflow: ellipsis; }
   input[type="range"] { width: 100%; accent-color: var(--accent); }
@@ -202,9 +202,9 @@
   .checks { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px 20px; }
   @media (max-width: 720px) { .checks { grid-template-columns: 1fr; } }
   .check { display: flex; gap: 10px; align-items: flex-start; cursor: pointer; }
-  .check .sw { margin-top: 1px; }
-  .check span { flex: 1; min-width: 0; }
-  .check span { display: flex; flex-direction: column; }
+  .check .knob { margin-top: 1px; }
+  .check span:not(.knob) { flex: 1; min-width: 0; }
+  .check span:not(.knob) { display: flex; flex-direction: column; }
   .check b { font-weight: 500; }
   .check small { font-size: 12px; }
   .peers { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
