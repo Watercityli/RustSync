@@ -1,12 +1,22 @@
 <script lang="ts" module>
-  // Aynı ek birden çok kez çizilse de bir kez okunur.
+  // Aynı ek birden çok kez çizilse de bir kez okunur. Bellek şişmesin diye en son kullanılan
+  // 12 ek tutulur; eskileri bırakılır (yeniden görünürlerse tekrar okunur).
+  const MAX = 12;
   const cache = new Map<string, Promise<string>>();
   export function attachmentUrl(path: string, mime: string, read: (p: string) => Promise<ArrayBuffer>): Promise<string> {
     let p = cache.get(path);
-    if (!p) {
-      p = read(path).then((b) => URL.createObjectURL(new Blob([b], { type: mime || "application/octet-stream" })));
-      p.catch(() => cache.delete(path));
+    if (p) {
+      cache.delete(path);
       cache.set(path, p);
+      return p;
+    }
+    p = read(path).then((b) => URL.createObjectURL(new Blob([b], { type: mime || "application/octet-stream" })));
+    p.catch(() => cache.delete(path));
+    cache.set(path, p);
+    while (cache.size > MAX) {
+      const [old, op] = cache.entries().next().value!;
+      cache.delete(old);
+      op.then((u) => setTimeout(() => URL.revokeObjectURL(u), 30_000)).catch(() => {});
     }
     return p;
   }
@@ -75,7 +85,7 @@
 
 {#if a.kind === "image"}
   <button class="img" onclick={() => url && (zoom = true)} aria-label={t("Görseli büyüt: {name}", { name: a.name })}>
-    {#if url}<img src={url} alt={a.name} loading="lazy" />{:else if failed}<span class="miss">{failed}</span>{:else}<span class="ph"></span>{/if}
+    {#if url}<img src={url} alt={a.name} loading="lazy" decoding="async" />{:else if failed}<span class="miss">{failed}</span>{:else}<span class="ph"></span>{/if}
   </button>
   {#if zoom && url}
     <div class="lightbox" role="presentation" onclick={() => (zoom = false)} onkeydown={(e) => e.key === "Escape" && (zoom = false)}>

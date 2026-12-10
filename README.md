@@ -138,7 +138,7 @@ Ekip modu (sınırsız üye, sohbet, "kim hangi dosyada" göstergesi), süreli v
 
 ### 🪶 Hafiflik
 
-Rust çekirdek. Boştayken **~17 MB RAM**, açık ağ oturumu ya da sürekli çalışan zamanlayıcı yok. Pencereyi kapatınca arayüz bellekten tamamen çıkar, uygulama tepside bekler. Ses kanalı da sadece içindeyken çalışır.
+Rust çekirdek. Boştayken **~17 MB RAM**, açık ağ oturumu ya da sürekli çalışan zamanlayıcı yok. Pencereyi kapatınca arayüz bellekten tamamen çıkar, uygulama tepside bekler. Pencere açıkken arayüzü çizen WebView2 düşük bellek modunda çalışır (ekran kartı süreci yok, tek arayüz süreci); pencere arka plandayken önbelleklerini bırakır. Ses kanalı da sadece içindeyken çalışır.
 
 ## Ekranlar
 

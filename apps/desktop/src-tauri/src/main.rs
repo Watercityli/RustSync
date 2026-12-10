@@ -48,6 +48,31 @@ fn apply_icon(w: &tauri::WebviewWindow) {
     }
 }
 
+/// WebView2'ye ne kadar bellek kullanabileceğini söyler. Pencere arka plandayken "düşük" hedefle
+/// önbelleklerini bırakır; öne gelince normale döner. Pencerenin işleyişi değişmez.
+fn set_low_memory(w: &tauri::Window, low: bool) {
+    #[cfg(windows)]
+    {
+        use tauri::Manager;
+        if let Some(wv) = w.app_handle().get_webview_window(w.label()) {
+            let _ = wv.with_webview(move |pw| unsafe {
+                use webview2_com::Microsoft::Web::WebView2::Win32::{
+                    ICoreWebView2_19, COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_LOW, COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_NORMAL,
+                };
+                use windows_core::Interface;
+                if let Ok(core) = pw.controller().CoreWebView2() {
+                    if let Ok(c19) = core.cast::<ICoreWebView2_19>() {
+                        let level = if low { COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_LOW } else { COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_NORMAL };
+                        let _ = c19.SetMemoryUsageTargetLevel(level);
+                    }
+                }
+            });
+        }
+    }
+    #[cfg(not(windows))]
+    let _ = (w, low);
+}
+
 /// Pencereyi gösterir; kapatılmışsa (WebView yok edilmişse) yeniden oluşturur.
 fn show_window(app: &AppHandle) {
     if let Some(w) = app.get_webview_window("main") {
@@ -206,15 +231,18 @@ fn main() {
             commands::browse,
             commands::voice_stats,
         ])
-        .on_window_event(|window, event| {
-            // Ses kanalındayken pencereyi kapatmak sesi kesmesin: gizle.
-            if let tauri::WindowEvent::CloseRequested { api, .. } = event {
+        .on_window_event(|window, event| match event {
+            // Ses kanalındayken pencereyi kapatmak sesi kesmesin: gizle (ve belleği bıraktır).
+            tauri::WindowEvent::CloseRequested { api, .. } => {
                 let active = window.state::<commands::VoiceActive>().0.load(std::sync::atomic::Ordering::SeqCst);
                 if active {
                     api.prevent_close();
                     let _ = window.hide();
+                    set_low_memory(window, true);
                 }
             }
+            tauri::WindowEvent::Focused(focused) => set_low_memory(window, !*focused),
+            _ => {}
         })
         .build(tauri::generate_context!())
         .expect("OtonomSync başlatılamadı");

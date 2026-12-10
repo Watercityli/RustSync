@@ -84,7 +84,7 @@ Ask OneDrive to share a single project folder and it starts backing up your Desk
 
 ### 🪶 Lightweight
 
-Rust core. **~17 MB RAM** when idle, no open network session or constantly running timer. Closing the window unloads the UI completely and the app waits in the tray. The voice channel only runs while you're in it.
+Rust core. **~17 MB RAM** when idle, no open network session or constantly running timer. Closing the window unloads the UI completely and the app waits in the tray. While the window is open, the WebView2 that draws the UI runs in low-memory mode (no GPU process, a single renderer) and releases its caches when the window is in the background. The voice channel only runs while you're in it.
 
 ## Screenshots
 
