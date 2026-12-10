@@ -1,6 +1,7 @@
 use std::path::PathBuf;
 
-use otonomsync_core::engine::{ChatDto, Engine, Invite, TeamDto};
+use otonomsync_core::engine::{ChatDto, Invite, TeamDto};
+use crate::profile::CurEngine;
 use otonomsync_core::merge::{Conflict, Resolution};
 use otonomsync_core::store::ChangeKind;
 use serde::Serialize;
@@ -66,7 +67,7 @@ pub struct DiffDto {
 const MAX_DIFF_BYTES: u64 = 2 * 1024 * 1024;
 
 #[tauri::command]
-pub fn get_settings(engine: tauri::State<'_, Engine>) -> SettingsDto {
+pub fn get_settings(engine: CurEngine) -> SettingsDto {
     let s = engine.settings();
     SettingsDto {
         device_name: s.device_name,
@@ -86,29 +87,31 @@ pub fn get_settings(engine: tauri::State<'_, Engine>) -> SettingsDto {
 }
 
 #[tauri::command]
-pub async fn sync_now(engine: tauri::State<'_, Engine>, folder_id: String) -> CmdResult<()> {
+pub async fn sync_now(engine: CurEngine, folder_id: String) -> CmdResult<()> {
     engine.sync_now(uuid(&folder_id)?).await;
     Ok(())
 }
 
 #[tauri::command]
 pub async fn add_folder(
-    engine: tauri::State<'_, Engine>,
+    engine: CurEngine,
+    slot: tauri::State<'_, crate::profile::EngineSlot>,
     path: String,
     as_source: bool,
     id: Option<String>,
 ) -> CmdResult<String> {
+    crate::profile::check_folder_free(&slot, std::path::Path::new(&path))?;
     let id = id.map(|s| uuid(&s)).transpose()?;
     engine.add_folder(PathBuf::from(path), as_source, id).await.map(|u| u.to_string()).map_err(err)
 }
 
 #[tauri::command]
-pub async fn remove_folder(engine: tauri::State<'_, Engine>, folder_id: String) -> CmdResult<()> {
+pub async fn remove_folder(engine: CurEngine, folder_id: String) -> CmdResult<()> {
     engine.remove_folder(uuid(&folder_id)?).await.map_err(err)
 }
 
 #[tauri::command]
-pub async fn get_history(engine: tauri::State<'_, Engine>, folder_id: String, limit: usize) -> CmdResult<Vec<CommitDto>> {
+pub async fn get_history(engine: CurEngine, folder_id: String, limit: usize) -> CmdResult<Vec<CommitDto>> {
     let id = uuid(&folder_id)?;
     let h = engine.history(id, limit).await.map_err(err)?;
     Ok(h.into_iter()
@@ -142,7 +145,7 @@ pub async fn get_history(engine: tauri::State<'_, Engine>, folder_id: String, li
 
 #[tauri::command]
 pub async fn get_file_diff(
-    engine: tauri::State<'_, Engine>,
+    engine: CurEngine,
     folder_id: String,
     commit_id: String,
     path: String,
@@ -160,13 +163,13 @@ pub async fn get_file_diff(
 }
 
 #[tauri::command]
-pub fn get_conflicts(engine: tauri::State<'_, Engine>, folder_id: String) -> CmdResult<Vec<Conflict>> {
+pub fn get_conflicts(engine: CurEngine, folder_id: String) -> CmdResult<Vec<Conflict>> {
     engine.conflicts(uuid(&folder_id)?).map_err(err)
 }
 
 #[tauri::command]
 pub async fn resolve_conflicts(
-    engine: tauri::State<'_, Engine>,
+    engine: CurEngine,
     folder_id: String,
     resolutions: Vec<(String, Resolution)>,
 ) -> CmdResult<()> {
@@ -176,7 +179,7 @@ pub async fn resolve_conflicts(
 
 #[tauri::command]
 pub async fn restore(
-    engine: tauri::State<'_, Engine>,
+    engine: CurEngine,
     folder_id: String,
     commit_id: String,
     path: Option<String>,
@@ -185,80 +188,80 @@ pub async fn restore(
 }
 
 #[tauri::command]
-pub async fn get_pairing_code(engine: tauri::State<'_, Engine>) -> CmdResult<String> {
+pub async fn get_pairing_code(engine: CurEngine) -> CmdResult<String> {
     engine.pairing_ticket().await.map_err(err)
 }
 
 #[tauri::command]
-pub async fn pair_join(engine: tauri::State<'_, Engine>, code: String) -> CmdResult<()> {
+pub async fn pair_join(engine: CurEngine, code: String) -> CmdResult<()> {
     engine.pair_join(&code).await.map_err(err)
 }
 
 #[tauri::command]
-pub async fn set_debounce(engine: tauri::State<'_, Engine>, folder_id: String, secs: u64) -> CmdResult<()> {
+pub async fn set_debounce(engine: CurEngine, folder_id: String, secs: u64) -> CmdResult<()> {
     let secs = secs.clamp(3, 600);
     engine.set_debounce(uuid(&folder_id)?, secs, secs.max(120)).await.map_err(err)
 }
 
 #[tauri::command]
-pub fn get_ignore(engine: tauri::State<'_, Engine>, folder_id: String) -> CmdResult<String> {
+pub fn get_ignore(engine: CurEngine, folder_id: String) -> CmdResult<String> {
     let root = engine.folder_root(uuid(&folder_id)?).map_err(err)?;
     Ok(std::fs::read_to_string(root.join(".otonomsyncignore")).unwrap_or_default())
 }
 
 #[tauri::command]
-pub fn set_ignore(engine: tauri::State<'_, Engine>, folder_id: String, text: String) -> CmdResult<()> {
+pub fn set_ignore(engine: CurEngine, folder_id: String, text: String) -> CmdResult<()> {
     let root = engine.folder_root(uuid(&folder_id)?).map_err(err)?;
     std::fs::write(root.join(".otonomsyncignore"), text).map_err(err)
 }
 
 #[tauri::command]
-pub async fn get_repo_size(engine: tauri::State<'_, Engine>, folder_id: String) -> CmdResult<u64> {
+pub async fn get_repo_size(engine: CurEngine, folder_id: String) -> CmdResult<u64> {
     engine.repo_size(uuid(&folder_id)?).await.map_err(err)
 }
 
 #[tauri::command]
-pub fn get_team(engine: tauri::State<'_, Engine>) -> Option<TeamDto> {
+pub fn get_team(engine: CurEngine) -> Option<TeamDto> {
     engine.team()
 }
 
 #[tauri::command]
-pub async fn create_team(engine: tauri::State<'_, Engine>, name: String) -> CmdResult<()> {
+pub async fn create_team(engine: CurEngine, name: String) -> CmdResult<()> {
     engine.create_team(&name).await.map(|_| ()).map_err(err)
 }
 
 #[tauri::command]
-pub async fn rename_team(engine: tauri::State<'_, Engine>, name: String) -> CmdResult<()> {
+pub async fn rename_team(engine: CurEngine, name: String) -> CmdResult<()> {
     engine.rename_team(&name).await.map_err(err)
 }
 
 #[tauri::command]
-pub async fn create_invite(engine: tauri::State<'_, Engine>) -> CmdResult<Invite> {
+pub async fn create_invite(engine: CurEngine) -> CmdResult<Invite> {
     engine.create_invite().await.map_err(err)
 }
 
 #[tauri::command]
-pub fn cancel_invite(engine: tauri::State<'_, Engine>) {
+pub fn cancel_invite(engine: CurEngine) {
     engine.cancel_invite();
 }
 
 #[tauri::command]
-pub async fn join_team(engine: tauri::State<'_, Engine>, code: String) -> CmdResult<()> {
+pub async fn join_team(engine: CurEngine, code: String) -> CmdResult<()> {
     engine.join(code.trim()).await.map_err(err)
 }
 
 #[tauri::command]
-pub async fn remove_member(engine: tauri::State<'_, Engine>, member_id: String) -> CmdResult<()> {
+pub async fn remove_member(engine: CurEngine, member_id: String) -> CmdResult<()> {
     engine.remove_member(&member_id).await.map_err(err)
 }
 
 #[tauri::command]
-pub async fn leave_team(engine: tauri::State<'_, Engine>) -> CmdResult<()> {
+pub async fn leave_team(engine: CurEngine) -> CmdResult<()> {
     engine.leave_team().await.map_err(err)
 }
 
 #[tauri::command]
-pub async fn send_chat(engine: tauri::State<'_, Engine>, text: String) -> CmdResult<ChatDto> {
+pub async fn send_chat(engine: CurEngine, text: String) -> CmdResult<ChatDto> {
     engine.send_chat(&text).await.map_err(err)
 }
 
@@ -276,7 +279,7 @@ struct AttachMeta {
 }
 
 #[tauri::command]
-pub async fn send_chat_attachment(engine: tauri::State<'_, Engine>, request: tauri::ipc::Request<'_>) -> CmdResult<ChatDto> {
+pub async fn send_chat_attachment(engine: CurEngine, request: tauri::ipc::Request<'_>) -> CmdResult<ChatDto> {
     // Gövde: [4 bayt bilgi uzunluğu (LE)] [bilgi JSON] [dosya baytları].
     // Hızlı yol ham bayt verir; WebView yedek yola düşerse aynı baytlar JSON dizi/nesne olarak gelir.
     let owned;
@@ -316,7 +319,7 @@ fn json_bytes(v: &serde_json::Value) -> Option<Vec<u8>> {
 
 /// Sürükle-bırakılan bir dosyayı doğrudan diskten okuyup ek olarak gönderir.
 #[tauri::command]
-pub async fn send_chat_file(engine: tauri::State<'_, Engine>, path: PathBuf) -> CmdResult<ChatDto> {
+pub async fn send_chat_file(engine: CurEngine, path: PathBuf) -> CmdResult<ChatDto> {
     let meta = std::fs::metadata(&path).map_err(|e| e.to_string())?;
     if !meta.is_file() {
         return Err("Sohbete sadece dosya gönderebilirsin.".into());
@@ -348,34 +351,34 @@ pub async fn send_chat_file(engine: tauri::State<'_, Engine>, path: PathBuf) -> 
 
 /// Ekin baytlarını döndürür (önizleme ve oynatma için).
 #[tauri::command]
-pub fn read_attachment(engine: tauri::State<'_, Engine>, path: String) -> CmdResult<tauri::ipc::Response> {
+pub fn read_attachment(engine: CurEngine, path: String) -> CmdResult<tauri::ipc::Response> {
     engine.read_attachment(&path).map(tauri::ipc::Response::new).map_err(err)
 }
 
 /// Eki kullanıcının seçtiği yere kaydeder.
 #[tauri::command]
-pub fn save_attachment(engine: tauri::State<'_, Engine>, path: String, dest: PathBuf) -> CmdResult<()> {
+pub fn save_attachment(engine: CurEngine, path: String, dest: PathBuf) -> CmdResult<()> {
     let data = engine.read_attachment(&path).map_err(err)?;
     std::fs::write(&dest, data).map_err(|e| e.to_string())
 }
 
 #[tauri::command]
-pub async fn set_role(engine: tauri::State<'_, Engine>, member_id: String, role: otonomsync_core::team::Role) -> CmdResult<()> {
+pub async fn set_role(engine: CurEngine, member_id: String, role: otonomsync_core::team::Role) -> CmdResult<()> {
     engine.set_role(&member_id, role).await.map_err(err)
 }
 
 #[tauri::command]
-pub async fn set_team_settings(engine: tauri::State<'_, Engine>, settings: otonomsync_core::team::TeamSettings) -> CmdResult<()> {
+pub async fn set_team_settings(engine: CurEngine, settings: otonomsync_core::team::TeamSettings) -> CmdResult<()> {
     engine.set_team_settings(settings).await.map_err(err)
 }
 
 #[tauri::command]
-pub fn get_chat(engine: tauri::State<'_, Engine>, limit: usize) -> Vec<ChatDto> {
+pub fn get_chat(engine: CurEngine, limit: usize) -> Vec<ChatDto> {
     engine.chat(limit)
 }
 
 #[tauri::command]
-pub async fn set_auto_sync(engine: tauri::State<'_, Engine>, folder_id: String, on: bool) -> CmdResult<()> {
+pub async fn set_auto_sync(engine: CurEngine, folder_id: String, on: bool) -> CmdResult<()> {
     engine.set_auto_sync(uuid(&folder_id)?, on).await.map_err(err)
 }
 
@@ -385,7 +388,7 @@ pub struct VoiceActive(pub std::sync::atomic::AtomicBool);
 /// Ses kanalına katılır. Gelen her paket kanala ham olarak gider: [64 bayt üye kimliği (hex)][2 bayt sıra][opus].
 #[tauri::command]
 pub async fn voice_join(
-    engine: tauri::State<'_, Engine>,
+    engine: CurEngine,
     active: tauri::State<'_, VoiceActive>,
     on_frame: tauri::ipc::Channel<tauri::ipc::InvokeResponseBody>,
 ) -> CmdResult<()> {
@@ -406,7 +409,7 @@ pub async fn voice_join(
 }
 
 #[tauri::command]
-pub async fn voice_leave(engine: tauri::State<'_, Engine>, active: tauri::State<'_, VoiceActive>) -> CmdResult<()> {
+pub async fn voice_leave(engine: CurEngine, active: tauri::State<'_, VoiceActive>) -> CmdResult<()> {
     active.0.store(false, std::sync::atomic::Ordering::SeqCst);
     engine.voice_leave().await;
     Ok(())
@@ -414,7 +417,7 @@ pub async fn voice_leave(engine: tauri::State<'_, Engine>, active: tauri::State<
 
 /// Ham gövde: tek bir Opus çerçevesi.
 #[tauri::command]
-pub fn voice_send(engine: tauri::State<'_, Engine>, request: tauri::ipc::Request<'_>) {
+pub fn voice_send(engine: CurEngine, request: tauri::ipc::Request<'_>) {
     if let tauri::ipc::InvokeBody::Raw(b) = request.body() {
         engine.voice_send(b);
     }
@@ -422,14 +425,14 @@ pub fn voice_send(engine: tauri::State<'_, Engine>, request: tauri::ipc::Request
 
 /// Klasörü Dosya Gezgini'nde açar.
 #[tauri::command]
-pub fn open_folder(engine: tauri::State<'_, Engine>, folder_id: String) -> CmdResult<()> {
+pub fn open_folder(engine: CurEngine, folder_id: String) -> CmdResult<()> {
     let root = engine.folder_root(uuid(&folder_id)?).map_err(err)?;
     open_in_explorer(&root, false)
 }
 
 /// Dosyayı Dosya Gezgini'nde seçili gösterir (silinmişse bulunduğu klasörü açar).
 #[tauri::command]
-pub fn reveal_file(engine: tauri::State<'_, Engine>, folder_id: String, path: String) -> CmdResult<()> {
+pub fn reveal_file(engine: CurEngine, folder_id: String, path: String) -> CmdResult<()> {
     let rel = PathBuf::from(&path);
     if rel.components().any(|c| !matches!(c, std::path::Component::Normal(_))) {
         return Err("geçersiz yol".into());
@@ -469,24 +472,25 @@ fn open_in_explorer(p: &std::path::Path, select: bool) -> CmdResult<()> {
 
 /// Paylaşımı herkes için kapatır (sadece paylaşan).
 #[tauri::command]
-pub async fn unshare_folder(engine: tauri::State<'_, Engine>, folder_id: String) -> CmdResult<()> {
+pub async fn unshare_folder(engine: CurEngine, folder_id: String) -> CmdResult<()> {
     engine.unshare_folder(uuid(&folder_id)?).await.map_err(err)
 }
 
 /// Ekipteki bir klasöre katılır; seçilen klasör doluysa içinde alt klasör açar. Katılınan yolu döner.
 #[tauri::command]
-pub async fn join_shared(engine: tauri::State<'_, Engine>, folder_id: String, path: String) -> CmdResult<String> {
+pub async fn join_shared(engine: CurEngine, slot: tauri::State<'_, crate::profile::EngineSlot>, folder_id: String, path: String) -> CmdResult<String> {
+    crate::profile::check_folder_free(&slot, std::path::Path::new(&path))?;
     engine.join_shared(uuid(&folder_id)?, PathBuf::from(path)).await.map(|p| p.display().to_string()).map_err(err)
 }
 
 /// Klasördeki bir dizinin içeriği (hariç tutma bilgisiyle).
 #[tauri::command]
-pub fn browse(engine: tauri::State<'_, Engine>, folder_id: String, path: String) -> CmdResult<Vec<otonomsync_core::engine::BrowseEntry>> {
+pub fn browse(engine: CurEngine, folder_id: String, path: String) -> CmdResult<Vec<otonomsync_core::engine::BrowseEntry>> {
     engine.browse(uuid(&folder_id)?, &PathBuf::from(path)).map_err(err)
 }
 
 /// Ses bağlantısı teşhisi.
 #[tauri::command]
-pub fn voice_stats(engine: tauri::State<'_, Engine>) -> Vec<otonomsync_core::engine::VoicePeerStats> {
+pub fn voice_stats(engine: CurEngine) -> Vec<otonomsync_core::engine::VoicePeerStats> {
     engine.voice_stats()
 }

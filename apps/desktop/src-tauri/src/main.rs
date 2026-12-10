@@ -1,17 +1,17 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod commands;
+mod profile;
 
 use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::Mutex;
 
-use otonomsync_core::engine::{Engine, EngineEvent, FolderState};
-use otonomsync_core::net::NetMode;
+use otonomsync_core::engine::{EngineEvent, FolderState};
 use tauri::image::Image;
 use tauri::menu::{Menu, MenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIcon, TrayIconBuilder, TrayIconEvent};
-use tauri::{AppHandle, Emitter, Manager, RunEvent, WebviewUrl, WebviewWindowBuilder};
+use tauri::{AppHandle, Manager, RunEvent, WebviewUrl, WebviewWindowBuilder};
 
 const TRAY_SYNCED: &[u8] = include_bytes!("../icons/tray-synced.png");
 const TRAY_BUSY: &[u8] = include_bytes!("../icons/tray-busy.png");
@@ -103,7 +103,15 @@ fn level_of(s: &FolderState) -> Option<TrayLevel> {
     })
 }
 
-fn update_tray(app: &AppHandle, ev: &EngineEvent) {
+/// Ekip değişince klasör durumları sıfırlanır; tepsi yeni ekibin olaylarıyla yeniden dolar.
+pub(crate) fn reset_tray(app: &AppHandle) {
+    if let Some(tray) = app.try_state::<TrayState>() {
+        tray.per_folder.lock().unwrap().clear();
+        let _ = tray.icon.set_tooltip(Some("RustSync"));
+    }
+}
+
+pub(crate) fn update_tray(app: &AppHandle, ev: &EngineEvent) {
     let Some(tray) = app.try_state::<TrayState>() else { return };
     let EngineEvent::State { folder, state } = ev else { return };
     let Some(l) = level_of(state) else { return };
@@ -132,9 +140,6 @@ fn main() {
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_process::init())
         .setup(|app| {
-            let (engine, mut rx) =
-                tauri::async_runtime::block_on(Engine::start(data_dir(), NetMode::Internet)).map_err(|e| e.to_string())?;
-            app.manage(engine.clone());
             app.manage(commands::VoiceActive(std::sync::atomic::AtomicBool::new(false)));
 
             if let Some(w) = app.get_webview_window("main") {
@@ -145,7 +150,6 @@ fn main() {
             let sync = MenuItem::with_id(app, "sync", "Şimdi senkronla", true, None::<&str>)?;
             let quit = MenuItem::with_id(app, "quit", "Çıkış", true, None::<&str>)?;
             let menu = Menu::with_items(app, &[&open, &sync, &quit])?;
-            let eng = engine.clone();
             let icon = TrayIconBuilder::with_id("tray")
                 .icon(Image::from_bytes(TRAY_OFFLINE)?)
                 .tooltip("OtonomSync")
@@ -154,14 +158,23 @@ fn main() {
                 .on_menu_event(move |app, ev| match ev.id().as_ref() {
                     "open" => show_window(app),
                     "sync" => {
-                        let eng = eng.clone();
+                        let Some(eng) = app.state::<profile::EngineSlot>().engine() else { return };
                         tauri::async_runtime::spawn(async move {
                             for f in eng.settings().folders {
                                 eng.sync_now(f.id).await;
                             }
                         });
                     }
-                    "quit" => app.exit(0),
+                    "quit" => {
+                        // Çıkmadan önce motoru düzgün kapat (süren senkron yarım kalmasın).
+                        let app = app.clone();
+                        tauri::async_runtime::spawn(async move {
+                            if let Some(e) = app.state::<profile::EngineSlot>().engine() {
+                                let _ = tokio::time::timeout(std::time::Duration::from_secs(5), e.shutdown()).await;
+                            }
+                            app.exit(0);
+                        });
+                    }
                     _ => {}
                 })
                 .on_tray_icon_event(|tray, ev| {
@@ -179,13 +192,8 @@ fn main() {
                 }
             }
 
-            let handle = app.handle().clone();
-            tauri::async_runtime::spawn(async move {
-                while let Some(ev) = rx.recv().await {
-                    update_tray(&handle, &ev);
-                    let _ = handle.emit("engine-event", &ev);
-                }
-            });
+            // Seçili ekibin motoru (gerekirse eski tek ekipli veri ilk profile taşınır).
+            profile::start(app.handle(), data_dir()).map_err(|e| e.to_string())?;
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -230,6 +238,12 @@ fn main() {
             commands::join_shared,
             commands::browse,
             commands::voice_stats,
+            profile::list_profiles,
+            profile::switch_profile,
+            profile::new_profile,
+            profile::cancel_new_profile,
+            profile::confirm_new_profile,
+            profile::forget_profile,
         ])
         .on_window_event(|window, event| match event {
             // Ses kanalındayken pencereyi kapatmak sesi kesmesin: gizle (ve belleği bıraktır).
