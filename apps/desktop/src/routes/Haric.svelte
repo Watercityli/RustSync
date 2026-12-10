@@ -244,7 +244,7 @@
                 onclick={() => (e.ignored ? include([e]) : exclude([e]))}
                 title={e.ignored ? t("{kind}: {rule}. Tıkla: dahil et", { kind: e.default_rule ? t("Varsayılan kural") : t("Senin kuralın"), rule: e.rule ?? "" }) : t("Tıkla: hariç tut")}
               >
-                <span class="track" aria-hidden="true"><span class="knob"></span></span>
+                <span class="track" aria-hidden="true"><span class="hk"></span></span>
                 <span class="lbl">{e.ignored ? t("Hariç") : t("Senkronlanıyor")}</span>
               </button>
             </li>
@@ -390,10 +390,10 @@
   .stat { display: inline-flex; align-items: center; gap: 9px; border: 1px solid transparent; background: transparent; padding: 4px 8px 4px 4px; border-radius: 999px; font-size: 12px; color: var(--faint); justify-self: start; transition: background 150ms, border-color 150ms, color 150ms; }
   .stat:hover:not(:disabled) { background: rgba(255, 255, 255, 0.04); border-color: var(--line); color: var(--text); }
   .track { position: relative; width: 28px; height: 16px; flex: none; border-radius: 999px; background: rgba(255, 255, 255, 0.1); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08); transition: background 180ms, box-shadow 180ms; }
-  .knob { position: absolute; top: 2px; left: 2px; width: 12px; height: 12px; border-radius: 50%; background: #9aa3b8; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.5); transition: transform 180ms cubic-bezier(0.3, 0.7, 0.4, 1), background 180ms; }
+  .hk { position: absolute; top: 2px; left: 2px; width: 12px; height: 12px; border-radius: 50%; background: #9aa3b8; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.5); transition: transform 180ms cubic-bezier(0.3, 0.7, 0.4, 1), background 180ms; }
   .stat.synced { color: var(--muted); }
   .stat.synced .track { background: var(--accent); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12), 0 0 0 3px rgba(91, 140, 255, 0.12); }
-  .stat.synced .knob { transform: translateX(12px); background: #fff; }
+  .stat.synced .hk { transform: translateX(12px); background: #fff; }
   .stat.synced:hover:not(:disabled) .track { background: rgba(248, 113, 113, 0.6); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12); }
   .stat:not(.synced):hover:not(:disabled) .track { background: rgba(91, 140, 255, 0.45); }
   .lbl { white-space: nowrap; }

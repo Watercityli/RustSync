@@ -111,10 +111,10 @@
   <div class="field">
     <span class="label">{t("Ses işleme")}</span>
     <div class="checks">
-      <label class="check"><input type="checkbox" checked={s.noiseSuppression} onchange={(e) => voice.update({ noiseSuppression: e.currentTarget.checked })} /><span><b>{t("Gürültü bastırma")}</b><small class="faint">{t("Fan, klima, klavye gibi sabit sesleri azaltır.")}</small></span></label>
-      <label class="check"><input type="checkbox" checked={s.echoCancellation} onchange={(e) => voice.update({ echoCancellation: e.currentTarget.checked })} /><span><b>{t("Yankı engelleme")}</b><small class="faint">{t("Hoparlörden gelen sesin mikrofona geri girmesini önler.")}</small></span></label>
-      <label class="check"><input type="checkbox" checked={s.autoGain} onchange={(e) => voice.update({ autoGain: e.currentTarget.checked })} /><span><b>{t("Otomatik kazanç")}</b><small class="faint">{t("Uzak ya da kısık konuşunca sesini dengeler.")}</small></span></label>
-      <label class="check"><input type="checkbox" checked={s.sounds} onchange={(e) => voice.update({ sounds: e.currentTarget.checked })} /><span><b>{t("Bildirim sesleri")}</b><small class="faint">{t("Biri kanala girince, çıkınca ve mikrofon açılıp kapanınca kısa ses.")}</small></span></label>
+      <label class="check"><input type="checkbox" class="sw" checked={s.noiseSuppression} onchange={(e) => voice.update({ noiseSuppression: e.currentTarget.checked })} /><span><b>{t("Gürültü bastırma")}</b><small class="faint">{t("Fan, klima, klavye gibi sabit sesleri azaltır.")}</small></span></label>
+      <label class="check"><input type="checkbox" class="sw" checked={s.echoCancellation} onchange={(e) => voice.update({ echoCancellation: e.currentTarget.checked })} /><span><b>{t("Yankı engelleme")}</b><small class="faint">{t("Hoparlörden gelen sesin mikrofona geri girmesini önler.")}</small></span></label>
+      <label class="check"><input type="checkbox" class="sw" checked={s.autoGain} onchange={(e) => voice.update({ autoGain: e.currentTarget.checked })} /><span><b>{t("Otomatik kazanç")}</b><small class="faint">{t("Uzak ya da kısık konuşunca sesini dengeler.")}</small></span></label>
+      <label class="check"><input type="checkbox" class="sw" checked={s.sounds} onchange={(e) => voice.update({ sounds: e.currentTarget.checked })} /><span><b>{t("Bildirim sesleri")}</b><small class="faint">{t("Biri kanala girince, çıkınca ve mikrofon açılıp kapanınca kısa ses.")}</small></span></label>
     </div>
   </div>
 
@@ -202,7 +202,7 @@
   .checks { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px 20px; }
   @media (max-width: 720px) { .checks { grid-template-columns: 1fr; } }
   .check { display: flex; gap: 10px; align-items: flex-start; cursor: pointer; }
-  .check input { margin-top: 3px; accent-color: var(--accent); width: 16px; height: 16px; flex: none; padding: 0; }
+  .check .sw { margin-top: 1px; }
   .check span { flex: 1; min-width: 0; }
   .check span { display: flex; flex-direction: column; }
   .check b { font-weight: 500; }
@@ -215,10 +215,4 @@
   .peer { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; }
   .note { margin: 0; color: var(--signal); background: rgba(91, 140, 255, 0.08); border: 1px solid rgba(91, 140, 255, 0.25); padding: 8px 10px; border-radius: var(--r-sm); }
   .tiny { font-size: 11.5px; margin: 0; }
-  .toggle { display: inline-flex; align-items: center; gap: 9px; padding: 6px 12px 6px 6px; border-radius: 20px; color: var(--muted); }
-  .knob { width: 30px; height: 18px; border-radius: 10px; background: rgba(255, 255, 255, 0.12); position: relative; }
-  .knob::after { content: ""; position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 50%; background: #cfd5e2; transition: transform 150ms; }
-  .toggle.on { color: var(--text); }
-  .toggle.on .knob { background: var(--accent); }
-  .toggle.on .knob::after { transform: translateX(12px); background: #fff; }
 </style>

@@ -156,12 +156,6 @@
   @media (prefers-reduced-motion: reduce) { .spin { animation: none; } }
   .actions { display: flex; gap: 10px; align-items: center; }
   .actions .primary { display: inline-flex; gap: 8px; align-items: center; }
-  .toggle { display: inline-flex; align-items: center; gap: 9px; padding: 6px 12px 6px 6px; border-radius: 20px; color: var(--muted); }
-  .knob { width: 30px; height: 18px; border-radius: 10px; background: rgba(255, 255, 255, 0.12); position: relative; transition: background 150ms; }
-  .knob::after { content: ""; position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 50%; background: #cfd5e2; transition: transform 150ms; }
-  .toggle.on { color: var(--text); }
-  .toggle.on .knob { background: var(--accent); }
-  .toggle.on .knob::after { transform: translateX(12px); background: #fff; }
   .tabs { display: flex; gap: 4px; margin: 18px 0 20px; border-bottom: 1px solid var(--line); }
   .tabs button { border: 0; border-radius: 0; background: transparent; padding: 9px 14px; color: var(--muted); border-bottom: 2px solid transparent; margin-bottom: -1px; display: inline-flex; gap: 6px; align-items: center; }
   .tabs button:hover { color: var(--text); background: transparent; }

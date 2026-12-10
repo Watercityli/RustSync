@@ -191,10 +191,4 @@
   .seg { display: flex; padding: 3px; border-radius: 10px; background: var(--ink); border: 1px solid var(--line); }
   .seg button { border: none; background: transparent; padding: 6px 14px; border-radius: 7px; font-size: 13px; color: var(--muted); }
   .seg button.on { background: var(--accent); color: #fff; }
-  .toggle { display: inline-flex; align-items: center; gap: 9px; padding: 6px 12px 6px 6px; border-radius: 20px; color: var(--muted); }
-  .knob { width: 30px; height: 18px; border-radius: 10px; background: rgba(255, 255, 255, 0.12); position: relative; }
-  .knob::after { content: ""; position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 50%; background: #cfd5e2; transition: transform 150ms; }
-  .toggle.on { color: var(--text); }
-  .toggle.on .knob { background: var(--accent); }
-  .toggle.on .knob::after { transform: translateX(12px); background: #fff; }
 </style>

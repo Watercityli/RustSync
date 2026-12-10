@@ -186,7 +186,7 @@
         <div class="rt">{t("Üyeler davet edebilsin")}</div>
         <div class="faint small">{t("Kapalıyken sadece sahip ve yöneticiler davet kodu oluşturabilir.")}</div>
       </div>
-      <button class="switch" class:on={team.settings.members_can_invite} role="switch" aria-checked={team.settings.members_can_invite} aria-label={t("Üyeler davet edebilsin")} disabled={!team.can_manage || busy} onclick={toggleInvite}><span></span></button>
+      <button class="toggle bare" class:on={team.settings.members_can_invite} role="switch" aria-checked={team.settings.members_can_invite} aria-label={t("Üyeler davet edebilsin")} disabled={!team.can_manage || busy} onclick={toggleInvite}><span class="knob"></span></button>
     </div>
   </div>
 
@@ -259,10 +259,6 @@
   .seg button { border: none; background: transparent; padding: 6px 11px; border-radius: 7px; font-size: 12.5px; color: var(--muted); min-width: 36px; }
   .seg button.on { background: var(--accent); color: #fff; }
   .seg button:not(.on):not(:disabled):hover { color: var(--text); }
-  .switch { width: 40px; height: 24px; padding: 0; border-radius: 999px; border: none; background: rgba(255, 255, 255, 0.12); position: relative; flex: none; }
-  .switch span { position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: #cfd5e2; transition: transform 150ms; }
-  .switch.on { background: var(--accent); }
-  .switch.on span { transform: translateX(16px); background: #fff; }
   button:disabled { opacity: 0.55; cursor: default; }
 
   .perm { width: 100%; border-collapse: collapse; font-size: 13px; }
