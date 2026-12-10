@@ -77,6 +77,7 @@
           <span class="faint small">{app.team?.name}</span>
         {/if}
       </div>
+      <div class="controls">
       <button class="ic" class:active={voice.muted} onclick={() => voice.toggleMute()} title={voice.muted ? t("Mikrofonu aç") : t("Mikrofonu kapat")} aria-pressed={voice.muted}>
         {#if voice.muted}
           <svg width="16" height="16" viewBox="0 0 16 16"><rect x="5.5" y="1.5" width="5" height="8" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.4" /><path d="M3 7.5a5 5 0 0 0 10 0M8 12.5v2" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" /><path d="M2 2l12 12" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" /></svg>
@@ -96,6 +97,7 @@
       <button class="ic leave" onclick={leave} title={t("Kanaldan ayrıl")}>
         <svg width="16" height="16" viewBox="0 0 16 16"><path d="M2 9.5c3.5-3 8.5-3 12 0l-1.6 1.8-2.4-1V8.8a7 7 0 0 0-4 0v1.5l-2.4 1z" fill="currentColor" /></svg>
       </button>
+      </div>
     </div>
   {/if}
 </div>
@@ -124,11 +126,12 @@
   li.talk .person { color: var(--text); }
   .who { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .small { font-size: 12px; }
-  .bar { display: flex; align-items: center; gap: 4px; padding: 8px; border-radius: 10px; background: rgba(61, 220, 151, 0.08); border: 1px solid rgba(61, 220, 151, 0.25); }
-  .status { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.25; }
+  .bar { display: flex; flex-direction: column; gap: 6px; padding: 8px; border-radius: 12px; background: rgba(61, 220, 151, 0.08); border: 1px solid rgba(61, 220, 151, 0.25); }
+  .status { min-width: 0; display: flex; flex-direction: column; line-height: 1.25; padding: 0 4px; }
+  .controls { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; }
   .status .faint { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .ok { color: var(--ok); font-size: 12.5px; font-weight: 600; }
-  .ic { width: 30px; height: 30px; padding: 0; display: grid; place-items: center; border-radius: 8px; border-color: transparent; background: transparent; color: var(--muted); }
+  .ic { width: 100%; height: 30px; padding: 0; display: grid; place-items: center; border-radius: 8px; border-color: transparent; background: transparent; color: var(--muted); }
   .ic:hover { color: var(--text); background: rgba(255, 255, 255, 0.06); }
   .ic.active { color: var(--bad); }
   .ic.hear { color: var(--accent-hi); background: var(--accent-soft); }
