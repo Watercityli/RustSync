@@ -5,7 +5,7 @@
 
 ## 1. Amaç ve neden
 
-Eren ve arkadaşı ortak bir kod projesi (otonomkod) üzerinde çalışıyor ve dosyaları şu an paylaşılan bir OneDrive klasörüyle aktarıyorlar. OneDrive istenmeyen klasörleri (Masaüstü, Belgeler, Resimler) de yedeklemeye çalıştı, masaüstü arka planını bozdu ve genel olarak kontrol edilemez hâle geldi.
+Eren ve arkadaşı ortak bir kod projesi (robot-projesi) üzerinde çalışıyor ve dosyaları şu an paylaşılan bir OneDrive klasörüyle aktarıyorlar. OneDrive istenmeyen klasörleri (Masaüstü, Belgeler, Resimler) de yedeklemeye çalıştı, masaüstü arka planını bozdu ve genel olarak kontrol edilemez hâle geldi.
 
 Hedef: **sadece seçilen klasörü** iki bilgisayar arasında senkron tutan, her değişikliğin geçmişini saklayan, çok hafif çalışan, modern ve "prestijli" görünen kendi masaüstü uygulamaları.
 

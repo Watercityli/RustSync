@@ -318,18 +318,18 @@
           </button>
         {/if}
         <div class="wc" role="group" aria-label={t("Pencere")}>
-          <button class="wc-btn" aria-label={t("Küçült")} title={t("Küçült")} onclick={() => win.minimize()}>
-            <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 6h7" stroke="currentColor" stroke-width="1.1" stroke-linecap="round" /></svg>
+          <button class="wc-btn min" aria-label={t("Küçült")} title={t("Küçült")} onclick={() => win.minimize()}>
+            <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M3.5 7h7" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" /></svg>
           </button>
-          <button class="wc-btn" aria-label={maximized ? t("Geri al") : t("Büyüt")} title={maximized ? t("Geri al") : t("Büyüt")} onclick={() => win.toggleMaximize()}>
+          <button class="wc-btn max" aria-label={maximized ? t("Geri al") : t("Büyüt")} title={maximized ? t("Geri al") : t("Büyüt")} onclick={() => win.toggleMaximize()}>
             {#if maximized}
-              <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><rect x="2" y="4" width="6" height="6" rx="1.4" fill="none" stroke="currentColor" stroke-width="1.1" /><path d="M4.2 2.2h4.2a1.4 1.4 0 0 1 1.4 1.4v4.2" fill="none" stroke="currentColor" stroke-width="1.1" stroke-linecap="round" /></svg>
+              <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M8.6 3.4h1.4a.6.6 0 0 1 .6.6v1.4M5.4 10.6H4a.6.6 0 0 1-.6-.6V8.6M10.6 3.4 7.9 6.1M3.4 10.6l2.7-2.7" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" /></svg>
             {:else}
-              <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><rect x="2.3" y="2.3" width="7.4" height="7.4" rx="1.6" fill="none" stroke="currentColor" stroke-width="1.1" /></svg>
+              <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M7.8 3.2h3v3M6.2 10.8h-3v-3M10.8 3.2 8 6M3.2 10.8 6 8" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" /></svg>
             {/if}
           </button>
           <button class="wc-btn close" aria-label={t("Kapat")} title={t("Kapat")} onclick={() => win.close()}>
-            <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="m3 3 6 6M9 3 3 9" stroke="currentColor" stroke-width="1.1" stroke-linecap="round" /></svg>
+            <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="m4.2 4.2 5.6 5.6M9.8 4.2l-5.6 5.6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" /></svg>
           </button>
         </div>
       </div>
@@ -421,17 +421,19 @@
   .ver.downloading, .ver.installing { color: var(--signal); border-color: rgba(91, 140, 255, 0.4); background: rgba(91, 140, 255, 0.08); cursor: progress; }
   .ver-fill { position: absolute !important; inset: 0 auto 0 0; width: var(--p, 0%); background: linear-gradient(90deg, rgba(91, 140, 255, 0.18), rgba(91, 140, 255, 0.38)); transition: width 300ms ease; }
   /* Pencere düğmeleri */
-  .wc { display: flex; align-items: stretch; height: 100%; margin-left: 2px; padding-left: 6px; position: relative; }
-  .wc::before { content: ""; position: absolute; left: 0; top: 11px; bottom: 11px; width: 1px; background: var(--line); }
-  .wc-btn { width: 44px; height: 100%; padding: 0; border: 0; border-radius: 0; background: transparent; display: grid; place-items: center; color: var(--muted); transition: background 140ms, color 140ms; }
-  .wc-btn svg { transition: transform 160ms ease; }
-  .wc-btn:hover:not(:disabled) { background: rgba(255, 255, 255, 0.06); color: var(--text); }
-  .wc-btn:active:not(:disabled) { background: rgba(255, 255, 255, 0.1); }
-  .wc-btn:active svg { transform: scale(0.88); }
-  .wc-btn.close:hover:not(:disabled) { background: #e5484d; color: #fff; }
+  /* Pencere düğmeleri: sürüm rozetiyle aynı dilde küçük bir kapsül. */
+  .wc { display: flex; align-items: center; gap: 2px; height: 28px; margin: 0 8px 0 4px; padding: 2px; border-radius: 999px; border: 1px solid var(--line); background: rgba(255, 255, 255, 0.025); }
+  .wc-btn { width: 30px; height: 22px; padding: 0; border: 0; border-radius: 999px; background: transparent; display: grid; place-items: center; color: var(--muted); transition: background 150ms, color 150ms, box-shadow 150ms; }
+  .wc-btn svg { transition: transform 180ms cubic-bezier(0.3, 1.4, 0.5, 1); }
+  .wc-btn:hover:not(:disabled) { background: rgba(255, 255, 255, 0.08); color: var(--text); }
+  .wc-btn.min:hover svg { transform: translateY(2px); }
+  .wc-btn.max:hover svg { transform: scale(1.12); }
+  .wc-btn:active:not(:disabled) svg { transform: scale(0.85); }
+  .wc-btn.close:hover:not(:disabled) { background: #e5484d; color: #fff; box-shadow: 0 4px 12px -4px rgba(229, 72, 77, 0.8); }
   .wc-btn.close:active:not(:disabled) { background: #c93a3f; }
   .wc-btn.close:hover svg { transform: rotate(90deg); }
-  .wc-btn:focus-visible { outline-offset: -3px; }
+  .wc-btn:focus-visible { outline-offset: 1px; }
+  @media (prefers-reduced-motion: reduce) { .wc-btn svg { transition: none; } }
   .center { flex: 1; display: grid; place-items: center; }
   .body { flex: 1; display: flex; min-height: 0; }
   .sidebar { width: 272px; flex: none; background: var(--side); border-right: 1px solid var(--line); padding: 0 12px 12px; display: flex; flex-direction: column; gap: 6px; overflow: auto; }

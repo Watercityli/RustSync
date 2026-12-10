@@ -125,7 +125,7 @@ A code is valid for **10 minutes** and **single use**. **New code** invalidates 
 
 ### 3. Share a folder
 
-- **Sharer:** Click **Share folder** in the bottom left and pick the folder (e.g. `otonomkod`), or **drag and drop** the folder from File Explorer onto the window.
+- **Sharer:** Click **Share folder** in the bottom left and pick the folder (e.g. `robot-projesi`), or **drag and drop** the folder from File Explorer onto the window.
 - **Everyone else:** The folder appears in the sidebar under **Shared with the team** (or on the main screen if you have no folders yet). Click **Join** and pick a location: an empty folder receives the contents directly; a non-empty one gets a new subfolder named after the shared folder.
 - **Stop sharing:** The sharer (or an admin) can remove the folder from the team list via **⋯ → Remove from sync… → Stop sharing for everyone**, or the **×** in the list. Files and existing copies on other computers are not touched.
 

@@ -27,11 +27,11 @@ fn roster_roundtrip_and_removal() {
 fn shared_folders_listed() {
     let (_t, r) = root();
     let id = uuid::Uuid::new_v4();
-    team::write_folder(&r, &SharedFolder { id, name: "otonomkod".into(), shared_by: [1; 32], at: 5 }).unwrap();
+    team::write_folder(&r, &SharedFolder { id, name: "robot-projesi".into(), shared_by: [1; 32], at: 5 }).unwrap();
     let v = team::read_view(&r);
     assert_eq!(v.folders.len(), 1);
     assert_eq!(v.folders[0].id, id);
-    assert_eq!(v.folders[0].name, "otonomkod");
+    assert_eq!(v.folders[0].name, "robot-projesi");
 }
 
 #[test]

@@ -183,7 +183,7 @@ Kod **10 dakika** geçerli ve **tek kullanımlık**. Süresi dolunca pencere bun
 
 ### 3. Klasör paylaş
 
-- **Paylaşan:** Sol alttaki **Klasör paylaş** → klasörü seç (ör. `otonomkod`). Ya da klasörü Dosya Gezgini'nden pencereye **sürükle bırak**.
+- **Paylaşan:** Sol alttaki **Klasör paylaş** → klasörü seç (ör. `robot-projesi`). Ya da klasörü Dosya Gezgini'nden pencereye **sürükle bırak**.
 - **Diğerleri:** Klasör, kenar çubuğunda **Ekipte paylaşılan** altında (hiç klasörün yoksa ana ekranda) belirir. **Katıl**'a bas ve bir yer seç: boş bir klasör seçersen içerik oraya iner, dolu bir klasör seçersen içinde klasörün adıyla yeni bir klasör açılır.
 - **Paylaşımı kapatmak:** Klasörü paylaşan (ya da bir yönetici), **⋯ → Senkrondan çıkar… → Paylaşımı herkes için kapat** ile ya da listedeki **×** ile klasörü ekip listesinden kaldırabilir. Dosyalara ve zaten senkronlayanların kopyalarına dokunulmaz.
 

@@ -27,7 +27,7 @@ const team = {
     { id: DENIZ, name: "Deniz", me: false, online: false, in_voice: false, voice_connected: false, working: [], folders: [F], role: "member", joined_at: now - 86400 * 3 },
   ],
   folders: [
-    { id: F, name: "otonomkod", shared_by: "EREN-PC", joined: scene !== "bos", mine: true, synced_by: ["Toprak-PC", "Can-Laptop"] },
+    { id: F, name: "robot-projesi", shared_by: "EREN-PC", joined: scene !== "bos", mine: true, synced_by: ["Toprak-PC", "Can-Laptop"] },
     { id: F2, name: "tasarimlar", shared_by: "Can-Laptop", joined: false, mine: false, synced_by: ["Can-Laptop"] },
     ...(scene === "bos" ? [{ id: "5f1c0f6e-1111-4a3b-9c1d-000000000003", name: "portfolio", shared_by: "EREN-PC", joined: false, mine: true, synced_by: ["Toprak-PC"] }] : []),
   ],
@@ -87,7 +87,7 @@ mockIPC((cmd, args: any) => {
   if (cmd === "join_shared") return "C:\\Projeler\\tasarimlar";
   switch (cmd) {
     case "get_settings":
-      return { device_name: "EREN-PC", peer_name: null, folders: scene === "bos" ? [] : [{ id: F, path: "C:\\Users\\Eren\\Desktop\\otonomkod", name: "otonomkod", debounce_secs: 20, auto_sync: scene !== "manual" }] };
+      return { device_name: "EREN-PC", peer_name: null, folders: scene === "bos" ? [] : [{ id: F, path: "C:\\Projeler\\robot-projesi", name: "robot-projesi", debounce_secs: 20, auto_sync: scene !== "manual" }] };
     case "get_team":
       return scene === "welcome" ? null : team;
     case "read_attachment": {
