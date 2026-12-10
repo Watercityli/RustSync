@@ -17,7 +17,10 @@ export type VoicePeerStats = { id: string; connected: boolean; sent: number; rec
 export type Transfer = { sent: number; to_send: number; received: number };
 export type Skipped = { path: string; reason: string };
 
-export type ChatMsg = { id: string; from: string; name: string; mine: boolean; at: number; text: string };
+export type Attachment = { name: string; path: string; size: number; mime: string; kind: "image" | "audio" | "file"; duration_ms?: number };
+export type ChatMsg = { id: string; from: string; name: string; mine: boolean; at: number; text: string; attachment?: Attachment | null };
+export type Role = "member" | "admin" | "owner";
+export type TeamSettings = { keep_versions: number | null; members_can_invite: boolean };
 
 export type EngineEvent =
   | { type: "State"; folder: string; state: FolderState }
@@ -31,6 +34,7 @@ export type EngineEvent =
   | { type: "InviteAccepted"; name: string }
   | { type: "InviteClosed"; reason: string }
   | { type: "FolderOffered"; folder: string; name: string }
+  | { type: "Pruned"; folder: string; removed: number; freed_bytes: number }
   | { type: "Error"; message: string };
 
 export type ConflictKind = { type: "Text" } | { type: "Binary" } | { type: "DeleteModify"; deleted_by_us: boolean };
@@ -62,9 +66,9 @@ export type Change = {
 export type Commit = { id: string; author: string; time: number; merge: boolean; changed: Change[] };
 export type Diff = { before: string | null; after: string | null; binary: boolean; too_large?: boolean };
 export type WorkingOn = { folder: string; paths: string[] };
-export type Member = { id: string; name: string; me: boolean; online: boolean | null; in_voice: boolean; voice_connected: boolean; working: WorkingOn[]; folders: string[] };
+export type Member = { id: string; name: string; me: boolean; online: boolean | null; in_voice: boolean; voice_connected: boolean; working: WorkingOn[]; folders: string[]; role: Role; joined_at: number };
 export type TeamFolder = { id: string; name: string; shared_by: string; joined: boolean; mine: boolean; synced_by: string[] };
-export type Team = { id: string; name: string; members: Member[]; folders: TeamFolder[] };
+export type Team = { id: string; name: string; members: Member[]; folders: TeamFolder[]; settings: TeamSettings; my_role: Role; can_manage: boolean; can_invite: boolean };
 export type Invite = { ticket: string; expires_at: number };
 
 export const api = {
@@ -100,6 +104,13 @@ export const api = {
   leaveTeam: () => invoke<void>("leave_team"),
   sendChat: (text: string) => invoke<ChatMsg>("send_chat", { text }),
   chat: (limit = 300) => invoke<ChatMsg[]>("get_chat", { limit }),
+  sendAttachment: (data: Uint8Array, meta: { text?: string; name: string; mime: string; kind: Attachment["kind"]; duration_ms?: number }) =>
+    invoke<ChatMsg>("send_chat_attachment", data, { headers: { "x-meta": encodeURIComponent(JSON.stringify(meta)) } }),
+  sendChatFile: (path: string) => invoke<ChatMsg>("send_chat_file", { path }),
+  readAttachment: (path: string) => invoke<ArrayBuffer>("read_attachment", { path }),
+  saveAttachment: (path: string, dest: string) => invoke<void>("save_attachment", { path, dest }),
+  setRole: (memberId: string, role: Role) => invoke<void>("set_role", { memberId, role }),
+  setTeamSettings: (settings: TeamSettings) => invoke<void>("set_team_settings", { settings }),
 };
 
 export function decode(b: number[] | null): string {

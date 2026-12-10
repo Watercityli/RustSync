@@ -37,6 +37,9 @@ const chat = [
   { id: "2", from: TOPRAK, name: "Toprak-PC", mine: false, at: now - 3600 * 3 + 40, text: "src/motor/pid.rs içinde." },
   { id: "3", from: ME, name: "EREN-PC", mine: true, at: now - 3600 * 2, text: "Bakıyorum, planlayıcıda da hız sınırını değiştiriyorum." },
   { id: "4", from: CAN, name: "Can-Laptop", mine: false, at: now - 600, text: "Yeni logo taslaklarını tasarimlar klasörüne koydum 🎨" },
+  { id: "5", from: CAN, name: "Can-Laptop", mine: false, at: now - 580, text: "İlki bu:", attachment: { name: "logo-taslak-1.png", path: "attachments/c/a1-logo.png", size: 284_113, mime: "image/png", kind: "image" } },
+  { id: "6", from: ME, name: "EREN-PC", mine: true, at: now - 300, text: "", attachment: { name: "sesli-mesaj.webm", path: "attachments/e/v1.webm", size: 41_220, mime: "audio/webm", kind: "audio", duration_ms: 14_000 } },
+  { id: "7", from: TOPRAK, name: "Toprak-PC", mine: false, at: now - 120, text: "Test raporu ekte.", attachment: { name: "pid-test-raporu.pdf", path: "attachments/t/r.pdf", size: 1_204_551, mime: "application/pdf", kind: "file" } },
 ];
 
 mockWindows("main");
@@ -83,6 +86,17 @@ mockIPC((cmd, args: any) => {
       return { device_name: "EREN-PC", peer_name: null, folders: scene === "bos" ? [] : [{ id: F, path: "C:\\Users\\Eren\\Desktop\\otonomkod", name: "otonomkod", debounce_secs: 20, auto_sync: scene !== "manual" }] };
     case "get_team":
       return scene === "welcome" ? null : team;
+    case "read_attachment": {
+      const c = document.createElement("canvas");
+      c.width = 480; c.height = 300;
+      const g = c.getContext("2d")!;
+      const gr = g.createLinearGradient(0, 0, 480, 300);
+      gr.addColorStop(0, "#1a2340"); gr.addColorStop(1, "#5b8cff");
+      g.fillStyle = gr; g.fillRect(0, 0, 480, 300);
+      g.strokeStyle = "#e6eaf2"; g.lineWidth = 10; g.beginPath(); g.arc(240, 150, 70, 0.3, Math.PI * 1.8); g.stroke();
+      const b64 = c.toDataURL("image/png").split(",")[1];
+      return Uint8Array.from(atob(b64), (ch) => ch.charCodeAt(0)).buffer;
+    }
     case "get_chat":
       return chat;
     case "get_history":

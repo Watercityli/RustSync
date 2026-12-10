@@ -101,6 +101,14 @@
       app.notify(msg.includes("klasör değil") || msg.includes("Not a directory") ? "Sadece klasör sürükleyebilirsin." : msg, "error");
     }
   }
+  async function sendToChat(path: string) {
+    try {
+      const m = await api.sendChatFile(path);
+      if (!app.chat.some((x) => x.id === m.id)) app.chat = [...app.chat, m];
+    } catch (e) {
+      app.notify(String(e), "error");
+    }
+  }
   onMount(() => {
     let un: (() => void) | undefined;
     getCurrentWebview()
@@ -110,7 +118,8 @@
         else if (e.payload.type === "leave") dropping = false;
         else if (e.payload.type === "drop") {
           dropping = false;
-          for (const p of e.payload.paths) shareAt(p);
+          if (app.view === "sohbet") for (const p of e.payload.paths) sendToChat(p);
+          else for (const p of e.payload.paths) shareAt(p);
         }
       })
       .then((f) => (un = f))
@@ -359,8 +368,13 @@
     <div class="drop" aria-hidden="true">
       <div class="drop-card">
         <svg width="34" height="34" viewBox="0 0 16 16"><path d="M1.5 4.5v8h13v-6.5H8L6.5 4.5z" fill="none" stroke="currentColor" stroke-width="1.1" stroke-linejoin="round" /><path d="M8 7.5v4M6 9.5h4" stroke="currentColor" stroke-width="1.1" stroke-linecap="round" /></svg>
-        <strong>Bırak, ekiple paylaşalım</strong>
-        <span class="muted">Klasör {app.team?.name} üyeleriyle senkron olur.</span>
+        {#if app.view === "sohbet"}
+          <strong>Bırak, sohbete gönderelim</strong>
+          <span class="muted">Dosyalar 25 MB'a kadar ek olarak gider.</span>
+        {:else}
+          <strong>Bırak, ekiple paylaşalım</strong>
+          <span class="muted">Klasör {app.team?.name} üyeleriyle senkron olur.</span>
+        {/if}
       </div>
     </div>
   {/if}

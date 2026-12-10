@@ -262,6 +262,107 @@ pub async fn send_chat(engine: tauri::State<'_, Engine>, text: String) -> CmdRes
     engine.send_chat(&text).await.map_err(err)
 }
 
+/// Sohbete ek gönderir. Gövde ham baytlardır; bilgiler `x-meta` başlığında URL kodlu JSON olarak gelir.
+#[derive(serde::Deserialize)]
+struct AttachMeta {
+    #[serde(default)]
+    text: String,
+    name: String,
+    #[serde(default)]
+    mime: String,
+    kind: String,
+    #[serde(default)]
+    duration_ms: Option<u64>,
+}
+
+#[tauri::command]
+pub async fn send_chat_attachment(engine: tauri::State<'_, Engine>, request: tauri::ipc::Request<'_>) -> CmdResult<ChatDto> {
+    let tauri::ipc::InvokeBody::Raw(data) = request.body() else {
+        return Err("ek verisi alınamadı".into());
+    };
+    let meta = request
+        .headers()
+        .get("x-meta")
+        .and_then(|v| v.to_str().ok())
+        .map(|v| percent_decode(v))
+        .ok_or_else(|| "ek bilgisi eksik".to_string())?;
+    let m: AttachMeta = serde_json::from_str(&meta).map_err(|e| e.to_string())?;
+    engine.send_chat_attachment(&m.text, &m.name, &m.mime, &m.kind, m.duration_ms, data).await.map_err(err)
+}
+
+fn percent_decode(s: &str) -> String {
+    let b = s.as_bytes();
+    let mut out = Vec::with_capacity(b.len());
+    let mut i = 0;
+    while i < b.len() {
+        if b[i] == b'%' && i + 2 < b.len() {
+            if let Ok(v) = u8::from_str_radix(&s[i + 1..i + 3], 16) {
+                out.push(v);
+                i += 3;
+                continue;
+            }
+        }
+        out.push(b[i]);
+        i += 1;
+    }
+    String::from_utf8_lossy(&out).into_owned()
+}
+
+/// Sürükle-bırakılan bir dosyayı doğrudan diskten okuyup ek olarak gönderir.
+#[tauri::command]
+pub async fn send_chat_file(engine: tauri::State<'_, Engine>, path: PathBuf) -> CmdResult<ChatDto> {
+    let meta = std::fs::metadata(&path).map_err(|e| e.to_string())?;
+    if !meta.is_file() {
+        return Err("Sohbete sadece dosya gönderebilirsin.".into());
+    }
+    if meta.len() > otonomsync_core::team::MAX_ATTACHMENT_BYTES {
+        return Err("Dosya 25 MB'tan büyük; büyük dosyaları paylaşılan bir klasörle gönder.".into());
+    }
+    let data = std::fs::read(&path).map_err(|e| e.to_string())?;
+    let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_else(|| "dosya".into());
+    let ext = path.extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default();
+    let (kind, mime) = match ext.as_str() {
+        "png" => ("image", "image/png"),
+        "jpg" | "jpeg" => ("image", "image/jpeg"),
+        "gif" => ("image", "image/gif"),
+        "webp" => ("image", "image/webp"),
+        "bmp" => ("image", "image/bmp"),
+        "mp3" => ("audio", "audio/mpeg"),
+        "ogg" | "opus" => ("audio", "audio/ogg"),
+        "wav" => ("audio", "audio/wav"),
+        "m4a" => ("audio", "audio/mp4"),
+        "webm" => ("audio", "audio/webm"),
+        "pdf" => ("file", "application/pdf"),
+        "zip" => ("file", "application/zip"),
+        "txt" | "md" => ("file", "text/plain"),
+        _ => ("file", "application/octet-stream"),
+    };
+    engine.send_chat_attachment("", &name, mime, kind, None, &data).await.map_err(err)
+}
+
+/// Ekin baytlarını döndürür (önizleme ve oynatma için).
+#[tauri::command]
+pub fn read_attachment(engine: tauri::State<'_, Engine>, path: String) -> CmdResult<tauri::ipc::Response> {
+    engine.read_attachment(&path).map(tauri::ipc::Response::new).map_err(err)
+}
+
+/// Eki kullanıcının seçtiği yere kaydeder.
+#[tauri::command]
+pub fn save_attachment(engine: tauri::State<'_, Engine>, path: String, dest: PathBuf) -> CmdResult<()> {
+    let data = engine.read_attachment(&path).map_err(err)?;
+    std::fs::write(&dest, data).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub async fn set_role(engine: tauri::State<'_, Engine>, member_id: String, role: otonomsync_core::team::Role) -> CmdResult<()> {
+    engine.set_role(&member_id, role).await.map_err(err)
+}
+
+#[tauri::command]
+pub async fn set_team_settings(engine: tauri::State<'_, Engine>, settings: otonomsync_core::team::TeamSettings) -> CmdResult<()> {
+    engine.set_team_settings(settings).await.map_err(err)
+}
+
 #[tauri::command]
 pub fn get_chat(engine: tauri::State<'_, Engine>, limit: usize) -> Vec<ChatDto> {
     engine.chat(limit)
