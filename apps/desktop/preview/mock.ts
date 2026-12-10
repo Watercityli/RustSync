@@ -102,7 +102,7 @@ mockIPC((cmd, args: any) => {
     case "get_conflicts":
       return conflicts;
     case "create_invite":
-      return { ticket: "N5XWG3TFNVQXEZJAMRUXG5DBNZRWKIDMMFZXIZLSEB2GQZJAOJXW62DUEBRWC3TTONUWG33SMVZQ-KHU7M2PYZQ3H4NL6WBCX5TFQRE", expires_at: now + 574 };
+      return { ticket: "OS1-CBK7Q-M3XZD-9PLRW-HTYVA-4NGSE-QW2JF-K8UBM-ZRXTC-P5LWA-JDHQV-3TKXN-YB7EG", expires_at: now + 574 };
     case "get_ignore": return "*.log\n";
     case "get_repo_size": return 3_480_000;
     case "plugin:autostart|is_enabled": return true;

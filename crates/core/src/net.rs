@@ -100,6 +100,74 @@ pub fn new_pairing_code() -> String {
     data_encoding::BASE32_NOPAD.encode(&b)
 }
 
+const TICKET_PREFIX: &str = "OS1";
+
+/// Davet kodu: `OS1` + base32( gizli kod(16) | maskeli adres | sağlama(4) ).
+/// Adres, gizli koddan türetilen anahtar akışıyla maskelenir: her yeni davette kodun TAMAMI değişir ve
+/// kodu görmeyen biri içinden bilgisayarın adresini okuyamaz. Sağlama, yanlış yapıştırmayı hemen yakalar.
+pub fn encode_ticket(addr: &EndpointAddr, code: &str) -> String {
+    // Kod normalde base32 (16 bayt); değilse olduğu gibi taşınır (üst bit işaret).
+    let (secret, raw) = match data_encoding::BASE32_NOPAD.decode(code.as_bytes()) {
+        Ok(b) => (b, 0u8),
+        Err(_) => (code.as_bytes().to_vec(), 0x80u8),
+    };
+    let mut plain = postcard::to_allocvec(addr).expect("adres serileştirilebilir");
+    mask(&secret, &mut plain);
+    let mut body = Vec::with_capacity(secret.len() + plain.len() + 5);
+    body.push(secret.len() as u8 | raw);
+    body.extend_from_slice(&secret);
+    body.extend_from_slice(&plain);
+    let sum = blake3::hash(&body);
+    body.extend_from_slice(&sum.as_bytes()[..4]);
+    let enc = data_encoding::BASE32_NOPAD.encode(&body);
+    // Okunaklı olsun diye 5'li gruplar.
+    let groups: Vec<&str> = enc.as_bytes().chunks(5).map(|c| std::str::from_utf8(c).unwrap()).collect();
+    format!("{TICKET_PREFIX}-{}", groups.join("-"))
+}
+
+/// Davet kodunu çözer. Boşluk, tire ve küçük harf fark etmez; eski biçimi de kabul eder.
+pub fn decode_ticket(ticket: &str) -> Result<(EndpointAddr, String)> {
+    let t = ticket.trim();
+    let bad = || anyhow::anyhow!("davet kodu hatalı ya da eksik kopyalanmış");
+    if let Some(rest) = t.strip_prefix(TICKET_PREFIX).or_else(|| t.strip_prefix(&TICKET_PREFIX.to_lowercase())) {
+        let clean: String = rest.chars().filter(|c| c.is_ascii_alphanumeric()).map(|c| c.to_ascii_uppercase()).collect();
+        let body = data_encoding::BASE32_NOPAD.decode(clean.as_bytes()).map_err(|_| bad())?;
+        if body.len() < 6 {
+            return Err(bad());
+        }
+        let (data, sum) = body.split_at(body.len() - 4);
+        if &blake3::hash(data).as_bytes()[..4] != sum {
+            return Err(bad());
+        }
+        let raw = data[0] & 0x80 != 0;
+        let n = (data[0] & 0x7f) as usize;
+        if data.len() < 1 + n {
+            return Err(bad());
+        }
+        let secret = &data[1..1 + n];
+        let mut plain = data[1 + n..].to_vec();
+        mask(secret, &mut plain);
+        let addr: EndpointAddr = postcard::from_bytes(&plain).map_err(|_| bad())?;
+        let code = if raw { String::from_utf8_lossy(secret).into_owned() } else { data_encoding::BASE32_NOPAD.encode(secret) };
+        return Ok((addr, code));
+    }
+    // 0.4 ve öncesi: "<base32 adres>-<kod>"
+    let (enc, code) = t.rsplit_once('-').ok_or_else(bad)?;
+    let addr: EndpointAddr = postcard::from_bytes(&data_encoding::BASE32_NOPAD.decode(enc.as_bytes()).map_err(|_| bad())?).map_err(|_| bad())?;
+    Ok((addr, code.to_string()))
+}
+
+fn mask(secret: &[u8], data: &mut [u8]) {
+    let mut h = blake3::Hasher::new_derive_key("otonomsync davet maskesi v1");
+    h.update(secret);
+    let mut x = h.finalize_xof();
+    let mut ks = vec![0u8; data.len()];
+    x.fill(&mut ks);
+    for (d, k) in data.iter_mut().zip(ks) {
+        *d ^= k;
+    }
+}
+
 /// Karşıdan gelen cihaz adını güvenli hâle getirir: kontrol karakteri yok, en fazla 64 karakter.
 pub fn sanitize_name(n: &str) -> String {
     let s: String = n.chars().filter(|c| !c.is_control()).take(64).collect::<String>().trim().to_string();
@@ -273,8 +341,7 @@ impl Net {
 
     /// Diğer bilgisayara verilecek tek kullanımlık eşleşme bileti: `<adres>-<6 haneli kod>`.
     pub fn pairing_ticket(&self, code: &str) -> String {
-        let addr = postcard::to_allocvec(&self.ep.addr()).expect("adres serileştirilebilir");
-        format!("{}-{code}", data_encoding::BASE32_NOPAD.encode(&addr))
+        encode_ticket(&self.ep.addr(), code)
     }
 
     /// Bir eşleşme isteği bekler; kod doğruysa karşı tarafın bilgisini döner.
@@ -334,10 +401,8 @@ impl Net {
 
     /// Davet koduyla katılır; davet edenin bilgisini ve (varsa) takım bilgisini döner.
     pub async fn pair_join_team(&self, ticket: &str, my_name: &str) -> Result<(PeerInfo, Option<TeamInfo>)> {
-        let (enc, code) = ticket.trim().rsplit_once('-').ok_or_else(|| anyhow::anyhow!("bilet biçimi hatalı"))?;
-        let addr: EndpointAddr = postcard::from_bytes(
-            &data_encoding::BASE32_NOPAD.decode(enc.as_bytes()).map_err(|_| anyhow::anyhow!("bilet biçimi hatalı"))?,
-        )?;
+        let (addr, code) = decode_ticket(ticket)?;
+        let code = code.as_str();
         let conn = tokio::time::timeout(CONNECT_TIMEOUT, self.ep.connect(addr.clone(), PAIR_ALPN)).await??;
         let (mut s, mut r) = conn.open_bi().await?;
         let join = PairMsg::Join { code: code.into(), name: sanitize_name(my_name), addr: self.ep.addr() };

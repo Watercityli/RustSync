@@ -6,6 +6,16 @@
   let teamName = $state("");
   let code = $state("");
   let busy = $state<"" | "create" | "join">("");
+  // Kodun biçimini katılmadan önce kabaca dene: yeni kodlar "OS1-" ile başlar.
+  const clean = $derived(code.replace(/\s+/g, ""));
+  const looks = $derived(!clean ? "" : /^OS1-?[A-Z2-7-]{20,}$/i.test(clean) || /^[A-Z2-7]{20,}-[A-Z2-7]{6,}$/i.test(clean) ? "ok" : "bad");
+  async function paste() {
+    try {
+      code = (await navigator.clipboard.readText()).trim();
+    } catch {
+      /* pano izni yoksa elle yapıştırılır */
+    }
+  }
 
   async function create() {
     busy = "create";
@@ -21,7 +31,7 @@
   async function join() {
     busy = "join";
     try {
-      await api.joinTeam(code.trim());
+      await api.joinTeam(clean);
       await app.reload();
       app.notify("Ekibe katıldın. Üyeler ve klasörler birkaç saniye içinde görünecek.", "ok");
     } catch (e) {
@@ -68,8 +78,15 @@
     <section class="panel">
       <h2>Davetle katıl</h2>
       <p class="muted">Ekipten birinin gönderdiği kodu yapıştır. Kod 10 dakika geçerli ve tek kullanımlık.</p>
-      <textarea rows="3" bind:value={code} placeholder="Davet kodunu buraya yapıştır"></textarea>
-      <button class="outline" disabled={!code.trim() || busy !== ""} onclick={join}>{busy === "join" ? "Bağlanıyor…" : "Ekibe katıl"}</button>
+      <div class="paste" class:ok={looks === "ok"} class:bad={looks === "bad"}>
+        <textarea rows="2" bind:value={code} spellcheck="false" placeholder="OS1-…" onkeydown={(e) => e.key === "Enter" && !e.shiftKey && (e.preventDefault(), looks === "ok" && join())}></textarea>
+        {#if !code}
+          <button class="pbtn" onclick={paste}>Panodan yapıştır</button>
+        {:else}
+          <span class="hint">{looks === "ok" ? "Kod biçimi doğru" : "Bu bir davet kodu gibi görünmüyor"}</span>
+        {/if}
+      </div>
+      <button class="outline" disabled={!clean || busy !== ""} onclick={join}>{busy === "join" ? "Bağlanıyor…" : "Ekibe katıl"}</button>
     </section>
   </div>
 </div>
@@ -90,6 +107,15 @@
   .pin { fill: var(--accent-hi); }
   .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
   section.panel { padding: 24px; display: flex; flex-direction: column; gap: 12px; align-items: flex-start; }
+  .paste { position: relative; width: 100%; border: 1px solid var(--line); border-radius: 10px; background: var(--ink); transition: border-color 0.15s; }
+  .paste:focus-within { border-color: var(--accent); }
+  .paste.ok { border-color: rgba(61, 220, 151, 0.5); }
+  .paste.bad { border-color: rgba(248, 113, 113, 0.5); }
+  .paste textarea { width: 100%; border: none; background: transparent; resize: none; padding: 12px 12px 30px; font-family: ui-monospace, "Cascadia Code", Consolas, monospace; font-size: 12.5px; word-break: break-all; outline: none; }
+  .pbtn { position: absolute; right: 8px; bottom: 8px; height: 26px; padding: 0 10px; font-size: 12px; }
+  .hint { position: absolute; left: 12px; bottom: 8px; font-size: 11.5px; color: var(--muted); }
+  .paste.ok .hint { color: var(--ok); }
+  .paste.bad .hint { color: var(--bad); }
   .field { display: flex; flex-direction: column; gap: 6px; width: 100%; }
   @media (max-width: 820px) { .cols, .hero { grid-template-columns: 1fr; } .ornament { display: none; } h1 { font-size: 38px; } }
 </style>

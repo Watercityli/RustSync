@@ -42,7 +42,7 @@ async fn pair_then_connect() {
 async fn wrong_code_rejected() {
     let (a, b) = two().await;
     let ticket = a.pairing_ticket("123456");
-    let bad = format!("{}-654321", ticket.rsplit_once('-').unwrap().0);
+    let bad = otonomsync_core::net::encode_ticket(&otonomsync_core::net::decode_ticket(&ticket).unwrap().0, "654321");
     let (pa, pb) = tokio::join!(
         tokio::time::timeout(Duration::from_secs(10), a.pair_accept("123456", "A")),
         b.pair_join(&bad, "B")
@@ -128,7 +128,7 @@ async fn wrong_guess_does_not_block_legit_pairing() {
     let attacker = Net::start([9; 32], NetMode::LocalOnly).await.unwrap();
     let code = new_pairing_code();
     let ticket = a.pairing_ticket(&code);
-    let guess = format!("{}-{}", ticket.rsplit_once('-').unwrap().0, new_pairing_code());
+    let guess = otonomsync_core::net::encode_ticket(&otonomsync_core::net::decode_ticket(&ticket).unwrap().0, &new_pairing_code());
     let acc = tokio::spawn({
         let a = a.clone();
         let code = code.clone();
@@ -148,14 +148,14 @@ async fn too_many_wrong_guesses_close_pairing() {
     let attacker = Net::start([9; 32], NetMode::LocalOnly).await.unwrap();
     let code = new_pairing_code();
     let ticket = a.pairing_ticket(&code);
-    let base = ticket.rsplit_once('-').unwrap().0.to_string();
+    let addr = otonomsync_core::net::decode_ticket(&ticket).unwrap().0;
     let acc = tokio::spawn({
         let a = a.clone();
         async move { a.pair_accept(&code, "A").await }
     });
     tokio::time::sleep(Duration::from_millis(200)).await;
     for _ in 0..5 {
-        let _ = attacker.pair_join(&format!("{base}-{}", new_pairing_code()), "x").await;
+        let _ = attacker.pair_join(&otonomsync_core::net::encode_ticket(&addr, &new_pairing_code()), "x").await;
     }
     let r = tokio::time::timeout(Duration::from_secs(5), acc).await.expect("eşleşme kapanmalıydı").unwrap();
     assert!(r.is_err());
@@ -229,4 +229,30 @@ async fn invite_carries_team_and_multiple_members_connect() {
         assert_eq!(f, folder);
         drop(conn);
     }
+}
+
+#[tokio::test]
+async fn invite_code_changes_entirely_and_survives_messy_paste() {
+    use otonomsync_core::net::{decode_ticket, new_pairing_code};
+    let a = Net::start([1; 32], NetMode::LocalOnly).await.unwrap();
+    let c1 = new_pairing_code();
+    let c2 = new_pairing_code();
+    let t1 = a.pairing_ticket(&c1);
+    let t2 = a.pairing_ticket(&c2);
+    assert!(t1.starts_with("OS1-"));
+    // Aynı bilgisayarın iki daveti: ilk gruptan sonra ortak uzun bir parça yok.
+    let g1: Vec<&str> = t1.split('-').skip(2).collect();
+    let g2: Vec<&str> = t2.split('-').skip(2).collect();
+    let same = g1.iter().zip(&g2).filter(|(x, y)| x == y).count();
+    assert!(same <= 2, "{t1}\n{t2}");
+    // Küçük harf, boşluk, satır sonu sorun değil.
+    let messy = format!("  {}\n", t1.to_lowercase().replace('-', " - "));
+    let (addr, code) = decode_ticket(&messy).unwrap();
+    assert_eq!(code, c1);
+    assert_eq!(*addr.id.as_bytes(), a.node_id());
+    // Tek harf yanlışsa sağlama yakalar.
+    let mut chars: Vec<char> = t1.chars().collect();
+    let i = chars.len() - 3;
+    chars[i] = if chars[i] == 'A' { 'B' } else { 'A' };
+    assert!(decode_ticket(&chars.into_iter().collect::<String>()).is_err());
 }
