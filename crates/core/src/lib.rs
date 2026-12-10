@@ -1,3 +1,4 @@
+pub mod profiles;
 pub mod config;
 pub mod debounce;
 pub mod engine;
