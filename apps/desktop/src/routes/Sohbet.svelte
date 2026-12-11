@@ -5,6 +5,7 @@
   import Avatar from "../lib/Avatar.svelte";
   import ChatAttachment from "../lib/ChatAttachment.svelte";
   import { t, i18n } from "../lib/i18n.svelte";
+  import { voice } from "../lib/voice.svelte";
 
   const MAX = 25 * 1024 * 1024;
   let text = $state("");
@@ -58,7 +59,18 @@
   let discard = false;
   async function startRec() {
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
+      // Ses ayarlarında seçilen mikrofonla kaydet (Windows'un varsayılanı başka bir aygıt olabilir).
+      const vs = voice.settings;
+      const want = (id?: string): MediaTrackConstraints => ({
+        ...(id && id !== "default" ? { deviceId: { exact: id } } : {}),
+        echoCancellation: vs.echoCancellation,
+        noiseSuppression: vs.noiseSuppression,
+        autoGainControl: vs.autoGain,
+      });
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: want(vs.inputId) }).catch((e) => {
+        if (vs.inputId !== "default") return navigator.mediaDevices.getUserMedia({ audio: want() });
+        throw e;
+      });
       const mime = ["audio/webm;codecs=opus", "audio/webm", "audio/ogg;codecs=opus"].find((m) => MediaRecorder.isTypeSupported(m)) ?? "";
       recorder = new MediaRecorder(stream, mime ? { mimeType: mime, audioBitsPerSecond: 32000 } : undefined);
       chunks = [];

@@ -470,8 +470,12 @@ class VoiceState {
   private onCapture(pcm: Float32Array<ArrayBuffer>) {
     const now = performance.now();
     const db = toDb(rms(pcm));
-    // Arka plan gürültüsü: yavaşça yükselir, hızla düşer.
-    this.noiseFloor = db < this.noiseFloor ? db : this.noiseFloor + 0.05;
+    // Arka plan gürültüsü: hızla düşer; eşiğin altındayken ≈1 dB/sn, üstündeyken ≈0,25 dB/sn yükselir.
+    // Konuşurken hızlı yükselseydi uzun konuşmalar birkaç saniye sonra eşiğin altında kalıp kesilirdi;
+    // hiç yükselmeseydi sürekli bir uğultu (fan) eşiği hep açık tutardı.
+    const gateThr = Math.min(-30, Math.max(-70, this.noiseFloor + 12));
+    if (db < this.noiseFloor) this.noiseFloor = db;
+    else this.noiseFloor += db < gateThr ? 0.02 : 0.005;
     const auto = Math.min(-30, Math.max(-70, this.noiseFloor + 12));
     const thr = this.settings.autoSensitivity ? auto : this.settings.sensitivityDb;
     if (db >= thr) this.openUntil = now + HANGOVER_MS;

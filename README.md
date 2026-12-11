@@ -13,7 +13,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Watercityli/rustsync/releases/latest"><img src="https://img.shields.io/badge/s%C3%BCr%C3%BCm-0.6.2-5b8cff" alt="Sürüm 0.6.2" /></a>
+  <a href="https://github.com/Watercityli/rustsync/releases/latest"><img src="https://img.shields.io/badge/s%C3%BCr%C3%BCm-0.6.3-5b8cff" alt="Sürüm 0.6.3" /></a>
   <img src="https://img.shields.io/badge/platform-Windows%2010%20%2F%2011-5b8cff" alt="Platform: Windows 10 / 11" />
   <img src="https://img.shields.io/badge/%C3%A7ekirdek-Rust-dea584" alt="Çekirdek: Rust" />
   <img src="https://img.shields.io/badge/aray%C3%BCz-Tauri%202%20%2B%20Svelte%205-24c8db" alt="Arayüz: Tauri 2 + Svelte 5" />
@@ -382,7 +382,7 @@ rustsync/
 
 ## Durum
 
-Sürüm **0.6.2**. Senkron motoru 136 otomatik testle doğrulanıyor: ekip profillerine taşıma ve ekip değiştirirken motorun güvenle kapanması, birleştirme, çakışma, eski sürümleri temizledikten sonra senkron ve yeni üye katılımı, roller ve yetkiler, yarıda kesilen ve eşzamanlı senkron, güvensiz dosya yolları, davet saldırıları, 2 ve 3 cihazlı rastgele stres testleri (herkesin aynı sonuca varması ve hiçbir sürümün kaybolmaması) ve üç motorun gerçek ağ üzerinden uçtan uca ekip senkronu. Testler her gönderimde Windows'ta da çalışır.
+Sürüm **0.6.3**. Senkron motoru 136 otomatik testle doğrulanıyor: ekip profillerine taşıma ve ekip değiştirirken motorun güvenle kapanması, birleştirme, çakışma, eski sürümleri temizledikten sonra senkron ve yeni üye katılımı, roller ve yetkiler, yarıda kesilen ve eşzamanlı senkron, güvensiz dosya yolları, davet saldırıları, 2 ve 3 cihazlı rastgele stres testleri (herkesin aynı sonuca varması ve hiçbir sürümün kaybolmaması) ve üç motorun gerçek ağ üzerinden uçtan uca ekip senkronu. Testler her gönderimde Windows'ta da çalışır.
 
 Bilinen sınırlar:
 - Windows için tasarlandı; macOS ve Linux derlenir ama test edilmedi.
