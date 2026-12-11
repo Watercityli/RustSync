@@ -145,7 +145,7 @@ const RESERVED: &[&str] = &[
 ];
 
 /// Karşıdan gelen ağaç yolları seçili klasörün dışına ya da kullanıcının `.git`'ine yazamaz.
-fn validate_path(p: &Path) -> Result<()> {
+pub fn validate_path(p: &Path) -> Result<()> {
     let s = p.to_string_lossy();
     let bad = |why: &str| -> Result<()> { anyhow::bail!("güvensiz yol reddedildi ({why}): {s}") };
     if s.contains('\\') || s.contains(':') {
@@ -169,6 +169,19 @@ fn validate_path(p: &Path) -> Result<()> {
 /// `from` → `to` farkını çalışma ağacına uygular.
 /// Önce silmeler, sonra yazmalar (Windows'ta sadece harf değişen yeniden adlandırma için gerekli).
 /// Her dosyadan önce snapshot kontrol edilir; kullanıcının değişikliği asla ezilmez.
+/// Kilit yüzünden salt okunur yapılmış bir dosyanın üzerine yazmadan ya da silmeden önce yazılabilir yapar.
+/// (Windows salt okunur dosyanın yerine geçmeye ve silmeye izin vermez.) Kilit sonra yeniden uygulanır.
+fn make_writable(abs: &Path) {
+    if let Ok(m) = std::fs::metadata(abs) {
+        let mut p = m.permissions();
+        if p.readonly() {
+            #[allow(clippy::permissions_set_readonly_false)]
+            p.set_readonly(false);
+            let _ = std::fs::set_permissions(abs, p);
+        }
+    }
+}
+
 pub fn apply_tree(
     store: &Store,
     from: Option<Oid>,
@@ -224,6 +237,7 @@ pub fn apply_tree(
                 changed = true;
                 return Ok(());
             }
+            make_writable(&abs);
             match std::fs::remove_file(&abs) {
                 Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(()),
                 r => r,
@@ -266,6 +280,7 @@ pub fn apply_tree(
                 changed = true;
                 return Ok(());
             }
+            make_writable(&abs);
             std::fs::rename(&tmp, &abs)
         });
         if changed {

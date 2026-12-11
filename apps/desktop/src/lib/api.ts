@@ -18,6 +18,7 @@ export type VoicePeerStats = { id: string; connected: boolean; sent: number; rec
 export type Transfer = { sent: number; to_send: number; received: number };
 export type Skipped = { path: string; reason: string };
 
+export type FileLock = { folder: string; path: string; owner: string; owner_name: string; at: number; mine: boolean };
 export type FolderSize = { files: number; files_bytes: number; history_bytes: number };
 export type ProfileInfo = { id: string; team_name: string | null; last_opened: number; active: boolean };
 export type Profiles = { profiles: ProfileInfo[]; returning_to: string | null };
@@ -72,7 +73,7 @@ export type Diff = { before: string | null; after: string | null; binary: boolea
 export type WorkingOn = { folder: string; paths: string[] };
 export type Member = { id: string; name: string; me: boolean; online: boolean | null; in_voice: boolean; voice_connected: boolean; working: WorkingOn[]; folders: string[]; role: Role; joined_at: number };
 export type TeamFolder = { id: string; name: string; shared_by: string; joined: boolean; mine: boolean; synced_by: string[] };
-export type Team = { id: string; name: string; members: Member[]; folders: TeamFolder[]; settings: TeamSettings; my_role: Role; can_manage: boolean; can_invite: boolean };
+export type Team = { id: string; name: string; members: Member[]; folders: TeamFolder[]; settings: TeamSettings; my_role: Role; can_manage: boolean; can_invite: boolean; locks?: FileLock[] };
 export type Invite = { ticket: string; expires_at: number };
 
 /** Ek gövdesi: 4 bayt bilgi uzunluğu + bilgi JSON + dosya baytları (komut tarafında açılır). */
@@ -108,6 +109,8 @@ export const api = {
   getIgnore: (folderId: string) => invoke<string>("get_ignore", { folderId }),
   setIgnore: (folderId: string, text: string) => invoke<void>("set_ignore", { folderId, text }),
   repoSize: (folderId: string) => invoke<number>("get_repo_size", { folderId }),
+  lockFile: (folderId: string, path: string) => invoke<void>("lock_file", { folderId, path }),
+  unlockFile: (folderId: string, path: string) => invoke<void>("unlock_file", { folderId, path }),
   folderSize: (folderId: string) => invoke<FolderSize>("get_folder_size", { folderId }),
   team: () => invoke<Team | null>("get_team"),
   createTeam: (name: string) => invoke<void>("create_team", { name }),

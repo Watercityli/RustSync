@@ -37,6 +37,23 @@
   );
 
   const tr = $derived(folder ? app.transfers[folder.id] : undefined);
+  const locks = $derived(folder ? (app.team?.locks ?? []).filter((l) => l.folder === folder.id) : []);
+
+  // Kilitlenecek dosyayı seç: klasörün içinden olmalı.
+  async function pickLock() {
+    if (!folder) return;
+    const { open } = await import("@tauri-apps/plugin-dialog");
+    const picked = await open({ defaultPath: folder.path, multiple: false, title: t("Kilitlenecek dosyayı seç") });
+    if (typeof picked !== "string") return;
+    const norm = (p: string) => p.replaceAll("\\", "/").replace(/\/+$/, "");
+    const root = norm(folder.path) + "/";
+    const full = norm(picked);
+    if (!full.toLowerCase().startsWith(root.toLowerCase())) {
+      app.notify(t("Sadece bu klasörün içindeki dosyalar kilitlenebilir."), "error");
+      return;
+    }
+    await app.lockFile(folder.id, full.slice(root.length));
+  }
   const headline = $derived.by(() => {
     switch (st?.type) {
       case "Synced": return t("Her şey senkron");
@@ -149,6 +166,34 @@
       {/if}
     </div>
   </section>
+
+  <section class="panel block locks">
+    <div class="block-head">
+      <h3>{t("Kilitli dosyalar")}</h3>
+      <button class="small" onclick={pickLock} disabled={!app.team}>
+        <svg width="13" height="13" viewBox="0 0 16 16" aria-hidden="true"><rect x="3" y="7" width="10" height="7" rx="1.6" fill="none" stroke="currentColor" stroke-width="1.4" /><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2" fill="none" stroke="currentColor" stroke-width="1.4" /></svg>
+        {t("Dosya kilitle…")}
+      </button>
+    </div>
+    {#if !locks.length}
+      <p class="muted small">{t("Kilitli dosya yok. Bir dosyayı kilitleyince ekipteki diğerlerinde salt okunur olur; sen açana kadar kimse değiştiremez.")}</p>
+    {:else}
+      <ul class="lock-list">
+        {#each locks as l (l.path)}
+          <li>
+            <svg class="lk" width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><rect x="3" y="7" width="10" height="7" rx="1.6" fill="currentColor" /><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2" fill="none" stroke="currentColor" stroke-width="1.5" /></svg>
+            <span class="fname" title={l.path}>{l.path}</span>
+            <span class="faint small">{l.mine ? t("Sen kilitledin") : t("{name} kilitledi", { name: l.owner_name })}, {ago(Math.floor(l.at / 1000))}</span>
+            {#if l.mine}
+              <button class="small" onclick={() => app.unlockFile(l.folder, l.path)}>{t("Kilidi aç")}</button>
+            {:else if app.team?.can_manage}
+              <button class="small danger-txt" onclick={() => app.unlockFile(l.folder, l.path)}>{t("Zorla aç")}</button>
+            {/if}
+          </li>
+        {/each}
+      </ul>
+    {/if}
+  </section>
 {/if}
 
 <style>
@@ -183,6 +228,13 @@
   .stats { font-size: 12.5px; font-weight: 600; text-align: right; }
   .meta { grid-column: 2 / 4; }
   .add { color: var(--ok); }
+  .locks { margin-top: 16px; }
+  .locks .small { display: inline-flex; align-items: center; gap: 6px; }
+  .lock-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+  .lock-list li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; gap: 12px; align-items: center; padding: 9px 0; border-top: 1px solid var(--line); }
+  .lock-list li:first-child { border-top: 0; }
+  .lk { color: var(--accent-hi); }
+  .danger-txt { color: var(--bad); }
   .usage { display: flex; height: 8px; border-radius: 999px; overflow: hidden; background: var(--ink); border: 1px solid var(--line); }
   .usage span { display: block; height: 100%; }
   .u-files { background: var(--accent); }

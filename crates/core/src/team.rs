@@ -127,9 +127,67 @@ pub struct TeamView {
     pub folders: Vec<SharedFolder>,
     pub roles: HashMap<[u8; 32], Role>,
     pub settings: TeamSettings,
+    /// Geçerli dosya kilitleri (dosya başına en fazla bir tane).
+    pub locks: Vec<FileLock>,
+}
+
+/// Bir dosyanın kilidi: sahibi dışındaki herkeste dosya salt okunurdur.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct FileLock {
+    pub folder: Uuid,
+    /// Klasör kökünden göreli, `/` ayraçlı yol.
+    pub path: String,
+    #[serde(with = "hex_bytes")]
+    pub owner: [u8; 32],
+    pub at: i64,
+}
+
+/// Yazarın kendi kilitleri: anahtar `klasör/yol`.
+#[derive(Default, Serialize, Deserialize)]
+struct LocksFile {
+    #[serde(default)]
+    locks: HashMap<String, LockAt>,
+}
+
+#[derive(Clone, Copy, Serialize, Deserialize)]
+struct LockAt {
+    at: i64,
+}
+
+fn lock_key(folder: Uuid, path: &str) -> String {
+    format!("{folder}/{}", path.replace('\\', "/").trim_start_matches('/'))
+}
+
+/// Kendi kilidini alır (`on`) ya da bırakır.
+pub fn write_lock(root: &Path, writer: [u8; 32], folder: Uuid, path: &str, on: bool, at: i64) -> Result<PathBuf> {
+    let rel = format!("locks/{}.json", hex(&writer));
+    let mut f: LocksFile = first_json(&root.join(&rel)).unwrap_or_default();
+    let key = lock_key(folder, path);
+    if on {
+        f.locks.insert(key, LockAt { at });
+    } else {
+        f.locks.remove(&key);
+    }
+    let mut v = serde_json::to_vec_pretty(&f)?;
+    v.push(b'\n');
+    put(root, &rel, &v)
+}
+
+/// Bir kilidi zorla açar (sahip/yönetici). Bu andan önce alınmış bütün kilitler o dosyada düşer.
+pub fn write_lock_break(root: &Path, writer: [u8; 32], folder: Uuid, path: &str, at: i64) -> Result<PathBuf> {
+    let rel = format!("lockbreaks/{}.json", hex(&writer));
+    let mut f: LocksFile = first_json(&root.join(&rel)).unwrap_or_default();
+    f.locks.insert(lock_key(folder, path), LockAt { at });
+    let mut v = serde_json::to_vec_pretty(&f)?;
+    v.push(b'\n');
+    put(root, &rel, &v)
 }
 
 impl TeamView {
+    pub fn lock_of(&self, folder: Uuid, path: &str) -> Option<&FileLock> {
+        let path = path.replace('\\', "/");
+        self.locks.iter().find(|l| l.folder == folder && l.path == path)
+    }
     pub fn is_member(&self, node: &[u8; 32]) -> bool {
         !self.removed.contains(node) && self.members.iter().any(|m| &m.node == node)
     }
@@ -372,8 +430,45 @@ pub fn read_view(root: &Path) -> TeamView {
         })
         .collect();
     folders.sort_by_key(|f| f.at);
+
+    // Kilitler: yalnızca sahip/yöneticinin zorla açması sayılır; açılmadan önce alınmış kilitler düşer.
+    // Aynı dosyada birden çok kilit varsa önce alan kazanır (eşitlikte küçük düğüm kimliği).
+    let mut breaks: HashMap<String, i64> = HashMap::new();
+    for (n, p) in list(&root.join("lockbreaks")) {
+        let Some(writer) = n.strip_suffix(".json").and_then(unhex) else { continue };
+        if role_of(&writer) < Role::Admin {
+            continue;
+        }
+        let Some(f) = first_json::<LocksFile>(&p) else { continue };
+        for (k, b) in f.locks {
+            let e = breaks.entry(k).or_insert(i64::MIN);
+            *e = (*e).max(b.at);
+        }
+    }
+    let mut best_lock: HashMap<String, FileLock> = HashMap::new();
+    for (n, p) in list(&root.join("locks")) {
+        let Some(owner) = n.strip_suffix(".json").and_then(unhex) else { continue };
+        let Some(f) = first_json::<LocksFile>(&p) else { continue };
+        for (k, l) in f.locks {
+            if breaks.get(&k).is_some_and(|b| *b >= l.at) {
+                continue;
+            }
+            let Some((fid, path)) = k.split_once('/') else { continue };
+            let Ok(folder) = Uuid::parse_str(fid) else { continue };
+            let cand = FileLock { folder, path: path.to_string(), owner, at: l.at };
+            match best_lock.get(&k) {
+                Some(cur) if (cur.at, cur.owner) <= (cand.at, cand.owner) => {}
+                _ => {
+                    best_lock.insert(k, cand);
+                }
+            }
+        }
+    }
+    let mut locks: Vec<FileLock> = best_lock.into_values().collect();
+    locks.sort_by(|a, b| (a.folder, &a.path).cmp(&(b.folder, &b.path)));
+
     roles.retain(|n, _| members.iter().any(|m| &m.node == n));
-    TeamView { name, members, removed, folders, roles, settings }
+    TeamView { name, members, removed, folders, roles, settings, locks }
 }
 
 /// Son `limit` mesaj, zamana göre sıralı.

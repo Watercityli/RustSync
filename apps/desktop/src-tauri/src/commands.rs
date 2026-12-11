@@ -216,6 +216,16 @@ pub fn set_ignore(engine: CurEngine, folder_id: String, text: String) -> CmdResu
 }
 
 #[tauri::command]
+pub async fn lock_file(engine: CurEngine, folder_id: String, path: String) -> CmdResult<()> {
+    engine.lock_file(uuid(&folder_id)?, &path).await.map_err(err)
+}
+
+#[tauri::command]
+pub async fn unlock_file(engine: CurEngine, folder_id: String, path: String) -> CmdResult<()> {
+    engine.unlock_file(uuid(&folder_id)?, &path).await.map_err(err)
+}
+
+#[tauri::command]
 pub async fn get_folder_size(engine: CurEngine, folder_id: String) -> CmdResult<rustsync_core::engine::FolderSize> {
     engine.folder_size(uuid(&folder_id)?).await.map_err(err)
 }

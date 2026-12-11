@@ -209,6 +209,8 @@ fn main() {
             commands::set_ignore,
             commands::get_repo_size,
             commands::get_folder_size,
+            commands::lock_file,
+            commands::unlock_file,
             commands::get_team,
             commands::create_team,
             commands::rename_team,

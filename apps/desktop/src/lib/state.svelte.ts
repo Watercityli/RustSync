@@ -322,6 +322,31 @@ class AppState {
   }
 
   /** Klasörü senkrondan çıkarır (dosyalar ve geçmiş yerinde kalır). */
+  /** Klasördeki bir dosyanın kilidi (yoksa undefined). */
+  lockOf(folder: string, path: string) {
+    return this.team?.locks?.find((l) => l.folder === folder && l.path === path);
+  }
+
+  async lockFile(folder: string, path: string) {
+    try {
+      await api.lockFile(folder, path);
+      this.team = await api.team();
+      this.notify(t("\"{path}\" kilitlendi. Ekipteki diğerlerinde salt okunur.", { path }), "ok");
+    } catch (e) {
+      this.notify(String(e), "error");
+    }
+  }
+
+  async unlockFile(folder: string, path: string) {
+    try {
+      await api.unlockFile(folder, path);
+      this.team = await api.team();
+      this.notify(t("\"{path}\" kilidi açıldı.", { path }), "ok");
+    } catch (e) {
+      this.notify(String(e), "error");
+    }
+  }
+
   /** Klasörü RustSync'ten tamamen kaldırır (tüm ekiplerden); dosyalara dokunmaz. */
   async forgetFolder(id: string, unshare = false) {
     const name = this.settings?.folders.find((f) => f.id === id)?.name ?? t("Klasör");

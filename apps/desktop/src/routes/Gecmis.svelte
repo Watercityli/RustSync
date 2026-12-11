@@ -176,6 +176,18 @@
         </div>
         <div class="dacts">
           {#if sel.change.kind !== "deleted"}<button class="ghost" onclick={() => app.reveal(app.selected!, sel!.change.path)} title={t("Dosya Gezgini'nde göster")}>{t("Klasörde göster")}</button>{/if}
+          {#if sel.change.kind !== "deleted" && app.team}
+            {@const lk = app.lockOf(app.selected!, sel.change.path)}
+            {#if !lk}
+              <button class="ghost" onclick={() => app.lockFile(app.selected!, sel!.change.path)} title={t("Ekipteki diğerlerinde salt okunur olur")}>{t("Kilitle")}</button>
+            {:else if lk.mine}
+              <button class="ghost" onclick={() => app.unlockFile(lk.folder, lk.path)}>{t("Kilidi aç")}</button>
+            {:else if app.team.can_manage}
+              <button class="ghost" onclick={() => app.unlockFile(lk.folder, lk.path)} title={t("{name} kilitledi", { name: lk.owner_name })}>{t("Zorla aç")}</button>
+            {:else}
+              <span class="faint small">{t("{name} kilitledi", { name: lk.owner_name })}</span>
+            {/if}
+          {/if}
           <button onclick={restoreFile}>{sel.change.kind === "deleted" ? t("Dosyayı geri getir") : t("Bu hâline geri yükle")}</button>
         </div>
       </div>

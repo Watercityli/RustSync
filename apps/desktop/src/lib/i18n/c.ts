@@ -64,5 +64,18 @@ const en: Record<string, string> = {
   "silindi": "deleted",
   "taşındı": "moved",
   "ve {n} dosya daha": "and {n} more files",
+  "Kilitli dosyalar": "Locked files",
+  "Dosya kilitle…": "Lock a file…",
+  "Kilitlenecek dosyayı seç": "Choose a file to lock",
+  "Sadece bu klasörün içindeki dosyalar kilitlenebilir.": "Only files inside this folder can be locked.",
+  "Kilitli dosya yok. Bir dosyayı kilitleyince ekipteki diğerlerinde salt okunur olur; sen açana kadar kimse değiştiremez.": "No locked files. When you lock a file it becomes read-only for everyone else on the team; no one can change it until you unlock it.",
+  "Sen kilitledin": "Locked by you",
+  "{name} kilitledi": "Locked by {name}",
+  "Kilidi aç": "Unlock",
+  "Zorla aç": "Force unlock",
+  "Kilitle": "Lock",
+  "Ekipteki diğerlerinde salt okunur olur": "Becomes read-only for everyone else on the team",
+  "\"{path}\" kilitlendi. Ekipteki diğerlerinde salt okunur.": "\"{path}\" is locked. It's read-only for everyone else on the team.",
+  "\"{path}\" kilidi açıldı.": "\"{path}\" is unlocked.",
 };
 export default en;

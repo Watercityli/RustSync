@@ -133,11 +133,24 @@ pub struct TeamDto {
     pub name: String,
     pub members: Vec<MemberDto>,
     pub folders: Vec<TeamFolderDto>,
+    /// Geçerli dosya kilitleri.
+    pub locks: Vec<LockDto>,
     pub settings: team::TeamSettings,
     /// Bu cihazın rolü ve yapabildikleri.
     pub my_role: team::Role,
     pub can_manage: bool,
     pub can_invite: bool,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct LockDto {
+    pub folder: Uuid,
+    pub path: String,
+    /// Kilitleyenin kimliği (onaltılık) ve adı.
+    pub owner: String,
+    pub owner_name: String,
+    pub at: i64,
+    pub mine: bool,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -247,6 +260,9 @@ struct Inner {
     prune_due: std::sync::atomic::AtomicU64,
     /// Motor kapatıldı (ekip değiştirme): döngüler biter, olay gönderilmez.
     closed: AtomicBool,
+    /// Başkalarının kilidi yüzünden bu bilgisayarda salt okunur yaptığımız dosyalar (klasör → yollar).
+    /// Diske kaydedilir: kilit uygulama kapalıyken açılırsa bir sonraki açılışta yazılabilir yapılır.
+    ro_applied: Mutex<HashMap<Uuid, HashSet<String>>>,
     presence_wake: Notify,
     voice: Voice,
 }
@@ -293,6 +309,7 @@ fn now_millis() -> i64 {
 
 /// Saklama sınırının en düşük değeri (birleştirme için yakın geçmiş gerekir).
 pub const MIN_KEEP_VERSIONS: u32 = 3;
+const LOCKS_APPLIED: &str = "locks-applied.json";
 
 fn now_secs() -> i64 {
     std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs() as i64).unwrap_or(0)
@@ -371,6 +388,34 @@ impl Inner {
 
     fn team_folder(&self) -> Option<Arc<Folder>> {
         self.team.lock().unwrap().clone()
+    }
+
+    /// Dosya kilitlerini diske yansıtır: başkasının kilitlediği dosyalar salt okunur, kilidi kalkanlar yazılabilir.
+    fn apply_locks(&self) {
+        let me = self.me();
+        let locks = self.team_view().map(|v| v.locks).unwrap_or_default();
+        let folders: Vec<(Uuid, PathBuf)> = self.folders.lock().unwrap().iter().map(|(id, f)| (*id, f.root.clone())).collect();
+        let mut applied = self.ro_applied.lock().unwrap();
+        let mut changed = false;
+        for (id, root) in folders {
+            let want: HashSet<String> = locks.iter().filter(|l| l.folder == id && l.owner != me).map(|l| l.path.clone()).collect();
+            let had = applied.remove(&id).unwrap_or_default();
+            for p in want.iter() {
+                set_readonly(&root, p, true);
+            }
+            for p in had.difference(&want) {
+                set_readonly(&root, p, false);
+            }
+            changed |= had != want;
+            if !want.is_empty() {
+                applied.insert(id, want);
+            }
+        }
+        if changed {
+            if let Ok(b) = serde_json::to_vec(&*applied) {
+                let _ = std::fs::write(self.data_dir.join(LOCKS_APPLIED), b);
+            }
+        }
     }
 
     fn team_view(&self) -> Option<team::TeamView> {
@@ -541,6 +586,7 @@ impl Engine {
         let net = Net::start(settings.secret_key, mode).await?;
         let (tx, rx) = mpsc::channel(1024);
         let folders_cfg = settings.folders.clone();
+        let ro_applied = std::fs::read(data_dir.join(LOCKS_APPLIED)).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default();
         let inner = Arc::new(Inner {
             data_dir,
             settings: Mutex::new(settings),
@@ -554,6 +600,7 @@ impl Engine {
             chat_seen: Mutex::new(HashSet::new()),
             prune_due: std::sync::atomic::AtomicU64::new(0),
             closed: AtomicBool::new(false),
+            ro_applied: Mutex::new(ro_applied),
             presence_wake: Notify::new(),
             voice: Voice::default(),
         });
@@ -570,6 +617,8 @@ impl Engine {
                 inner.emit(EngineEvent::Error { message: format!("{} açılamadı: {e}", cfg.path.display()) });
             }
         }
+        // Uygulama kapalıyken açılan/alınan kilitler diske yansısın.
+        inner.apply_locks();
         tokio::spawn(accept_loop(inner.clone()));
         tokio::spawn(voice_accept_loop(inner.clone()));
         tokio::spawn(presence_loop(inner));
@@ -1143,8 +1192,14 @@ impl Engine {
             })
             .collect();
         let my_role = view.role(&me);
+        let locks = view
+            .locks
+            .iter()
+            .map(|l| LockDto { folder: l.folder, path: l.path.clone(), owner: team::hex(&l.owner), owner_name: name_of(&l.owner), at: l.at, mine: l.owner == me })
+            .collect();
         Some(TeamDto {
             id: t.id,
+            locks,
             can_manage: view.can_manage(&me),
             can_invite: view.can_invite(&me),
             settings: view.settings.clone(),
@@ -1348,6 +1403,49 @@ impl Engine {
         }
         let rel = team::write_role(&t.root, me, node, role, now_millis())?;
         self.team_commit(vec![rel]).await?;
+        self.inner.emit(EngineEvent::TeamChanged);
+        Ok(())
+    }
+
+    /// Bir dosyayı kilitler: ekipteki diğer herkeste salt okunur olur. Başkası kilitlemişse hata.
+    pub async fn lock_file(&self, folder: Uuid, path: &str) -> Result<()> {
+        let path = path.replace('\\', "/");
+        crate::writer::validate_path(Path::new(&path))?;
+        anyhow::ensure!(!path.is_empty(), "geçersiz dosya yolu");
+        let t = self.inner.team_folder().ok_or_else(|| anyhow::anyhow!("bir ekipte değilsin"))?;
+        anyhow::ensure!(self.inner.folders.lock().unwrap().contains_key(&folder), "bu klasör bu bilgisayarda senkronlanmıyor");
+        let me = self.inner.me();
+        let view = team::read_view(&t.root);
+        if let Some(l) = view.lock_of(folder, &path) {
+            if l.owner == me {
+                return Ok(());
+            }
+            let who = view.member(&l.owner).map(|m| m.name.clone()).unwrap_or_else(|| "başka bir üye".into());
+            anyhow::bail!("{who} bu dosyayı kilitledi");
+        }
+        let rel = team::write_lock(&t.root, me, folder, &path, true, now_millis())?;
+        self.team_commit(vec![rel]).await?;
+        self.inner.apply_locks();
+        self.inner.emit(EngineEvent::TeamChanged);
+        Ok(())
+    }
+
+    /// Kilidi açar: kendi kilidini herkes, başkasınınkini sahip ya da yönetici (zorla).
+    pub async fn unlock_file(&self, folder: Uuid, path: &str) -> Result<()> {
+        let path = path.replace('\\', "/");
+        let t = self.inner.team_folder().ok_or_else(|| anyhow::anyhow!("bir ekipte değilsin"))?;
+        let me = self.inner.me();
+        let view = team::read_view(&t.root);
+        let Some(l) = view.lock_of(folder, &path).cloned() else { return Ok(()) };
+        let rel = if l.owner == me {
+            team::write_lock(&t.root, me, folder, &path, false, now_millis())?
+        } else if view.can_manage(&me) {
+            team::write_lock_break(&t.root, me, folder, &path, now_millis())?
+        } else {
+            anyhow::bail!("başkasının kilidini sadece ekip sahibi ya da yönetici açabilir");
+        };
+        self.team_commit(vec![rel]).await?;
+        self.inner.apply_locks();
         self.inner.emit(EngineEvent::TeamChanged);
         Ok(())
     }
@@ -1659,6 +1757,22 @@ async fn commit_pending(inner: &Inner, f: &Folder) {
             inner.set_state(f, FolderState::Error { message: format!("kayıt hatası: {e}") });
         }
     }
+}
+
+/// Kilitli dosyanın salt okunur özniteliğini ayarlar (dosya yoksa ya da klasörse dokunmaz).
+fn set_readonly(root: &Path, rel: &str, on: bool) {
+    if crate::writer::validate_path(Path::new(rel)).is_err() || rel.is_empty() {
+        return;
+    }
+    let abs = root.join(rel);
+    let Ok(m) = std::fs::metadata(&abs) else { return };
+    if !m.is_file() || m.permissions().readonly() == on {
+        return;
+    }
+    let mut p = m.permissions();
+    #[allow(clippy::permissions_set_readonly_false)]
+    p.set_readonly(on);
+    let _ = std::fs::set_permissions(&abs, p);
 }
 
 /// Çok iş parçacıklı çalışma zamanında ağır, bekleten işi zaman uyumsuz iş parçacığından çıkarır.
@@ -2038,6 +2152,9 @@ fn handle_outcome(inner: &Inner, f: &Folder, store: &mut Store, out: Result<Sess
     };
     if f.internal {
         after_team_sync(inner);
+    } else {
+        // Uzaktan gelen yazma dosyayı yeniden yazılabilir bırakmış olabilir: kilidi tekrar uygula.
+        inner.apply_locks();
     }
     (state, ok)
 }
@@ -2045,6 +2162,7 @@ fn handle_outcome(inner: &Inner, f: &Folder, store: &mut Store, out: Result<Sess
 /// Takım alanı değiştiyse: izinli cihazlar, arayüz ve yeni sohbet mesajları.
 fn after_team_sync(inner: &Inner) {
     inner.refresh_peers();
+    inner.apply_locks();
     inner.emit(EngineEvent::TeamChanged);
     let Some(t) = inner.team_folder() else { return };
     let view = team::read_view(&t.root);

@@ -32,6 +32,10 @@ const team = {
     ...(scene === "bos" ? [{ id: "5f1c0f6e-1111-4a3b-9c1d-000000000003", name: "portfolio", shared_by: "EREN-PC", joined: false, mine: true, synced_by: ["Toprak-PC"] }] : []),
   ],
   settings: { keep_versions: 25, members_can_invite: true },
+  locks: [
+    { folder: F, path: "src/motor/pid.rs", owner: TOPRAK, owner_name: "Toprak-PC", at: Date.now() - 40 * 60_000, mine: false },
+    { folder: F, path: "README.md", owner: ME, owner_name: "EREN-PC", at: Date.now() - 5 * 60_000, mine: true },
+  ],
   my_role: "owner",
   can_manage: true,
   can_invite: true,

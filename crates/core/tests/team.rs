@@ -148,3 +148,34 @@ fn chat_attachment_roundtrip() {
     assert!(team::write_attachment(&r, [1; 32], "buyuk.bin", &vec![0u8; 26 * 1024 * 1024]).is_err());
     assert!(team::append_chat_with(&r, [1; 32], "  ", None, 6).is_err());
 }
+
+#[test]
+fn file_locks_first_wins_and_only_managers_break() {
+    use team::Role;
+    let (_t, r) = root();
+    three(&r);
+    let folder = uuid::Uuid::from_u128(7);
+    // 2 ve 3 aynı dosyayı kilitler: önce kilitleyen (2) kazanır.
+    team::write_lock(&r, [3; 32], folder, "src/motor.rs", true, 20).unwrap();
+    team::write_lock(&r, [2; 32], folder, "src/motor.rs", true, 10).unwrap();
+    let v = team::read_view(&r);
+    assert_eq!(v.lock_of(folder, "src/motor.rs").map(|l| l.owner), Some([2; 32]));
+    assert_eq!(v.locks.len(), 1, "aynı dosyada tek kilit");
+    // Sıradan üye (3) kilidi zorla açamaz.
+    team::write_lock_break(&r, [3; 32], folder, "src/motor.rs", 30).unwrap();
+    assert_eq!(team::read_view(&r).lock_of(folder, "src/motor.rs").map(|l| l.owner), Some([2; 32]));
+    // Sahip (1) açabilir; açılınca sıradaki bekleyen kilit (3) devreye girmez, kendisi yeniden kilitlemeli.
+    team::write_lock_break(&r, [1; 32], folder, "src/motor.rs", 40).unwrap();
+    assert!(team::read_view(&r).lock_of(folder, "src/motor.rs").is_none());
+    // Kırıldıktan sonra yeniden kilitlemek geçerli.
+    team::write_lock(&r, [3; 32], folder, "src/motor.rs", true, 50).unwrap();
+    assert_eq!(team::read_view(&r).lock_of(folder, "src/motor.rs").map(|l| l.owner), Some([3; 32]));
+    // Sahibi kilidi kendisi bırakır.
+    team::write_lock(&r, [3; 32], folder, "src/motor.rs", false, 60).unwrap();
+    assert!(team::read_view(&r).lock_of(folder, "src/motor.rs").is_none());
+    // Yönetici de zorla açabilir.
+    team::write_role(&r, [1; 32], [2; 32], Role::Admin, 1).unwrap();
+    team::write_lock(&r, [3; 32], folder, "a.txt", true, 70).unwrap();
+    team::write_lock_break(&r, [2; 32], folder, "a.txt", 80).unwrap();
+    assert!(team::read_view(&r).lock_of(folder, "a.txt").is_none());
+}

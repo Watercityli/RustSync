@@ -555,3 +555,40 @@ async fn folder_size_counts_synced_files_and_history() {
     assert!(s.history_bytes > 0);
     e.engine.shutdown().await;
 }
+
+fn readonly(p: &std::path::Path) -> bool {
+    std::fs::metadata(p).map(|m| m.permissions().readonly()).unwrap_or(false)
+}
+
+#[tokio::test]
+async fn file_lock_makes_others_readonly_and_still_syncs() {
+    let mut a = engine().await;
+    let mut b = engine().await;
+    pair(&mut a, &mut b).await;
+    let (_ta, da) = folder_dir();
+    std::fs::write(da.join("kod.txt"), "v1").unwrap();
+    let id = a.engine.add_folder(da.clone(), true, None).await.unwrap();
+    a.engine.set_debounce(id, 1, 3).await.unwrap();
+    let bb = b.engine.clone();
+    until(20, "klasör takım listesinde", || bb.team().is_some_and(|t| t.folders.iter().any(|f| f.id == id))).await;
+    let (_tb, db) = folder_dir();
+    b.engine.add_folder(db.clone(), false, Some(id)).await.unwrap();
+    b.engine.set_debounce(id, 1, 3).await.unwrap();
+    until(20, "dosya B'ye", || std::fs::read_to_string(db.join("kod.txt")).ok().as_deref() == Some("v1")).await;
+
+    a.engine.lock_file(id, "kod.txt").await.unwrap();
+    until(20, "B'de salt okunur", || readonly(&db.join("kod.txt"))).await;
+    assert!(!readonly(&da.join("kod.txt")), "kilitleyende yazılabilir kalmalı");
+    assert!(b.engine.lock_file(id, "kod.txt").await.is_err(), "başkasının kilidi alınamaz");
+    assert!(b.engine.unlock_file(id, "kod.txt").await.is_err(), "sıradan üye zorla açamaz");
+
+    // Kilitleyenin değişikliği salt okunur dosyaya yine yazılır ve dosya salt okunur kalır.
+    std::fs::write(da.join("kod.txt"), "v2").unwrap();
+    until(20, "v2 B'ye", || std::fs::read_to_string(db.join("kod.txt")).ok().as_deref() == Some("v2")).await;
+    until(10, "B'de hâlâ salt okunur", || readonly(&db.join("kod.txt"))).await;
+
+    a.engine.unlock_file(id, "kod.txt").await.unwrap();
+    until(20, "B'de yazılabilir", || !readonly(&db.join("kod.txt"))).await;
+    a.engine.shutdown().await;
+    b.engine.shutdown().await;
+}
