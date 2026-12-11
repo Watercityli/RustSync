@@ -132,6 +132,7 @@ mockIPC((cmd, args: any) => {
       return { ticket: "OS1-CBK7Q-M3XZD-9PLRW-HTYVA-4NGSE-QW2JF-K8UBM-ZRXTC-P5LWA-JDHQV-3TKXN-YB7EG", expires_at: now + 574 };
     case "get_ignore": return "*.log\n";
     case "get_repo_size": return 3_480_000;
+    case "get_folder_size": return { files: 1284, files_bytes: 48_200_000, history_bytes: 13_480_000 };
     case "plugin:autostart|is_enabled": return true;
     case "plugin:app|version": return "0.2.0";
     case "plugin:updater|check":

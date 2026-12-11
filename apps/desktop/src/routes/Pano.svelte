@@ -1,10 +1,10 @@
 <script lang="ts">
-  import { api, ago, bytes, type Commit } from "../lib/api";
+  import { api, ago, bytes, type Commit, type FolderSize } from "../lib/api";
   import { app } from "../lib/state.svelte";
   import Icon from "../lib/Icon.svelte";
   import Avatar from "../lib/Avatar.svelte";
   import Orb from "./Orb.svelte";
-  import { t } from "../lib/i18n.svelte";
+  import { t, i18n } from "../lib/i18n.svelte";
 
   const folder = $derived(app.settings?.folders.find((f) => f.id === app.selected) ?? null);
   const st = $derived(folder ? app.states[folder.id] : undefined);
@@ -24,13 +24,13 @@
   const progress = $derived(folder && remaining !== null ? remaining / 1000 / (app.waitTotal[folder.id] || folder.debounce_secs) : null);
 
   let recent = $state<Commit[]>([]);
-  let size = $state<number | null>(null);
+  let size = $state<FolderSize | null>(null);
   $effect(() => {
     const id = folder?.id;
     st;
     if (!id) return;
     api.history(id, 8).then((h) => (recent = h)).catch(() => {});
-    api.repoSize(id).then((n) => (size = n)).catch(() => {});
+    api.folderSize(id).then((n) => (size = n)).catch(() => {});
   });
   const recentFiles = $derived(
     recent.flatMap((c) => c.changed.map((ch) => ({ ...ch, author: c.author, time: c.time }))).slice(0, 7),
@@ -133,10 +133,20 @@
       <h3>{t("Klasör")}</h3>
       <dl>
         <dt>{t("Senkron")}</dt><dd>{folder.auto_sync ? t("Otomatik") : t("Elle")}</dd>
-        <dt>{t("Geçmişin boyutu")}</dt><dd class="num">{size === null ? "…" : bytes(size)}</dd>
+        <dt>{t("Dosyalar")}</dt><dd class="num" title={size ? t("{n} dosya", { n: size.files.toLocaleString(i18n.locale) }) : ""}>{size === null ? "…" : bytes(size.files_bytes)}</dd>
+        <dt>{t("Dosya sayısı")}</dt><dd class="num">{size === null ? "…" : size.files.toLocaleString(i18n.locale)}</dd>
+        <dt>{t("Geçmişin boyutu")}</dt><dd class="num">{size === null ? "…" : bytes(size.history_bytes)}</dd>
         <dt>{t("Üyeler")}</dt><dd class="num">{others.length + 1}</dd>
         <dt>{t("Bağlantı")}</dt><dd>{t("Şifreli")}</dd>
       </dl>
+      {#if size && size.files_bytes + size.history_bytes > 0}
+        {@const total = size.files_bytes + size.history_bytes}
+        <div class="usage" role="img" aria-label={t("Dosyalar {a}, geçmiş {b}", { a: bytes(size.files_bytes), b: bytes(size.history_bytes) })}>
+          <span class="u-files" style="width:{(size.files_bytes / total) * 100}%"></span>
+          <span class="u-hist" style="width:{(size.history_bytes / total) * 100}%"></span>
+        </div>
+        <div class="legend faint small"><span><i class="u-files"></i>{t("Dosyalar")}</span><span><i class="u-hist"></i>{t("Geçmiş")}</span><span class="num">{bytes(total)}</span></div>
+      {/if}
     </div>
   </section>
 {/if}
@@ -173,6 +183,14 @@
   .stats { font-size: 12.5px; font-weight: 600; text-align: right; }
   .meta { grid-column: 2 / 4; }
   .add { color: var(--ok); }
+  .usage { display: flex; height: 8px; border-radius: 999px; overflow: hidden; background: var(--ink); border: 1px solid var(--line); }
+  .usage span { display: block; height: 100%; }
+  .u-files { background: var(--accent); }
+  .u-hist { background: var(--violet); }
+  .legend { display: flex; gap: 14px; align-items: center; }
+  .legend span { display: inline-flex; align-items: center; gap: 6px; }
+  .legend .num { margin-left: auto; }
+  .legend i { width: 8px; height: 8px; border-radius: 2px; display: inline-block; }
   .del { color: var(--bad); }
   .chip { width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; font-size: 10px; font-weight: 700; letter-spacing: 0.02em; color: var(--muted); background: var(--ink-3); border: 1px solid var(--line); }
   .chip.added { color: var(--ok); border-color: rgba(95, 211, 160, 0.3); }

@@ -81,6 +81,13 @@ pub struct VoiceFrame {
 }
 
 #[derive(Debug, Clone, Serialize)]
+pub struct FolderSize {
+    pub files: u64,
+    pub files_bytes: u64,
+    pub history_bytes: u64,
+}
+
+#[derive(Debug, Clone, Serialize)]
 pub struct MemberDto {
     pub id: String,
     pub name: String,
@@ -963,6 +970,19 @@ impl Engine {
 
     pub fn folder_root(&self, id: Uuid) -> Result<PathBuf> {
         Ok(self.inner.folder(id)?.root.clone())
+    }
+
+    /// Klasörün senkronlanan dosyaları ve geçmişinin kapladığı yer.
+    pub async fn folder_size(&self, id: Uuid) -> Result<FolderSize> {
+        let f = self.inner.folder(id)?;
+        let history_bytes = f.store.lock().await.repo_size_bytes();
+        let root = f.root.clone();
+        let (files, files_bytes) = tokio::task::spawn_blocking(move || -> Result<(u64, u64)> {
+            let ign = IgnoreMatcher::new(&root)?;
+            Ok(crate::store::content_size(&root, &ign))
+        })
+        .await??;
+        Ok(FolderSize { files, files_bytes, history_bytes })
     }
 
     pub async fn repo_size(&self, id: Uuid) -> Result<u64> {

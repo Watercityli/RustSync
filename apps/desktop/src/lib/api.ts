@@ -18,6 +18,7 @@ export type VoicePeerStats = { id: string; connected: boolean; sent: number; rec
 export type Transfer = { sent: number; to_send: number; received: number };
 export type Skipped = { path: string; reason: string };
 
+export type FolderSize = { files: number; files_bytes: number; history_bytes: number };
 export type ProfileInfo = { id: string; team_name: string | null; last_opened: number; active: boolean };
 export type Profiles = { profiles: ProfileInfo[]; returning_to: string | null };
 export type Attachment = { name: string; path: string; size: number; mime: string; kind: "image" | "audio" | "file"; duration_ms?: number };
@@ -107,6 +108,7 @@ export const api = {
   getIgnore: (folderId: string) => invoke<string>("get_ignore", { folderId }),
   setIgnore: (folderId: string, text: string) => invoke<void>("set_ignore", { folderId, text }),
   repoSize: (folderId: string) => invoke<number>("get_repo_size", { folderId }),
+  folderSize: (folderId: string) => invoke<FolderSize>("get_folder_size", { folderId }),
   team: () => invoke<Team | null>("get_team"),
   createTeam: (name: string) => invoke<void>("create_team", { name }),
   renameTeam: (name: string) => invoke<void>("rename_team", { name }),

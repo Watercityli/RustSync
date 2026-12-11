@@ -46,6 +46,29 @@ pub struct Skipped {
 }
 
 /// Kullanıcının klasörünü çalışma ağacı olarak kullanan, git-dir'i başka yerde duran sürüm deposu.
+/// Senkronlanan (hariç tutulmayan) dosyaların sayısı ve toplam boyutu. Depo kilidi gerekmez;
+/// okunamayan alt klasörler atlanır (bu yalnızca bilgi amaçlı bir sayım).
+pub fn content_size(root: &Path, ign: &IgnoreMatcher) -> (u64, u64) {
+    let (mut n, mut bytes) = (0u64, 0u64);
+    let mut stack = vec![PathBuf::new()];
+    while let Some(dir) = stack.pop() {
+        let Ok(rd) = std::fs::read_dir(root.join(&dir)) else { continue };
+        for ent in rd.flatten() {
+            let rel = dir.join(ent.file_name());
+            let Ok(m) = ent.metadata() else { continue };
+            if m.is_dir() {
+                if !ign.is_ignored(&rel, true) {
+                    stack.push(rel);
+                }
+            } else if m.is_file() && !ign.is_ignored(&rel, false) {
+                n += 1;
+                bytes += m.len();
+            }
+        }
+    }
+    (n, bytes)
+}
+
 pub struct Store {
     pub(crate) repo: Repository,
     root: PathBuf,

@@ -44,5 +44,10 @@ const en: Record<string, string> = {
   "Fotoğraf": "Photo",
   "Ses": "Audio",
   "Dosya": "File",
+  "Dosyalar": "Files",
+  "{n} dosya": "{n} files",
+  "Dosya sayısı": "Number of files",
+  "Dosyalar {a}, geçmiş {b}": "Files {a}, history {b}",
+  "Geçmiş": "History",
 };
 export default en;

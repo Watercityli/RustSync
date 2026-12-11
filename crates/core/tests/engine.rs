@@ -532,3 +532,26 @@ async fn remove_folder_survives_unmovable_repo() {
     assert!(!repos.join(format!("{id}.git")).exists(), "artık depo kenara alınmadı");
     e2.shutdown().await;
 }
+
+#[tokio::test]
+async fn folder_size_counts_synced_files_and_history() {
+    let e = engine().await;
+    let (_t, dir) = folder_dir();
+    std::fs::write(dir.join("a.txt"), vec![b'a'; 1000]).unwrap();
+    std::fs::create_dir_all(dir.join("alt")).unwrap();
+    std::fs::write(dir.join("alt/b.txt"), vec![b'b'; 500]).unwrap();
+    std::fs::create_dir_all(dir.join("node_modules/x")).unwrap();
+    std::fs::write(dir.join("node_modules/x/c.js"), vec![b'c'; 9000]).unwrap();
+    let id = e.engine.add_folder(dir.clone(), true, None).await.unwrap();
+    e.engine.sync_now(id).await;
+    let start = std::time::Instant::now();
+    while e.engine.history(id, 10).await.unwrap().is_empty() {
+        assert!(start.elapsed() < Duration::from_secs(10));
+        tokio::time::sleep(Duration::from_millis(100)).await;
+    }
+    let s = e.engine.folder_size(id).await.unwrap();
+    assert_eq!(s.files, 2, "hariç tutulan node_modules sayılmamalı");
+    assert_eq!(s.files_bytes, 1500);
+    assert!(s.history_bytes > 0);
+    e.engine.shutdown().await;
+}

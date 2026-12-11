@@ -216,6 +216,11 @@ pub fn set_ignore(engine: CurEngine, folder_id: String, text: String) -> CmdResu
 }
 
 #[tauri::command]
+pub async fn get_folder_size(engine: CurEngine, folder_id: String) -> CmdResult<rustsync_core::engine::FolderSize> {
+    engine.folder_size(uuid(&folder_id)?).await.map_err(err)
+}
+
+#[tauri::command]
 pub async fn get_repo_size(engine: CurEngine, folder_id: String) -> CmdResult<u64> {
     engine.repo_size(uuid(&folder_id)?).await.map_err(err)
 }
