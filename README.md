@@ -13,7 +13,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Watercityli/rustsync/releases/latest"><img src="https://img.shields.io/badge/s%C3%BCr%C3%BCm-0.6.0-5b8cff" alt="Sürüm 0.6.0" /></a>
+  <a href="https://github.com/Watercityli/otonomsync/releases/latest"><img src="https://img.shields.io/badge/s%C3%BCr%C3%BCm-0.6.0-5b8cff" alt="Sürüm 0.6.0" /></a>
   <img src="https://img.shields.io/badge/platform-Windows%2010%20%2F%2011-5b8cff" alt="Platform: Windows 10 / 11" />
   <img src="https://img.shields.io/badge/%C3%A7ekirdek-Rust-dea584" alt="Çekirdek: Rust" />
   <img src="https://img.shields.io/badge/aray%C3%BCz-Tauri%202%20%2B%20Svelte%205-24c8db" alt="Arayüz: Tauri 2 + Svelte 5" />
@@ -22,7 +22,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Watercityli/rustsync/releases/latest"><b>⬇ İndir</b></a> ·
+  <a href="https://github.com/Watercityli/otonomsync/releases/latest"><b>⬇ İndir</b></a> ·
   <a href="#kurulum">Kurulum</a> ·
   <a href="#kullanım">Kullanım</a> ·
   <a href="#ekranlar">Ekranlar</a> ·
@@ -165,7 +165,7 @@ Rust çekirdek. Boştayken **~17 MB RAM**, açık ağ oturumu ya da sürekli ça
 
 ## Kurulum
 
-1. [**Son sürümü indir**](https://github.com/Watercityli/rustsync/releases/latest): `RustSync_x.y.z_x64-setup.exe` dosyasını indir ve çalıştır. Yönetici izni istemez.
+1. [**Son sürümü indir**](https://github.com/Watercityli/otonomsync/releases/latest): `RustSync_x.y.z_x64-setup.exe` dosyasını indir ve çalıştır. Yönetici izni istemez.
 2. Mavi **"Windows bilgisayarınızı korudu"** ekranı çıkarsa **Ek bilgi** → **Yine de çalıştır**. Kurulum dosyası ücretli bir kod imzalama sertifikası taşımadığı için çıkar, bir kez görünür.
 3. Lisansı onayla, **Masaüstü kısayolu oluştur** işaretli kalsın, **Bitir**.
 

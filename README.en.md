@@ -13,7 +13,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Watercityli/rustsync/releases/latest"><img src="https://img.shields.io/badge/version-0.6.0-5b8cff" alt="Version 0.6.0" /></a>
+  <a href="https://github.com/Watercityli/otonomsync/releases/latest"><img src="https://img.shields.io/badge/version-0.6.0-5b8cff" alt="Version 0.6.0" /></a>
   <img src="https://img.shields.io/badge/platform-Windows%2010%20%2F%2011-5b8cff" alt="Platform: Windows 10 / 11" />
   <img src="https://img.shields.io/badge/core-Rust-dea584" alt="Core: Rust" />
   <img src="https://img.shields.io/badge/UI-Tauri%202%20%2B%20Svelte%205-24c8db" alt="UI: Tauri 2 + Svelte 5" />
@@ -22,7 +22,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Watercityli/rustsync/releases/latest"><b>⬇ Download</b></a> ·
+  <a href="https://github.com/Watercityli/otonomsync/releases/latest"><b>⬇ Download</b></a> ·
   <a href="#installation">Installation</a> ·
   <a href="#usage">Usage</a> ·
   <a href="#screenshots">Screenshots</a> ·
@@ -109,7 +109,7 @@ Rust core. **~17 MB RAM** when idle, no open network session or constantly runni
 
 ## Installation
 
-1. [**Download the latest release**](https://github.com/Watercityli/rustsync/releases/latest): get `RustSync_x.y.z_x64-setup.exe` and run it. It doesn't need admin rights.
+1. [**Download the latest release**](https://github.com/Watercityli/otonomsync/releases/latest): get `RustSync_x.y.z_x64-setup.exe` and run it. It doesn't need admin rights.
 2. If a blue **"Windows protected your PC"** screen appears, click **More info** → **Run anyway**. It appears once because the installer doesn't carry a paid code-signing certificate.
 3. Accept the license, leave **Create desktop shortcut** checked, and click **Finish**.
 
