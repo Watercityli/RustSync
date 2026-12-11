@@ -13,11 +13,11 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Watercityli/rustsync/releases/latest"><img src="https://img.shields.io/badge/version-0.6.6-5b8cff" alt="Version 0.6.6" /></a>
+  <a href="https://github.com/Watercityli/rustsync/releases/latest"><img src="https://img.shields.io/badge/version-0.7.0-5b8cff" alt="Version 0.7.0" /></a>
   <img src="https://img.shields.io/badge/platform-Windows%2010%20%2F%2011-5b8cff" alt="Platform: Windows 10 / 11" />
   <img src="https://img.shields.io/badge/core-Rust-dea584" alt="Core: Rust" />
   <img src="https://img.shields.io/badge/UI-Tauri%202%20%2B%20Svelte%205-24c8db" alt="UI: Tauri 2 + Svelte 5" />
-  <img src="https://img.shields.io/badge/tests-136%20passing-3ddc97" alt="136 tests passing" />
+  <img src="https://img.shields.io/badge/tests-141%20passing-3ddc97" alt="141 tests passing" />
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-usage%20license-8b8fa3" alt="License: usage license" /></a>
 </p>
 
@@ -47,11 +47,24 @@ Ask OneDrive to share a single project folder and it starts backing up your Desk
 - **No change is ever lost.** Every sync is a version; if two people touched the same line, you see both side by side and choose.
 - **The team in one place.** Who's online, who's working on which file, chat and voice, all in the same window.
 
-## What's new (0.6)
+## What's new (0.7)
+
+- 🖥️ **Screen sharing:** While in the voice channel, press the screen button in the bottom bar, pick the quality (720p or 1080p) and frame rate (15, 30, 45, 60), then choose a screen or window. Several people can share at once; you choose whom to watch. Frames only go to people watching, so nothing is sent when nobody watches. Video is encoded on the graphics card where available, so it stays light on the CPU.
+- 🔒 **File locks:** Lock a file and it becomes read-only for everyone else on the team until you unlock it. The first lock wins; only the owner and admins can force a lock open. A lock never expires on its own. Lock from the folder's **General** tab or from a file in **History**.
+- 📥 **On this computer (selective sync):** A new folder tab lets you tick which subfolders and files download to this computer. The choice is yours alone; anything you untick stays here but stops updating, and nobody on the team loses it. New items download by default.
+- 📈 **Activity:** Who changed what in the last 7 days, in time order with line counts. Filter by person or folder, click a file to see its diff. Shortcut: **Ctrl+3**.
+- 📏 **Folder size:** The **General** tab shows how much space the files and their history take.
+- 🧯 **Error log:** If something goes wrong, the **Errors** button at the bottom right turns red; click it to see what happened.
+- 🗂️ The folder menu gained **Remove from RustSync** (just this computer, or stop sharing for everyone). Files dragged onto the chat are now attached under your message, so you can add text and send them together.
+
+<details>
+<summary>New in 0.6</summary>
 
 - 🦀 **New name: RustSync.** OtonomSync is now RustSync. The update switches over by itself: your teams, folders, history and settings stay as they are, the old installation is removed, and "Start with Windows" carries over.
 - 👥 **Multiple teams:** Join as many teams as you like on one computer. Click the team name at the top of the sidebar, pick a team from the list, or use **Add team** to create one or join with an invite. Shortcut: **Ctrl+Shift+1…9**. Only the selected team syncs at a time; other teams' changes arrive when you switch to them. The app always opens with the team you used last.
 - 🧠 Less memory: the UI runs in low-memory mode and releases its caches while the window is in the background.
+
+</details>
 
 <details>
 <summary>New in 0.5</summary>
@@ -179,6 +192,22 @@ Type a message and press Enter. To attach, use the paperclip, drag files onto th
 **Voice settings** (Settings → **Voice and microphone**): microphone and speaker selection, input/output volume, **Test microphone** and **Hear myself**, input sensitivity (sound below the line on the meter isn't sent), noise suppression, echo cancellation, automatic gain, audio quality and per-member volume. If a member stays "connecting", **Connection diagnostics** at the bottom shows what isn't getting through.
 
 Works comfortably for up to 5–6 people.
+
+### Screen sharing
+
+1. Join the voice channel and press the screen button in the bottom bar.
+2. Pick **Quality** (720p / 1080p) and **Frame rate** (15 / 30 / 45 / 60), then **Start sharing**. Windows asks which screen or window to share.
+3. **Watch screen** appears under the sharer's name. If several people share, choose whom to watch at the top of the viewer. **F** or double-click for full screen, **Esc** to stop watching.
+
+On slower computers or weak connections, 720p at 30 fps runs smoother.
+
+### File locks
+
+To avoid clashing with someone on the same file, lock it: in the folder's **General** tab use **Locked files → Lock a file…**, or open the file in **History** and click **Lock**. It becomes read-only for everyone else until you click **Unlock**. If you hold a lock and can't be reached, the owner or an admin can **Force unlock**.
+
+### On this computer
+
+The folder's **On this computer** tab lists every subfolder and file on the team with a checkbox. Anything you untick doesn't download or update here; the copy already here stays, and deleting it doesn't delete it for the team. Tick it again to get the team's latest. Unlike **Excluded**, which applies to the whole team, this only applies to your computer.
 
 ### If you changed the same line
 
@@ -312,7 +341,7 @@ rustsync/
 
 ## Status
 
-Version **0.6.6**. The sync engine is verified by 136 automated tests: migrating to team profiles and shutting the engine down safely when switching teams, merging, conflicts, interrupted and concurrent syncs, syncing and new members joining after old versions are cleaned up, roles and permissions, unsafe file paths, invite attacks, randomized stress tests on 2 and 3 devices (everyone converging and no version lost, with and without cleanup), and end-to-end team sync between three engines over a real network. Tests also run on Windows for every push.
+Version **0.7.0**. The sync engine is verified by 141 automated tests: file locks, per-computer selective sync (excluded files never download and deleting them here never reaches the team), screen frames reaching only viewers, migrating to team profiles and shutting the engine down safely when switching teams, merging, conflicts, interrupted and concurrent syncs, syncing and new members joining after old versions are cleaned up, roles and permissions, unsafe file paths, invite attacks, randomized stress tests on 2 and 3 devices (everyone converging and no version lost, with and without cleanup), and end-to-end team sync between three engines over a real network. Tests also run on Windows for every push.
 
 Known limits:
 - Designed for Windows; macOS and Linux compile but are untested.

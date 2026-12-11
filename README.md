@@ -13,11 +13,11 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Watercityli/rustsync/releases/latest"><img src="https://img.shields.io/badge/s%C3%BCr%C3%BCm-0.6.6-5b8cff" alt="Sürüm 0.6.6" /></a>
+  <a href="https://github.com/Watercityli/rustsync/releases/latest"><img src="https://img.shields.io/badge/s%C3%BCr%C3%BCm-0.7.0-5b8cff" alt="Sürüm 0.7.0" /></a>
   <img src="https://img.shields.io/badge/platform-Windows%2010%20%2F%2011-5b8cff" alt="Platform: Windows 10 / 11" />
   <img src="https://img.shields.io/badge/%C3%A7ekirdek-Rust-dea584" alt="Çekirdek: Rust" />
   <img src="https://img.shields.io/badge/aray%C3%BCz-Tauri%202%20%2B%20Svelte%205-24c8db" alt="Arayüz: Tauri 2 + Svelte 5" />
-  <img src="https://img.shields.io/badge/test-136%20ge%C3%A7iyor-3ddc97" alt="136 test geçiyor" />
+  <img src="https://img.shields.io/badge/test-141%20ge%C3%A7iyor-3ddc97" alt="141 test geçiyor" />
   <a href="LICENSE"><img src="https://img.shields.io/badge/lisans-kullan%C4%B1m%20lisans%C4%B1-8b8fa3" alt="Lisans: kullanım lisansı" /></a>
 </p>
 
@@ -45,11 +45,24 @@ OneDrive'a tek bir proje klasörünü paylaştırmak isterken o Masaüstü'nü, 
 - **Hiçbir değişiklik kaybolmaz.** Her senkron bir sürümdür; aynı satıra iki kişi dokunduysa ikisini yan yana görüp sen seçersin.
 - **Ekip tek yerde.** Kim çevrim içi, kim hangi dosyada çalışıyor, sohbet ve ses kanalı aynı pencerede.
 
-## Yenilikler (0.6)
+## Yenilikler (0.7)
+
+- 🖥️ **Ekran paylaşımı:** Ses kanalındayken alt çubuktaki ekran düğmesine bas, kaliteyi (720p ya da 1080p) ve kare hızını (15, 30, 45, 60) seç, paylaşacağın ekranı ya da pencereyi seç. Aynı anda birden fazla kişi paylaşabilir; kimi izleyeceğini sen seçersin. Kareler sadece izleyenlere gider, kimse izlemiyorsa ağ kullanılmaz. Görüntü ekran kartıyla kodlanır, işlemciyi yormaz.
+- 🔒 **Dosya kilidi:** Bir dosyayı kilitlediğinde ekipteki diğer herkeste salt okunur olur, sen açana kadar kimse üstüne kaydedemez. İlk kilitleyen kazanır; kilidi zorla açmayı sadece sahip ve yöneticiler yapabilir. Kilit kendiliğinden kalkmaz. Klasörün **Genel** sekmesinden ya da **Geçmiş**'teki dosyadan kilitle.
+- 📥 **Bu bilgisayara inenler (seçici senkron):** Klasörün yeni sekmesinden hangi alt klasörlerin ve dosyaların bu bilgisayara ineceğini kutucuklarla seç. Seçim sadece senin bilgisayarın için geçerlidir; işaretini kaldırdığın şey burada kalır ama artık güncellenmez, ekipte kimseden silinmez. Yeni eklenenler varsayılan olarak iner.
+- 📈 **Etkinlik:** Son 7 günde kimin hangi dosyada ne değiştirdiği, zaman sırasıyla ve satır sayılarıyla. Kişiye ya da klasöre göre süz, dosyaya tıklayıp farkını gör. Kısayol: **Ctrl+3**.
+- 📏 **Klasör boyutu:** **Genel** sekmesinde dosyaların ve geçmişin ne kadar yer kapladığı.
+- 🧯 **Hata izleme:** Bir şey ters giderse sağ alttaki **Hatalar** düğmesi kırmızıya döner; tıklayınca ne olduğu listelenir.
+- 🗂️ Klasörü sadece kendi bilgisayarından kaldırmak ya da paylaşımı herkes için kapatmak için klasör menüsüne **RustSync'ten kaldır** eklendi. Sohbete dosya sürükleyince önce mesajın altına eklenir, yazını yazıp birlikte gönderirsin.
+
+<details>
+<summary>0.6'da gelenler</summary>
 
 - 🦀 **Yeni ad: RustSync.** OtonomSync artık RustSync. Güncelleme kendiliğinden geçer: ekiplerin, klasörlerin, geçmişin ve ayarların olduğu gibi kalır, eski kurulum kaldırılır, "Windows açılınca başlat" ayarı aktarılır.
 - 👥 **Birden fazla ekip:** Aynı bilgisayarda istediğin kadar ekibe üye ol. Kenar çubuğunun en üstündeki ekip adına tıkla, listeden ekibini seç ya da **Ekip ekle** ile yeni ekip kur veya davetle katıl. Kısayol: **Ctrl+Shift+1…9**. Aynı anda yalnızca seçili ekip senkronlanır; diğer ekiplerin değişiklikleri o ekibe geçince gelir. Uygulama hep en son seçtiğin ekiple açılır.
 - 🧠 Daha az bellek: arayüz düşük bellek modunda çalışır, pencere arka plandayken önbelleklerini bırakır.
+
+</details>
 
 <details>
 <summary>0.5'te gelenler</summary>
@@ -240,6 +253,22 @@ Yaz, Enter'a bas. Ek göndermek için ataş düğmesini kullan, dosyaları sohbe
 
 5–6 kişiye kadar rahat çalışır.
 
+### Ekran paylaşımı
+
+1. Ses kanalına katıl, alt çubuktaki ekran düğmesine bas.
+2. **Kalite** (720p / 1080p) ve **Kare hızı** (15 / 30 / 45 / 60) seç, **Paylaşmaya başla**. Windows hangi ekranı ya da pencereyi paylaşacağını sorar.
+3. Paylaşan kişinin adının altında **Ekranını izle** belirir. Birden fazla kişi paylaşıyorsa izleme ekranının üstünden kimi izleyeceğini seç. **F** ya da çift tıklama tam ekran, **Esc** izlemeyi bırakır.
+
+Yavaş bilgisayarlarda ya da zayıf bağlantıda 720p ve 30 fps daha akıcıdır.
+
+### Dosya kilidi
+
+Başkasıyla aynı dosyada çakışmak istemiyorsan dosyayı kilitle: klasörün **Genel** sekmesinde **Kilitli dosyalar → Dosya kilitle…**, ya da **Geçmiş**'te dosyayı açıp **Kilitle**. Dosya diğerlerinde salt okunur olur; sen **Kilidi aç** diyene kadar öyle kalır. Kilit sende kalmışken ulaşılamıyorsan sahip ya da bir yönetici **Zorla aç** diyebilir.
+
+### Bu bilgisayara inenler
+
+Klasörün **Bu bilgisayara inenler** sekmesinde ekipteki her alt klasör ve dosya bir kutucukla listelenir. Kutucuğu kaldırdığın şey bu bilgisayara inmez ve güncellenmez; buradaki kopyası yerinde kalır, silsen bile ekipte silinmez. Kutucuğu geri işaretleyince ekibin son hâli iner. Bu seçim **Hariç tutulanlar**'dan farklıdır: hariç tutma ekipteki herkes için geçerlidir, bu ise sadece senin bilgisayarın için.
+
 ### Aynı satırı değiştirdiyseniz
 
 1. **Çakışmalar** sekmesinde kırmızı bir sayı belirir.
@@ -382,7 +411,7 @@ rustsync/
 
 ## Durum
 
-Sürüm **0.6.6**. Senkron motoru 136 otomatik testle doğrulanıyor: ekip profillerine taşıma ve ekip değiştirirken motorun güvenle kapanması, birleştirme, çakışma, eski sürümleri temizledikten sonra senkron ve yeni üye katılımı, roller ve yetkiler, yarıda kesilen ve eşzamanlı senkron, güvensiz dosya yolları, davet saldırıları, 2 ve 3 cihazlı rastgele stres testleri (herkesin aynı sonuca varması ve hiçbir sürümün kaybolmaması) ve üç motorun gerçek ağ üzerinden uçtan uca ekip senkronu. Testler her gönderimde Windows'ta da çalışır.
+Sürüm **0.7.0**. Senkron motoru 141 otomatik testle doğrulanıyor: dosya kilitleri, bilgisayara özel seçici senkron (hariç tutulan dosyanın inmemesi ve buradaki silinmesinin ekibe gitmemesi), sadece izleyenlere giden ekran paylaşımı, ekip profillerine taşıma ve ekip değiştirirken motorun güvenle kapanması, birleştirme, çakışma, eski sürümleri temizledikten sonra senkron ve yeni üye katılımı, roller ve yetkiler, yarıda kesilen ve eşzamanlı senkron, güvensiz dosya yolları, davet saldırıları, 2 ve 3 cihazlı rastgele stres testleri (herkesin aynı sonuca varması ve hiçbir sürümün kaybolmaması) ve üç motorun gerçek ağ üzerinden uçtan uca ekip senkronu. Testler her gönderimde Windows'ta da çalışır.
 
 Bilinen sınırlar:
 - Windows için tasarlandı; macOS ve Linux derlenir ama test edilmedi.
