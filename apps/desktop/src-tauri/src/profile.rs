@@ -55,8 +55,8 @@ pub fn start(app: &AppHandle, root: PathBuf) -> anyhow::Result<()> {
     // Yeni ekip eklerken yarıda kalmış boş profil seçili kaldıysa, ekipli bir profile dön.
     // Tamamen boşsa (ekip de klasör de yok) silinir; klasörü olan profile dokunulmaz.
     if let Some(active) = device.active {
-        if device.profiles.len() > 1 && !has_team(&root, active) {
-            if let Some(other) = device.profiles.iter().find(|p| p.id != active && has_team(&root, p.id)).map(|p| p.id) {
+        if device.profiles.len() > 1 && has_team(&root, active) == Some(false) {
+            if let Some(other) = device.profiles.iter().find(|p| p.id != active && has_team(&root, p.id) == Some(true)).map(|p| p.id) {
                 profiles::set_active(&root, &mut device, other)?;
                 if is_empty(&root, active) {
                     profiles::remove_profile(&root, &mut device, active)?;
@@ -82,12 +82,14 @@ fn read_settings(root: &std::path::Path, id: Uuid) -> Option<rustsync_core::conf
     std::fs::read(profiles::profile_dir(root, id).join("settings.json")).ok().and_then(|b| serde_json::from_slice(&b).ok())
 }
 
-fn has_team(root: &std::path::Path, id: Uuid) -> bool {
-    read_settings(root, id).map(|s| s.team.is_some()).unwrap_or(false)
+/// Ayar okunamazsa `None`: bilinmeyen durumda hiçbir profil taşınmaz ya da silinmez.
+fn has_team(root: &std::path::Path, id: Uuid) -> Option<bool> {
+    read_settings(root, id).map(|s| s.team.is_some())
 }
 
+/// Yalnızca ayarı okunabilen ve içinde ne ekip ne klasör olan profil "boş" sayılır.
 fn is_empty(root: &std::path::Path, id: Uuid) -> bool {
-    read_settings(root, id).map(|s| s.team.is_none() && s.folders.is_empty()).unwrap_or(true)
+    read_settings(root, id).map(|s| s.team.is_none() && s.folders.is_empty()).unwrap_or(false)
 }
 
 /// Profilin motorunu açar ve olaylarını arayüze ve tepsiye aktarmaya başlar.
@@ -118,6 +120,7 @@ async fn open(app: &AppHandle, id: Uuid) -> anyhow::Result<()> {
 fn remember_team_name(slot: &EngineSlot, id: Uuid, engine: &Engine) {
     let name = engine.team().map(|t| t.name);
     let mut d = slot.device.lock().unwrap();
+    // Ekipten ayrılınca eski ad kalır: profil listede görünmeye devam etsin, klasörlerine ulaşılabilsin.
     if let Some(p) = d.profile_mut(id) {
         if p.team_name != name && name.is_some() {
             p.team_name = name;
@@ -133,6 +136,11 @@ async fn switch_to(app: &AppHandle, id: Uuid) -> Result<(), String> {
     if slot.active() == Some(id) && slot.engine().is_some() {
         return Ok(());
     }
+    // Hedef yoksa hiçbir şeyi kapatmadan reddet.
+    if !slot.device.lock().unwrap().profiles.iter().any(|p| p.id == id) {
+        return Err("Bu ekip artık listede yok.".into());
+    }
+    let previous = slot.active();
     let old = slot.cur.write().unwrap().take();
     if let Some(old) = old {
         old.shutdown().await;
@@ -141,13 +149,23 @@ async fn switch_to(app: &AppHandle, id: Uuid) -> Result<(), String> {
         t.abort();
     }
     crate::reset_tray(app);
-    {
+    let opened = match open(app, id).await {
+        Ok(()) => Ok(()),
+        Err(e) => {
+            // Yeni ekip açılamadı: önceki ekibi geri aç ki uygulama motorsuz kalmasın.
+            if let Some(prev) = previous.filter(|p| *p != id) {
+                let _ = open(app, prev).await;
+            }
+            Err(format!("Ekip açılamadı: {e}"))
+        }
+    };
+    if opened.is_ok() {
         let mut d = slot.device.lock().unwrap();
-        profiles::set_active(&slot.root, &mut d, id).map_err(|e| e.to_string())?;
+        let _ = profiles::set_active(&slot.root, &mut d, id);
     }
-    open(app, id).await.map_err(|e| e.to_string())?;
-    let _ = app.emit("profile-switched", id.to_string());
-    Ok(())
+    // Arayüz her iki durumda da güncel motoru yeniden yüklesin.
+    let _ = app.emit("profile-switched", slot.active().map(|u| u.to_string()).unwrap_or_default());
+    opened
 }
 
 #[derive(Serialize)]
@@ -220,7 +238,10 @@ pub async fn new_profile(app: AppHandle) -> Result<String, String> {
 #[tauri::command]
 pub async fn cancel_new_profile(app: AppHandle) -> Result<(), String> {
     let slot = app.state::<EngineSlot>();
-    let Some((empty, back)) = *slot.pending.lock().unwrap() else { return Ok(()) };
+    let Some((empty, back)) = *slot.pending.lock().unwrap() else {
+        let _ = app.emit("profile-switched", slot.active().map(|u| u.to_string()).unwrap_or_default());
+        return Ok(());
+    };
     switch_to(&app, back).await?;
     *slot.pending.lock().unwrap() = None;
     if !is_empty(&slot.root, empty) {

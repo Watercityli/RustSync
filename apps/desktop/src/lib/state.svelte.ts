@@ -86,9 +86,10 @@ class AppState {
   /** Başka bir ekibe geçer. Ses kanalındaysan önce kanaldan çıkılır. */
   async switchTeam(id: string) {
     const target = this.profiles.find((p) => p.id === id);
-    if (!target || target.active || this.switching) return;
-    await this.leaveVoice();
+    if (!target || target.active || this.switching !== null) return;
+    // Kilit sesten çıkmadan önce: hızlı iki tık iki geçiş başlatmasın.
     this.switching = target.team_name ?? t("Yeni ekip");
+    await this.leaveVoice();
     try {
       await api.switchProfile(id);
     } catch (e) {
@@ -99,9 +100,9 @@ class AppState {
 
   /** Yeni ekip kurmak ya da katılmak için boş bir ekip açar (karşılama ekranı gelir). */
   async addTeam() {
-    if (this.switching) return;
-    await this.leaveVoice();
+    if (this.switching !== null) return;
     this.switching = t("Yeni ekip");
+    await this.leaveVoice();
     try {
       await api.newProfile();
     } catch (e) {
@@ -111,6 +112,7 @@ class AppState {
   }
 
   async cancelAddTeam() {
+    if (this.switching !== null) return;
     this.switching = this.returningTo ?? "";
     try {
       await api.cancelNewProfile();

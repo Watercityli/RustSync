@@ -495,3 +495,13 @@ async fn shutdown_stops_tasks_and_frees_dir() {
     assert!(e2.settings().folders.iter().any(|f| f.id == id));
     e2.shutdown().await;
 }
+
+#[tokio::test]
+async fn closed_engine_refuses_new_folders() {
+    let e = engine().await;
+    let (_t, dir) = folder_dir();
+    e.engine.shutdown().await;
+    std::fs::write(dir.join("a.txt"), "1").unwrap();
+    assert!(e.engine.add_folder(dir.clone(), true, None).await.is_err(), "kapanmış motor klasör açmamalı");
+    assert!(!e._data.path().join("repos").exists() || std::fs::read_dir(e._data.path().join("repos")).unwrap().next().is_none());
+}

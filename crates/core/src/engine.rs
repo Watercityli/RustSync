@@ -587,6 +587,7 @@ impl Engine {
 
     /// Takım alanını açar.
     fn open_team(&self, id: Uuid) -> Result<()> {
+        anyhow::ensure!(!self.inner.closed.load(Ordering::SeqCst), "motor kapalı");
         let root = self.team_root(id);
         std::fs::create_dir_all(&root)?;
         let git_dir = self.inner.data_dir.join("repos").join(format!("{id}.git"));
@@ -642,6 +643,8 @@ impl Engine {
     }
 
     async fn open_folder(&self, cfg: FolderConfig, dirty: bool) -> Result<Uuid> {
+        // Kapanırken süren bir komut kapanmış motora yeni döngü başlatmasın.
+        anyhow::ensure!(!self.inner.closed.load(Ordering::SeqCst), "motor kapalı");
         let id = cfg.id;
         let git_dir = self.inner.data_dir.join("repos").join(format!("{id}.git"));
         let mut store = Store::open_or_init(&git_dir, &cfg.path)?;
@@ -652,6 +655,7 @@ impl Engine {
         f.st.lock().unwrap().dirty = dirty || committed;
         let (wtx, wrx) = mpsc::unbounded_channel();
         *f._watcher.lock().unwrap() = Some(watch(&cfg.path, wtx)?);
+        anyhow::ensure!(!self.inner.closed.load(Ordering::SeqCst), "motor kapalı");
         self.inner.folders.lock().unwrap().insert(id, f.clone());
         tokio::spawn(watch_loop(self.inner.clone(), f.clone(), wrx));
         tokio::spawn(folder_loop(self.inner.clone(), f.clone()));
@@ -661,6 +665,7 @@ impl Engine {
 
     /// `as_source`: bu bilgisayar klasörün kaynağı (takıma paylaşılır). Değilse klasör boş olmalı ve `id` takımdaki kimliktir.
     pub async fn add_folder(&self, path: PathBuf, as_source: bool, id: Option<Uuid>) -> Result<Uuid> {
+        anyhow::ensure!(!self.inner.closed.load(Ordering::SeqCst), "ekip değiştiriliyor");
         std::fs::create_dir_all(&path)?;
         if !as_source && !dir_is_empty(&path) {
             anyhow::bail!("klasör boş değil");
@@ -805,7 +810,12 @@ impl Engine {
         })
         .await;
         inner.net.shutdown().await;
-        inner.folders.lock().unwrap().clear();
+        // Kapanış sırasında araya giren bir klasör açılışı da durdurulsun.
+        for f in inner.folders.lock().unwrap().drain().map(|(_, f)| f) {
+            f.alive.store(false, Ordering::SeqCst);
+            f._watcher.lock().unwrap().take();
+            f.wake.notify_one();
+        }
         inner.team.lock().unwrap().take();
     }
 
