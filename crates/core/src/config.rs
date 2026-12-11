@@ -15,6 +15,16 @@ pub struct FolderConfig {
     /// Kapalıyken hiçbir şey kendiliğinden gitmez ya da gelmez; sadece "Senkronla" ile.
     #[serde(default = "yes")]
     pub auto_sync: bool,
+    /// Seçici senkron: yalnızca bu bilgisayarda dışarıda bırakılan yollar (klasörler `/` ile biter).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub local_exclude: Vec<LocalExclude>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct LocalExclude {
+    pub path: String,
+    /// Dışarıda bırakıldığı an (unix sn): geri alınınca bu andan sonra değiştirilmemiş yerel kopyalar güncellenir.
+    pub at: i64,
 }
 
 fn yes() -> bool {
@@ -28,7 +38,7 @@ pub struct TeamConfig {
 
 impl FolderConfig {
     pub fn new(path: PathBuf) -> Self {
-        Self { id: Uuid::new_v4(), path, debounce_secs: 20, max_wait_secs: 120, auto_sync: true }
+        Self { id: Uuid::new_v4(), path, debounce_secs: 20, max_wait_secs: 120, auto_sync: true, local_exclude: vec![] }
     }
 }
 

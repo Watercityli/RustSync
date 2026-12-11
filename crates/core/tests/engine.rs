@@ -592,3 +592,47 @@ async fn file_lock_makes_others_readonly_and_still_syncs() {
     a.engine.shutdown().await;
     b.engine.shutdown().await;
 }
+
+#[tokio::test]
+async fn selective_sync_skips_excluded_and_never_deletes_for_others() {
+    let mut a = engine().await;
+    let mut b = engine().await;
+    pair(&mut a, &mut b).await;
+    let (_ta, da) = folder_dir();
+    std::fs::create_dir_all(da.join("buyuk")).unwrap();
+    std::fs::write(da.join("buyuk/x.bin"), "x1").unwrap();
+    std::fs::write(da.join("notlar.txt"), "n1").unwrap();
+    std::fs::write(da.join("tek.txt"), "t1").unwrap();
+    let id = a.engine.add_folder(da.clone(), true, None).await.unwrap();
+    a.engine.set_debounce(id, 1, 3).await.unwrap();
+    let bb = b.engine.clone();
+    until(20, "klasör takım listesinde", || bb.team().is_some_and(|t| t.folders.iter().any(|f| f.id == id))).await;
+    let (_tb, db) = folder_dir();
+    b.engine.add_folder(db.clone(), false, Some(id)).await.unwrap();
+    b.engine.set_debounce(id, 1, 3).await.unwrap();
+    until(20, "ilk senkron B'ye", || db.join("buyuk/x.bin").exists() && db.join("tek.txt").exists()).await;
+
+    // B, "buyuk/" klasörünü ve "tek.txt" dosyasını bu bilgisayar için dışarıda bırakır.
+    b.engine.set_local_exclude(id, vec!["buyuk/".into(), "tek.txt".into()]).await.unwrap();
+    // Yerel kopyalar yerinde kalır; B silse bile ekipte silinmiş sayılmaz.
+    std::fs::remove_file(db.join("tek.txt")).unwrap();
+    std::fs::write(da.join("buyuk/yeni.bin"), "y1").unwrap();
+    std::fs::write(da.join("buyuk/x.bin"), "x2").unwrap();
+    std::fs::write(db.join("notlar.txt"), "n2").unwrap();
+    until(20, "B'nin notu A'ya", || std::fs::read_to_string(da.join("notlar.txt")).ok().as_deref() == Some("n2")).await;
+    tokio::time::sleep(Duration::from_secs(3)).await;
+    assert!(!db.join("buyuk/yeni.bin").exists(), "dışarıda bırakılan klasöre yeni dosya inmemeli");
+    assert_eq!(std::fs::read_to_string(db.join("buyuk/x.bin")).unwrap(), "x1", "dışarıda bırakılan dosya güncellenmemeli");
+    assert!(da.join("tek.txt").exists(), "B'de silinen hariç dosya A'da silinmemeli");
+    assert!(da.join("buyuk/yeni.bin").exists() && da.join("buyuk/x.bin").exists());
+
+    // İşaret geri konunca ekibin son hâli iner (değiştirilmemiş yerel kopyalar güncellenir).
+    b.engine.set_local_exclude(id, vec![]).await.unwrap();
+    until(20, "yeni.bin B'ye", || std::fs::read_to_string(db.join("buyuk/yeni.bin")).ok().as_deref() == Some("y1")).await;
+    until(20, "x.bin güncellendi", || std::fs::read_to_string(db.join("buyuk/x.bin")).ok().as_deref() == Some("x2")).await;
+    until(20, "tek.txt geri geldi", || std::fs::read_to_string(db.join("tek.txt")).ok().as_deref() == Some("t1")).await;
+    tokio::time::sleep(Duration::from_secs(3)).await;
+    assert_eq!(std::fs::read_to_string(da.join("buyuk/x.bin")).unwrap(), "x2", "eski yerel kopya ekibe geri gitmemeli");
+    a.engine.shutdown().await;
+    b.engine.shutdown().await;
+}

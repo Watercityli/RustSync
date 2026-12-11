@@ -651,7 +651,7 @@ impl Engine {
         let mut store = Store::open_or_init(&git_dir, &root)?;
         let ign = IgnoreMatcher::new(&root)?;
         store.commit_full_scan(&ign, &self.inner.author())?;
-        let cfg = FolderConfig { id, path: root.clone(), debounce_secs: 1, max_wait_secs: 5, auto_sync: true };
+        let cfg = FolderConfig { id, path: root.clone(), debounce_secs: 1, max_wait_secs: 5, auto_sync: true, local_exclude: vec![] };
         let f = Arc::new(new_folder(cfg, store, ign, true, "takım".into()));
         *self.inner.team.lock().unwrap() = Some(f.clone());
         // Mevcut sohbetler bildirim olarak tekrar gösterilmesin.
@@ -705,7 +705,10 @@ impl Engine {
         let id = cfg.id;
         let git_dir = self.inner.data_dir.join("repos").join(format!("{id}.git"));
         let mut store = Store::open_or_init(&git_dir, &cfg.path)?;
-        let ign = IgnoreMatcher::new(&cfg.path)?;
+        let mut ign = IgnoreMatcher::new(&cfg.path)?;
+        let local: Vec<String> = cfg.local_exclude.iter().map(|e| e.path.clone()).collect();
+        ign.set_local(local.clone());
+        store.set_local_exclude(local);
         let committed = store.commit_full_scan(&ign, &self.inner.author())?.is_some();
         let name = cfg.path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_else(|| "klasör".into());
         let f = Arc::new(new_folder(cfg.clone(), store, ign, false, name));
@@ -1407,6 +1410,64 @@ impl Engine {
         Ok(())
     }
 
+    /// Seçici senkron: bu bilgisayarda indirilmeyecek alt klasörleri (`dir/`) ve dosyaları ayarlar.
+    /// Dışarıda bırakılan yollar diske yazılmaz ve buradan silinmeleri ekipte silme sayılmaz.
+    /// Listeden çıkarılan yollar ekibin son hâliyle indirilir; dışarıda bırakıldıktan sonra burada
+    /// değiştirilmiş kopyalar ise senin değişikliğin olarak kalır.
+    pub async fn set_local_exclude(&self, id: Uuid, paths: Vec<String>) -> Result<()> {
+        let f = self.inner.folder(id)?;
+        let now = now_secs();
+        let mut norm: Vec<String> = Vec::new();
+        for p in paths {
+            let dir = p.ends_with('/') || p.ends_with('\\');
+            let clean = p.replace('\\', "/").trim_matches('/').to_string();
+            if clean.is_empty() {
+                continue;
+            }
+            crate::writer::validate_path(Path::new(&clean))?;
+            let e = if dir { format!("{clean}/") } else { clean };
+            if !norm.contains(&e) {
+                norm.push(e);
+            }
+        }
+        let old: Vec<crate::config::LocalExclude> = {
+            let s = self.inner.settings.lock().unwrap();
+            s.folders.iter().find(|c| c.id == id).map(|c| c.local_exclude.clone()).unwrap_or_default()
+        };
+        let next: Vec<crate::config::LocalExclude> = norm
+            .iter()
+            .map(|p| old.iter().find(|o| &o.path == p).cloned().unwrap_or(crate::config::LocalExclude { path: p.clone(), at: now }))
+            .collect();
+        let reincluded: Vec<crate::config::LocalExclude> = old.iter().filter(|o| !norm.contains(&o.path)).cloned().collect();
+        {
+            let mut s = self.inner.settings.lock().unwrap();
+            if let Some(c) = s.folders.iter_mut().find(|c| c.id == id) {
+                c.local_exclude = next;
+            }
+        }
+        self.inner.save_settings()?;
+        f.st.lock().unwrap().cfg.local_exclude = {
+            let s = self.inner.settings.lock().unwrap();
+            s.folders.iter().find(|c| c.id == id).map(|c| c.local_exclude.clone()).unwrap_or_default()
+        };
+        {
+            let store = f.store.lock().await;
+            store.set_local_exclude(norm.clone());
+            f.ign.lock().unwrap().set_local(norm.clone());
+            if !reincluded.is_empty() {
+                // Geri alınan yolları ekibin son hâliyle diske yaz.
+                blocking(|| materialize(&store, &f.sw, &reincluded))?;
+            }
+        }
+        {
+            let mut st = f.st.lock().unwrap();
+            st.dirty = true;
+            st.manual = true;
+        }
+        f.wake.notify_one();
+        Ok(())
+    }
+
     /// Bir dosyayı kilitler: ekipteki diğer herkeste salt okunur olur. Başkası kilitlemişse hata.
     pub async fn lock_file(&self, folder: Uuid, path: &str) -> Result<()> {
         let path = path.replace('\\', "/");
@@ -1757,6 +1818,58 @@ async fn commit_pending(inner: &Inner, f: &Folder) {
             inner.set_state(f, FolderState::Error { message: format!("kayıt hatası: {e}") });
         }
     }
+}
+
+/// Seçici senkronda geri alınan yolları HEAD'deki hâliyle yazar. Eksik dosyalar yazılır; mevcut ve farklı
+/// olanlar yalnızca dışarıda bırakıldıktan sonra burada değiştirilmemişse güncellenir.
+fn materialize(store: &Store, sw: &SelfWrites, items: &[crate::config::LocalExclude]) -> Result<()> {
+    let Some(head) = store.head() else { return Ok(()) };
+    let repo = store.repo();
+    let tree = repo.find_commit(head)?.tree()?;
+    let root = store.root().to_path_buf();
+    let mut todo: Vec<(String, git2::Oid, i64)> = Vec::new();
+    tree.walk(git2::TreeWalkMode::PreOrder, |dir, e| {
+        if e.kind() != Some(git2::ObjectType::Blob) {
+            return git2::TreeWalkResult::Ok;
+        }
+        let rel = format!("{dir}{}", e.name().unwrap_or(""));
+        if let Some(x) = items.iter().find(|x| crate::ignore::locally_excluded(std::slice::from_ref(&x.path), Path::new(&rel))) {
+            todo.push((rel, e.id(), x.at));
+        }
+        git2::TreeWalkResult::Ok
+    })?;
+    for (rel, oid, at) in todo {
+        if crate::writer::validate_path(Path::new(&rel)).is_err() || store.is_local_excluded(Path::new(&rel)) {
+            continue;
+        }
+        let abs = root.join(&rel);
+        let blob = repo.find_blob(oid)?;
+        let data = blob.content();
+        if let Ok(m) = std::fs::metadata(&abs) {
+            if !m.is_file() || std::fs::read(&abs).map(|b| b == data).unwrap_or(false) {
+                continue;
+            }
+            let modified = m.modified().ok().and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok()).map(|d| d.as_secs() as i64).unwrap_or(i64::MAX);
+            if modified > at {
+                // Dışarıdayken burada değiştirilmiş: kullanıcının değişikliği olarak kalsın.
+                continue;
+            }
+        }
+        if let Some(dir) = abs.parent() {
+            std::fs::create_dir_all(dir)?;
+        }
+        sw.record(Path::new(&rel), blake3::hash(data).into());
+        let tmp = abs.with_extension("rustsync-tmp");
+        std::fs::write(&tmp, data)?;
+        if let Ok(m) = std::fs::metadata(&abs) {
+            let mut p = m.permissions();
+            #[allow(clippy::permissions_set_readonly_false)]
+            p.set_readonly(false);
+            let _ = std::fs::set_permissions(&abs, p);
+        }
+        std::fs::rename(&tmp, &abs)?;
+    }
+    Ok(())
 }
 
 /// Kilitli dosyanın salt okunur özniteliğini ayarlar (dosya yoksa ya da klasörse dokunmaz).

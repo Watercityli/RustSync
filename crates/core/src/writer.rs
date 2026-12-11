@@ -199,10 +199,18 @@ pub fn apply_tree(
     let mut writes = Vec::new();
     for d in diff.deltas() {
         match d.status() {
-            git2::Delta::Deleted => deletes.push(d.old_file().path().unwrap().to_path_buf()),
+            git2::Delta::Deleted => {
+                let p = d.old_file().path().unwrap().to_path_buf();
+                // Seçici senkron: bu bilgisayarda indirilmeyen yollara dokunma.
+                if !store.is_local_excluded(&p) {
+                    deletes.push(p);
+                }
+            }
             _ => {
                 let p = d.new_file().path().unwrap().to_path_buf();
-                writes.push((p, d.new_file().id()));
+                if !store.is_local_excluded(&p) {
+                    writes.push((p, d.new_file().id()));
+                }
             }
         }
     }

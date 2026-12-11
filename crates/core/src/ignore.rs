@@ -42,11 +42,26 @@ pub struct IgnoreReason {
 pub struct IgnoreMatcher {
     root: PathBuf,
     gi: Gitignore,
+    /// Seçici senkron: sadece bu bilgisayarda dışarıda bırakılan yollar (`dir/` ya da `dosya`).
+    local: Vec<String>,
+}
+
+/// `rel` yerel olarak dışarıda bırakılan bir yol mu (kendisi ya da üst klasörlerinden biri)?
+pub fn locally_excluded(local: &[String], rel: &Path) -> bool {
+    if local.is_empty() {
+        return false;
+    }
+    let r = rel.to_string_lossy().replace('\\', "/");
+    let r = r.trim_matches('/');
+    local.iter().any(|e| {
+        let e = e.trim_matches('/');
+        !e.is_empty() && (r == e || r.starts_with(&format!("{e}/")))
+    })
 }
 
 impl IgnoreMatcher {
     pub fn new(root: &Path) -> Result<Self> {
-        let mut m = Self { root: root.to_path_buf(), gi: Gitignore::empty() };
+        let mut m = Self { root: root.to_path_buf(), gi: Gitignore::empty(), local: Vec::new() };
         m.reload()?;
         Ok(m)
     }
@@ -68,13 +83,21 @@ impl IgnoreMatcher {
         Ok(())
     }
 
+    /// Seçici senkron listesini ayarlar (kural dosyası yeniden yüklenince korunur).
+    pub fn set_local(&mut self, local: Vec<String>) {
+        self.local = local;
+    }
+
     /// `rel` kökten göreli yol.
     pub fn is_ignored(&self, rel: &Path, is_dir: bool) -> bool {
-        self.gi.matched_path_or_any_parents(rel, is_dir).is_ignore()
+        locally_excluded(&self.local, rel) || self.gi.matched_path_or_any_parents(rel, is_dir).is_ignore()
     }
 
     /// Hariç tutuluyorsa hangi kural yüzünden.
     pub fn why(&self, rel: &Path, is_dir: bool) -> Option<IgnoreReason> {
+        if locally_excluded(&self.local, rel) {
+            return Some(IgnoreReason { rule: "bu bilgisayarda indirilmiyor".into(), default: false });
+        }
         match self.gi.matched_path_or_any_parents(rel, is_dir) {
             ignore::Match::Ignore(g) => Some(IgnoreReason { rule: g.original().to_string(), default: g.from().is_none() }),
             _ => None,

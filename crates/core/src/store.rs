@@ -73,6 +73,8 @@ pub struct Store {
     pub(crate) repo: Repository,
     root: PathBuf,
     skipped: std::cell::RefCell<Vec<Skipped>>,
+    /// Seçici senkron: bu bilgisayara yazılmayacak (ve buradan silinmeyecek) yollar.
+    local_exclude: std::cell::RefCell<Vec<String>>,
 }
 
 /// Tek bir dosyanın okunamamasının nedeni; `None` ise hata dosyaya özgü değildir (commit durmalı).
@@ -179,7 +181,7 @@ impl Store {
             cfg.set_i64("pack.deltaCacheSize", 16 * 1024 * 1024)?;
             cfg.set_i64("pack.windowMemory", 256 * 1024 * 1024)?;
         }
-        Ok(Store { repo, root: work_tree.to_path_buf(), skipped: Default::default() })
+        Ok(Store { repo, root: work_tree.to_path_buf(), skipped: Default::default(), local_exclude: Default::default() })
     }
 
     pub fn root(&self) -> &Path {
@@ -335,6 +337,14 @@ impl Store {
             }
         }
         Ok(())
+    }
+
+    pub fn set_local_exclude(&self, v: Vec<String>) {
+        *self.local_exclude.borrow_mut() = v;
+    }
+
+    pub fn is_local_excluded(&self, rel: &Path) -> bool {
+        crate::ignore::locally_excluded(&self.local_exclude.borrow(), rel)
     }
 
     /// `start` (kökten göreli) altında hariç tutulmayan dosyaları dolaşır.
