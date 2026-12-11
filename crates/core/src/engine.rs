@@ -17,6 +17,8 @@ use crate::ignore::{is_ignore_file, IgnoreMatcher};
 use crate::merge::{Conflict, ConflictKind, HunkChoice, MergeOutcome, Resolution};
 use crate::net::{new_pairing_code, Connection, Net, NetMode, NetStream, TeamInfo};
 use crate::protocol::{recv, send, Msg};
+pub use crate::screen::{ScreenEvent, ScreenInfo};
+use crate::screen::ScreenHub;
 use crate::session::{checkout, SessionOutcome, Side};
 use crate::store::{CommitInfo, Store};
 use crate::team::{self, ChatMessage, Member, SharedFolder};
@@ -96,6 +98,8 @@ pub struct MemberDto {
     pub in_voice: bool,
     /// Bu üyeyle ses bağlantısı kurulu (sadece ikimiz de kanaldayken).
     pub voice_connected: bool,
+    /// Ekranını paylaşıyorsa görüntü bilgisi.
+    pub screen: Option<ScreenInfo>,
     pub working: Vec<WorkingOn>,
     pub folders: Vec<Uuid>,
     pub role: team::Role,
@@ -297,6 +301,8 @@ struct Voice {
     wake: Notify,
     /// Teşhis: üye başına gönderilen/alınan paket ve son hata.
     stats: Mutex<HashMap<[u8; 32], VoicePeerStats>>,
+    /// Ekran paylaşımı (ses bağlantıları üzerinden).
+    screen: Arc<ScreenHub>,
 }
 
 /// Ses bağlantısı teşhisi (arayüzdeki "Bağlantı tanısı").
@@ -1201,6 +1207,7 @@ impl Engine {
                     online: if mine { Some(true) } else { ps.online },
                     in_voice: if mine { me_voice } else { ps.voice && ps.online == Some(true) },
                     voice_connected: !mine && vconns.contains(&m.node),
+                    screen: if mine { self.inner.voice.screen.mine() } else { self.inner.voice.screen.sharer(&m.node) },
                     working: if mine { to_working(my_working.clone()) } else { to_working(ps.working) },
                     folders: if mine { my_folders.clone() } else { ps.folders },
                     role: view.role(&m.node),
@@ -1219,6 +1226,7 @@ impl Engine {
                     online: Some(true),
                     in_voice: me_voice,
                     voice_connected: false,
+                    screen: self.inner.voice.screen.mine(),
                     working: to_working(my_working),
                     folders: my_folders,
                     role: view.role(&me),
@@ -1236,6 +1244,7 @@ impl Engine {
                     online: ps.online,
                     in_voice: ps.voice && ps.online == Some(true),
                     voice_connected: vconns.contains(&p.node_id),
+                    screen: self.inner.voice.screen.sharer(&p.node_id),
                     working: to_working(ps.working),
                     folders: ps.folders,
                     role: team::Role::Member,
@@ -1667,6 +1676,7 @@ impl Engine {
         }
         self.inner.voice.since.lock().unwrap().clear();
         self.inner.voice.waiting.lock().unwrap().clear();
+        self.inner.voice.screen.reset();
         self.inner.presence_wake.notify_one();
         self.inner.emit(EngineEvent::TeamChanged);
     }
@@ -1701,6 +1711,50 @@ impl Engine {
     }
 
     /// Ses bağlantısı teşhisi.
+    /// Ekran paylaşımı olaylarını dinler (kareler ve anahtar kare istekleri). Yeni dinleyici eskisinin yerini alır.
+    pub fn screen_events(&self) -> mpsc::Receiver<ScreenEvent> {
+        self.inner.voice.screen.subscribe()
+    }
+
+    fn voice_conns(&self) -> Vec<([u8; 32], Connection)> {
+        self.inner.voice.conns.lock().unwrap().iter().map(|(k, c)| (*k, c.clone())).collect()
+    }
+
+    /// Ekranını ses kanalındakilere açar; kareler sadece izleyenlere gider.
+    pub fn screen_start(&self, info: ScreenInfo) -> Result<()> {
+        anyhow::ensure!(self.in_voice(), "ekran paylaşmak için ses kanalına katıl");
+        anyhow::ensure!(info.width > 0 && info.height > 0 && (1..=60).contains(&info.fps), "geçersiz görüntü ayarı");
+        self.inner.voice.screen.start(info, &self.voice_conns());
+        self.inner.emit(EngineEvent::TeamChanged);
+        Ok(())
+    }
+
+    pub fn screen_stop(&self) {
+        self.inner.voice.screen.stop(&self.voice_conns());
+        self.inner.emit(EngineEvent::TeamChanged);
+    }
+
+    pub fn screen_send(&self, key: bool, ts: u64, data: &[u8]) {
+        self.inner.voice.screen.send(key, ts, data);
+    }
+
+    /// Kimin ekranını izleyeceğini seçer (`None`: izlemeyi bırak).
+    pub fn screen_watch(&self, peer: Option<String>) -> Result<()> {
+        let p = match peer {
+            Some(h) => Some(team::unhex(&h).ok_or_else(|| anyhow::anyhow!("geçersiz üye"))?),
+            None => None,
+        };
+        let conns = self.inner.voice.conns.lock().unwrap().clone();
+        self.inner.voice.screen.watch(p, |k| conns.get(k).cloned());
+        Ok(())
+    }
+
+    /// İzlerken görüntü bozulduysa anahtar kare ister.
+    pub fn screen_request_key(&self) {
+        let conns = self.inner.voice.conns.lock().unwrap().clone();
+        self.inner.voice.screen.request_key(|k| conns.get(k).cloned());
+    }
+
     pub fn voice_stats(&self) -> Vec<VoicePeerStats> {
         let conns = self.inner.voice.conns.lock().unwrap();
         let stats = self.inner.voice.stats.lock().unwrap();
@@ -2490,6 +2544,14 @@ fn add_voice_conn(inner: &Arc<Inner>, peer: [u8; 32], c: Connection) {
     inner.voice.stats.lock().unwrap().entry(peer).or_default().connects += 1;
     inner.voice.waiting.lock().unwrap().remove(&peer);
     inner.emit(EngineEvent::TeamChanged);
+    {
+        let w = Arc::downgrade(inner);
+        inner.voice.screen.on_connect(peer, c.clone(), move || {
+            if let Some(i) = w.upgrade() {
+                i.emit(EngineEvent::TeamChanged);
+            }
+        });
+    }
     let inner = inner.clone();
     tokio::spawn(async move {
         let id = team::hex(&peer);

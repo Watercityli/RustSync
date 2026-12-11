@@ -1,6 +1,7 @@
 <script lang="ts">
   import { app } from "./state.svelte";
   import { voice } from "./voice.svelte";
+  import { screenShare, FPS_CHOICES, type ScreenRes } from "./screen.svelte";
   import Avatar from "./Avatar.svelte";
   import { t } from "./i18n.svelte";
 
@@ -8,6 +9,23 @@
   const me = $derived(app.team?.members.find((m) => m.me));
   const waiting = $derived(voice.joined ? inside.filter((m) => !m.me && !m.voice_connected) : []);
   let volFor = $state<string | null>(null);
+  let sharePick = $state(false);
+  let pickRes = $state<ScreenRes>(screenShare.res);
+  let pickFps = $state(screenShare.fps);
+
+  async function startShare() {
+    sharePick = false;
+    await screenShare.start(pickRes, pickFps);
+    if (screenShare.error) app.notify(screenShare.error, "error");
+  }
+  function shareButton() {
+    if (screenShare.sharing) screenShare.stop();
+    else {
+      pickRes = screenShare.res;
+      pickFps = screenShare.fps;
+      sharePick = !sharePick;
+    }
+  }
 
   // Biri kanala girince/çıkınca kısa ses.
   let prev = new Set<string>();
@@ -30,6 +48,8 @@
     if (voice.error) app.notify(voice.error, "error");
   }
   async function leave() {
+    sharePick = false;
+    await screenShare.reset();
     await voice.leave();
     await app.reload();
   }
@@ -53,6 +73,16 @@
             {:else if !m.me && voice.joined && !m.voice_connected}<span class="tag warn" title={t("Ses bağlantısı kuruluyor")}>{t("bağlanıyor")}</span>
             {:else if !m.me && voice.peerVolume(m.id) !== 100}<span class="tag num">%{voice.peerVolume(m.id)}</span>{/if}
           </button>
+          {#if m.screen && voice.joined}
+            {#if m.me}
+              <span class="mine-live">{t("Ekranını paylaşıyorsun")} · {m.screen.height}p {m.screen.fps} fps</span>
+            {:else}
+              <button class="watch" class:on={screenShare.watching === m.id} onclick={() => screenShare.watch(screenShare.watching === m.id ? null : m.id, m.screen ?? undefined)}>
+                <svg width="13" height="13" viewBox="0 0 16 16" aria-hidden="true"><rect x="1.5" y="2.5" width="13" height="9" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.3" /><path d="M5.5 14h5M8 11.5V14" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" /></svg>
+                {screenShare.watching === m.id ? t("İzliyorsun") : t("Ekranını izle")}
+              </button>
+            {/if}
+          {/if}
           {#if volFor === m.id}
             <div class="vol">
               <input type="range" min="0" max="200" step="5" value={voice.peerVolume(m.id)} oninput={(e) => voice.setPeerVolume(m.id, +e.currentTarget.value)} aria-label={t("{name} ses düzeyi", { name: m.name })} />
@@ -91,6 +121,9 @@
       <button class="ic" class:hear={voice.hearSelf} onclick={() => voice.setHearSelf(!voice.hearSelf)} title={voice.hearSelf ? t("Kendini duymayı kapat") : t("Kendini duy (kulaklıkla)")} aria-pressed={voice.hearSelf}>
         <svg width="16" height="16" viewBox="0 0 16 16"><path d="M5 6.5a3 3 0 1 1 5.2 2c-.9.9-1.7 1.4-1.7 2.8a2 2 0 0 1-3.5 1.3" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" /><path d="M7 7a1 1 0 0 1 2 0" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" />{#if voice.hearSelf}<path d="M12.5 3.5a5 5 0 0 1 0 6" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" />{/if}</svg>
       </button>
+      <button class="ic" class:live={screenShare.sharing} onclick={shareButton} disabled={screenShare.starting} title={screenShare.sharing ? t("Ekran paylaşımını bitir") : t("Ekranını paylaş")} aria-pressed={screenShare.sharing} aria-expanded={sharePick}>
+        <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><rect x="1.5" y="2.5" width="13" height="9" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.4" /><path d="M5.5 14h5M8 11.5V14" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" />{#if screenShare.sharing}<path d="m6 5 4 4M10 5 6 9" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" />{:else}<path d="M8 9.2V4.8M6.2 6.5 8 4.7l1.8 1.8" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" />{/if}</svg>
+      </button>
       <button class="ic" onclick={openSettings} title={t("Ses ayarları")}>
         <svg width="16" height="16" viewBox="0 0 16 16"><circle cx="8" cy="8" r="2.2" fill="none" stroke="currentColor" stroke-width="1.4" /><path d="M8 1.5v2M8 12.5v2M1.5 8h2M12.5 8h2M3.4 3.4l1.4 1.4M11.2 11.2l1.4 1.4M3.4 12.6l1.4-1.4M11.2 4.8l1.4-1.4" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" /></svg>
       </button>
@@ -98,6 +131,27 @@
         <svg width="16" height="16" viewBox="0 0 16 16"><path d="M2 9.5c3.5-3 8.5-3 12 0l-1.6 1.8-2.4-1V8.8a7 7 0 0 0-4 0v1.5l-2.4 1z" fill="currentColor" /></svg>
       </button>
       </div>
+      {#if sharePick}
+        <div class="share" role="dialog" aria-label={t("Ekran paylaşımı ayarları")}>
+          <span class="lab">{t("Kalite")}</span>
+          <div class="seg" role="radiogroup" aria-label={t("Kalite")}>
+            {#each [720, 1080] as r}
+              <button role="radio" aria-checked={pickRes === r} class:on={pickRes === r} onclick={() => (pickRes = r as ScreenRes)}>{r}p</button>
+            {/each}
+          </div>
+          <span class="lab">{t("Kare hızı")}</span>
+          <div class="seg" role="radiogroup" aria-label={t("Kare hızı")}>
+            {#each FPS_CHOICES as f}
+              <button role="radio" aria-checked={pickFps === f} class:on={pickFps === f} onclick={() => (pickFps = f)}>{f}</button>
+            {/each}
+          </div>
+          <p class="hint">{t("Kareler sadece izleyenlere gider; kimse izlemiyorsa ağ kullanılmaz. Yavaş bilgisayarlarda 720p ve 30 fps daha akıcıdır.")}</p>
+          <div class="sacts">
+            <button onclick={() => (sharePick = false)}>{t("Vazgeç")}</button>
+            <button class="primary" onclick={startShare}>{t("Paylaşmaya başla")}</button>
+          </div>
+        </div>
+      {/if}
     </div>
   {/if}
 </div>
@@ -128,7 +182,21 @@
   .small { font-size: 12px; }
   .bar { display: flex; flex-direction: column; gap: 6px; padding: 8px; border-radius: 12px; background: rgba(61, 220, 151, 0.08); border: 1px solid rgba(61, 220, 151, 0.25); }
   .status { min-width: 0; display: flex; flex-direction: column; line-height: 1.25; padding: 0 4px; }
-  .controls { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; }
+  .controls { display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px; }
+  .ic.live { color: #fff; background: var(--accent); }
+  .ic.live:hover { background: var(--accent-hi); }
+  .watch { align-self: flex-start; margin: 3px 0 0 30px; display: inline-flex; align-items: center; gap: 6px; font-size: 11.5px; padding: 3px 9px; border-radius: 7px; color: var(--accent-hi); background: var(--accent-soft); border-color: transparent; }
+  .watch.on { background: var(--accent); color: #fff; }
+  .mine-live { margin: 2px 0 0 30px; font-size: 11.5px; color: var(--accent-hi); }
+  .bar { position: relative; }
+  .share { position: absolute; left: 0; right: 0; bottom: calc(100% + 8px); z-index: 20; display: grid; gap: 7px; padding: 12px; border-radius: 12px; background: #121826; border: 1px solid var(--line); box-shadow: 0 18px 40px -12px rgba(0, 0, 0, 0.8); }
+  .lab { font-size: 11.5px; color: var(--muted); }
+  .seg { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 3px; padding: 3px; border-radius: 9px; background: rgba(255, 255, 255, 0.03); border: 1px solid var(--line); }
+  .seg button { border: 0; background: transparent; padding: 5px 0; border-radius: 6px; font-size: 12.5px; color: var(--muted); }
+  .seg button.on { background: var(--accent); color: #fff; }
+  .hint { margin: 2px 0 0; font-size: 11.5px; line-height: 1.45; color: var(--faint); }
+  .sacts { display: flex; justify-content: flex-end; gap: 6px; }
+  .sacts button { font-size: 12.5px; padding: 5px 10px; }
   .status .faint { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .ok { color: var(--ok); font-size: 12.5px; font-weight: 600; }
   .ic { width: 100%; height: 30px; padding: 0; display: grid; place-items: center; border-radius: 8px; border-color: transparent; background: transparent; color: var(--muted); }

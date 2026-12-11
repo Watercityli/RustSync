@@ -422,6 +422,73 @@ pub async fn voice_join(
     Ok(())
 }
 
+/// Ekran paylaşımı olayları: `[0][üye 64][anahtar][zaman 8][kare]` ya da `[1]` (anahtar kare iste).
+#[tauri::command]
+pub async fn screen_subscribe(engine: CurEngine, on_event: tauri::ipc::Channel<tauri::ipc::InvokeResponseBody>) -> CmdResult<()> {
+    let mut rx = engine.screen_events();
+    tauri::async_runtime::spawn(async move {
+        while let Some(ev) = rx.recv().await {
+            let b = match ev {
+                rustsync_core::engine::ScreenEvent::Frame { peer, key, ts, data } => {
+                    let mut b = Vec::with_capacity(74 + data.len());
+                    b.push(0);
+                    b.extend_from_slice(peer.as_bytes());
+                    b.push(key as u8);
+                    b.extend_from_slice(&ts.to_be_bytes());
+                    b.extend_from_slice(&data);
+                    b
+                }
+                rustsync_core::engine::ScreenEvent::KeyRequest => vec![1],
+            };
+            if on_event.send(tauri::ipc::InvokeResponseBody::Raw(b)).is_err() {
+                break;
+            }
+        }
+    });
+    Ok(())
+}
+
+#[tauri::command]
+pub fn screen_start(engine: CurEngine, info: rustsync_core::engine::ScreenInfo) -> CmdResult<()> {
+    engine.screen_start(info).map_err(err)
+}
+
+#[tauri::command]
+pub fn screen_stop(engine: CurEngine) {
+    engine.screen_stop();
+}
+
+#[tauri::command]
+pub fn screen_watch(engine: CurEngine, peer: Option<String>) -> CmdResult<()> {
+    engine.screen_watch(peer).map_err(err)
+}
+
+#[tauri::command]
+pub fn screen_request_key(engine: CurEngine) {
+    engine.screen_request_key();
+}
+
+/// Ham gövde: `[anahtar][zaman 8][kare]`.
+#[tauri::command]
+pub fn screen_send(engine: CurEngine, request: tauri::ipc::Request<'_>) {
+    let owned;
+    let b: &[u8] = match request.body() {
+        tauri::ipc::InvokeBody::Raw(b) => b,
+        tauri::ipc::InvokeBody::Json(v) => match rustsync_core::ipc::json_bytes(v) {
+            Some(x) => {
+                owned = x;
+                &owned
+            }
+            None => return,
+        },
+    };
+    if b.len() < 10 {
+        return;
+    }
+    let ts = u64::from_be_bytes(b[1..9].try_into().unwrap());
+    engine.screen_send(b[0] == 1, ts, &b[9..]);
+}
+
 #[tauri::command]
 pub async fn voice_leave(engine: CurEngine, active: tauri::State<'_, VoiceActive>) -> CmdResult<()> {
     active.0.store(false, std::sync::atomic::Ordering::SeqCst);

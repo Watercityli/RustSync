@@ -1,4 +1,5 @@
 import { Channel, invoke } from "@tauri-apps/api/core";
+import { screenShare } from "./screen.svelte";
 import { t } from "./i18n.svelte";
 
 const RATE = 48000;
@@ -401,6 +402,7 @@ class VoiceState {
   }
 
   async leave() {
+    await screenShare.reset();
     await invoke("voice_leave").catch(() => {});
     this.chime("leave");
     // Ayrılma sesi çalabilsin diye kısa bir süre bekle.

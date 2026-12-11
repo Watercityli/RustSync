@@ -7,6 +7,7 @@ pub mod ignore;
 pub mod merge;
 pub mod net;
 pub mod protocol;
+pub mod screen;
 pub mod session;
 mod restore;
 pub mod watcher;

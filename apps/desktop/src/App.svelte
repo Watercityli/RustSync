@@ -13,6 +13,15 @@
   import Ayarlar from "./routes/Ayarlar.svelte";
   import Welcome from "./routes/Welcome.svelte";
   import VoicePanel from "./lib/VoicePanel.svelte";
+  import ScreenViewer from "./lib/ScreenViewer.svelte";
+  import { screenShare } from "./lib/screen.svelte";
+  // Başka bir sayfaya geçince izleme biter (görüntü ana alanı kaplıyor).
+  let lastView = "";
+  $effect(() => {
+    const v = app.view;
+    if (lastView && v !== lastView && screenShare.watching) screenShare.watch(null);
+    lastView = v;
+  });
   import { voice } from "./lib/voice.svelte";
   import FolderMenu from "./lib/FolderMenu.svelte";
   import SharedFolders from "./lib/SharedFolders.svelte";
@@ -338,8 +347,9 @@
       <Welcome />
     {:else}
       <div class="body">
-        <main>
-          {#if app.view === "klasor"}<FolderView onshare={share} />
+        <main class:watching={!!screenShare.watching}>
+          {#if screenShare.watching}<ScreenViewer />
+          {:else if app.view === "klasor"}<FolderView onshare={share} />
           {:else if app.view === "sohbet"}<Sohbet />
           {:else if app.view === "etkinlik"}<Etkinlik />
           {:else}<Ayarlar />{/if}
@@ -523,7 +533,8 @@
   .small { font-size: 12px; }
   button.small { padding: 4px 10px; font-size: 12.5px; }
   .badge { background: var(--bad); color: #1a0d0d; font-size: 11px; font-weight: 700; border-radius: 10px; padding: 0 6px; line-height: 17px; }
-  main { flex: 1; overflow: auto; padding: 14px 40px 40px; min-width: 0; }
+  main { flex: 1; overflow: auto; padding: 14px 40px 40px; min-width: 0; position: relative; }
+  main.watching { overflow: hidden; }
   .notices { position: fixed; right: 18px; bottom: 40px; display: flex; flex-direction: column; gap: 8px; max-width: 420px; z-index: 30; }
   .notice { display: flex; gap: 10px; align-items: center; padding: 11px 12px 11px 14px; border-radius: var(--r-md); background: rgba(20, 28, 46, 0.97); border: 1px solid var(--line); box-shadow: 0 14px 40px -18px rgba(0, 0, 0, 0.9); }
   .notice span { flex: 1; min-width: 0; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 3; line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }

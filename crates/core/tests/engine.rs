@@ -645,3 +645,64 @@ async fn selective_sync_skips_excluded_and_never_deletes_for_others() {
     a.engine.shutdown().await;
     b.engine.shutdown().await;
 }
+
+#[tokio::test]
+async fn screen_share_reaches_only_watchers_and_asks_for_keyframe() {
+    use rustsync_core::engine::{ScreenEvent, ScreenInfo};
+    let mut a = engine().await;
+    let mut b = engine().await;
+    pair(&mut a, &mut b).await;
+    let _va = a.engine.voice_join().await.unwrap();
+    let _vb = b.engine.voice_join().await.unwrap();
+    let (aa, bb) = (a.engine.clone(), b.engine.clone());
+    until(20, "ses bağlantısı", || bb.team().is_some_and(|t| t.members.iter().any(|m| !m.me && m.voice_connected))).await;
+    let a_id = aa.team().unwrap().members.iter().find(|m| m.me).unwrap().id.clone();
+    let mut ev_a = a.engine.screen_events();
+    let mut ev_b = b.engine.screen_events();
+
+    let info = ScreenInfo { width: 1280, height: 720, fps: 30, codec: "avc1.42E01F".into() };
+    a.engine.screen_start(info.clone()).unwrap();
+    until(20, "B, A'nın paylaştığını görür", || {
+        bb.team().is_some_and(|t| t.members.iter().any(|m| m.id == a_id && m.screen.as_ref().is_some_and(|s| s.height == 720 && s.fps == 30)))
+    })
+    .await;
+    // Kimse izlemezken kare gönderilmez.
+    a.engine.screen_send(true, 1, b"kare-0");
+    assert!(tokio::time::timeout(Duration::from_millis(800), ev_b.recv()).await.is_err(), "izlemeyen kare almamalı");
+
+    // B izlemeye başlayınca A'dan anahtar kare istenir.
+    b.engine.screen_watch(Some(a_id.clone())).unwrap();
+    let req = tokio::time::timeout(Duration::from_secs(20), async {
+        loop {
+            if let Some(ScreenEvent::KeyRequest) = ev_a.recv().await {
+                return;
+            }
+        }
+    })
+    .await;
+    assert!(req.is_ok(), "anahtar kare istenmedi");
+    let big = random_bytes(300_000, 7);
+    a.engine.screen_send(true, 42, &big);
+    a.engine.screen_send(false, 43, b"delta");
+    let mut got = Vec::new();
+    while got.len() < 2 {
+        match tokio::time::timeout(Duration::from_secs(20), ev_b.recv()).await.expect("kare gelmedi") {
+            Some(ScreenEvent::Frame { peer, key, ts, data }) => {
+                assert_eq!(peer, a_id);
+                got.push((key, ts, data));
+            }
+            Some(_) => {}
+            None => panic!("kanal kapandı"),
+        }
+    }
+    assert_eq!(got[0], (true, 42, big));
+    assert_eq!(got[1], (false, 43, b"delta".to_vec()));
+
+    // İzlemeyi bırakınca kare gelmez; paylaşım bitince B de görür.
+    b.engine.screen_watch(None).unwrap();
+    tokio::time::sleep(Duration::from_millis(500)).await;
+    a.engine.screen_send(true, 44, b"kare-2");
+    assert!(tokio::time::timeout(Duration::from_millis(800), ev_b.recv()).await.is_err(), "bıraktıktan sonra kare gelmemeli");
+    a.engine.screen_stop();
+    until(20, "paylaşım bitti", || bb.team().is_some_and(|t| t.members.iter().all(|m| m.screen.is_none()))).await;
+}

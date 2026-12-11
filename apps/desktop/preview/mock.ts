@@ -54,6 +54,7 @@ mockWindows("main");
 // Ses döngüsü: gönderilen her çerçeve, Toprak'tan gelmiş gibi geri verilir.
 let voiceCh: any = null;
 let vseq = 0;
+let screenCh: any = null;
 let mockLocal: string[] = ["modeller/", "sunum.mp4", "src/cizimler/"];
 mockIPC((cmd, args: any) => {
   if (cmd === "voice_join") { voiceCh = args.onFrame; return null; }
@@ -71,6 +72,20 @@ mockIPC((cmd, args: any) => {
   }
   if (cmd === "open_folder" || cmd === "reveal_file" || cmd === "unshare_folder") return null;
   if (cmd === "get_ignore") return "/avi/artifacts/\n*.log\n!onemli.log\n";
+  if (cmd === "screen_subscribe") { screenCh = (args as any).onEvent; return null; }
+  if (cmd === "screen_start") { const tp = team.members.find((m: any) => m.id === TOPRAK) as any; tp.screen = (args as any).info; return null; }
+  if (cmd === "screen_send" && scene === "ekrandongu" && screenCh) {
+    // Kendi karelerimizi Toprak'tan geliyormuş gibi geri ver: kodlayıcı → ağ biçimi → çözücü.
+    const d = args as Uint8Array;
+    const b = new Uint8Array(65 + d.length);
+    b[0] = 0;
+    b.set(new TextEncoder().encode(TOPRAK), 1);
+    b.set(d, 65);
+    (window as any).__screenSent = ((window as any).__screenSent ?? 0) + 1;
+    screenCh.onmessage(b.buffer);
+    return null;
+  }
+  if (cmd.startsWith("screen_")) return null;
   if (cmd === "get_local_exclude") return mockLocal;
   if (cmd === "set_local_exclude") { mockLocal = (args as any).paths; return null; }
   if (cmd === "selective_tree") {
@@ -204,6 +219,47 @@ setTimeout(() => {
     app.view = "ayarlar";
     app.settingsTab = "ses";
     import("../src/lib/voice.svelte").then(({ voice }) => voice.join(ME));
+  }
+  if (scene === "ekrandongu") {
+    import("../src/lib/voice.svelte").then(({ voice }) => voice.join(ME).catch(() => {}).then(async () => {
+      voice.joined = true; voice.error = null;
+      const cv = document.createElement("canvas");
+      cv.width = 1920; cv.height = 1080;
+      const g = cv.getContext("2d")!;
+      let i = 0;
+      setInterval(() => {
+        i++;
+        g.fillStyle = "#0e1726"; g.fillRect(0, 0, 1920, 1080);
+        g.fillStyle = "#5b8cff"; g.fillRect(100 + (i * 17) % 1500, 300, 320, 320);
+        g.fillStyle = "#fff"; g.font = "bold 90px sans-serif"; g.fillText("RustSync ekran " + i, 120, 200);
+      }, 33);
+      (navigator.mediaDevices as any).getDisplayMedia = async () => (cv as any).captureStream(30);
+      const { screenShare } = await import("../src/lib/screen.svelte");
+      (window as any).__screen = screenShare;
+      await screenShare.start(1080, 30);
+      await app.reload();
+      const tp = team.members.find((m: any) => m.id === TOPRAK) as any;
+      await screenShare.watch(TOPRAK, tp.screen);
+    }));
+  }
+  if (scene === "ekran" || scene === "ekranizle") {
+    const tp = team.members.find((m: any) => m.id === TOPRAK) as any;
+    tp.screen = { width: 1920, height: 1080, fps: 30, codec: "avc1.42E02A" };
+    const cn = team.members.find((m: any) => m.id === CAN) as any;
+    cn.in_voice = true; cn.voice_connected = true; cn.screen = { width: 1280, height: 720, fps: 60, codec: "avc1.42E02A" };
+    import("../src/lib/voice.svelte").then(({ voice }) => voice.join(ME).catch(() => {}).then(async () => {
+      voice.joined = true; voice.error = null;
+      (team.members.find((m: any) => m.me) as any).in_voice = true;
+      (team.members.find((m: any) => m.me) as any).voice_connected = false;
+      await app.reload();
+      if (scene === "ekranizle") {
+        const { screenShare } = await import("../src/lib/screen.svelte");
+        await screenShare.watch(TOPRAK, tp.screen);
+      } else {
+        await new Promise((r) => setTimeout(r, 200));
+        (document.querySelector('.voice button[aria-expanded]') as HTMLElement | null)?.click();
+      }
+    }));
   }
   if (scene === "voice") {
     import("../src/lib/voice.svelte").then(({ voice }) => {
