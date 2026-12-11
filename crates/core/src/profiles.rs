@@ -155,7 +155,7 @@ pub fn set_active(root: &Path, d: &mut Device, id: Uuid) -> Result<()> {
     save(root, d)
 }
 
-fn same_path(a: &Path, b: &Path) -> bool {
+pub fn same_path(a: &Path, b: &Path) -> bool {
     let norm = |p: &Path| {
         let p = std::fs::canonicalize(p).unwrap_or_else(|_| p.to_path_buf());
         let s = p.to_string_lossy().replace('\\', "/");

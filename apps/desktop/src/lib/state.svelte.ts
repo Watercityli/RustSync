@@ -318,6 +318,20 @@ class AppState {
   }
 
   /** Klasörü senkrondan çıkarır (dosyalar ve geçmiş yerinde kalır). */
+  /** Klasörü RustSync'ten tamamen kaldırır (tüm ekiplerden); dosyalara dokunmaz. */
+  async forgetFolder(id: string, unshare = false) {
+    const name = this.settings?.folders.find((f) => f.id === id)?.name ?? t("Klasör");
+    try {
+      if (unshare) await api.unshareFolder(id).catch(() => {});
+      await api.forgetFolder(id);
+      if (this.selected === id) this.selected = null;
+      await this.reload();
+      this.notify(t('"{name}" RustSync\'ten kaldırıldı. Dosyaların bilgisayarında duruyor.', { name }), "ok");
+    } catch (e) {
+      this.notify(String(e), "error");
+    }
+  }
+
   async removeFolder(id: string, unshare = false) {
     const name = this.settings?.folders.find((f) => f.id === id)?.name ?? t("Klasör");
     try {

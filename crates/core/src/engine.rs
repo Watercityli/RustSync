@@ -714,20 +714,24 @@ impl Engine {
     }
 
     pub async fn remove_folder(&self, id: Uuid) -> Result<()> {
-        let f = self.inner.folders.lock().unwrap().remove(&id);
-        if let Some(f) = f {
-            f.alive.store(false, Ordering::SeqCst);
-            f._watcher.lock().unwrap().take();
-            f.wake.notify_one();
-            // Sürmekte olan bir senkron varsa bitmesini bekle.
-            drop(f.store.lock().await);
-        }
-        // Önce listeden çıkar: depo taşınamasa bile klasör kaldırılmış olsun.
+        // Önce listeden çıkar ve kaydet: aşağıda ne olursa olsun klasör kaldırılmış olur.
         self.inner.settings.lock().unwrap().folders.retain(|f| f.id != id);
-        self.inner.presence_wake.notify_one();
         self.inner.save_settings()?;
-        // Windows'ta depo dosyaları hâlâ açıksa taşınamaz; o zaman bir sonraki açılışta kenara alınır.
-        let _ = self.retire_repo(id);
+        let f = self.inner.folders.lock().unwrap().remove(&id);
+        self.inner.presence_wake.notify_one();
+        let Some(f) = f else {
+            let _ = self.retire_repo(id);
+            return Ok(());
+        };
+        f.alive.store(false, Ordering::SeqCst);
+        f._watcher.lock().unwrap().take();
+        f.wake.notify_one();
+        // Süren senkronu en fazla birkaç saniye bekle; bitmezse depo bir sonraki açılışta kenara alınır.
+        if let Ok(guard) = tokio::time::timeout(Duration::from_secs(5), f.store.lock()).await {
+            drop(guard);
+            // Windows'ta depo dosyaları hâlâ açıksa taşınamaz; o zaman da bir sonraki açılışta kenara alınır.
+            let _ = self.retire_repo(id);
+        }
         Ok(())
     }
 

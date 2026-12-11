@@ -32,5 +32,12 @@ const en: Record<string, string> = {
   "hata kaydı": "error log",
   "{n} yeni hata": "{n} new errors",
   "Hatalar": "Errors",
+  "RustSync'ten kaldır…": "Remove from RustSync…",
+  "RustSync'ten kaldır": "Remove from RustSync",
+  "Dosyalar ve geçmişi bu bilgisayarda kalır, hiçbir şey silinmez.": "Files and their history stay on this computer; nothing is deleted.",
+  "Bu bilgisayarda hiçbir ekipte senkronlanmaz. Ekiptekiler devam eder.": "Stops syncing on this computer in every team. Others keep going.",
+  "Kaldır ve paylaşımı herkes için kapat": "Remove and stop sharing for everyone",
+  "Ekip listesinden de kalkar, kimse yeni katılamaz.": "Also leaves the team list; no one new can join.",
+  "\"{name}\" RustSync'ten kaldırıldı. Dosyaların bilgisayarında duruyor.": "\"{name}\" was removed from RustSync. Your files are still on your computer.",
 };
 export default en;

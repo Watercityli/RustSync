@@ -8,10 +8,19 @@
   const mine = $derived(app.team?.folders.find((tf) => tf.id === folder.id)?.mine ?? false);
   let el: HTMLDivElement | undefined = $state();
 
-  // Ekrandan taşmasın.
+  // Ekrandan taşmasın: gerçek boyuta göre konumla; aşağı sığmıyorsa yukarı aç.
+  let size = $state({ w: 260, h: 340 });
+  $effect(() => {
+    if (!el) return;
+    const ro = new ResizeObserver(() => el && (size = { w: el.offsetWidth, h: el.offsetHeight }));
+    ro.observe(el);
+    return () => ro.disconnect();
+  });
   const pos = $derived.by(() => {
-    const w = 260, h = 340;
-    return { left: Math.min(x, window.innerWidth - w - 8), top: Math.min(y, window.innerHeight - h - 8) };
+    const vw = window.innerWidth, vh = window.innerHeight, m = 8;
+    const left = Math.max(m, Math.min(x, vw - size.w - m));
+    const top = y + size.h + m > vh ? Math.max(m, y - size.h) : y;
+    return { left, top: Math.max(m, Math.min(top, vh - size.h - m)) };
   });
 
   $effect(() => {
@@ -34,7 +43,7 @@
   }
   async function remove(unshare: boolean) {
     onclose();
-    await app.removeFolder(folder.id, unshare);
+    await app.forgetFolder(folder.id, unshare);
   }
 </script>
 
@@ -68,16 +77,16 @@
   {#if !confirmRemove}
     <button role="menuitem" class="danger" onclick={() => (confirmRemove = true)}>
       <svg width="15" height="15" viewBox="0 0 16 16"><path d="M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.6 8.5h5.8l.6-8.5" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" /></svg>
-      {t("Senkrondan çıkar…")}
+      {t("RustSync'ten kaldır…")}
     </button>
   {:else}
-    <p class="hint">{t("Dosyalar bu bilgisayarda kalır, hiçbir şey silinmez.")}</p>
+    <p class="hint">{t("Dosyalar ve geçmişi bu bilgisayarda kalır, hiçbir şey silinmez.")}</p>
     <button role="menuitem" class="danger" onclick={() => remove(false)}>
-      <span class="opt"><b>{t("Sadece bu bilgisayarda durdur")}</b><small>{t("Diğerleri devam eder, sonra yeniden katılabilirsin.")}</small></span>
+      <span class="opt"><b>{t("RustSync'ten kaldır")}</b><small>{t("Bu bilgisayarda hiçbir ekipte senkronlanmaz. Ekiptekiler devam eder.")}</small></span>
     </button>
     {#if mine}
       <button role="menuitem" class="danger" onclick={() => remove(true)}>
-        <span class="opt"><b>{t("Paylaşımı herkes için kapat")}</b><small>{t("Ekip listesinden kalkar, kimse yeni katılamaz.")}</small></span>
+        <span class="opt"><b>{t("Kaldır ve paylaşımı herkes için kapat")}</b><small>{t("Ekip listesinden de kalkar, kimse yeni katılamaz.")}</small></span>
       </button>
     {/if}
     <button role="menuitem" onclick={() => (confirmRemove = false)}>{t("Vazgeç")}</button>
@@ -85,7 +94,7 @@
 </div>
 
 <style>
-  .menu { position: fixed; z-index: 40; width: 260px; padding: 6px; border-radius: 12px; background: rgba(20, 25, 37, 0.98); border: 1px solid var(--line); box-shadow: 0 18px 50px -18px rgba(0, 0, 0, 0.9); display: flex; flex-direction: column; gap: 1px; }
+  .menu { position: fixed; z-index: 40; width: 260px; max-height: calc(100vh - 16px); overflow-y: auto; padding: 6px; border-radius: 12px; background: rgba(20, 25, 37, 0.98); border: 1px solid var(--line); box-shadow: 0 18px 50px -18px rgba(0, 0, 0, 0.9); display: flex; flex-direction: column; gap: 1px; }
   .title { font-size: 11.5px; color: var(--faint); padding: 4px 10px 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   button { border: 0; background: transparent; display: flex; align-items: center; gap: 10px; padding: 7px 10px; border-radius: 8px; text-align: left; font-size: 13px; color: var(--text); }
   button:hover, button:focus-visible { background: rgba(255, 255, 255, 0.07); outline: none; }

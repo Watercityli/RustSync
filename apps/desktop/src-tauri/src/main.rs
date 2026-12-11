@@ -241,6 +241,7 @@ fn main() {
             profile::cancel_new_profile,
             profile::confirm_new_profile,
             profile::forget_profile,
+            profile::forget_folder,
         ])
         .on_window_event(|window, event| match event {
             // Ses kanalındayken pencereyi kapatmak sesi kesmesin: gizle (ve belleği bıraktır).

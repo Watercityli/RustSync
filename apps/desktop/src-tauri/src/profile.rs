@@ -283,3 +283,29 @@ pub fn check_folder_free(slot: &EngineSlot, path: &std::path::Path) -> Result<()
         None => Ok(()),
     }
 }
+
+/// Klasörü RustSync'ten tamamen kaldırır: seçili ekipten ve aynı yolu senkronlayan diğer tüm ekiplerden.
+/// Bilgisayardaki dosyalara ve geçmişe dokunulmaz.
+#[tauri::command]
+pub async fn forget_folder(app: AppHandle, folder_id: String) -> Result<(), String> {
+    let id = parse(&folder_id)?;
+    let slot = app.state::<EngineSlot>();
+    let engine = slot.engine().ok_or("Ekip değiştiriliyor, birkaç saniye sonra tekrar dene.")?;
+    let path = engine.settings().folders.iter().find(|f| f.id == id).map(|f| f.path.clone());
+    engine.remove_folder(id).await.map_err(|e| e.to_string())?;
+    // Diğer ekiplerin motorları kapalı: ayar dosyalarından doğrudan çıkar.
+    let (root, others) = {
+        let d = slot.device.lock().unwrap();
+        (slot.root.clone(), d.profiles.iter().filter(|p| Some(p.id) != d.active).map(|p| p.id).collect::<Vec<_>>())
+    };
+    for pid in others {
+        let dir = profiles::profile_dir(&root, pid);
+        let Some(mut s) = read_settings(&root, pid) else { continue };
+        let before = s.folders.len();
+        s.folders.retain(|f| f.id != id && path.as_ref().is_none_or(|p| !profiles::same_path(&f.path, p)));
+        if s.folders.len() != before {
+            s.save(&dir).map_err(|e| e.to_string())?;
+        }
+    }
+    Ok(())
+}

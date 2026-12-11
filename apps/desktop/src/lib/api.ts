@@ -129,6 +129,7 @@ export const api = {
   newProfile: () => invoke<string>("new_profile"),
   cancelNewProfile: () => invoke<void>("cancel_new_profile"),
   confirmNewProfile: () => invoke<void>("confirm_new_profile"),
+  forgetFolder: (folderId: string) => invoke<void>("forget_folder", { folderId }),
   forgetProfile: (id: string) => invoke<void>("forget_profile", { id }),
   setRole: (memberId: string, role: Role) => invoke<void>("set_role", { memberId, role }),
   setTeamSettings: (settings: TeamSettings) => invoke<void>("set_team_settings", { settings }),
