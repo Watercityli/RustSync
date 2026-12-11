@@ -102,6 +102,21 @@ pub struct MemberDto {
     pub joined_at: i64,
 }
 
+/// Seçici senkron ağacındaki bir dosya ya da klasör.
+#[derive(Debug, Clone, Serialize)]
+pub struct SelectEntry {
+    pub name: String,
+    /// Kökten göreli, `/` ile.
+    pub path: String,
+    pub is_dir: bool,
+    pub size: Option<u64>,
+    /// Bu bilgisayarda indirilmiyor.
+    pub excluded: bool,
+    /// Kendisi değil, üst klasörü dışarıda bırakıldığı için.
+    pub inherited: bool,
+    pub on_disk: bool,
+}
+
 /// Hariç tutma ekranındaki bir dosya ya da klasör.
 #[derive(Debug, Clone, Serialize)]
 pub struct BrowseEntry {
@@ -1018,6 +1033,57 @@ impl Engine {
         }
         out.sort_by(|a, b| b.is_dir.cmp(&a.is_dir).then_with(|| a.name.to_lowercase().cmp(&b.name.to_lowercase())));
         Ok(out)
+    }
+
+    /// Seçici senkron ağacı: ekibin son hâlindeki `dir` altındaki öğeler ve bu bilgisayarda inip inmedikleri.
+    pub async fn selective_tree(&self, id: Uuid, dir: &str) -> Result<Vec<SelectEntry>> {
+        let dir = dir.replace('\\', "/").trim_matches('/').to_string();
+        if !dir.is_empty() {
+            crate::writer::validate_path(Path::new(&dir))?;
+        }
+        let f = self.inner.folder(id)?;
+        let local: Vec<String> = f.st.lock().unwrap().cfg.local_exclude.iter().map(|e| e.path.clone()).collect();
+        let store = f.store.lock().await;
+        let Some(head) = store.head() else { return Ok(Vec::new()) };
+        let repo = store.repo();
+        let root_tree = repo.find_commit(head)?.tree()?;
+        let tree = if dir.is_empty() {
+            root_tree
+        } else {
+            match root_tree.get_path(Path::new(&dir)) {
+                Ok(e) if e.kind() == Some(git2::ObjectType::Tree) => repo.find_tree(e.id())?,
+                _ => return Ok(Vec::new()),
+            }
+        };
+        let mut out = Vec::new();
+        for e in tree.iter() {
+            let Some(name) = e.name() else { continue };
+            let is_dir = e.kind() == Some(git2::ObjectType::Tree);
+            if !is_dir && e.kind() != Some(git2::ObjectType::Blob) {
+                continue;
+            }
+            let path = if dir.is_empty() { name.to_string() } else { format!("{dir}/{name}") };
+            let own = local.iter().any(|x| x.trim_end_matches('/') == path);
+            let excluded = crate::ignore::locally_excluded(&local, Path::new(&path));
+            let size = if is_dir { None } else { repo.find_blob(e.id()).ok().map(|b| b.size() as u64) };
+            out.push(SelectEntry {
+                on_disk: f.root.join(&path).exists(),
+                name: name.to_string(),
+                path,
+                is_dir,
+                size,
+                excluded,
+                inherited: excluded && !own,
+            });
+        }
+        out.sort_by(|a, b| b.is_dir.cmp(&a.is_dir).then_with(|| a.name.to_lowercase().cmp(&b.name.to_lowercase())));
+        Ok(out)
+    }
+
+    pub fn local_exclude(&self, id: Uuid) -> Result<Vec<String>> {
+        let f = self.inner.folder(id)?;
+        let v = f.st.lock().unwrap().cfg.local_exclude.iter().map(|e| e.path.clone()).collect();
+        Ok(v)
     }
 
     pub fn folder_root(&self, id: Uuid) -> Result<PathBuf> {

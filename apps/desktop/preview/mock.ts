@@ -54,6 +54,7 @@ mockWindows("main");
 // Ses döngüsü: gönderilen her çerçeve, Toprak'tan gelmiş gibi geri verilir.
 let voiceCh: any = null;
 let vseq = 0;
+let mockLocal: string[] = ["modeller/", "sunum.mp4", "src/cizimler/"];
 mockIPC((cmd, args: any) => {
   if (cmd === "voice_join") { voiceCh = args.onFrame; return null; }
   if (cmd === "voice_leave") { voiceCh = null; return null; }
@@ -70,6 +71,20 @@ mockIPC((cmd, args: any) => {
   }
   if (cmd === "open_folder" || cmd === "reveal_file" || cmd === "unshare_folder") return null;
   if (cmd === "get_ignore") return "/avi/artifacts/\n*.log\n!onemli.log\n";
+  if (cmd === "get_local_exclude") return mockLocal;
+  if (cmd === "set_local_exclude") { mockLocal = (args as any).paths; return null; }
+  if (cmd === "selective_tree") {
+    const d = (args as any).dir as string;
+    const pre = d ? d + "/" : "";
+    const ex = (p: string) => mockLocal.some((x) => p === x.replace(/\/$/, "") || p.startsWith(x.endsWith("/") ? x : x + "/"));
+    const own = (p: string) => mockLocal.some((x) => x.replace(/\/$/, "") === p);
+    const mk = (name: string, is_dir: boolean, size: number | null, on_disk = true) => {
+      const path = pre + name;
+      return { name, path, is_dir, size, excluded: ex(path), inherited: ex(path) && !own(path), on_disk: ex(path) ? on_disk : true };
+    };
+    if (d === "") return [mk("avi", true, null), mk("modeller", true, null, false), mk("src", true, null), mk("sunum.mp4", false, 812_400_000, false), mk("README.md", false, 5120)];
+    return [mk("cizimler", true, null), mk("motor.step", false, 24_800_000, false), mk("notlar.md", false, 2210)];
+  }
   if (cmd === "browse") {
     const d = (args as any).path as string;
     const pre = d ? d + "/" : "";
@@ -176,6 +191,7 @@ setTimeout(() => {
   if (scene === "manual") ev({ type: "State", folder: F, state: { type: "Manual", pending: true } });
   if (scene === "invite") { app.inviteOpen = true; app.newInvite(); ev({ type: "State", folder: F, state: { type: "Synced", at: now - 40 } }); }
   if (scene === "haric") app.tab = "haric";
+  if (scene === "secici") app.tab = "secici";
   if (scene === "buyuk") {
     ev({ type: "State", folder: F, state: { type: "Syncing" } });
     ev({ type: "Progress", folder: F, transfer: { sent: 312 * 2 ** 20, to_send: 1.4 * 2 ** 30, received: 0 } });

@@ -625,6 +625,15 @@ async fn selective_sync_skips_excluded_and_never_deletes_for_others() {
     assert_eq!(std::fs::read_to_string(db.join("buyuk/x.bin")).unwrap(), "x1", "dışarıda bırakılan dosya güncellenmemeli");
     assert!(da.join("tek.txt").exists(), "B'de silinen hariç dosya A'da silinmemeli");
     assert!(da.join("buyuk/yeni.bin").exists() && da.join("buyuk/x.bin").exists());
+    // Seçim ağacı ekipteki her şeyi gösterir: inmemiş dosyalar da listelenir.
+    let top = b.engine.selective_tree(id, "").await.unwrap();
+    let dir = top.iter().find(|e| e.name == "buyuk").expect("buyuk listede");
+    assert!(dir.is_dir && dir.excluded && !dir.inherited);
+    assert!(top.iter().any(|e| e.name == "tek.txt" && e.excluded));
+    assert!(top.iter().any(|e| e.name == "notlar.txt" && !e.excluded));
+    let inner = b.engine.selective_tree(id, "buyuk").await.unwrap();
+    let yeni = inner.iter().find(|e| e.name == "yeni.bin").expect("inmemiş dosya da listede");
+    assert!(yeni.excluded && yeni.inherited && !yeni.on_disk && yeni.size == Some(2));
 
     // İşaret geri konunca ekibin son hâli iner (değiştirilmemiş yerel kopyalar güncellenir).
     b.engine.set_local_exclude(id, vec![]).await.unwrap();

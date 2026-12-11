@@ -6,6 +6,7 @@
   import Gecmis from "./Gecmis.svelte";
   import Cakisma from "./Cakisma.svelte";
   import Haric from "./Haric.svelte";
+  import Secici from "./Secici.svelte";
 
   import FolderMenu from "../lib/FolderMenu.svelte";
   import SharedFolders from "../lib/SharedFolders.svelte";
@@ -27,6 +28,7 @@
     { id: "genel", label: "Genel" },
     { id: "gecmis", label: "Geçmiş" },
     { id: "cakisma", label: "Çakışmalar" },
+    { id: "secici", label: "Bu bilgisayara inenler" },
     { id: "haric", label: "Hariç tutulanlar" },
   ];
 
@@ -121,6 +123,7 @@
   <div class="content">
     {#if app.tab === "genel"}<Pano />
     {:else if app.tab === "gecmis"}<Gecmis />
+    {:else if app.tab === "secici"}<Secici />
     {:else if app.tab === "haric"}<Haric />
     {:else}<Cakisma />{/if}
   </div>

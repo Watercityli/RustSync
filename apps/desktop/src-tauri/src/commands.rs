@@ -231,6 +231,21 @@ pub async fn get_folder_size(engine: CurEngine, folder_id: String) -> CmdResult<
 }
 
 #[tauri::command]
+pub async fn selective_tree(engine: CurEngine, folder_id: String, dir: String) -> CmdResult<Vec<rustsync_core::engine::SelectEntry>> {
+    engine.selective_tree(uuid(&folder_id)?, &dir).await.map_err(err)
+}
+
+#[tauri::command]
+pub async fn get_local_exclude(engine: CurEngine, folder_id: String) -> CmdResult<Vec<String>> {
+    engine.local_exclude(uuid(&folder_id)?).map_err(err)
+}
+
+#[tauri::command]
+pub async fn set_local_exclude(engine: CurEngine, folder_id: String, paths: Vec<String>) -> CmdResult<()> {
+    engine.set_local_exclude(uuid(&folder_id)?, paths).await.map_err(err)
+}
+
+#[tauri::command]
 pub async fn get_repo_size(engine: CurEngine, folder_id: String) -> CmdResult<u64> {
     engine.repo_size(uuid(&folder_id)?).await.map_err(err)
 }

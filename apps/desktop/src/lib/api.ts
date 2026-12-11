@@ -13,6 +13,7 @@ export type FolderState =
   | { type: "Pending"; paths: string[] }
   | { type: "Error"; message: string };
 
+export type SelectEntry = { name: string; path: string; is_dir: boolean; size: number | null; excluded: boolean; inherited: boolean; on_disk: boolean };
 export type BrowseEntry = { name: string; path: string; is_dir: boolean; size: number | null; ignored: boolean; rule: string | null; default_rule: boolean };
 export type VoicePeerStats = { id: string; connected: boolean; sent: number; received: number; send_errors: number; last_error: string | null; max_datagram: number | null; connects: number };
 export type Transfer = { sent: number; to_send: number; received: number };
@@ -112,6 +113,9 @@ export const api = {
   lockFile: (folderId: string, path: string) => invoke<void>("lock_file", { folderId, path }),
   unlockFile: (folderId: string, path: string) => invoke<void>("unlock_file", { folderId, path }),
   folderSize: (folderId: string) => invoke<FolderSize>("get_folder_size", { folderId }),
+  selectiveTree: (folderId: string, dir: string) => invoke<SelectEntry[]>("selective_tree", { folderId, dir }),
+  getLocalExclude: (folderId: string) => invoke<string[]>("get_local_exclude", { folderId }),
+  setLocalExclude: (folderId: string, paths: string[]) => invoke<void>("set_local_exclude", { folderId, paths }),
   team: () => invoke<Team | null>("get_team"),
   createTeam: (name: string) => invoke<void>("create_team", { name }),
   renameTeam: (name: string) => invoke<void>("rename_team", { name }),

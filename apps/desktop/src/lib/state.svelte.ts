@@ -27,7 +27,7 @@ function saveErrors(list: ErrorEntry[]) {
   }
 }
 export type View = "klasor" | "sohbet" | "etkinlik" | "ayarlar";
-export type Tab = "genel" | "gecmis" | "cakisma" | "haric";
+export type Tab = "genel" | "gecmis" | "cakisma" | "secici" | "haric";
 export type SettingsTab = "genel" | "ses" | "ekip" | "klasor";
 export type InviteState =
   | { kind: "none" }
