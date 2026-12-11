@@ -387,7 +387,7 @@
   {/if}
   {#if app.errorsOpen}<ErrorLog />{/if}
   {#if palette}<CommandPalette onclose={() => (palette = false)} onshare={share} />{/if}
-  {#if menu}<FolderMenu folder={menu.folder} x={menu.x} y={menu.y} onclose={() => (menu = null)} />{/if}
+  {#if menu}{@const m = menu}<FolderMenu folder={m.folder} x={m.x} y={m.y} onclose={() => (menu = null)} />{/if}
   {#if dropping}
     <div class="drop" aria-hidden="true">
       <div class="drop-card">

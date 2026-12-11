@@ -42,8 +42,10 @@
     onclose();
   }
   async function remove(unshare: boolean) {
+    // Menü kapanınca `folder` artık okunamaz (üstteki menü durumu null olur): kimliği önce al.
+    const id = folder.id;
     onclose();
-    await app.forgetFolder(folder.id, unshare);
+    await app.forgetFolder(id, unshare);
   }
 </script>
 
