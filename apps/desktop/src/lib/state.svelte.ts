@@ -26,7 +26,7 @@ function saveErrors(list: ErrorEntry[]) {
     /* depolama dolu ya da yok */
   }
 }
-export type View = "klasor" | "sohbet" | "ayarlar";
+export type View = "klasor" | "sohbet" | "etkinlik" | "ayarlar";
 export type Tab = "genel" | "gecmis" | "cakisma" | "haric";
 export type SettingsTab = "genel" | "ses" | "ekip" | "klasor";
 export type InviteState =
@@ -64,6 +64,8 @@ class AppState {
   profiles = $state<ProfileInfo[]>([]);
   /** Yeni ekip eklenirken vazgeçilirse dönülecek ekip. */
   returningTo = $state<string | null>(null);
+  /** Etkinlik akışından açılan fark: Geçmiş sekmesi bu sürümü ve dosyayı seçili açar. */
+  historyFocus = $state<{ folder: string; commit: string; path: string } | null>(null);
   /** Sohbete sürüklenip bırakılan, mesaj kutusunda bekleyecek dosya yolları. */
   chatDrops = $state<string[]>([]);
   /** Hata izleme: uygulamada olan hatalar (en yenisi sonda). Yeniden açılışta korunur. */

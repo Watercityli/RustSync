@@ -151,6 +151,7 @@ setTimeout(() => {
   if (scene === "cakisma") { app.tab = "cakisma"; ev({ type: "State", folder: F, state: { type: "Conflict", conflicts } }); }
   if (scene === "sohbet") app.view = "sohbet";
   if (scene === "ayarlar") app.view = "ayarlar";
+  if (scene === "etkinlik") app.view = "etkinlik";
   if (scene === "surukle") {
     app.view = "sohbet";
     setTimeout(() => (app.chatDrops = ["C:\\Projeler\\robot\\devre-semasi.png", "C:\\Projeler\\robot\\test-raporu.pdf"]), 400);

@@ -16,6 +16,14 @@
     loading = true;
     commits = await api.history(folderId);
     loading = false;
+    // Etkinlik akışından gelindiyse o sürümün o dosyasını aç.
+    const f = app.historyFocus;
+    if (f && f.folder === folderId) {
+      app.historyFocus = null;
+      const c = commits.find((x) => x.id === f.commit);
+      const ch = c?.changed.find((x) => x.path === f.path);
+      if (c && ch) await pick(c, ch);
+    }
   }
   $effect(() => {
     folderId;

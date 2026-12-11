@@ -1,0 +1,177 @@
+<script lang="ts">
+  import { api, type Change, type Commit } from "../lib/api";
+  import { app } from "../lib/state.svelte";
+  import Avatar from "../lib/Avatar.svelte";
+  import { t, i18n } from "../lib/i18n.svelte";
+
+  const DAYS = 7;
+  type Entry = Commit & { folderId: string; folderName: string };
+
+  let entries = $state<Entry[]>([]);
+  let loading = $state(true);
+  let who = $state("");
+  let where = $state("");
+
+  const folders = $derived(app.settings?.folders ?? []);
+
+  // Bu bilgisayarda senkronlanan bütün klasörlerin son 7 günü, tek listede.
+  async function load() {
+    const since = Date.now() / 1000 - DAYS * 86400;
+    const all = await Promise.all(
+      folders.map((f) =>
+        api
+          .history(f.id, 400)
+          .then((h) => h.filter((c) => c.time >= since && !c.merge && c.changed.length).map((c) => ({ ...c, folderId: f.id, folderName: f.name })))
+          .catch(() => [] as Entry[]),
+      ),
+    );
+    entries = all.flat().sort((a, b) => b.time - a.time);
+    loading = false;
+  }
+
+  // Canlı: senkron durumu değişince (yeni sürüm geldi ya da gönderildi) yeniden yükle.
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  $effect(() => {
+    folders.length;
+    JSON.stringify(app.states);
+    clearTimeout(timer);
+    timer = setTimeout(load, entries.length ? 800 : 0);
+    return () => clearTimeout(timer);
+  });
+
+  const people = $derived([...new Set(entries.map((e) => e.author))].sort((a, b) => a.localeCompare(b, i18n.locale)));
+  const shown = $derived(entries.filter((e) => (!who || e.author === who) && (!where || e.folderId === where)));
+
+  const days = $derived.by(() => {
+    const out: { label: string; items: Entry[] }[] = [];
+    for (const e of shown) {
+      const label = dayLabel(e.time);
+      const last = out[out.length - 1];
+      if (last && last.label === label) last.items.push(e);
+      else out.push({ label, items: [e] });
+    }
+    return out;
+  });
+
+  function dayLabel(sec: number) {
+    const d = new Date(sec * 1000);
+    const today = new Date();
+    const y = new Date(today);
+    y.setDate(today.getDate() - 1);
+    if (d.toDateString() === today.toDateString()) return t("Bugün");
+    if (d.toDateString() === y.toDateString()) return t("Dün");
+    return d.toLocaleDateString(i18n.locale, { weekday: "long", day: "numeric", month: "long" });
+  }
+  const clock = (sec: number) => new Date(sec * 1000).toLocaleTimeString(i18n.locale, { hour: "2-digit", minute: "2-digit" });
+  const me = $derived(app.settings?.device_name ?? "");
+
+  const totals = (c: Commit) =>
+    c.changed.reduce((a, ch) => ({ add: a.add + (ch.additions ?? 0), del: a.del + (ch.deletions ?? 0) }), { add: 0, del: 0 });
+
+  function openDiff(e: Entry, ch: Change) {
+    app.historyFocus = { folder: e.folderId, commit: e.id, path: ch.path };
+    app.selected = e.folderId;
+    app.tab = "gecmis";
+    app.open("klasor");
+  }
+  const KIND: Record<Change["kind"], string> = { added: "eklendi", modified: "değişti", deleted: "silindi", renamed: "taşındı" };
+</script>
+
+<div class="page">
+  <header class="head">
+    <div>
+      <h1>{t("Etkinlik")}</h1>
+      <p class="muted">{t("Ekipte son {n} günde kim hangi dosyayı değiştirdi.", { n: DAYS })}</p>
+    </div>
+    <div class="filters">
+      <select bind:value={who} aria-label={t("Kişi")}>
+        <option value="">{t("Herkes")}</option>
+        {#each people as p (p)}<option value={p}>{p === me ? t("{name} (sen)", { name: p }) : p}</option>{/each}
+      </select>
+      <select bind:value={where} aria-label={t("Klasör")}>
+        <option value="">{t("Tüm klasörler")}</option>
+        {#each folders as f (f.id)}<option value={f.id}>{f.name}</option>{/each}
+      </select>
+    </div>
+  </header>
+
+  {#if loading}
+    <p class="muted">{t("Yükleniyor…")}</p>
+  {:else if !days.length}
+    <div class="empty">
+      <p>{who || where ? t("Bu süzgeçle son {n} günde değişiklik yok.", { n: DAYS }) : t("Son {n} günde değişiklik yok.", { n: DAYS })}</p>
+      <p class="muted">{t("Ekipte biri bir dosyayı kaydettiğinde burada görünür.")}</p>
+    </div>
+  {:else}
+    <div class="feed">
+      {#each days as d (d.label)}
+        <section>
+          <h2>{d.label}</h2>
+          <ol>
+            {#each d.items as e (e.folderId + e.id)}
+              {@const tot = totals(e)}
+              <li>
+                <Avatar id={e.author} name={e.author} size={30} />
+                <div class="body">
+                  <div class="line">
+                    <strong>{e.author === me ? t("Sen") : e.author}</strong>
+                    <time class="num">{clock(e.time)}</time>
+                    <span class="folder">{e.folderName}</span>
+                    <span class="grow"></span>
+                    <span class="num sum"><span class="add">+{tot.add}</span> <span class="del">−{tot.del}</span></span>
+                  </div>
+                  <ul class="files">
+                    {#each e.changed.slice(0, 12) as ch (ch.path)}
+                      <li>
+                        <button class="file" onclick={() => openDiff(e, ch)} title={t("Farkı göster")}>
+                          <span class="k k-{ch.kind}" title={t(KIND[ch.kind])}></span>
+                          <span class="path">{ch.path}</span>
+                          {#if ch.additions !== null}<span class="num st"><span class="add">+{ch.additions}</span> <span class="del">−{ch.deletions}</span></span>{/if}
+                        </button>
+                      </li>
+                    {/each}
+                    {#if e.changed.length > 12}<li class="more faint">{t("ve {n} dosya daha", { n: e.changed.length - 12 })}</li>{/if}
+                  </ul>
+                </div>
+              </li>
+            {/each}
+          </ol>
+        </section>
+      {/each}
+    </div>
+  {/if}
+</div>
+
+<style>
+  .page { display: flex; flex-direction: column; gap: 22px; max-width: 900px; }
+  .head { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; flex-wrap: wrap; }
+  h1 { margin: 0 0 4px; font-family: var(--display); font-size: 30px; letter-spacing: -0.02em; }
+  .head p { margin: 0; }
+  .filters { display: flex; gap: 8px; }
+  select { height: 34px; padding: 0 10px; border-radius: 9px; background: var(--ink-2); color: var(--text); border: 1px solid var(--line); font: inherit; font-size: 13px; }
+  .empty { padding: 40px 0; text-align: center; }
+  .empty p { margin: 4px 0; }
+  .feed { display: flex; flex-direction: column; gap: 26px; }
+  h2 { margin: 0 0 10px; font-size: 13px; font-weight: 600; color: var(--muted); position: sticky; top: 0; background: var(--ink); padding: 4px 0; z-index: 1; }
+  ol { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; border-left: 1px solid var(--line); margin-left: 15px; }
+  ol > li { display: flex; gap: 12px; padding: 0 0 16px 0; margin-left: -15px; }
+  .body { flex: 1; min-width: 0; padding-top: 4px; }
+  .line { display: flex; align-items: baseline; gap: 10px; font-size: 13.5px; }
+  .line time { color: var(--faint); font-size: 12.5px; }
+  .folder { font-size: 12px; color: var(--accent-hi); background: var(--accent-soft); padding: 1px 8px; border-radius: 999px; }
+  .grow { flex: 1; }
+  .sum { font-size: 12.5px; font-weight: 600; }
+  .add { color: var(--ok); }
+  .del { color: var(--bad); }
+  .files { list-style: none; margin: 6px 0 0; padding: 0; display: flex; flex-direction: column; gap: 1px; }
+  .file { width: 100%; display: flex; align-items: center; gap: 9px; padding: 5px 8px; margin-left: -8px; border: 0; border-radius: 7px; background: transparent; text-align: left; font-size: 13px; color: var(--text); }
+  .file:hover { background: rgba(255, 255, 255, 0.045); }
+  .path { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: ui-monospace, "Cascadia Code", Consolas, monospace; font-size: 12.5px; }
+  .st { font-size: 12px; }
+  .k { width: 7px; height: 7px; border-radius: 2px; flex: none; }
+  .k-added { background: var(--ok); }
+  .k-modified { background: var(--accent); }
+  .k-deleted { background: var(--bad); }
+  .k-renamed { background: var(--violet); }
+  .more { font-size: 12px; padding: 4px 0; }
+</style>

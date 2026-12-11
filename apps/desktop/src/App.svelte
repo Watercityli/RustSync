@@ -19,6 +19,7 @@
   import CommandPalette from "./lib/CommandPalette.svelte";
   import { t } from "./lib/i18n.svelte";
   import TeamSwitcher from "./lib/TeamSwitcher.svelte";
+  import Etkinlik from "./routes/Etkinlik.svelte";
   import ErrorLog from "./lib/ErrorLog.svelte";
 
   let palette = $state(false);
@@ -45,9 +46,9 @@
     } else if (k === ",") {
       e.preventDefault();
       app.openSettings("genel");
-    } else if (["1", "2", "3"].includes(e.key) && !e.shiftKey) {
+    } else if (["1", "2", "3", "4"].includes(e.key) && !e.shiftKey) {
       e.preventDefault();
-      app.open((["klasor", "sohbet", "ayarlar"] as const)[+e.key - 1]);
+      app.open((["klasor", "sohbet", "etkinlik", "ayarlar"] as const)[+e.key - 1]);
     } else if (e.shiftKey && k === "m" && voice.joined) {
       e.preventDefault();
       voice.toggleMute();
@@ -191,6 +192,7 @@
   const nav: { id: View; label: string; icon: string }[] = [
     { id: "klasor", label: "Klasörler", icon: "folder" },
     { id: "sohbet", label: "Sohbet", icon: "chat" },
+    { id: "etkinlik", label: "Etkinlik", icon: "activity" },
     { id: "ayarlar", label: "Ayarlar", icon: "ayarlar" },
   ];
 
@@ -339,6 +341,7 @@
         <main>
           {#if app.view === "klasor"}<FolderView onshare={share} />
           {:else if app.view === "sohbet"}<Sohbet />
+          {:else if app.view === "etkinlik"}<Etkinlik />
           {:else}<Ayarlar />{/if}
         </main>
         {#if app.view !== "ayarlar" && app.membersOpen}<Members />{/if}
