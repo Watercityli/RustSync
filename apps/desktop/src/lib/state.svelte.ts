@@ -64,6 +64,8 @@ class AppState {
   profiles = $state<ProfileInfo[]>([]);
   /** Yeni ekip eklenirken vazgeçilirse dönülecek ekip. */
   returningTo = $state<string | null>(null);
+  /** Sohbete sürüklenip bırakılan, mesaj kutusunda bekleyecek dosya yolları. */
+  chatDrops = $state<string[]>([]);
   /** Hata izleme: uygulamada olan hatalar (en yenisi sonda). Yeniden açılışta korunur. */
   errors = $state<ErrorEntry[]>(loadErrors());
   /** Hata panelinin son açıldığı andan sonra gelen hata sayısı. */

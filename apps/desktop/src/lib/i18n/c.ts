@@ -39,5 +39,10 @@ const en: Record<string, string> = {
   "Kaldır ve paylaşımı herkes için kapat": "Remove and stop sharing for everyone",
   "Ekip listesinden de kalkar, kimse yeni katılamaz.": "Also leaves the team list; no one new can join.",
   "\"{name}\" RustSync'ten kaldırıldı. Dosyaların bilgisayarında duruyor.": "\"{name}\" was removed from RustSync. Your files are still on your computer.",
+  "Bırak, mesajına ekleyelim": "Drop to attach to your message",
+  "Göndermeden önce açıklama yazabilirsin. Dosya başına en fazla 25 MB.": "You can add a caption before sending. Up to 25 MB per file.",
+  "Fotoğraf": "Photo",
+  "Ses": "Audio",
+  "Dosya": "File",
 };
 export default en;

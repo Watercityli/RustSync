@@ -12,9 +12,11 @@
   let sending = $state(false);
   let list: HTMLElement | undefined = $state();
   let picker: HTMLInputElement | undefined = $state();
+  let textarea: HTMLTextAreaElement | undefined = $state();
 
   // Göndermeden önce bekleyen ekler.
-  type Staged = { id: number; file: Blob; name: string; mime: string; kind: Attachment["kind"]; preview?: string; duration_ms?: number };
+  /** Bekleyen ek: seçilen/yapıştırılan dosyalar `file` ile, sürüklenip bırakılanlar diskteki `path` ile gelir. */
+  type Staged = { id: number; file?: Blob; path?: string; name: string; mime: string; kind: Attachment["kind"]; preview?: string; duration_ms?: number };
   let staged = $state<Staged[]>([]);
   let seq = 0;
   function kindOf(mime: string): Attachment["kind"] {
@@ -29,6 +31,20 @@
     const kind = kindOf(mime);
     staged = [...staged, { id: ++seq, file, name, mime, kind, preview: kind === "image" ? URL.createObjectURL(file) : undefined, ...extra }];
   }
+  // Sürükle-bırak: dosyalar hemen gitmez, mesaj kutusunda bekler.
+  const IMG = /\.(png|jpe?g|gif|webp|bmp)$/i;
+  const AUD = /\.(mp3|ogg|opus|wav|m4a|webm)$/i;
+  $effect(() => {
+    if (!app.chatDrops.length) return;
+    const paths = app.chatDrops;
+    app.chatDrops = [];
+    for (const p of paths) {
+      const name = p.split(/[\\/]/).pop() || p;
+      const kind: Attachment["kind"] = IMG.test(name) ? "image" : AUD.test(name) ? "audio" : "file";
+      staged = [...staged, { id: ++seq, path: p, name, mime: "", kind }];
+    }
+    textarea?.focus();
+  });
   function unstage(id: number) {
     const s = staged.find((x) => x.id === id);
     if (s?.preview) URL.revokeObjectURL(s.preview);
@@ -156,8 +172,13 @@
       // Yazı ilk ekin açıklaması olur; ek yoksa düz mesaj.
       if (!items.length) push(await api.sendChat(body));
       for (const [i, s] of items.entries()) {
-        const data = new Uint8Array(await s.file.arrayBuffer());
-        push(await api.sendAttachment(data, { text: i === 0 ? body : "", name: s.name, mime: s.mime, kind: s.kind, duration_ms: s.duration_ms }));
+        const text = i === 0 ? body : "";
+        if (s.path) {
+          push(await api.sendChatFile(s.path, text));
+        } else if (s.file) {
+          const data = new Uint8Array(await s.file.arrayBuffer());
+          push(await api.sendAttachment(data, { text, name: s.name, mime: s.mime, kind: s.kind, duration_ms: s.duration_ms }));
+        }
         if (s.preview) URL.revokeObjectURL(s.preview);
       }
       return true;
@@ -212,7 +233,7 @@
         {#each staged as s (s.id)}
           <div class="st">
             {#if s.preview}<img src={s.preview} alt="" />{:else}<span class="st-ic">{s.kind === "audio" ? "♪" : (s.name.split(".").pop() ?? "").slice(0, 4).toUpperCase()}</span>{/if}
-            <div class="st-m"><span title={s.name}>{s.name}</span><small class="faint">{bytes(s.file.size)}</small></div>
+            <div class="st-m"><span title={s.path ?? s.name}>{s.name}</span><small class="faint">{s.file ? bytes(s.file.size) : s.kind === "image" ? t("Fotoğraf") : s.kind === "audio" ? t("Ses") : t("Dosya")}</small></div>
             <button type="button" class="st-x" aria-label={t("Kaldır: {name}", { name: s.name })} onclick={() => unstage(s.id)}>×</button>
           </div>
         {/each}
@@ -233,6 +254,7 @@
         </button>
         <input bind:this={picker} type="file" multiple hidden onchange={picked} />
         <textarea
+          bind:this={textarea}
           rows="1"
           maxlength="2000"
           bind:value={text}

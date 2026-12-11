@@ -119,7 +119,7 @@ export const api = {
   chat: (limit = 300) => invoke<ChatMsg[]>("get_chat", { limit }),
   sendAttachment: (data: Uint8Array, meta: { text?: string; name: string; mime: string; kind: Attachment["kind"]; duration_ms?: number }) =>
     invoke<ChatMsg>("send_chat_attachment", packAttachment(data, meta)),
-  sendChatFile: (path: string) => invoke<ChatMsg>("send_chat_file", { path }),
+  sendChatFile: (path: string, text?: string) => invoke<ChatMsg>("send_chat_file", { path, text: text || null }),
   // Yedek IPC yolunda baytlar sayı dizisi olarak gelebilir; ikisini de kabul et.
   readAttachment: (path: string) =>
     invoke<ArrayBuffer | number[]>("read_attachment", { path }).then((r) => (r instanceof ArrayBuffer ? r : new Uint8Array(r).buffer)),

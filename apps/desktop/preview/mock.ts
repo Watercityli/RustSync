@@ -150,6 +150,10 @@ setTimeout(() => {
   if (scene === "cakisma") { app.tab = "cakisma"; ev({ type: "State", folder: F, state: { type: "Conflict", conflicts } }); }
   if (scene === "sohbet") app.view = "sohbet";
   if (scene === "ayarlar") app.view = "ayarlar";
+  if (scene === "surukle") {
+    app.view = "sohbet";
+    setTimeout(() => (app.chatDrops = ["C:\\Projeler\\robot\\devre-semasi.png", "C:\\Projeler\\robot\\test-raporu.pdf"]), 400);
+  }
   if (scene === "hatalar") {
     app.logError("robot-projesi/build/çıktı.bin okunamadı: Erişim engellendi (os error 5)", "senkron");
     app.logError("Ek verisi alınamadı", "uygulama");

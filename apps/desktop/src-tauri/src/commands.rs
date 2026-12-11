@@ -303,7 +303,7 @@ pub async fn send_chat_attachment(engine: CurEngine, request: tauri::ipc::Reques
 
 /// Sürükle-bırakılan bir dosyayı doğrudan diskten okuyup ek olarak gönderir.
 #[tauri::command]
-pub async fn send_chat_file(engine: CurEngine, path: PathBuf) -> CmdResult<ChatDto> {
+pub async fn send_chat_file(engine: CurEngine, path: PathBuf, text: Option<String>) -> CmdResult<ChatDto> {
     let meta = std::fs::metadata(&path).map_err(|e| e.to_string())?;
     if !meta.is_file() {
         return Err("Sohbete sadece dosya gönderebilirsin.".into());
@@ -330,7 +330,7 @@ pub async fn send_chat_file(engine: CurEngine, path: PathBuf) -> CmdResult<ChatD
         "txt" | "md" => ("file", "text/plain"),
         _ => ("file", "application/octet-stream"),
     };
-    engine.send_chat_attachment("", &name, mime, kind, None, &data).await.map_err(err)
+    engine.send_chat_attachment(text.as_deref().unwrap_or(""), &name, mime, kind, None, &data).await.map_err(err)
 }
 
 /// Ekin baytlarını döndürür (önizleme ve oynatma için).

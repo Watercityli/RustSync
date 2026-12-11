@@ -13,7 +13,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Watercityli/rustsync/releases/latest"><img src="https://img.shields.io/badge/version-0.6.5-5b8cff" alt="Version 0.6.5" /></a>
+  <a href="https://github.com/Watercityli/rustsync/releases/latest"><img src="https://img.shields.io/badge/version-0.6.6-5b8cff" alt="Version 0.6.6" /></a>
   <img src="https://img.shields.io/badge/platform-Windows%2010%20%2F%2011-5b8cff" alt="Platform: Windows 10 / 11" />
   <img src="https://img.shields.io/badge/core-Rust-dea584" alt="Core: Rust" />
   <img src="https://img.shields.io/badge/UI-Tauri%202%20%2B%20Svelte%205-24c8db" alt="UI: Tauri 2 + Svelte 5" />
@@ -312,7 +312,7 @@ rustsync/
 
 ## Status
 
-Version **0.6.5**. The sync engine is verified by 136 automated tests: migrating to team profiles and shutting the engine down safely when switching teams, merging, conflicts, interrupted and concurrent syncs, syncing and new members joining after old versions are cleaned up, roles and permissions, unsafe file paths, invite attacks, randomized stress tests on 2 and 3 devices (everyone converging and no version lost, with and without cleanup), and end-to-end team sync between three engines over a real network. Tests also run on Windows for every push.
+Version **0.6.6**. The sync engine is verified by 136 automated tests: migrating to team profiles and shutting the engine down safely when switching teams, merging, conflicts, interrupted and concurrent syncs, syncing and new members joining after old versions are cleaned up, roles and permissions, unsafe file paths, invite attacks, randomized stress tests on 2 and 3 devices (everyone converging and no version lost, with and without cleanup), and end-to-end team sync between three engines over a real network. Tests also run on Windows for every push.
 
 Known limits:
 - Designed for Windows; macOS and Linux compile but are untested.
