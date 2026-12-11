@@ -34,6 +34,10 @@ export type VoiceSettings = {
   peerVolume: Record<string, number>;
 };
 
+/** Karşı taraf konuşurken mikrofon eşiğine eklenen pay (dB) ve sesin bitişinden sonra tutma süresi. */
+const ECHO_GUARD_DB = 14;
+const ECHO_HOLD_MS = 250;
+
 const DEFAULTS: VoiceSettings = {
   inputId: "default",
   outputId: "default",
@@ -116,6 +120,9 @@ class VoiceState {
   private ts = 0;
   private openUntil = 0;
   private noiseFloor = -60;
+  /** Karşı tarafın sesi bu ana kadar çalınıyor sayılır (yankı koruması). */
+  private remoteUntil = 0;
+  private lastSeq = new Map<string, number>();
   private lastLevelPush = 0;
   private tick: ReturnType<typeof setInterval> | null = null;
   private resumeOnGesture = () => this.ctx?.state === "suspended" && this.ctx.resume().catch(() => {});
@@ -478,7 +485,10 @@ class VoiceState {
     else this.noiseFloor += db < gateThr ? 0.02 : 0.005;
     const auto = Math.min(-30, Math.max(-70, this.noiseFloor + 12));
     const thr = this.settings.autoSensitivity ? auto : this.settings.sensitivityDb;
-    if (db >= thr) this.openUntil = now + HANGOVER_MS;
+    // Kulaklıktan sızan karşı taraf sesi mikrofona girip geri gitmesin: karşı taraf konuşurken
+    // ve hemen ardından eşik yükselir. Gerçek konuşma çok daha yüksek olduğu için geçer.
+    const guard = now < this.remoteUntil ? ECHO_GUARD_DB : 0;
+    if (db >= thr + guard) this.openUntil = now + HANGOVER_MS;
     const open = now < this.openUntil;
     if (now - this.lastLevelPush > 60) {
       this.lastLevelPush = now;
@@ -500,6 +510,10 @@ class VoiceState {
     this.stats.received++;
     const id = new TextDecoder().decode(b.subarray(0, 64));
     const seq = (b[64] << 8) | b[65];
+    // Aynı paket iki kez gelirse (yeniden bağlanma sırasında olabilir) ikinciyi çalma.
+    const last = this.lastSeq.get(id);
+    if (last !== undefined && ((seq - last) & 0xffff) === 0) return;
+    this.lastSeq.set(id, seq);
     let dec = this.decoders.get(id);
     if (!dec || dec.state === "closed") {
       dec = new AudioDecoder({
@@ -508,7 +522,11 @@ class VoiceState {
           a.copyTo(pcm, { planeIndex: 0, format: "f32-planar" });
           a.close();
           this.stats.decoded++;
-          if (rms(pcm) > 0.01) this.lastHeard.set(id, performance.now());
+          if (rms(pcm) > 0.01) {
+            this.lastHeard.set(id, performance.now());
+            // Yankı koruması: karşı taraf konuşuyor, kısa süre mikrofon eşiğini yükselt.
+            this.remoteUntil = performance.now() + ECHO_HOLD_MS;
+          }
           this.player?.port.postMessage({ id, pcm }, [pcm.buffer]);
         },
         error: () => this.decoders.delete(id),
