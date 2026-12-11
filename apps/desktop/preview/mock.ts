@@ -150,6 +150,13 @@ setTimeout(() => {
   if (scene === "cakisma") { app.tab = "cakisma"; ev({ type: "State", folder: F, state: { type: "Conflict", conflicts } }); }
   if (scene === "sohbet") app.view = "sohbet";
   if (scene === "ayarlar") app.view = "ayarlar";
+  if (scene === "hatalar") {
+    app.logError("robot-projesi/build/çıktı.bin okunamadı: Erişim engellendi (os error 5)", "senkron");
+    app.logError("Ek verisi alınamadı", "uygulama");
+    app.logError("Cannot read properties of undefined (reading 'name')", "arayüz", "TypeError: Cannot read properties of undefined\n    at TeamSwitcher.svelte:12:4");
+    app.logError("Toprak-PC ile bağlantı kurulamadı: zaman aşımı", "senkron");
+    setTimeout(() => app.openErrors(), 200);
+  }
   if (scene === "ekipler") setTimeout(() => (document.querySelector(".ts .cur") as HTMLButtonElement)?.click(), 300);
   if (scene === "geciliyor") app.switching = "Robotik Kulübü";
   if (scene === "ekip") { app.view = "ayarlar"; app.settingsTab = "ekip"; }

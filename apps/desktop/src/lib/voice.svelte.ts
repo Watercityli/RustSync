@@ -269,6 +269,7 @@ class VoiceState {
       sessiz: this.muted,
       sagir: this.deafened,
       arayuz: { ...this.stats },
+      iletim: await invoke("voice_ipc_stats").catch(() => null),
       motor: engine,
       hata: this.error,
     };

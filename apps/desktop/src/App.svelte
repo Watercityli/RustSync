@@ -19,6 +19,7 @@
   import CommandPalette from "./lib/CommandPalette.svelte";
   import { t } from "./lib/i18n.svelte";
   import TeamSwitcher from "./lib/TeamSwitcher.svelte";
+  import ErrorLog from "./lib/ErrorLog.svelte";
 
   let palette = $state(false);
   // Klavye kısayolları (ekipteyken).
@@ -360,6 +361,16 @@
         {#if voice.joined}<span class="sb-item voice">{voice.muted ? t("Ses kanalında, mikrofon kapalı") : t("Ses kanalında")}</span>{/if}
         <span class="sb-item faint">{t("Uçtan uca şifreli")}</span>
         <button class="sb-item sb-btn" onclick={() => (palette = true)} title={t("Komut paleti")}>Ctrl K</button>
+        <button
+          class="sb-item sb-btn errs"
+          class:has={app.unseenErrors > 0}
+          aria-expanded={app.errorsOpen}
+          title={t("Hata izleme")}
+          onclick={(e) => { e.stopPropagation(); if (app.errorsOpen) app.errorsOpen = false; else app.openErrors(); }}
+        >
+          <svg width="13" height="13" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.8 14.6 13.5H1.4z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" /><path d="M8 6v3.4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" /><circle cx="8" cy="11.4" r=".85" fill="currentColor" /></svg>
+          {#if app.unseenErrors > 0}{t("{n} yeni hata", { n: app.unseenErrors })}{:else}{t("Hatalar")}{/if}
+        </button>
       </footer>
     {/if}
   </div>
@@ -374,6 +385,7 @@
       </div>
     </div>
   {/if}
+  {#if app.errorsOpen}<ErrorLog />{/if}
   {#if palette}<CommandPalette onclose={() => (palette = false)} onshare={share} />{/if}
   {#if menu}<FolderMenu folder={menu.folder} x={menu.x} y={menu.y} onclose={() => (menu = null)} />{/if}
   {#if dropping}
@@ -458,6 +470,9 @@
   .search:hover { color: var(--muted); border-color: var(--line-strong); }
   .search span { flex: 1; }
   kbd { font: inherit; font-size: 10.5px; color: var(--muted); border: 1px solid var(--line-strong); border-radius: 5px; padding: 0 5px; }
+  .errs { display: inline-flex; align-items: center; gap: 6px; }
+  .errs.has { color: #fff; background: var(--bad); border-color: var(--bad); font-weight: 600; }
+  .errs.has:hover { background: #ef5b5b; }
   .statusbar { height: 28px; flex: none; display: flex; align-items: center; gap: 16px; padding: 0 14px; border-top: 1px solid var(--line); font-size: 12px; color: var(--muted); background: rgba(0, 0, 0, 0.15); }
   .sb-item { display: inline-flex; align-items: center; gap: 7px; white-space: nowrap; }
   .sb-item.busy { color: var(--signal); }
@@ -514,7 +529,7 @@
   button.small { padding: 4px 10px; font-size: 12.5px; }
   .badge { background: var(--bad); color: #1a0d0d; font-size: 11px; font-weight: 700; border-radius: 10px; padding: 0 6px; line-height: 17px; }
   main { flex: 1; overflow: auto; padding: 14px 40px 40px; min-width: 0; }
-  .notices { position: fixed; right: 18px; bottom: 18px; display: flex; flex-direction: column; gap: 8px; max-width: 420px; z-index: 30; }
+  .notices { position: fixed; right: 18px; bottom: 40px; display: flex; flex-direction: column; gap: 8px; max-width: 420px; z-index: 30; }
   .notice { display: flex; gap: 10px; align-items: center; padding: 11px 12px 11px 14px; border-radius: var(--r-md); background: rgba(20, 28, 46, 0.97); border: 1px solid var(--line); box-shadow: 0 14px 40px -18px rgba(0, 0, 0, 0.9); }
   .notice span { flex: 1; min-width: 0; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 3; line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
   .notice.warn { border-color: rgba(245, 180, 74, 0.35); }

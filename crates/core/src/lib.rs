@@ -1,3 +1,4 @@
+pub mod ipc;
 pub mod profiles;
 pub mod config;
 pub mod debounce;

@@ -35,7 +35,26 @@
   function testToggle() {
     voice.testing ? voice.stopTest() : voice.startTest();
   }
+
+  // Bluetooth kulaklığın mikrofonu seçiliyse (ya da varsayılan oysa) uyar ve başka bir mikrofon öner.
+  const BT = /bluetooth|hands-?free|eller serbest/i;
+  const micLabel = $derived(voice.inputs.find((d) => d.id === s.inputId)?.label ?? "");
+  const btMic = $derived(BT.test(micLabel));
+  const altMic = $derived(voice.inputs.find((d) => d.id !== "default" && d.id !== "communications" && !BT.test(d.label)));
 </script>
+
+{#if btMic}
+  <div class="bt-note" role="note">
+    <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10-5 5V2l5 5L7 17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" /></svg>
+    <div>
+      <strong>{t("Bluetooth kulaklığın mikrofonu kullanılıyor")}</strong>
+      <p>{t("Bu mikrofon açıkken Windows kulaklığı telefon kalitesine düşürür; müzik ve diğer sesler boğuk duyulur. Bilgisayarın mikrofonunu seçersen kulaklık yüksek kalitede kalır.")}</p>
+    </div>
+    {#if altMic}
+      <button class="primary" onclick={() => voice.update({ inputId: altMic.id })}>{t("{mic} kullan", { mic: altMic.label })}</button>
+    {/if}
+  </div>
+{/if}
 
 <div class="group panel" id="ses-ayarlari">
   {#if voice.joined}<div class="head"><span class="pill ok">{t("Ses kanalındasın: değişiklikler hemen uygulanır")}</span></div>{/if}
@@ -175,6 +194,11 @@
 </div>
 
 <style>
+  .bt-note { display: flex; gap: 14px; align-items: center; padding: 14px 16px; margin-bottom: 14px; border-radius: 12px; border: 1px solid rgba(91, 140, 255, 0.35); background: rgba(91, 140, 255, 0.07); color: var(--accent-hi); }
+  .bt-note > div { flex: 1; min-width: 0; color: var(--text); }
+  .bt-note strong { font-size: 13.5px; }
+  .bt-note p { margin: 3px 0 0; font-size: 12.5px; line-height: 1.5; color: var(--muted); }
+  .bt-note button { flex: none; max-width: 240px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .group { padding: 20px; display: flex; flex-direction: column; gap: 18px; }
   .head { display: flex; align-items: center; gap: 10px; }
   .pill { font-size: 12px; padding: 2px 9px; border-radius: 20px; }

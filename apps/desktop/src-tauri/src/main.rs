@@ -234,6 +234,7 @@ fn main() {
             commands::join_shared,
             commands::browse,
             commands::voice_stats,
+            commands::voice_ipc_stats,
             profile::list_profiles,
             profile::switch_profile,
             profile::new_profile,

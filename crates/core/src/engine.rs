@@ -557,6 +557,7 @@ impl Engine {
             engine.open_team(t.id)?;
         }
         inner.refresh_peers();
+        engine.retire_orphan_repos();
         for cfg in folders_cfg {
             if let Err(e) = engine.open_folder(cfg.clone(), true).await {
                 inner.emit(EngineEvent::Error { message: format!("{} açılamadı: {e}", cfg.path.display()) });
@@ -718,13 +719,32 @@ impl Engine {
             f.alive.store(false, Ordering::SeqCst);
             f._watcher.lock().unwrap().take();
             f.wake.notify_one();
-            // Sürmekte olan bir senkron varsa bitmesini bekle, sonra depoyu kenara al.
-            let _store = f.store.lock().await;
-            self.retire_repo(id)?;
+            // Sürmekte olan bir senkron varsa bitmesini bekle.
+            drop(f.store.lock().await);
         }
+        // Önce listeden çıkar: depo taşınamasa bile klasör kaldırılmış olsun.
         self.inner.settings.lock().unwrap().folders.retain(|f| f.id != id);
         self.inner.presence_wake.notify_one();
-        self.inner.save_settings()
+        self.inner.save_settings()?;
+        // Windows'ta depo dosyaları hâlâ açıksa taşınamaz; o zaman bir sonraki açılışta kenara alınır.
+        let _ = self.retire_repo(id);
+        Ok(())
+    }
+
+    /// Listede olmayan klasörlerin depolarını kenara alır (kaldırılırken taşınamamış olanlar).
+    fn retire_orphan_repos(&self) {
+        let keep: HashSet<Uuid> = {
+            let s = self.inner.settings.lock().unwrap();
+            s.folders.iter().map(|f| f.id).chain(s.team.as_ref().map(|t| t.id)).collect()
+        };
+        let Ok(rd) = std::fs::read_dir(self.inner.data_dir.join("repos")) else { return };
+        for e in rd.flatten() {
+            let name = e.file_name().to_string_lossy().into_owned();
+            let Some(id) = name.strip_suffix(".git").and_then(|n| Uuid::parse_str(n).ok()) else { continue };
+            if !keep.contains(&id) {
+                let _ = self.retire_repo(id);
+            }
+        }
     }
 
     /// Paylaşımı herkes için kapatır: klasör ekip listesinden kalkar, yeni kimse katılamaz.

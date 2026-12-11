@@ -286,7 +286,7 @@ pub async fn send_chat_attachment(engine: CurEngine, request: tauri::ipc::Reques
     let body: &[u8] = match request.body() {
         tauri::ipc::InvokeBody::Raw(b) => b,
         tauri::ipc::InvokeBody::Json(v) => {
-            owned = json_bytes(v).ok_or_else(|| "ek verisi alınamadı".to_string())?;
+            owned = rustsync_core::ipc::json_bytes(v).ok_or_else(|| "ek verisi alınamadı".to_string())?;
             &owned
         }
     };
@@ -299,22 +299,6 @@ pub async fn send_chat_attachment(engine: CurEngine, request: tauri::ipc::Reques
     }
     let m: AttachMeta = serde_json::from_slice(&body[4..4 + n]).map_err(|e| e.to_string())?;
     engine.send_chat_attachment(&m.text, &m.name, &m.mime, &m.kind, m.duration_ms, &body[4 + n..]).await.map_err(err)
-}
-
-/// Yedek IPC yolunda Uint8Array, `[1,2,...]` ya da `{"0":1,"1":2,...}` olarak gelebilir.
-fn json_bytes(v: &serde_json::Value) -> Option<Vec<u8>> {
-    match v {
-        serde_json::Value::Array(a) => a.iter().map(|x| x.as_u64().map(|n| n as u8)).collect(),
-        serde_json::Value::Object(o) => {
-            let mut out = vec![0u8; o.len()];
-            for (k, x) in o {
-                let i: usize = k.parse().ok()?;
-                *out.get_mut(i)? = x.as_u64()? as u8;
-            }
-            Some(out)
-        }
-        _ => None,
-    }
 }
 
 /// Sürükle-bırakılan bir dosyayı doğrudan diskten okuyup ek olarak gönderir.
@@ -418,9 +402,42 @@ pub async fn voice_leave(engine: CurEngine, active: tauri::State<'_, VoiceActive
 /// Ham gövde: tek bir Opus çerçevesi.
 #[tauri::command]
 pub fn voice_send(engine: CurEngine, request: tauri::ipc::Request<'_>) {
-    if let tauri::ipc::InvokeBody::Raw(b) = request.body() {
-        engine.voice_send(b);
+    // Tauri'nin hızlı (ham bayt) yolu bir kez başarısız olursa oturum boyunca yedek yola geçer;
+    // o zaman aynı baytlar JSON dizisi olarak gelir. İkisini de kabul et.
+    use std::sync::atomic::Ordering::Relaxed;
+    match request.body() {
+        tauri::ipc::InvokeBody::Raw(b) => {
+            VOICE_IPC.raw.fetch_add(1, Relaxed);
+            engine.voice_send(b);
+        }
+        tauri::ipc::InvokeBody::Json(v) => match rustsync_core::ipc::json_bytes(v) {
+            Some(b) => {
+                VOICE_IPC.json.fetch_add(1, Relaxed);
+                engine.voice_send(&b);
+            }
+            None => {
+                VOICE_IPC.dropped.fetch_add(1, Relaxed);
+            }
+        },
     }
+}
+
+pub struct VoiceIpc {
+    raw: std::sync::atomic::AtomicU64,
+    json: std::sync::atomic::AtomicU64,
+    dropped: std::sync::atomic::AtomicU64,
+}
+static VOICE_IPC: VoiceIpc = VoiceIpc {
+    raw: std::sync::atomic::AtomicU64::new(0),
+    json: std::sync::atomic::AtomicU64::new(0),
+    dropped: std::sync::atomic::AtomicU64::new(0),
+};
+
+/// Teşhis: arayüzden gelen ses paketlerinin hangi yoldan geldiği.
+#[tauri::command]
+pub fn voice_ipc_stats() -> serde_json::Value {
+    use std::sync::atomic::Ordering::Relaxed;
+    serde_json::json!({ "ham": VOICE_IPC.raw.load(Relaxed), "yedekYol": VOICE_IPC.json.load(Relaxed), "atilan": VOICE_IPC.dropped.load(Relaxed) })
 }
 
 /// Klasörü Dosya Gezgini'nde açar.

@@ -6,6 +6,26 @@ import { t } from "./i18n.svelte";
 export type Notice = { id: number; key?: string; text: string; tone: "info" | "warn" | "error" | "ok"; action?: { label: string; run: () => void } };
 /** Aynı anda en fazla bu kadar bildirim görünür. */
 const MAX_NOTICES = 4;
+const MAX_ERRORS = 200;
+const ERRORS_KEY = "rustsync.errors";
+
+export type ErrorEntry = { id: number; at: number; source: "uygulama" | "senkron" | "arayüz"; message: string; detail?: string; team?: string; count?: number };
+
+function loadErrors(): ErrorEntry[] {
+  try {
+    const v = JSON.parse(localStorage.getItem(ERRORS_KEY) ?? "[]");
+    return Array.isArray(v) ? v.slice(-MAX_ERRORS) : [];
+  } catch {
+    return [];
+  }
+}
+function saveErrors(list: ErrorEntry[]) {
+  try {
+    localStorage.setItem(ERRORS_KEY, JSON.stringify(list.slice(-MAX_ERRORS)));
+  } catch {
+    /* depolama dolu ya da yok */
+  }
+}
 export type View = "klasor" | "sohbet" | "ayarlar";
 export type Tab = "genel" | "gecmis" | "cakisma" | "haric";
 export type SettingsTab = "genel" | "ses" | "ekip" | "klasor";
@@ -44,9 +64,14 @@ class AppState {
   profiles = $state<ProfileInfo[]>([]);
   /** Yeni ekip eklenirken vazgeçilirse dönülecek ekip. */
   returningTo = $state<string | null>(null);
+  /** Hata izleme: uygulamada olan hatalar (en yenisi sonda). Yeniden açılışta korunur. */
+  errors = $state<ErrorEntry[]>(loadErrors());
+  /** Hata panelinin son açıldığı andan sonra gelen hata sayısı. */
+  unseenErrors = $state(0);
+  errorsOpen = $state(false);
   /** Geçiş sürüyorsa hedef ekibin adı. */
   switching = $state<string | null>(null);
-  private seq = 0;
+  private seq = Math.max(0, ...this.errors.map((e) => e.id));
   private noticeTimers = new Map<number, ReturnType<typeof setTimeout>>();
   private chatCounts = new Map<string, number>();
   private noisy = new Map<string, Set<string>>();
@@ -162,8 +187,35 @@ class AppState {
     }, 250);
   }
 
+  /** Hatayı hata izleme listesine ekler (bildirim göstermez). */
+  logError(message: string, source: ErrorEntry["source"], detail?: string) {
+    const last = this.errors[this.errors.length - 1];
+    // Aynı hata art arda geliyorsa yığma, sayacını artır.
+    if (last && last.message === message && last.source === source && Date.now() - last.at < 60_000) {
+      last.count = (last.count ?? 1) + 1;
+      last.at = Date.now();
+      this.errors = [...this.errors];
+    } else {
+      this.errors = [...this.errors, { id: ++this.seq, at: Date.now(), source, message, detail, team: this.team?.name }].slice(-MAX_ERRORS);
+    }
+    if (!this.errorsOpen) this.unseenErrors++;
+    saveErrors(this.errors);
+  }
+
+  openErrors() {
+    this.errorsOpen = true;
+    this.unseenErrors = 0;
+  }
+
+  clearErrors() {
+    this.errors = [];
+    this.unseenErrors = 0;
+    saveErrors([]);
+  }
+
   /** Bildirim gösterir. `key` verilirse aynı anahtarlı eski bildirimin yerine geçer (yığılmaz). */
-  notify(text: string, tone: Notice["tone"] = "info", action?: Notice["action"], key?: string) {
+  notify(text: string, tone: Notice["tone"] = "info", action?: Notice["action"], key?: string, log = true) {
+    if (tone === "error" && log) this.logError(text, "uygulama");
     const old = key ? this.notices.find((n) => n.key === key) : undefined;
     const id = old?.id ?? ++this.seq;
     const n: Notice = { id, key, text, tone, action };
@@ -419,7 +471,8 @@ class AppState {
         if (e.removed > 0) this.notify(t("Eski sürümler temizlendi: {n} dosya sürümü, {size} yer açıldı.", { n: e.removed, size: bytes(e.freed_bytes) }));
         break;
       case "Error":
-        this.notify(e.message, "error");
+        this.logError(e.message, "senkron");
+        this.notify(e.message, "error", undefined, undefined, false);
         break;
     }
   }

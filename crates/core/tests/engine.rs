@@ -505,3 +505,30 @@ async fn closed_engine_refuses_new_folders() {
     assert!(e.engine.add_folder(dir.clone(), true, None).await.is_err(), "kapanmış motor klasör açmamalı");
     assert!(!e._data.path().join("repos").exists() || std::fs::read_dir(e._data.path().join("repos")).unwrap().next().is_none());
 }
+
+/// Windows'ta açık depo taşınamaz; kaldırma yine de klasörü listeden çıkarmalı,
+/// depo bir sonraki açılışta kenara alınmalı.
+#[tokio::test]
+async fn remove_folder_survives_unmovable_repo() {
+    let e = engine().await;
+    let (_t, dir) = folder_dir();
+    let id = e.engine.add_folder(dir.clone(), true, None).await.unwrap();
+    let repos = e._data.path().join("repos");
+    // Kenara alma hedefini önceden doldurarak taşımayı başarısız kıl.
+    let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_secs();
+    for t in now.saturating_sub(1)..now + 10 {
+        let d = repos.join(format!("kaldirildi-{id}-{t}.git"));
+        std::fs::create_dir_all(d.join("dolu")).unwrap();
+    }
+    e.engine.remove_folder(id).await.unwrap();
+    assert!(!e.engine.settings().folders.iter().any(|f| f.id == id), "klasör listede kaldı");
+    e.engine.shutdown().await;
+    for t in now.saturating_sub(1)..now + 10 {
+        std::fs::remove_dir_all(repos.join(format!("kaldirildi-{id}-{t}.git"))).unwrap();
+    }
+    // Yeniden açılışta artık depo kenara alınır ve klasör geri gelmez.
+    let (e2, _rx) = Engine::start(e._data.path().to_path_buf(), NetMode::LocalOnly).await.unwrap();
+    assert!(!e2.settings().folders.iter().any(|f| f.id == id));
+    assert!(!repos.join(format!("{id}.git")).exists(), "artık depo kenara alınmadı");
+    e2.shutdown().await;
+}
