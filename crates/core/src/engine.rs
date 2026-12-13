@@ -625,6 +625,7 @@ impl Engine {
             presence_wake: Notify::new(),
             voice: Voice::default(),
         });
+        inner.voice.screen.set_runtime(tokio::runtime::Handle::current());
         let engine = Engine { inner: inner.clone() };
         engine.migrate_legacy()?;
         let team_cfg = inner.settings.lock().unwrap().team.clone();
@@ -670,7 +671,7 @@ impl Engine {
         std::fs::create_dir_all(&root)?;
         let git_dir = self.inner.data_dir.join("repos").join(format!("{id}.git"));
         let mut store = Store::open_or_init(&git_dir, &root)?;
-        let ign = IgnoreMatcher::new(&root)?;
+        let ign = IgnoreMatcher::internal(&root);
         store.commit_full_scan(&ign, &self.inner.author())?;
         let cfg = FolderConfig { id, path: root.clone(), debounce_secs: 1, max_wait_secs: 5, auto_sync: true, local_exclude: vec![] };
         let f = Arc::new(new_folder(cfg, store, ign, true, "takım".into()));

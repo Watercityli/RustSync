@@ -11,16 +11,8 @@
   const others = $derived(app.team?.members.filter((m) => !m.me && (!folder || m.folders.includes(folder.id) || m.online === null)) ?? []);
   const onlineCount = $derived(others.filter((m) => m.online).length);
 
-  // Geri sayım saati sadece sayaç varken çalışır (boşta zamanlayıcı yok).
-  let now = $state(Date.now());
   const deadline = $derived(folder ? app.deadlines[folder.id] : undefined);
-  $effect(() => {
-    if (!deadline) return;
-    now = Date.now();
-    const timer = setInterval(() => (now = Date.now()), 250);
-    return () => clearInterval(timer);
-  });
-  const remaining = $derived(deadline ? Math.max(0, deadline - now) : null);
+  const remaining = $derived(deadline ? Math.max(0, deadline - app.now) : null);
   const progress = $derived(folder && remaining !== null ? remaining / 1000 / (app.waitTotal[folder.id] || folder.debounce_secs) : null);
 
   let recent = $state<Commit[]>([]);
@@ -106,11 +98,12 @@
       <span class="label">{t("Bu bilgisayar")}</span>
     </div>
     <div class="wire left {link}"><span class="pulse"></span></div>
-    <Orb state={st} {progress} onsync={sync} size={228} />
+    <Orb state={st} {progress} secs={folder ? app.secsLeft(folder.id) : null} onsync={sync} size={228} />
     <div class="wire right {link}"><span class="pulse"></span></div>
     <div class="device" class:dim={link === "down"}>
       <span class="stack">
-        {#each others.slice(0, 4) as m (m.id)}<Avatar id={m.id} name={m.name} size={30} online={m.online === true} />{/each}
+        <!-- Üst üste binen avatarlarda nokta komşuyu kesiyordu; çevrim dışı olan soluk (gri) görünsün yeter. -->
+        {#each others.slice(0, 4) as m (m.id)}<span class="si" class:off={m.online !== true} title={m.name}><Avatar id={m.id} name={m.name} size={30} /></span>{/each}
         {#if others.length === 0}<span class="dev-ico"><Icon name="pc" size={20} /></span>{/if}
       </span>
       <strong>{others.length ? (others.length === 1 ? others[0].name : t("{n} üye", { n: others.length })) : t("Ekip")}</strong>
@@ -203,8 +196,9 @@
   .device.dim { opacity: 0.45; }
   .dev-ico { width: 46px; height: 46px; border-radius: 50%; display: grid; place-items: center; background: var(--ink-2); border: 1px solid var(--line-strong); color: var(--muted); margin-bottom: 6px; }
   .stack { display: flex; margin-bottom: 6px; height: 46px; align-items: center; }
-  .stack :global(.av) { margin-left: -9px; box-shadow: 0 0 0 2px var(--ink); }
-  .stack :global(.av:first-child) { margin-left: 0; }
+  .si { margin-left: -7px; border-radius: 50%; box-shadow: 0 0 0 2px var(--ink); }
+  .si:first-child { margin-left: 0; }
+  .si.off :global(.av) { filter: saturate(0.25) brightness(0.6); }
   .wire { position: relative; flex: 1; min-width: 24px; max-width: 160px; height: 1px; background: linear-gradient(90deg, rgba(91, 140, 255, 0.08), rgba(91, 140, 255, 0.45)); overflow: visible; }
   .wire.right { background: linear-gradient(90deg, rgba(91, 140, 255, 0.45), rgba(91, 140, 255, 0.08)); }
   .wire.down { background: repeating-linear-gradient(90deg, var(--faint) 0 4px, transparent 4px 10px); opacity: 0.5; }

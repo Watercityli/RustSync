@@ -41,6 +41,9 @@ class AppState {
   /** Debounce geri sayımının bittiği an (ms), klasör başına. */
   deadlines = $state<Record<string, number>>({});
   waitTotal = $state<Record<string, number>>({});
+  /** Geri sayımlar için tek ortak saat; sadece bekleyen klasör varken tıklar. */
+  now = $state(Date.now());
+  private clock: ReturnType<typeof setInterval> | null = null;
   /** Süren aktarımın ilerlemesi (klasör başına). */
   transfers = $state<Record<string, Transfer>>({});
   /** Okunamadığı için atlanan dosyalar (klasör başına). */
@@ -160,6 +163,7 @@ class AppState {
   private async afterSwitch() {
     this.states = {};
     this.deadlines = {};
+    this.syncClock();
     this.waitTotal = {};
     this.transfers = {};
     this.skipped = {};
@@ -441,6 +445,23 @@ class AppState {
     await installUpdate((s) => (this.update = s));
   }
 
+  /** Klasörün gönderilmesine kaç saniye kaldı. Kenar çubuğu, kadran ve başlık hep aynı sayıyı göstersin diye tek yerden. */
+  secsLeft(id: string): number | null {
+    const d = this.deadlines[id];
+    return d ? Math.max(0, Math.ceil((d - this.now) / 1000)) : null;
+  }
+
+  private syncClock() {
+    const need = Object.keys(this.deadlines).length > 0;
+    if (need && !this.clock) {
+      this.now = Date.now();
+      this.clock = setInterval(() => (this.now = Date.now()), 250);
+    } else if (!need && this.clock) {
+      clearInterval(this.clock);
+      this.clock = null;
+    }
+  }
+
   private onEvent(e: EngineEvent) {
     switch (e.type) {
       case "State":
@@ -461,6 +482,7 @@ class AppState {
           const { [e.folder]: _, ...rest } = this.deadlines;
           this.deadlines = rest;
         }
+        this.syncClock();
         break;
       case "PeerOnline":
         this.peerOnline = e.online;

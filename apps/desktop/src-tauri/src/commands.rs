@@ -448,23 +448,25 @@ pub async fn screen_subscribe(engine: CurEngine, on_event: tauri::ipc::Channel<t
     Ok(())
 }
 
+// Bunlar async: ana (pencere) iş parçacığında değil, tokio'da koşsunlar. Ana iş parçacığında tokio yok,
+// ekran paylaşımını başlatınca uygulamanın kapanması buradan geliyordu.
 #[tauri::command]
-pub fn screen_start(engine: CurEngine, info: rustsync_core::engine::ScreenInfo) -> CmdResult<()> {
+pub async fn screen_start(engine: CurEngine, info: rustsync_core::engine::ScreenInfo) -> CmdResult<()> {
     engine.screen_start(info).map_err(err)
 }
 
 #[tauri::command]
-pub fn screen_stop(engine: CurEngine) {
+pub async fn screen_stop(engine: CurEngine) {
     engine.screen_stop();
 }
 
 #[tauri::command]
-pub fn screen_watch(engine: CurEngine, peer: Option<String>) -> CmdResult<()> {
+pub async fn screen_watch(engine: CurEngine, peer: Option<String>) -> CmdResult<()> {
     engine.screen_watch(peer).map_err(err)
 }
 
 #[tauri::command]
-pub fn screen_request_key(engine: CurEngine) {
+pub async fn screen_request_key(engine: CurEngine) {
     engine.screen_request_key();
 }
 

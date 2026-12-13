@@ -2,7 +2,7 @@
   import type { FolderState } from "../lib/api";
   import { t } from "../lib/i18n.svelte";
 
-  let { state, progress, onsync, size = 224 }: { state: FolderState | undefined; progress: number | null; onsync: () => void; size?: number } = $props();
+  let { state, progress, secs = null, onsync, size = 224 }: { state: FolderState | undefined; progress: number | null; secs?: number | null; onsync: () => void; size?: number } = $props();
 
   // Kronograf kadranı: 60 çentik, içte ilerleme halkası, ortada senkron düğmesi.
   const R = 80;
@@ -21,7 +21,7 @@
   const lit = $derived(Math.round(frac * 60));
   const sub = $derived.by(() => {
     switch (state?.type) {
-      case "Waiting": return t("{n} sn", { n: state.remaining_secs });
+      case "Waiting": return t("{n} sn", { n: secs ?? state.remaining_secs });
       case "Synced": case "Idle": return t("güncel");
       case "Manual": return state.pending ? t("bekleyen var") : t("elle");
       case "Conflict": return t("çakışma");

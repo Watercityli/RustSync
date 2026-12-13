@@ -59,6 +59,10 @@ struct State {
 #[derive(Default)]
 pub(crate) struct ScreenHub {
     st: Mutex<State>,
+    /// Motorun tokio çalışma zamanı. Tauri'nin eşzamanlı komutları ana iş parçacığında koşuyor ve orada
+    /// tokio yok; `tokio::spawn` orada panikliyordu, sürümde `panic = "abort"` olduğu için de uygulama
+    /// direkt kapanıyordu (ekranı açınca çökme buydu). Artık hep bu tutamaçla başlatıyoruz.
+    rt: std::sync::OnceLock<tokio::runtime::Handle>,
 }
 
 fn msg(kind: u8, body: &[u8]) -> Bytes {
@@ -68,16 +72,38 @@ fn msg(kind: u8, body: &[u8]) -> Bytes {
     Bytes::from(v)
 }
 
-/// Denetim iletisini arka planda gönderir.
-fn send_ctl(c: &Connection, m: Bytes) {
+/// Denetim iletisini arka planda gönderir. Hangi iş parçacığından çağrılırsa çağrılsın paniklemez.
+fn send_ctl(rt: Option<&tokio::runtime::Handle>, c: &Connection, m: Bytes) {
     let c = c.clone();
-    tokio::spawn(async move {
+    let fut = async move {
         if let Ok(mut s) = c.open_uni().await {
             if s.write_all(&m).await.is_ok() {
                 let _ = s.finish();
             }
         }
-    });
+    };
+    spawn_safe(rt, fut);
+}
+
+/// `tokio::spawn` gibi ama tokio dışındaki bir iş parçacığında da paniklemez. Başlatıldıysa `true`.
+pub(crate) fn spawn_safe<F>(rt: Option<&tokio::runtime::Handle>, fut: F) -> bool
+where
+    F: std::future::Future<Output = ()> + Send + 'static,
+{
+    match tokio::runtime::Handle::try_current() {
+        Ok(h) => {
+            h.spawn(fut);
+            true
+        }
+        Err(_) => match rt {
+            Some(h) => {
+                h.spawn(fut);
+                true
+            }
+            // Çalışma zamanı hiç yoksa ileti gitmez ama uygulama da çökmez; bağlantı tazelenince durum yeniden gider.
+            None => false,
+        },
+    }
 }
 
 fn state_msg(info: &Option<ScreenInfo>) -> Bytes {
@@ -98,6 +124,15 @@ impl State {
 }
 
 impl ScreenHub {
+    /// Motor açılırken çağrılır: tokio dışındaki iş parçacıklarından da arka plan işi başlatabilelim.
+    pub fn set_runtime(&self, h: tokio::runtime::Handle) {
+        let _ = self.rt.set(h);
+    }
+
+    fn ctl(&self, c: &Connection, m: Bytes) {
+        send_ctl(self.rt.get(), c, m);
+    }
+
     pub fn subscribe(&self) -> mpsc::Receiver<ScreenEvent> {
         let (tx, rx) = mpsc::channel(64);
         self.st.lock().unwrap().tx = Some(tx);
@@ -116,7 +151,7 @@ impl ScreenHub {
         let m = state_msg(&Some(info.clone()));
         self.st.lock().unwrap().mine = Some(info);
         for (_, c) in conns {
-            send_ctl(c, m.clone());
+            self.ctl(c, m.clone());
         }
     }
 
@@ -130,7 +165,7 @@ impl ScreenHub {
         }
         let m = state_msg(&None);
         for (_, c) in conns {
-            send_ctl(c, m.clone());
+            self.ctl(c, m.clone());
         }
     }
 
@@ -174,10 +209,10 @@ impl ScreenHub {
             return;
         }
         if let Some(c) = old.and_then(|p| conn(&p)) {
-            send_ctl(&c, msg(WATCH, &[0]));
+            self.ctl(&c, msg(WATCH, &[0]));
         }
         if let Some(c) = peer.and_then(|p| conn(&p)) {
-            send_ctl(&c, msg(WATCH, &[1]));
+            self.ctl(&c, msg(WATCH, &[1]));
         }
     }
 
@@ -185,7 +220,7 @@ impl ScreenHub {
     pub fn request_key(&self, conn: impl Fn(&[u8; 32]) -> Option<Connection>) {
         let w = self.st.lock().unwrap().watching;
         if let Some(c) = w.and_then(|p| conn(&p)) {
-            send_ctl(&c, msg(KEY, &[]));
+            self.ctl(&c, msg(KEY, &[]));
         }
     }
 
@@ -197,10 +232,10 @@ impl ScreenHub {
             let mut st = self.st.lock().unwrap();
             st.conn_ids.insert(peer, cid);
             if st.mine.is_some() {
-                send_ctl(&c, state_msg(&st.mine));
+                self.ctl(&c, state_msg(&st.mine));
             }
             if st.watching == Some(peer) {
-                send_ctl(&c, msg(WATCH, &[1]));
+                self.ctl(&c, msg(WATCH, &[1]));
             }
         }
         let hub = self.clone();
@@ -265,7 +300,7 @@ impl ScreenHub {
                 let full = st.tx.as_ref().is_some_and(|tx| tx.try_send(ev).is_err());
                 if full {
                     // Arayüz yetişemedi: kare kayboldu, temiz bir anahtar kare iste.
-                    send_ctl(c, msg(KEY, &[]));
+                    self.ctl(c, msg(KEY, &[]));
                 }
                 false
             }
@@ -291,5 +326,45 @@ impl ScreenHub {
         st.watching = None;
         st.sharers.clear();
         st.conn_ids.clear();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Tauri'nin eşzamanlı komutları ana iş parçacığında, tokio'nun dışında koşar. Eskiden burada panik
+    /// olup uygulama kapanıyordu; şimdi saklanan tutamaçla iş yine başlamalı.
+    #[test]
+    fn spawn_from_plain_thread_does_not_panic() {
+        let rt = tokio::runtime::Builder::new_multi_thread().worker_threads(1).enable_all().build().unwrap();
+        let h = rt.handle().clone();
+        let (tx, rx) = std::sync::mpsc::channel();
+        let ok = std::thread::spawn(move || {
+            spawn_safe(Some(&h), async move {
+                tx.send(42).unwrap();
+            })
+        })
+        .join()
+        .expect("panik olmamalı");
+        assert!(ok);
+        assert_eq!(rx.recv_timeout(Duration::from_secs(5)).unwrap(), 42);
+        // Tutamaç da yoksa sessizce vazgeçer, yine panik yok.
+        assert!(!std::thread::spawn(|| spawn_safe(None, async {})).join().unwrap());
+    }
+
+    #[test]
+    fn hub_without_runtime_or_connections_is_safe() {
+        let hub = ScreenHub::default();
+        let info = ScreenInfo { width: 1280, height: 720, fps: 30, codec: "vp8".into() };
+        std::thread::spawn(move || {
+            hub.start(info, &[]);
+            hub.send(true, 0, &[1, 2, 3]);
+            hub.watch(None, |_| None);
+            hub.request_key(|_| None);
+            hub.stop(&[]);
+        })
+        .join()
+        .expect("panik olmamalı");
     }
 }

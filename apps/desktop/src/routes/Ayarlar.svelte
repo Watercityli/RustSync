@@ -178,7 +178,7 @@
   .stabs button:hover { color: var(--text); background: transparent; }
   .stabs button.active { color: var(--text); border-bottom-color: var(--accent); }
   .fpick { display: flex; gap: 10px; align-items: flex-end; }
-  select { font: inherit; color: var(--text); background: var(--ink-2); border: 1px solid var(--line); border-radius: var(--r-sm); padding: 7px 9px; width: 100%; min-width: 0; }
+  select { width: 100%; }
   .group { padding: 20px; display: flex; flex-direction: column; gap: 16px; }
   .path { font-size: 12.5px; margin-top: -8px; word-break: break-all; }
   .field { display: flex; flex-direction: column; gap: 6px; }

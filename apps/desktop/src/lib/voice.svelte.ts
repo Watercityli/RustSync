@@ -35,8 +35,12 @@ export type VoiceSettings = {
   peerVolume: Record<string, number>;
 };
 
-/** Karşı taraf konuşurken mikrofon eşiğine eklenen pay (dB) ve sesin bitişinden sonra tutma süresi. */
+/** Karşı taraf konuşurken mikrofon eşiğine eklenen pay (dB) ve sesin bitişinden sonra tutma süresi.
+ *  Yankı engelleme açıkken payı küçük tutuyoruz; büyük pay ikiniz aynı anda konuşunca sözünü kesiyordu. */
 const ECHO_GUARD_DB = 14;
+const ECHO_GUARD_AEC_DB = 6;
+/** Eşik açılınca, açılmadan hemen önceki bu kadar parça (20 ms) da gönderilir: kelimenin ilk hecesi kesilmesin. */
+const PRE_ROLL = 2;
 const ECHO_HOLD_MS = 250;
 
 const DEFAULTS: VoiceSettings = {
@@ -49,7 +53,7 @@ const DEFAULTS: VoiceSettings = {
   autoGain: true,
   autoSensitivity: true,
   sensitivityDb: -50,
-  bitrate: 48,
+  bitrate: 64,
   sounds: true,
   peerVolume: {},
 };
@@ -57,7 +61,13 @@ const DEFAULTS: VoiceSettings = {
 function load(): VoiceSettings {
   try {
     const raw = localStorage.getItem(KEY);
-    if (raw) return { ...DEFAULTS, ...JSON.parse(raw) };
+    if (raw) {
+      const s = { ...DEFAULTS, ...JSON.parse(raw) } as VoiceSettings;
+      // Eski varsayılan 48'di; Opus konuşmada 64'te belirgin daha temiz. Elle seçilen 24/96'ya dokunmuyoruz.
+      if (s.bitrate === 48) s.bitrate = 64;
+      if (s.bitrate === 96) s.bitrate = 128;
+      return s;
+    }
   } catch {}
   return { ...DEFAULTS };
 }
@@ -103,6 +113,8 @@ class VoiceState {
   hearSelf = $state(false);
   /** Teşhis sayaçları. */
   stats = $state({ sent: 0, received: 0, decoded: 0 });
+  /** Oynatıcının üye başına tampon durumu (teşhis). */
+  playerStats: Record<string, { tamponMs: number; gecKalan: number; kayip: number }> = {};
   /** Bluetooth kulaklıkta çıkış otomatik olarak "Kulaklık (…)" ucuna alındıysa açıklaması. */
   sinkNote = $state<string | null>(null);
   meId = "";
@@ -124,6 +136,10 @@ class VoiceState {
   /** Karşı tarafın sesi bu ana kadar çalınıyor sayılır (yankı koruması). */
   private remoteUntil = 0;
   private lastSeq = new Map<string, number>();
+  private decSeqs = new Map<string, number[]>();
+  /** Eşik kapalıyken son birkaç parça; açılınca önce bunlar gönderilir. */
+  private preRoll: Float32Array<ArrayBuffer>[] = [];
+  private wasTalking = false;
   private lastLevelPush = 0;
   private tick: ReturnType<typeof setInterval> | null = null;
   private resumeOnGesture = () => this.ctx?.state === "suspended" && this.ctx.resume().catch(() => {});
@@ -277,6 +293,7 @@ class VoiceState {
       sessiz: this.muted,
       sagir: this.deafened,
       arayuz: { ...this.stats },
+      oynatici: this.playerStats,
       iletim: await invoke("voice_ipc_stats").catch(() => null),
       motor: engine,
       hata: this.error,
@@ -346,7 +363,11 @@ class VoiceState {
       sampleRate: RATE,
       numberOfChannels: 1,
       bitrate: this.settings.bitrate * 1000,
-      opus: { frameDuration: 20000, usedtx: false, useinbandfec: true, packetlossperc: 5 },
+      bitrateMode: "variable",
+      // WebCodecs çözücüsü FEC verisini kullanamıyor (kayıpta önceki paketi biz gizliyoruz), o yüzden
+      // FEC'e bit harcamak yerine hepsini ses kalitesine veriyoruz. En yüksek karmaşıklık: biraz daha
+      // işlemci, belirgin daha temiz ses (20 ms'de bir küçük bir iş, fark edilmez).
+      opus: { frameDuration: 20000, complexity: 10, usedtx: false, useinbandfec: false, packetlossperc: 0 },
     } as AudioEncoderConfig);
     this.encoder = enc;
   }
@@ -382,6 +403,9 @@ class VoiceState {
       this.out = ctx.createGain();
       this.out.gain.value = this.settings.outputVolume / 100;
       this.player.connect(this.out).connect(ctx.destination);
+      this.player.port.onmessage = (e) => {
+        if (e.data?.stats) this.playerStats = e.data.stats;
+      };
       for (const [id, pct] of Object.entries(this.settings.peerVolume)) this.player.port.postMessage({ id, gain: pct / 100 });
 
       const ch = new Channel<ArrayBuffer | number[]>();
@@ -489,7 +513,7 @@ class VoiceState {
     const thr = this.settings.autoSensitivity ? auto : this.settings.sensitivityDb;
     // Kulaklıktan sızan karşı taraf sesi mikrofona girip geri gitmesin: karşı taraf konuşurken
     // ve hemen ardından eşik yükselir. Gerçek konuşma çok daha yüksek olduğu için geçer.
-    const guard = now < this.remoteUntil ? ECHO_GUARD_DB : 0;
+    const guard = now < this.remoteUntil ? (this.settings.echoCancellation ? ECHO_GUARD_AEC_DB : ECHO_GUARD_DB) : 0;
     if (db >= thr + guard) this.openUntil = now + HANGOVER_MS;
     const open = now < this.openUntil;
     if (now - this.lastLevelPush > 60) {
@@ -500,7 +524,24 @@ class VoiceState {
     }
     const talking = open && !this.muted && !this.deafened;
     if (talking) this.lastHeard.set(this.meId, now);
-    if (!this.joined || !talking || !this.encoder || this.encoder.state !== "configured") return;
+    const ready = this.joined && this.encoder && this.encoder.state === "configured";
+    if (!talking || !ready) {
+      // Eşik kapalı: son parçaları sakla, konuşma başlayınca baştaki hece kaybolmasın.
+      this.wasTalking = false;
+      this.preRoll.push(pcm);
+      if (this.preRoll.length > PRE_ROLL) this.preRoll.shift();
+      return;
+    }
+    if (!this.wasTalking) {
+      this.wasTalking = true;
+      for (const old of this.preRoll) this.encodePcm(old);
+      this.preRoll = [];
+    }
+    this.encodePcm(pcm);
+  }
+
+  private encodePcm(pcm: Float32Array<ArrayBuffer>) {
+    if (!this.encoder || this.encoder.state !== "configured") return;
     const data = new AudioData({ format: "f32", sampleRate: RATE, numberOfFrames: FRAME, numberOfChannels: 1, timestamp: this.ts, data: pcm });
     this.ts += 20000;
     this.encoder.encode(data);
@@ -529,13 +570,23 @@ class VoiceState {
             // Yankı koruması: karşı taraf konuşuyor, kısa süre mikrofon eşiğini yükselt.
             this.remoteUntil = performance.now() + ECHO_HOLD_MS;
           }
-          this.player?.port.postMessage({ id, pcm }, [pcm.buffer]);
+          // Çözücü paketleri verildiği sırayla çıkarır; sıra numarasını kuyruktan alıp oynatıcıya
+          // veriyoruz, o da ağda sırası karışanları düzeltip kayıpları gizliyor.
+          const seq = this.decSeqs.get(id)?.shift();
+          this.player?.port.postMessage({ id, seq, pcm }, [pcm.buffer]);
         },
-        error: () => this.decoders.delete(id),
+        error: () => {
+          this.decoders.delete(id);
+          this.decSeqs.delete(id);
+        },
       });
       dec.configure({ codec: "opus", sampleRate: RATE, numberOfChannels: 1 });
       this.decoders.set(id, dec);
     }
+    let q = this.decSeqs.get(id);
+    if (!q) this.decSeqs.set(id, (q = []));
+    q.push(seq);
+    if (q.length > 64) q.splice(0, q.length - 64);
     dec.decode(new EncodedAudioChunk({ type: "key", timestamp: seq * 20000, data: b.subarray(66) }));
   }
 
@@ -589,6 +640,9 @@ class VoiceState {
         d.close();
       } catch {}
     this.decoders.clear();
+    this.decSeqs.clear();
+    this.preRoll = [];
+    this.wasTalking = false;
     await this.ctx?.close().catch(() => {});
     this.ctx = null;
     this.ctxState = "none";

@@ -262,13 +262,17 @@ impl Store {
             self.repo.blob(&std::fs::read(&abs)?)?
         } else {
             let id = Oid::hash_file(git2::ObjectType::Blob, &abs)?;
-            if !self.repo.odb()?.exists(id) {
+            if self.repo.odb()?.exists(id) {
+                id
+            } else {
                 let mut f = std::fs::File::open(&abs)?;
                 let mut w = self.repo.blob_writer(None)?;
                 std::io::copy(&mut f, &mut w)?;
-                w.commit()?;
+                // Özetle yazma arasında dosya değişebilir (hâlâ kopyalanıyorsa). Eskiden index'e ilk özet
+                // giriyordu; depoda olmayan bir nesneyi gösteren commit karşıya gönderilemiyor ve aktarım
+                // patlıyordu. Gerçekten yazılanın kimliğini kullanıyoruz.
+                w.commit()?
             }
-            id
         };
         let size = meta.len();
         let (secs, nanos) = meta

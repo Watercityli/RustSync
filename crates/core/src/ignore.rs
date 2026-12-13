@@ -30,6 +30,10 @@ pub const DEFAULT_IGNORES: &[&str] = &[
     "__pycache__/", "*.pyc", ".pytest_cache/", ".mypy_cache/", ".ruff_cache/", ".venv/", "venv/", ".next/", ".turbo/",
 ];
 
+/// Takım alanı için: sadece bizim geçici dosyalarımız. Orada her dosyayı uygulama yazıyor; varsayılan liste
+/// (`*.tmp`, `*.pyc`, `*.db-wal`...) sohbete gönderilen eki sessizce yutuyordu, ek karşıya hiç gitmiyordu.
+pub const INTERNAL_IGNORES: &[&str] = &[".git/", ".rustsync-tmp-*", ".otonomsync-tmp-*"];
+
 /// Bir yolun neden hariç tutulduğu.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
 pub struct IgnoreReason {
@@ -44,6 +48,7 @@ pub struct IgnoreMatcher {
     gi: Gitignore,
     /// Seçici senkron: sadece bu bilgisayarda dışarıda bırakılan yollar (`dir/` ya da `dosya`).
     local: Vec<String>,
+    defaults: &'static [&'static str],
 }
 
 /// `rel` yerel olarak dışarıda bırakılan bir yol mu (kendisi ya da üst klasörlerinden biri)?
@@ -61,15 +66,29 @@ pub fn locally_excluded(local: &[String], rel: &Path) -> bool {
 
 impl IgnoreMatcher {
     pub fn new(root: &Path) -> Result<Self> {
-        let mut m = Self { root: root.to_path_buf(), gi: Gitignore::empty(), local: Vec::new() };
+        let mut m = Self { root: root.to_path_buf(), gi: Gitignore::empty(), local: Vec::new(), defaults: DEFAULT_IGNORES };
         m.reload()?;
         Ok(m)
     }
 
+    /// Takım alanının eşleştiricisi: kullanıcı kuralı yok, sadece kendi geçici dosyalarımız.
+    pub fn internal(root: &Path) -> Self {
+        let mut b = GitignoreBuilder::new(root);
+        for pat in INTERNAL_IGNORES {
+            let _ = b.add_line(None, pat);
+        }
+        Self { root: root.to_path_buf(), gi: b.build().unwrap_or_else(|_| Gitignore::empty()), local: Vec::new(), defaults: INTERNAL_IGNORES }
+    }
+
     pub fn reload(&mut self) -> Result<()> {
         let mut b = GitignoreBuilder::new(&self.root);
-        for pat in DEFAULT_IGNORES {
+        for pat in self.defaults {
             b.add_line(None, pat)?;
+        }
+        if std::ptr::eq(self.defaults, INTERNAL_IGNORES) {
+            // Takım alanında kullanıcı kural dosyası okunmaz.
+            self.gi = b.build()?;
+            return Ok(());
         }
         for name in [LEGACY_IGNORE_FILE, IGNORE_FILE] {
             let user = self.root.join(name);
@@ -145,6 +164,18 @@ mod tests {
         assert_eq!(m.why(Path::new("keep.log"), false), None, "ters kural yeniden dahil eder");
         assert_eq!(m.why(Path::new("x/__pycache__/m.pyc"), false).map(|r| r.default), Some(true));
         assert_eq!(m.why(Path::new("src/main.rs"), false), None);
+    }
+
+    #[test]
+    fn team_area_keeps_every_attachment() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut m = IgnoreMatcher::internal(dir.path());
+        for p in ["attachments/ab/0001-rapor.tmp", "attachments/ab/0002-x.pyc", "attachments/ab/0003-veri.db-wal", "attachments/ab/0004-desktop.ini"] {
+            assert!(!m.is_ignored(Path::new(p), false), "{p} takım alanında atlanmamalı");
+        }
+        assert!(m.is_ignored(Path::new(".rustsync-tmp-1"), false), "kendi geçici dosyamız yine atlanır");
+        m.reload().unwrap();
+        assert!(!m.is_ignored(Path::new("a.tmp"), false), "yeniden yüklemede varsayılanlar geri gelmez");
     }
 
     #[test]

@@ -141,8 +141,8 @@
     <span class="label">{t("Ses kalitesi")}</span>
     <select value={String(s.bitrate)} onchange={(e) => voice.update({ bitrate: +e.currentTarget.value })}>
       <option value="24">{t("Düşük (24 kbit/s): zayıf internet için")}</option>
-      <option value="48">{t("Normal (48 kbit/s)")}</option>
-      <option value="96">{t("Yüksek (96 kbit/s): müzik, iyi mikrofon")}</option>
+      <option value="64">{t("Normal (64 kbit/s)")}</option>
+      <option value="128">{t("Yüksek (128 kbit/s): müzik, iyi mikrofon")}</option>
     </select>
   </label>
 
@@ -213,7 +213,7 @@
   button.small { padding: 4px 10px; }
   button.on:not(.toggle) { color: var(--ok); border-color: rgba(61, 220, 151, 0.4); }
   .val { color: var(--text); margin-left: 4px; }
-  select { font: inherit; color: var(--text); background: var(--ink-2); border: 1px solid var(--line); border-radius: var(--r-sm); padding: 7px 9px; width: 100%; min-width: 0; text-overflow: ellipsis; }
+  select { width: 100%; }
   input[type="range"] { width: 100%; accent-color: var(--accent); }
   .meter { position: relative; height: 10px; border-radius: 6px; background: rgba(255, 255, 255, 0.06); overflow: hidden; }
   .meter.idle { opacity: 0.5; }

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { api, ago, type Change, type Commit, type Diff } from "../lib/api";
+  import { api, ago, dayLabel, type Change, type Commit, type Diff } from "../lib/api";
   import { lineDiff } from "../lib/linediff";
   import { app } from "../lib/state.svelte";
   import { t, i18n } from "../lib/i18n.svelte";
@@ -63,15 +63,7 @@
     }
   }
 
-  function dayLabel(ts: number) {
-    const d = new Date(ts * 1000);
-    const today = new Date();
-    const y = new Date();
-    y.setDate(today.getDate() - 1);
-    if (d.toDateString() === today.toDateString()) return t("Bugün");
-    if (d.toDateString() === y.toDateString()) return t("Dün");
-    return d.toLocaleDateString(i18n.locale, { day: "numeric", month: "long", year: d.getFullYear() === today.getFullYear() ? undefined : "numeric" });
-  }
+  const me = $derived(app.settings?.device_name ?? "");
   const groups = $derived.by(() => {
     const out: { day: string; items: Commit[] }[] = [];
     for (const c of commits) {
@@ -117,7 +109,7 @@
       {#each g.items as c (c.id)}
         <li class:merge={c.merge}>
           <div class="head">
-            <span class="who">{c.author}</span>
+            <span class="who">{c.author === me ? t("Sen") : c.author}</span>
             <span class="faint num" title={ago(c.time)}>{clock(c.time)}</span>
             <button class="ghost" class:warn={confirmAll === c.id} onclick={() => restoreAll(c)}>
               {confirmAll === c.id ? t("Emin misin? Döndür") : t("Bu sürüme döndür")}
@@ -217,6 +209,10 @@
   .ghost { margin-left: auto; border: 0; background: transparent; color: var(--faint); padding: 2px 6px; font-size: 12px; }
   .ghost:hover { color: var(--text); }
   .ghost.warn { color: var(--bad); background: rgba(248, 113, 113, 0.1); }
+  /* "Bu sürüme döndür" her satırda kalabalık yapıyordu; satırın üstüne gelince ya da klavyeyle odaklanınca görünsün. */
+  .head .ghost { opacity: 0; transition: opacity 120ms; }
+  li:hover .head .ghost, li:focus-within .head .ghost, .head .ghost.warn { opacity: 1; }
+  @media (hover: none) { .head .ghost { opacity: 1; } }
   .small { font-size: 12px; }
   ul { list-style: none; padding: 8px 0 0; margin: 0; display: flex; flex-direction: column; gap: 2px; }
   .file { border: 1px solid transparent; background: transparent; padding: 5px 8px; text-align: left; width: 100%; font-size: 13px; border-radius: 8px; color: var(--muted); display: flex; gap: 10px; align-items: center; }

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { api, type Change, type Commit } from "../lib/api";
+  import { api, dayLabel, type Change, type Commit } from "../lib/api";
   import { app } from "../lib/state.svelte";
   import Avatar from "../lib/Avatar.svelte";
   import { t, i18n } from "../lib/i18n.svelte";
@@ -53,17 +53,10 @@
     return out;
   });
 
-  function dayLabel(sec: number) {
-    const d = new Date(sec * 1000);
-    const today = new Date();
-    const y = new Date(today);
-    y.setDate(today.getDate() - 1);
-    if (d.toDateString() === today.toDateString()) return t("Bugün");
-    if (d.toDateString() === y.toDateString()) return t("Dün");
-    return d.toLocaleDateString(i18n.locale, { weekday: "long", day: "numeric", month: "long" });
-  }
   const clock = (sec: number) => new Date(sec * 1000).toLocaleTimeString(i18n.locale, { hour: "2-digit", minute: "2-digit" });
   const me = $derived(app.settings?.device_name ?? "");
+  // Geçmişte yazar adı var; avatar rengi üye listesindekiyle aynı olsun diye adı üye kimliğine çeviriyoruz.
+  const idOf = $derived(new Map((app.team?.members ?? []).map((m) => [m.name, m.id])));
 
   const totals = (c: Commit) =>
     c.changed.reduce((a, ch) => ({ add: a.add + (ch.additions ?? 0), del: a.del + (ch.deletions ?? 0) }), { add: 0, del: 0 });
@@ -111,7 +104,7 @@
             {#each d.items as e (e.folderId + e.id)}
               {@const tot = totals(e)}
               <li>
-                <Avatar id={e.author} name={e.author} size={30} />
+                <Avatar id={idOf.get(e.author) ?? e.author} name={e.author} size={30} />
                 <div class="body">
                   <div class="line">
                     <strong>{e.author === me ? t("Sen") : e.author}</strong>
@@ -149,7 +142,6 @@
   h1 { margin: 0 0 4px; font-family: var(--display); font-size: 30px; letter-spacing: -0.02em; }
   .head p { margin: 0; }
   .filters { display: flex; gap: 8px; }
-  select { height: 34px; padding: 0 10px; border-radius: 9px; background: var(--ink-2); color: var(--text); border: 1px solid var(--line); font: inherit; font-size: 13px; }
   .empty { padding: 40px 0; text-align: center; }
   .empty p { margin: 4px 0; }
   .feed { display: flex; flex-direction: column; gap: 26px; }

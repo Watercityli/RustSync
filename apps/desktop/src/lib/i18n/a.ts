@@ -2,6 +2,9 @@
 const en: Record<string, string> = {
   // App.svelte
   "Senkron başlatıldı.": "Sync started.",
+  "Ek açılamadı.": "Couldn't open the attachment.",
+  "Tekrar dene": "Try again",
+  "Ek henüz gelmedi, bekleniyor…": "Attachment hasn't arrived yet, waiting…",
   "{name}: gönderiliyor %{p}": "{name}: sending {p}%",
   "{name}: alınıyor {size}": "{name}: receiving {size}",
   "{name}: aktarılıyor": "{name}: transferring",
@@ -150,8 +153,8 @@ const en: Record<string, string> = {
     "A short sound when someone joins or leaves and when the mic is muted or unmuted.",
   "Ses kalitesi": "Audio quality",
   "Düşük (24 kbit/s): zayıf internet için": "Low (24 kbit/s): for weak connections",
-  "Normal (48 kbit/s)": "Normal (48 kbit/s)",
-  "Yüksek (96 kbit/s): müzik, iyi mikrofon": "High (96 kbit/s): music, good microphone",
+  "Normal (64 kbit/s)": "Normal (64 kbit/s)",
+  "Yüksek (128 kbit/s): müzik, iyi mikrofon": "High (128 kbit/s): music, good microphone",
   "Üye ses düzeyleri": "Member volumes",
   "{name} ses düzeyi": "{name} volume",
   "Bağlantı tanısı": "Connection diagnostics",
