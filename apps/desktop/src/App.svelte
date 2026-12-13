@@ -510,7 +510,7 @@
   .more { opacity: 0; width: 26px; height: 26px; padding: 0; margin-right: 4px; display: grid; place-items: center; border: 0; background: transparent; color: var(--muted); border-radius: 6px; flex: none; }
   .chan-row:hover .more, .chan-row.active .more, .more:focus-visible { opacity: 1; }
   .more:hover { background: rgba(255, 255, 255, 0.08); color: var(--text); }
-  .warnb { background: var(--warn); color: #241703; font-size: 11px; font-weight: 800; border-radius: 10px; padding: 0 6px; line-height: 17px; }
+  .warnb { background: var(--warn); color: #2a1206; font-size: 11px; font-weight: 800; border-radius: 10px; padding: 0 6px; line-height: 17px; }
   .drop { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; background: rgba(8, 11, 18, 0.72); backdrop-filter: blur(3px); pointer-events: none; }
   .drop-card { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 34px 46px; border-radius: 20px; border: 2px dashed rgba(91, 140, 255, 0.6); background: rgba(91, 140, 255, 0.08); color: var(--accent-hi); }
   .drop-card strong { font-size: 17px; }
@@ -538,7 +538,7 @@
   .notices { position: fixed; right: 18px; bottom: 40px; display: flex; flex-direction: column; gap: 8px; max-width: 420px; z-index: 30; }
   .notice { display: flex; gap: 10px; align-items: center; padding: 11px 12px 11px 14px; border-radius: var(--r-md); background: rgba(20, 28, 46, 0.97); border: 1px solid var(--line); box-shadow: 0 14px 40px -18px rgba(0, 0, 0, 0.9); }
   .notice span { flex: 1; min-width: 0; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 3; line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
-  .notice.warn { border-color: rgba(245, 180, 74, 0.35); }
+  .notice.warn { border-color: var(--warn-line); }
   .notice.error { border-color: rgba(248, 113, 113, 0.45); }
   .notice.ok { border-color: rgba(61, 220, 151, 0.4); }
   .notice .x { border: 0; background: transparent; padding: 0 4px; color: var(--muted); font-size: 18px; }

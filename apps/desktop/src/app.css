@@ -17,7 +17,10 @@
   --signal: #a9c1ff;
   --ok: #3ddc97;
   --bad: #f87171;
-  --warn: #f5b44a;
+  /* Uyarı rengi: sarı değil, sıcak turuncu (Eren sarı istemiyor). */
+  --warn: #ff9a62;
+  --warn-soft: rgba(255, 154, 98, 0.09);
+  --warn-line: rgba(255, 154, 98, 0.35);
   --r-lg: 14px;
   --r-md: 10px;
   --r-sm: 7px;
@@ -28,6 +31,7 @@
   color: var(--text);
   background: var(--ink);
   -webkit-font-smoothing: antialiased;
+  color-scheme: dark;
 }
 * { box-sizing: border-box; }
 html, body, #app { height: 100%; margin: 0; overflow: hidden; }
@@ -86,6 +90,19 @@ input, textarea {
   padding: 8px 10px;
   width: 100%;
 }
+/* Açılır listeler her yerde aynı görünsün; eskiden üç ekranda üç farklı stil vardı. */
+select {
+  font: inherit; font-size: 13px; color: var(--text);
+  height: 34px; padding: 0 30px 0 10px; min-width: 0;
+  background: var(--ink-2) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%238a93a8' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat right 11px center;
+  border: 1px solid var(--line); border-radius: var(--r-sm);
+  appearance: none; -webkit-appearance: none; cursor: pointer;
+  text-overflow: ellipsis; white-space: nowrap; overflow: hidden;
+  transition: border-color 150ms;
+}
+select:hover:not(:disabled) { border-color: var(--line-strong); }
+select:disabled { opacity: 0.5; cursor: default; }
+option { background: var(--ink-2); color: var(--text); }
 textarea { font-family: ui-monospace, "Cascadia Code", Consolas, monospace; font-size: 12.5px; resize: vertical; }
 code, pre { font-family: ui-monospace, "Cascadia Code", Consolas, monospace; font-size: 12.5px; }
 ::-webkit-scrollbar { width: 10px; height: 10px; }

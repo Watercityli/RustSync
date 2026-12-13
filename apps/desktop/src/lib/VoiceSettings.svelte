@@ -213,7 +213,7 @@
   button.small { padding: 4px 10px; }
   button.on:not(.toggle) { color: var(--ok); border-color: rgba(61, 220, 151, 0.4); }
   .val { color: var(--text); margin-left: 4px; }
-  select { font: inherit; color: var(--text); background: var(--ink-2); border: 1px solid var(--line); border-radius: var(--r-sm); padding: 7px 9px; width: 100%; min-width: 0; text-overflow: ellipsis; }
+  select { width: 100%; }
   input[type="range"] { width: 100%; accent-color: var(--accent); }
   .meter { position: relative; height: 10px; border-radius: 6px; background: rgba(255, 255, 255, 0.06); overflow: hidden; }
   .meter.idle { opacity: 0.5; }

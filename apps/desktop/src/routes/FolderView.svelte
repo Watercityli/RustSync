@@ -141,7 +141,7 @@
   .iconb { width: 38px; height: 38px; padding: 0; display: grid; place-items: center; border-radius: 10px; color: var(--muted); }
   .iconb:hover { color: var(--text); }
   .banner { margin-top: 16px; padding: 12px 14px; border-radius: var(--r-md); display: flex; flex-direction: column; gap: 8px; }
-  .banner.warn { background: rgba(245, 180, 74, 0.08); border: 1px solid rgba(245, 180, 74, 0.3); }
+  .banner.warn { background: var(--warn-soft); border: 1px solid var(--warn-line); }
   .banner.info { flex-direction: row; align-items: center; gap: 10px; background: rgba(91, 140, 255, 0.08); border: 1px solid rgba(91, 140, 255, 0.25); }
   .bhead { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
   .bhead strong { color: var(--warn); font-weight: 600; }

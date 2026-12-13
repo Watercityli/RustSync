@@ -170,12 +170,12 @@
   .person:not(:disabled):hover { background: rgba(255, 255, 255, 0.04); }
   .tag { font-size: 10.5px; padding: 0 6px; border-radius: 10px; background: rgba(255, 255, 255, 0.06); color: var(--muted); }
   .tag.bad { color: var(--bad); background: rgba(248, 113, 113, 0.1); }
-  .tag.warn { color: var(--warn); background: rgba(245, 180, 74, 0.1); }
+  .tag.warn { color: var(--warn); background: var(--warn-soft); }
   .vol { display: flex; align-items: center; gap: 8px; padding: 4px 4px 2px 30px; }
   .vol input { flex: 1; accent-color: var(--accent); min-width: 0; }
-  .bar.pending { background: rgba(245, 180, 74, 0.08); border-color: rgba(245, 180, 74, 0.3); }
+  .bar.pending { background: var(--warn-soft); border-color: var(--warn-line); }
   .wait { color: var(--warn); font-size: 12.5px; font-weight: 600; }
-  .resume { font-size: 12.5px; color: var(--warn); border-color: rgba(245, 180, 74, 0.4); background: rgba(245, 180, 74, 0.08); padding: 6px 10px; }
+  .resume { font-size: 12.5px; color: var(--warn); border-color: var(--warn-line); background: var(--warn-soft); padding: 6px 10px; }
   li.talk { color: var(--text); }
   li.talk .person { color: var(--text); }
   .who { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

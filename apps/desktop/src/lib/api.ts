@@ -173,7 +173,9 @@ export function bytes(n: number): string {
 export function hueDeg(id: string): number {
   let h = 0;
   for (const c of id) h = (h * 31 + c.charCodeAt(0)) >>> 0;
-  return h % 360;
+  const d = h % 360;
+  // Sarı-yeşil kuşağı (40-80) atla, oradakiler camgöbeğine kaysın; arayüzde sarı istemiyoruz.
+  return d >= 40 && d < 80 ? d + 120 : d;
 }
 
 export function hue(id: string): string {
