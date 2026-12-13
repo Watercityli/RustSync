@@ -35,12 +35,32 @@
   let zoom = $state(false);
 
   // Görsel ve ses kendiliğinden yüklenir; dosyalar sadece kaydedilirken okunur.
+  // Mesaj ekten önce gelebiliyor (ek klasör senkronuyla taşınıyor). Eskiden ilk okuma
+  // patlarsa ek sonsuza kadar "yok" kalıyordu; şimdi artan aralıklarla birkaç dakika deniyoruz.
+  let tries = $state(0);
+  let attempt = $state(0);
   $effect(() => {
     if (a.kind === "file") return;
-    attachmentUrl(a.path, a.mime, api.readAttachment)
-      .then((u) => (url = u))
-      .catch((e) => (failed = String(e)));
+    attempt;
+    let gone = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let n = 0;
+    const load = () => {
+      attachmentUrl(a.path, a.mime, api.readAttachment)
+        .then((u) => { if (!gone) { url = u; failed = null; } })
+        .catch((e) => {
+          if (gone) return;
+          n++;
+          tries = n;
+          if (n >= 8) failed = String(e);
+          else timer = setTimeout(load, Math.min(2000 * 2 ** (n - 1), 30_000));
+        });
+    };
+    failed = null;
+    load();
+    return () => { gone = true; clearTimeout(timer); };
   });
+  const retry = () => attempt++;
 
   async function saveAs() {
     const dest = await save({ defaultPath: a.name });
@@ -85,7 +105,7 @@
 
 {#if a.kind === "image"}
   <button class="img" onclick={() => url && (zoom = true)} aria-label={t("Görseli büyüt: {name}", { name: a.name })}>
-    {#if url}<img src={url} alt={a.name} loading="lazy" decoding="async" />{:else if failed}<span class="miss">{failed}</span>{:else}<span class="ph"></span>{/if}
+    {#if url}<img src={url} alt={a.name} loading="lazy" decoding="async" />{:else if failed}<span class="miss">{t("Ek açılamadı.")} <span class="link" role="button" tabindex="0" onclick={(e) => { e.stopPropagation(); retry(); }} onkeydown={(e) => e.key === "Enter" && retry()}>{t("Tekrar dene")}</span></span>{:else}<span class="ph" title={tries ? t("Ek henüz gelmedi, bekleniyor…") : undefined}></span>{/if}
   </button>
   {#if zoom && url}
     <div class="lightbox" role="presentation" onclick={() => (zoom = false)} onkeydown={(e) => e.key === "Escape" && (zoom = false)}>
@@ -141,6 +161,7 @@
   .img img { display: block; max-width: 100%; max-height: 280px; object-fit: cover; }
   .ph { display: block; width: 240px; height: 160px; background: linear-gradient(90deg, var(--ink-3), var(--ink-2), var(--ink-3)); background-size: 200% 100%; animation: sh 1.2s linear infinite; }
   .miss { display: block; padding: 14px; font-size: 12px; color: var(--muted); }
+  .link { color: var(--signal); text-decoration: underline; cursor: pointer; }
   @keyframes sh { to { background-position: -200% 0; } }
   @media (prefers-reduced-motion: reduce) { .ph { animation: none; } }
   .lightbox { position: fixed; inset: 0; z-index: 40; background: rgba(4, 6, 10, 0.88); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 40px; cursor: zoom-out; }

@@ -2,6 +2,9 @@
 const en: Record<string, string> = {
   // App.svelte
   "Senkron başlatıldı.": "Sync started.",
+  "Ek açılamadı.": "Couldn't open the attachment.",
+  "Tekrar dene": "Try again",
+  "Ek henüz gelmedi, bekleniyor…": "Attachment hasn't arrived yet, waiting…",
   "{name}: gönderiliyor %{p}": "{name}: sending {p}%",
   "{name}: alınıyor {size}": "{name}: receiving {size}",
   "{name}: aktarılıyor": "{name}: transferring",
