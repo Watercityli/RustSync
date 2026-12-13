@@ -51,6 +51,8 @@ pub struct PeerInfo {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Settings {
     pub device_name: String,
+    /// Windows'ta diskte şifreli durur (bkz. keyguard).
+    #[serde(with = "crate::keyguard")]
     pub secret_key: [u8; 32],
     /// Davet eden ya da (eski sürümde) eşleşilen cihaz; takım listesi gelene kadar güvenilir.
     pub peer: Option<PeerInfo>,
@@ -63,7 +65,15 @@ impl Settings {
     pub fn load_or_create(dir: &Path) -> Result<Settings> {
         let file = dir.join("settings.json");
         if file.exists() {
-            return Ok(serde_json::from_slice(&std::fs::read(&file)?)?);
+            let raw: serde_json::Value = serde_json::from_slice(&std::fs::read(&file)?)?;
+            let migrate = crate::keyguard::needs_migration(&raw);
+            let s: Settings = serde_json::from_value(raw)?;
+            // Eski sürümden kalan düz anahtarı hemen şifreli yaz; okunan değer aynı kalır, kimse ekipten düşmez.
+            // Kaydedemezsek de sorun yok, okunan anahtarla devam eder; bir dahaki sefere tekrar dener.
+            if migrate {
+                let _ = s.save(dir);
+            }
+            return Ok(s);
         }
         let mut secret_key = [0u8; 32];
         rand::thread_rng().fill_bytes(&mut secret_key);

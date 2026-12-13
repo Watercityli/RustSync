@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/images/logo.png" width="84" alt="RustSync logo" />
+  <img src="docs/images/logo.png" width="128" alt="RustSync logo" />
 </p>
 
 <h1 align="center">RustSync</h1>
@@ -8,17 +8,19 @@
 
 <p align="center">
   <b>Your own OneDrive for your team's folders.</b><br />
-  Keeps the folders you choose in sync with everyone on your team, keeps the history of every change,<br />
-  and brings the team together with chat and a voice channel. No server, no cloud, just your computers.
+  Keeps the folders you choose in sync with everyone on your team, keeps every version of every file,<br />
+  and brings the team together with chat, a voice channel and screen sharing.<br />
+  No server, no cloud: your files travel end-to-end encrypted, straight between your computers.
 </p>
 
 <p align="center">
-  <a href="https://github.com/Watercityli/rustsync/releases/latest"><img src="https://img.shields.io/badge/version-0.7.1-5b8cff" alt="Version 0.7.1" /></a>
+  <a href="https://github.com/Watercityli/rustsync/releases/latest"><img src="https://img.shields.io/badge/version-0.8.0-5b8cff" alt="Version 0.8.0" /></a>
   <img src="https://img.shields.io/badge/platform-Windows%2010%20%2F%2011-5b8cff" alt="Platform: Windows 10 / 11" />
   <img src="https://img.shields.io/badge/core-Rust-dea584" alt="Core: Rust" />
   <img src="https://img.shields.io/badge/UI-Tauri%202%20%2B%20Svelte%205-24c8db" alt="UI: Tauri 2 + Svelte 5" />
-  <img src="https://img.shields.io/badge/tests-141%20passing-3ddc97" alt="141 tests passing" />
+  <img src="https://img.shields.io/badge/tests-157%20passing-3ddc97" alt="157 tests passing" />
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-usage%20license-8b8fa3" alt="License: usage license" /></a>
+  <a href="https://www.patreon.com/cw/ErenGun/membership"><img src="https://img.shields.io/badge/Patreon-support-5b8cff?logo=patreon&logoColor=white" alt="Support on Patreon" /></a>
 </p>
 
 <p align="center">
@@ -47,7 +49,22 @@ Ask OneDrive to share a single project folder and it starts backing up your Desk
 - **No change is ever lost.** Every sync is a version; if two people touched the same line, you see both side by side and choose.
 - **The team in one place.** Who's online, who's working on which file, chat and voice, all in the same window.
 
-## What's new (0.7)
+## What's new (0.8)
+
+- 🕘 **Version history:** Right-click any file in File Explorer → **RustSync: Version history**, or right-click a file in the app's **History**. Every version of the file is listed day by day with who changed it; see the diff in one click and go back in one click. Going back deletes nothing: the current state stays in the history too. A deleted file can be brought back as it was before deletion.
+- ⏯️ **Transfers that resume:** If the connection drops or the computer shuts down while a large file is on its way, the transfer picks up where it left off instead of starting over. Every piece is verified; missing or damaged data is never written to the file. A progress bar in the sidebar and on the main screen shows how much is done.
+- 🔔 **Sync notifications:** While your files go out it says "uploading to the other side", then "uploaded, sync complete"; files that came in are reported as "arrived on this computer".
+- 🎙️ **Cleaner voice:** The keyboard filter stops keystrokes from opening your mic when you aren't talking. **Push to talk**: hold any key or a side mouse button to talk, even when the window is in the background. A small sound wave plays next to whoever is speaking.
+- 📡 **Live badge:** Everyone sharing their screen gets a **LIVE** badge next to their name that the whole team can see. Click it to watch. Click your own badge for a small window: **Watch my stream** shows a small preview of what others see, **Watch large** shows it in the main area. While the preview is off it uses no extra memory or CPU.
+- 🚀 **Smooth stream start:** The video encoder now runs on its own thread, so the brief stutter when starting a stream is gone.
+- 🔐 **Device key protected by Windows:** Your computer's RustSync identity is now stored with Windows' own encryption (DPAPI); copying the settings file to another computer or user is useless. The switch happens on update, nothing is lost.
+- 🧪 **Zero file loss tests:** New tests verify that binary, empty, large, Turkish/Japanese/emoji-named files and paths over 260 characters arrive bit for bit; that a transfer cut off midway completes intact after the app reopens; and that two people's simultaneous edits are never lost.
+- ✨ **New update screen:** Updating no longer shows the classic setup window; the app shows its own screen with the logo, a progress bar and the release notes. Installation happens quietly in the background and the app reopens by itself. The first-install wizard got the new logo too. (You'll see this screen on updates after 0.8.0.)
+- 🎨 **New logo:** New app icon, tray icons, installer icon and in-app logo.
+- ☕ **Support:** **Settings → General** has a **Support** button that opens the Patreon page in your browser.
+
+<details>
+<summary>New in 0.7</summary>
 
 - 🖥️ **Screen sharing:** While in the voice channel, press the screen button in the bottom bar, pick the quality (720p or 1080p) and frame rate (15, 30, 45, 60), then choose a screen or window. Several people can share at once; you choose whom to watch. Frames only go to people watching, so nothing is sent when nobody watches. Video is encoded on the graphics card where available, so it stays light on the CPU.
 - 🔒 **File locks:** Lock a file and it becomes read-only for everyone else on the team until you unlock it. The first lock wins; only the owner and admins can force a lock open. A lock never expires on its own. Lock from the folder's **General** tab or from a file in **History**.
@@ -56,6 +73,7 @@ Ask OneDrive to share a single project folder and it starts backing up your Desk
 - 📏 **Folder size:** The **General** tab shows how much space the files and their history take.
 - 🧯 **Error log:** If something goes wrong, the **Errors** button at the bottom right turns red; click it to see what happened.
 - 🗂️ The folder menu gained **Remove from RustSync** (just this computer, or stop sharing for everyone). Files dragged onto the chat are now attached under your message, so you can add text and send them together.
+</details>
 
 <details>
 <summary>New in 0.6</summary>
@@ -90,18 +108,19 @@ Ask OneDrive to share a single project folder and it starts backing up your Desk
 | **Who's working on what** | The member list shows whether everyone is online and **which files have changes they haven't sent yet**. Give a heads-up before touching the same file and conflicts never happen. |
 | **Chat** | Team messaging with an unread counter. Send files, photos and voice messages. Messages travel directly and encrypted, like everything else. |
 | **Roles** | Owner, admin and member. Who can remove members, who can invite, who sets the rules: all in Settings → Team. |
-| **Voice channel** | Opus-compressed, end-to-end encrypted voice. Choose microphone and speakers, sensitivity, noise suppression and per-member volume. The call continues even if you close the window. |
+| **Voice channel** | Discord-style, Opus-compressed, end-to-end encrypted voice. Noise suppression, keyboard filter and push to talk; choose microphone and speakers, sensitivity and per-member volume. The call continues even if you close the window. |
+| **Screen sharing** | 720p or 1080p, up to 60 fps. A **LIVE** badge on the sharer's name; you can watch your own stream too. Frames only go to viewers, video is encoded on the graphics card. |
 
 ### 🛡️ Sync and safety
 
 | | |
 |---|---|
 | **Automatic or manual** | Saving starts a 20-second timer; once changes stop, they're sent. Turn it off per folder if you like: then nothing moves until you press **Sync**. |
-| **Version history** | Every sync is a version. See the diff, restore a single file or the whole folder. Restoring never deletes history. If the team wants, only the last N versions of each file are kept so history doesn't bloat. |
+| **Version history** | Every sync is a version. Right-click in File Explorer → **RustSync: Version history** to see every version of a file and go back in one click. You can also revert the whole folder. Restoring never deletes history. If the team wants, only the last N versions of each file are kept so history doesn't bloat. |
 | **Smart merging** | Changes on different lines merge automatically. If they're on the same line, both versions appear side by side: **Mine**, **Theirs**, **Both** or **Edit**. |
 | **Zero data loss** | A file you're saving is never overwritten during sync. Files are transferred byte for byte. Verified with randomized stress tests on 2 and 3 devices. |
-| **Direct and encrypted** | Computers connect to each other with [iroh](https://iroh.computer) (QUIC). No ports to open, no need to be on the same network, and traffic is end-to-end encrypted. |
-| **Large files** | Gigabyte files travel in pieces and survive interruptions; progress is shown in MB. An unreadable file doesn't stop sync; it's skipped and retried. |
+| **Direct and encrypted** | Computers connect to each other with [iroh](https://iroh.computer) (QUIC). No ports to open, no need to be on the same network, and traffic is end-to-end encrypted. Your device key is protected by Windows' own encryption (DPAPI). |
+| **Large files** | Gigabyte files travel in pieces; if the connection drops they resume where they left off, and every piece is verified. Progress bar and "uploading / uploaded / sync complete" notifications. An unreadable file doesn't stop sync; it's skipped and retried. |
 | **Stays out of your project** | No `.git` or hidden files inside your folder. History lives under `%APPDATA%\RustSync`, and your own Git repo, if you have one, is left alone. |
 
 ### 🪶 Lightweight
@@ -189,6 +208,8 @@ Type a message and press Enter. To attach, use the paperclip, drag files onto th
 2. People in the channel are listed below; the speaker's avatar lights up with a green ring. Click a member's name to adjust their volume.
 3. From the bottom bar: mute/unmute, deafen, 👂 hear yourself (use headphones), ⚙ voice settings, or leave.
 
+**Push to talk:** Settings → **Voice and microphone** → turn on **Push to talk**, press the button next to **Key:** and then the key or side mouse button you want. Your voice goes out while you hold it, even with the window in the background. With **Block keyboard sounds** on (the default), keystrokes don't open your mic when you aren't talking.
+
 **Voice settings** (Settings → **Voice and microphone**): microphone and speaker selection, input/output volume, **Test microphone** and **Hear myself**, input sensitivity (sound below the line on the meter isn't sent), noise suppression, echo cancellation, automatic gain, audio quality and per-member volume. If a member stays "connecting", **Connection diagnostics** at the bottom shows what isn't getting through.
 
 Works comfortably for up to 5–6 people.
@@ -197,7 +218,8 @@ Works comfortably for up to 5–6 people.
 
 1. Join the voice channel and press the screen button in the bottom bar.
 2. Pick **Quality** (720p / 1080p) and **Frame rate** (15 / 30 / 45 / 60), then **Start sharing**. Windows asks which screen or window to share.
-3. **Watch screen** appears under the sharer's name. If several people share, choose whom to watch at the top of the viewer. **F** or double-click for full screen, **Esc** to stop watching.
+3. A **LIVE** badge appears next to the sharer's name and **Watch screen** under it; the badge also shows in the member list. Click either to start watching. If several people share, choose whom to watch at the top of the viewer. **F** or double-click for full screen, **Esc** to stop watching.
+4. **To watch your own stream**, click your name or your **LIVE** badge: in the small window **Watch my stream** opens the preview, **Watch large** shows it in the main area, **End stream** stops sharing.
 
 On slower computers or weak connections, 720p at 30 fps runs smoother.
 
@@ -217,13 +239,17 @@ The folder's **On this computer** tab lists every subfolder and file on the team
 
 ### Going back to an old version
 
+**Easiest for a single file:** right-click it in File Explorer → **RustSync: Version history** (on Windows 11, first **Show more options**). RustSync opens with every version of the file; click one to see its diff, then **Restore this version**. You can also open it by right-clicking a file in the app's **History**.
+
+For the whole folder:
+
 1. In the **History** tab, each version lists how many lines were added and removed in which file.
 2. Click a file to see the diff.
 3. **Restore this version** for one file, or **Revert to this version** for the whole folder. The restored state is itself a new version, so you can undo it.
 
 ### Updates
 
-The app checks for a new version at startup; you can also check from **Settings → Check for updates**. When one is available, the version badge in the title bar turns into **Update**; click it and the app downloads, installs and restarts itself.
+The app checks for a new version at startup; you can also check from **Settings → Check for updates**. When one is available, the version badge in the title bar turns into **Update**; click it and the app's own update screen shows the download progress and release notes, installs quietly in the background and reopens by itself. Your files, history and settings stay as they are.
 
 ### Files that don't sync (Excluded)
 
@@ -334,19 +360,27 @@ rustsync/
 ├── apps/desktop/
 │   ├── src-tauri/        Tauri shell: commands, system tray, updater
 │   ├── src/              Svelte 5 UI
-│   ├── public/           Audio processing (AudioWorklet)
+│   ├── public/           Audio processing (AudioWorklet) and screen encoder (Worker)
 │   └── preview/          UI preview in the browser with mock data
 └── docs/                 Architecture, security, design notes and plans (Turkish)
 ```
 
 ## Status
 
-Version **0.7.1**. The sync engine is verified by 141 automated tests: file locks, per-computer selective sync (excluded files never download and deleting them here never reaches the team), screen frames reaching only viewers, migrating to team profiles and shutting the engine down safely when switching teams, merging, conflicts, interrupted and concurrent syncs, syncing and new members joining after old versions are cleaned up, roles and permissions, unsafe file paths, invite attacks, randomized stress tests on 2 and 3 devices (everyone converging and no version lost, with and without cleanup), and end-to-end team sync between three engines over a real network. Tests also run on Windows for every push.
+Version **0.8.0**. The sync engine is verified by 157 automated tests: every kind of file (binary, empty, large, Unicode-named, paths over 260 characters) arriving bit for bit, a transfer cut off midway completing intact after the app reopens, simultaneous edits never being lost, an update to a locked file on Windows being written once the lock is released, lossless migration of the device key to Windows encryption, per-file sync notifications, file locks, per-computer selective sync (excluded files never download and deleting them here never reaches the team), screen frames reaching only viewers, migrating to team profiles and shutting the engine down safely when switching teams, merging, conflicts, interrupted and concurrent syncs, syncing and new members joining after old versions are cleaned up, roles and permissions, unsafe file paths, invite attacks, randomized stress tests on 2 and 3 devices (everyone converging and no version lost, with and without cleanup), and end-to-end team sync between three engines over a real network. Tests also run on Windows for every push.
 
 Known limits:
 - Designed for Windows; macOS and Linux compile but are untested.
 - The installer has no code-signing certificate, so SmartScreen warns on first install. Updates are signed with a separate key and verified.
 - Some messages coming from the sync engine (mostly errors) are still in Turkish.
+
+## Support
+
+If you like RustSync, you can support its development on Patreon, like buying a coffee. In the app, **Settings → General → Support** opens the same page.
+
+<p align="center">
+  <a href="https://www.patreon.com/cw/ErenGun/membership"><img src="https://img.shields.io/badge/%E2%98%95%20Support%20on%20Patreon-5b8cff?style=for-the-badge&logo=patreon&logoColor=white" alt="Support on Patreon" /></a>
+</p>
 
 ## License
 

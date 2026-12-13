@@ -38,9 +38,14 @@ class Screen {
   /** İzlerken: saniyedeki kare ve kbit/sn. */
   viewStats = $state({ fps: 0, kbps: 0, w: 0, h: 0 });
   waitingKey = $state(false);
+  /** Kendi yayınını izleme: kapalıyken hiçbir şey çizilmez, ek bellek/işlemci yok. */
+  selfView = $state<"off" | "mini" | "full">("off");
+  /** Kendi yayınımızın akışı (önizleme bunu gösterir; ayrıca kodlanmaz). */
+  local = $state.raw<MediaStream | null>(null);
 
   private subscribed = false;
   private stream: MediaStream | null = null;
+  private worker: Worker | null = null;
   private encoder: VideoEncoder | null = null;
   private reader: ReadableStreamDefaultReader<VideoFrame> | null = null;
   private forceKey = true;
@@ -79,6 +84,7 @@ class Screen {
   private onEvent(b: Uint8Array) {
     if (b[0] === 1) {
       this.forceKey = true;
+      this.worker?.postMessage({ type: "key" });
       return;
     }
     if (b[0] !== 0 || b.length < 74) return;
@@ -112,12 +118,16 @@ class Screen {
       track.contentHint = "detail";
       track.onended = () => this.stop();
       this.stream = stream;
+      this.local = stream;
       const s = track.getSettings();
-      const { w, h } = this.fit(s.width ?? 1920, s.height ?? 1080);
-      await this.configure(w, h);
-      await invoke("screen_start", { info: { width: w, height: h, fps, codec: this.codec } });
-      this.sharing = true;
-      this.pump(track);
+      // Kodlayıcı ayrı iş parçacığında: kurulumu ve her kare arayüzü kasmasın.
+      if (!(await this.startWorker(track, s.width ?? 1920, s.height ?? 1080))) {
+        const { w, h } = this.fit(s.width ?? 1920, s.height ?? 1080);
+        await this.configure(w, h);
+        await invoke("screen_start", { info: { width: w, height: h, fps, codec: this.codec } });
+        this.sharing = true;
+        this.pump(track);
+      }
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e);
       // Kullanıcı seçim penceresini kapattıysa hata sayılmaz.
@@ -126,6 +136,71 @@ class Screen {
     } finally {
       this.starting = false;
     }
+  }
+
+  /** Kodlamayı işçiye verir. İlk ayar oturunca `true`; işçi kullanılamıyorsa `false` (eski yol devreye girer). */
+  private startWorker(track: MediaStreamTrack, width: number, height: number): Promise<boolean> {
+    return new Promise((resolve, reject) => {
+      let w: Worker;
+      let settled = false;
+      const done = (ok: boolean) => {
+        if (settled) return;
+        settled = true;
+        if (!ok) {
+          w?.terminate();
+          if (this.worker === w) this.worker = null;
+        }
+        resolve(ok);
+      };
+      try {
+        w = new Worker("/screen-encoder.js");
+        const proc = new MediaStreamTrackProcessor({ track });
+        w.onmessage = (e) => {
+          const m = e.data;
+          if (m.type === "chunk") {
+            invoke("screen_send", m.data).catch(() => {});
+          } else if (m.type === "configured") {
+            this.codec = m.codec;
+            invoke("screen_start", { info: { width: m.width, height: m.height, fps: m.fps, codec: m.codec } })
+              .then(() => {
+                if (!settled) {
+                  this.sharing = true;
+                  settled = true;
+                  resolve(true);
+                }
+              })
+              .catch((err) => {
+                if (!settled) {
+                  settled = true;
+                  w.terminate();
+                  this.worker = null;
+                  reject(err);
+                }
+              });
+          } else if (m.type === "unsupported") {
+            done(false);
+          } else if (m.type === "error") {
+            const msg = m.message === "no-encoder" ? t("Görüntü kodlayıcı bulunamadı.") : t("Görüntü kodlayıcı: {error}", { error: m.message });
+            if (!settled) {
+              settled = true;
+              w.terminate();
+              this.worker = null;
+              reject(new Error(msg));
+            } else {
+              this.error = msg;
+              this.stop();
+            }
+          } else if (m.type === "ended") {
+            this.stop();
+          }
+        };
+        w.onerror = () => done(false);
+        this.worker = w;
+        w.postMessage({ type: "start", readable: proc.readable, width, height, res: this.res, fps: this.fps }, [proc.readable as unknown as Transferable]);
+      } catch {
+        done(false);
+      }
+    });
   }
 
   /** Kaynak boyutunu seçilen yüksekliğe sığdırır (çift sayılar: kodlayıcılar ister). */
@@ -216,6 +291,15 @@ class Screen {
   }
 
   private cleanupShare() {
+    if (this.worker) {
+      this.worker.postMessage({ type: "stop" });
+      const w = this.worker;
+      // Kodlayıcıyı kapatma fırsatı tanı, sonra iş parçacığını tamamen bırak.
+      setTimeout(() => w.terminate(), 300);
+      this.worker = null;
+    }
+    this.selfView = "off";
+    this.local = null;
     this.reader?.cancel().catch(() => {});
     this.reader = null;
     this.stream?.getTracks().forEach((tr) => tr.stop());
@@ -240,7 +324,15 @@ class Screen {
     this.ctx2d = canvas?.getContext("2d", { alpha: false, desynchronized: true }) ?? null;
   }
 
+  /** Kendi yayınını izleme: "mini" küçük pencerede, "full" izleme alanında. */
+  viewSelf(mode: "off" | "mini" | "full") {
+    if (mode !== "off" && !this.sharing) return;
+    if (mode === "full" && this.watching) this.watch(null);
+    this.selfView = mode;
+  }
+
   async watch(peer: string | null, info?: ScreenInfo) {
+    if (peer && this.selfView === "full") this.selfView = "off";
     if (peer === this.watching) return;
     this.closeDecoder();
     this.watching = peer;

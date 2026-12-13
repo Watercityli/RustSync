@@ -1,6 +1,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod commands;
+mod explorer;
 mod profile;
 mod rename;
 
@@ -128,13 +129,21 @@ pub(crate) fn update_tray(app: &AppHandle, ev: &EngineEvent) {
 
 fn main() {
     let app = tauri::Builder::default()
-        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| show_window(app)))
+        .plugin(tauri_plugin_single_instance::init(|app, args, _cwd| {
+            show_window(app);
+            explorer::open_from_args(app, &args);
+        }))
         .plugin(tauri_plugin_autostart::init(tauri_plugin_autostart::MacosLauncher::LaunchAgent, Some(vec!["--hidden"])))
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_process::init())
         .setup(|app| {
             app.manage(commands::VoiceActive(std::sync::atomic::AtomicBool::new(false)));
+            app.manage(commands::PushToTalk::default());
+            // Gezgin'den "Sürüm geçmişi" ile açıldıysa arayüz hazır olunca o dosyayı göstersin.
+            let args: Vec<String> = std::env::args().collect();
+            app.manage(explorer::PendingHistory(Mutex::new(explorer::history_arg(&args))));
+            std::thread::spawn(explorer::register_context_menu);
 
             if let Some(w) = app.get_webview_window("main") {
                 apply_icon(&w);
@@ -198,6 +207,11 @@ fn main() {
             commands::add_folder,
             commands::remove_folder,
             commands::get_history,
+            commands::get_file_history,
+            commands::locate_path,
+            explorer::take_pending_history,
+            commands::ptt_watch,
+            commands::ptt_stop,
             commands::get_file_diff,
             commands::get_conflicts,
             commands::resolve_conflicts,
@@ -241,6 +255,7 @@ fn main() {
             commands::voice_leave,
             commands::voice_send,
             commands::open_folder,
+            commands::open_support,
             commands::reveal_file,
             commands::unshare_folder,
             commands::join_shared,

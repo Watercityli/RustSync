@@ -30,6 +30,11 @@ pub enum Msg {
     Presence { name: String, folders: Vec<Uuid>, working: Vec<(Uuid, Vec<String>)>, addrs: Vec<Vec<u8>>, voice: bool },
     Done,
     Error(String),
+    /// Devam edebilen aktarım: göndereceğim pack'in kimliği, boyu ve her 1 MB'lık parçasının blake3 özeti.
+    /// Sadece iki taraf da destekliyorsa (Hello'nun arkasındaki yetenek baytı) kullanılır; eski sürümler görmez.
+    PackOffer { id: [u8; 32], len: u64, chunks: Vec<[u8; 32]> },
+    /// "Bu kadar parçan bende zaten doğrulanmış duruyor, gerisini gönder."
+    PackResume { from: u32 },
 }
 
 pub fn oid_bytes(o: Oid) -> [u8; 20] {
@@ -63,6 +68,47 @@ pub async fn recv<R: AsyncRead + Unpin>(r: &mut R) -> Result<Msg> {
     Ok(postcard::from_bytes(&body)?)
 }
 
+/// Hello çerçevesinin arkasına eklenen yetenek imi. Eski sürümler (postcard fazla baytları yok sayar)
+/// bunu hiç görmez, yeniler görürse karşının neyi desteklediğini anlar. Böylece eski-yeni karışık
+/// ekipler bozulmadan çalışır.
+const CAPS_MAGIC: &[u8; 4] = b"RSC1";
+/// Kaldığı yerden devam eden, parça özetli aktarım.
+pub const CAP_RESUME: u8 = 1;
+/// Bu sürümün desteklediği her şey.
+pub const MY_CAPS: u8 = CAP_RESUME;
+
+/// `send` gibi, ama çerçevenin sonuna yetenek baytını da ekler (sadece Hello için).
+pub async fn send_with_caps<W: AsyncWrite + Unpin>(w: &mut W, m: &Msg, caps: u8) -> Result<()> {
+    let mut body = postcard::to_allocvec(m)?;
+    body.extend_from_slice(CAPS_MAGIC);
+    body.push(caps);
+    if body.len() > MAX_FRAME {
+        anyhow::bail!("mesaj çok büyük: {} bayt", body.len());
+    }
+    w.write_all(&(body.len() as u32).to_be_bytes()).await?;
+    w.write_all(&body).await?;
+    w.flush().await?;
+    Ok(())
+}
+
+/// `recv` gibi, ama karşının yetenek baytını da döner (eski sürümse 0).
+pub async fn recv_with_caps<R: AsyncRead + Unpin>(r: &mut R) -> Result<(Msg, u8)> {
+    let mut len = [0u8; 4];
+    r.read_exact(&mut len).await?;
+    let len = u32::from_be_bytes(len) as usize;
+    if len > MAX_FRAME {
+        anyhow::bail!("çerçeve sınırı aşıldı: {len} bayt");
+    }
+    let mut body = vec![0u8; len];
+    r.read_exact(&mut body).await?;
+    let (m, rest) = postcard::take_from_bytes::<Msg>(&body)?;
+    let caps = match rest {
+        [a, b, c, d, caps, ..] if [*a, *b, *c, *d] == *CAPS_MAGIC => *caps,
+        _ => 0,
+    };
+    Ok((m, caps))
+}
+
 /// Aktarım ilerlemesi (bayt).
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize)]
 pub struct Transfer {
@@ -70,22 +116,30 @@ pub struct Transfer {
     /// Gönderilecek toplam (0: gönderilecek bir şey yok).
     pub to_send: u64,
     pub received: u64,
+    /// Alınacak toplam (0: bilinmiyor ya da alınacak bir şey yok). Eski sürümlerden alırken bilinmez.
+    pub to_receive: u64,
 }
 
 pub type ProgressFn = std::sync::Arc<dyn Fn(Transfer) + Send + Sync>;
 
 #[derive(Default)]
-struct Counters {
-    sent: std::sync::atomic::AtomicU64,
-    to_send: std::sync::atomic::AtomicU64,
-    received: std::sync::atomic::AtomicU64,
+pub(crate) struct Counters {
+    pub(crate) sent: std::sync::atomic::AtomicU64,
+    pub(crate) to_send: std::sync::atomic::AtomicU64,
+    pub(crate) received: std::sync::atomic::AtomicU64,
+    pub(crate) to_receive: std::sync::atomic::AtomicU64,
 }
 
 impl Counters {
-    fn report(&self, p: &Option<ProgressFn>) {
+    pub(crate) fn report(&self, p: &Option<ProgressFn>) {
         use std::sync::atomic::Ordering::Relaxed;
         if let Some(p) = p {
-            p(Transfer { sent: self.sent.load(Relaxed), to_send: self.to_send.load(Relaxed), received: self.received.load(Relaxed) });
+            p(Transfer {
+                sent: self.sent.load(Relaxed),
+                to_send: self.to_send.load(Relaxed),
+                received: self.received.load(Relaxed),
+                to_receive: self.to_receive.load(Relaxed),
+            });
         }
     }
 }
@@ -191,6 +245,12 @@ pub async fn recv_pack_from<R: AsyncRead + Unpin>(r: &mut R, store: &mut Store, 
     Ok(())
 }
 
+pub(crate) async fn ingest_path(git_dir: std::path::PathBuf, path: std::path::PathBuf) -> Result<()> {
+    tokio::task::spawn_blocking(move || ingest_pack_at(&git2::Repository::open(&git_dir)?, &path))
+        .await
+        .map_err(|e| anyhow::anyhow!("pack kaydetme durdu: {e}"))?
+}
+
 async fn ingest_file(git_dir: std::path::PathBuf, tmp: &InFile) -> Result<()> {
     let path = tmp.0.clone();
     tokio::task::spawn_blocking(move || ingest_pack_at(&git2::Repository::open(&git_dir)?, &path))
@@ -266,7 +326,7 @@ async fn chunks_to_file_counted<R: AsyncRead + Unpin>(
     Ok(total)
 }
 
-fn write_pack_at(git_dir: &std::path::Path, have: &[Oid], want: Oid, dir: &std::path::Path) -> Result<std::path::PathBuf> {
+pub(crate) fn write_pack_at(git_dir: &std::path::Path, have: &[Oid], want: Oid, dir: &std::path::Path) -> Result<std::path::PathBuf> {
     let repo = git2::Repository::open(git_dir)?;
     let mut walk = repo.revwalk()?;
     walk.push(want)?;
@@ -445,6 +505,8 @@ mod tests {
             Msg::Presence { name: "Toprak".into(), folders: vec![uuid::Uuid::nil()], working: vec![(uuid::Uuid::nil(), vec!["a.rs".into()])], addrs: vec![vec![1, 2]], voice: true },
             Msg::Done,
             Msg::Error("x".into()),
+            Msg::PackOffer { id: [7; 32], len: 3 << 20, chunks: vec![[1; 32], [2; 32], [3; 32]] },
+            Msg::PackResume { from: 2 },
         ]
     }
 

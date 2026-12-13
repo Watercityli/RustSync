@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { api, ago, bytes, type Commit, type FolderSize } from "../lib/api";
+  import { api, ago, bytes, transferProgress, type Commit, type FolderSize } from "../lib/api";
   import { app } from "../lib/state.svelte";
   import Icon from "../lib/Icon.svelte";
   import Avatar from "../lib/Avatar.svelte";
@@ -29,6 +29,8 @@
   );
 
   const tr = $derived(folder ? app.transfers[folder.id] : undefined);
+  // Aktarım sırasında ne kadarının bittiği (bilinmiyorsa null).
+  const xfer = $derived(st?.type === "Syncing" ? transferProgress(tr) : null);
   const locks = $derived(folder ? (app.team?.locks ?? []).filter((l) => l.folder === folder.id) : []);
 
   // Kilitlenecek dosyayı seç: klasörün içinden olmalı.
@@ -67,7 +69,8 @@
         if (!tr) return "";
         const parts = [];
         if (tr.to_send) parts.push(t("Gönderilen {sent} / {total}", { sent: bytes(tr.sent), total: bytes(tr.to_send) }));
-        if (tr.received) parts.push(t("Alınan {n}", { n: bytes(tr.received) }));
+        if (tr.to_receive) parts.push(t("Alınan {got} / {total}", { got: bytes(Math.min(tr.received, tr.to_receive)), total: bytes(tr.to_receive) }));
+        else if (tr.received) parts.push(t("Alınan {n}", { n: bytes(tr.received) }));
         return parts.join(", ");
       }
       case "Synced": return t("Son senkron {ago}.", { ago: ago(st.at) });
@@ -98,7 +101,7 @@
       <span class="label">{t("Bu bilgisayar")}</span>
     </div>
     <div class="wire left {link}"><span class="pulse"></span></div>
-    <Orb state={st} {progress} secs={folder ? app.secsLeft(folder.id) : null} onsync={sync} size={228} />
+    <Orb state={st} progress={xfer ?? progress} secs={folder ? app.secsLeft(folder.id) : null} onsync={sync} size={228} />
     <div class="wire right {link}"><span class="pulse"></span></div>
     <div class="device" class:dim={link === "down"}>
       <span class="stack">
@@ -114,6 +117,12 @@
   <section class="status">
     <h2>{headline}</h2>
     {#if detail}<p class="muted">{detail}</p>{/if}
+    {#if xfer !== null}
+      <div class="xfer" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow={Math.floor(xfer * 100)} aria-label={t("Aktarım")}>
+        <span class="xfer-track"><i style="width: {xfer * 100}%"></i></span>
+        <span class="num">%{Math.floor(xfer * 100)}</span>
+      </div>
+    {/if}
   </section>
 
   <section class="grid">
@@ -250,4 +259,8 @@
   dt { color: var(--muted); white-space: nowrap; }
   dd { margin: 0; text-align: right; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; font-weight: 500; }
   @media (max-width: 1100px) { .grid { grid-template-columns: 1fr; } .device { width: 110px; } }
+  .xfer { display: flex; align-items: center; gap: 10px; width: min(420px, 100%); margin: 10px auto 0; }
+  .xfer-track { flex: 1; height: 6px; border-radius: 999px; background: rgba(255, 255, 255, 0.07); overflow: hidden; }
+  .xfer-track i { display: block; height: 100%; border-radius: 999px; background: linear-gradient(90deg, var(--accent), var(--signal)); transition: width 300ms ease; }
+  .xfer .num { font-size: 12px; font-weight: 650; color: var(--signal); min-width: 38px; text-align: right; }
 </style>

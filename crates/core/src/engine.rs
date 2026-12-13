@@ -196,6 +196,10 @@ pub enum EngineEvent {
     LargeFile { folder: Uuid, path: PathBuf },
     /// Senkron sırasında aktarım ilerlemesi.
     Progress { folder: Uuid, transfer: crate::protocol::Transfer },
+    /// Bu dosyalar şu an karşıya gönderiliyor (en fazla 50 yol; `more` kalanların sayısı).
+    Uploading { folder: Uuid, paths: Vec<String>, more: usize },
+    /// Bir senkron bitti: gönderilen ve gelen dosyalar (her biri en fazla 50 yol; `*_more` kalanlar).
+    Delivered { folder: Uuid, sent: Vec<String>, sent_more: usize, received: Vec<String>, received_more: usize },
     /// Saklama sınırıyla eski sürüm içerikleri silindi.
     Pruned { folder: Uuid, removed: usize, freed_bytes: u64 },
     /// Okunamadığı için atlanan dosyalar (boş liste: artık atlanan yok). Bir süre sonra yeniden denenir.
@@ -717,6 +721,19 @@ impl Engine {
         self.inner.net.node_id()
     }
 
+    /// Bu cihazın ve bildiği üyelerin ağ adresleri. Gerçek kullanımda adresleri ağ kendisi buluyor;
+    /// bunu yalnızca adres bulmanın kapalı olduğu testlerde "ağ buldu" yerine kullanıyoruz.
+    #[doc(hidden)]
+    pub fn known_addrs(&self) -> Vec<Vec<u8>> {
+        self.inner.net.known_addrs()
+    }
+
+    /// Üyelerin adreslerini öğretir (sadece takımdaki cihazlar için geçerli). Bkz. `known_addrs`.
+    #[doc(hidden)]
+    pub fn learn_addrs(&self, addrs: &[Vec<u8>]) {
+        self.inner.net.learn_addrs(addrs)
+    }
+
     pub fn settings(&self) -> Settings {
         self.inner.settings.lock().unwrap().clone()
     }
@@ -980,6 +997,37 @@ impl Engine {
         let f = self.inner.folder(id)?;
         let store = f.store.lock().await;
         store.history(limit)
+    }
+
+    /// Tek dosyanın sürüm geçmişi (en yenisi başta).
+    pub async fn file_history(&self, id: Uuid, path: &Path, limit: usize) -> Result<Vec<crate::store::FileVersion>> {
+        let f = self.inner.folder(id)?;
+        // Diskte henüz kaydedilmemiş bir değişiklik varsa önce o da bir sürüm olsun: ekranda görünen "şu anki"
+        // hâl gerçekten diskteki hâl olsun.
+        commit_pending(&self.inner, &f).await;
+        let store = f.store.lock().await;
+        let p = path.to_path_buf();
+        blocking(|| store.file_history(&p, limit, 20_000))
+    }
+
+    /// Diskteki bir yolun hangi klasöre ait olduğunu ve klasöre göre yolunu bulur (Gezgin'den sağ tık için).
+    pub fn locate(&self, abs: &Path) -> Option<(Uuid, String)> {
+        let s = self.inner.settings.lock().unwrap();
+        // Bileşen bileşen karşılaştır: Windows'ta büyük/küçük harf önemsiz, ayraç \\ ya da / olabilir.
+        let parts = |p: &Path| -> Vec<String> { p.components().map(|c| c.as_os_str().to_string_lossy().into_owned()).collect() };
+        let a = parts(abs);
+        s.folders
+            .iter()
+            .filter_map(|c| {
+                let root = parts(&c.path);
+                if a.len() <= root.len() || !root.iter().zip(&a).all(|(x, y)| x.to_lowercase() == y.to_lowercase()) {
+                    return None;
+                }
+                Some((c.id, root.len(), a[root.len()..].join("/")))
+            })
+            // İç içe klasörlerde en derindeki kazanır.
+            .max_by_key(|(_, depth, _)| *depth)
+            .map(|(id, _, rel)| (id, rel))
     }
 
     pub async fn file_at(&self, id: Uuid, commit: Oid, path: &Path) -> Result<Option<Vec<u8>>> {
@@ -2276,6 +2324,19 @@ async fn run_and_handle(
     if !paused {
         inner.set_state(f, FolderState::Syncing);
     }
+    // Arayüze dosya bazında "yükleniyor / yüklendi" diyebilmek için oturumdan önceki hâl.
+    let head_before = store.head();
+    let sending: Vec<String> = if f.internal {
+        vec![]
+    } else {
+        let mut v: Vec<String> = f.st.lock().unwrap().unsynced.iter().map(|p| crate::store::git_path(p)).collect();
+        v.sort();
+        v
+    };
+    if !paused && !sending.is_empty() {
+        let (paths, more) = cap_list(sending.clone());
+        inner.emit(EngineEvent::Uploading { folder: f.id, paths, more });
+    }
     let res = {
         let side = Side {
             store: &mut *store,
@@ -2305,7 +2366,43 @@ async fn run_and_handle(
         Ok(r) => r,
         Err(_) => Err(anyhow::anyhow!("senkron zaman aşımına uğradı")),
     };
-    handle_outcome(inner, f, store, out)
+    let synced = matches!(out, Ok(SessionOutcome::Synced { .. }));
+    let result = handle_outcome(inner, f, store, out);
+    if synced && !f.internal {
+        let received = received_paths(store, head_before);
+        let (sent, sent_more) = cap_list(sending);
+        let (received, received_more) = cap_list(received);
+        inner.emit(EngineEvent::Delivered { folder: f.id, sent, sent_more, received, received_more });
+    } else if !paused && !sending.is_empty() {
+        // Gönderilemedi (karşı taraf elle modda, çakışma vb.): "yükleniyor" yazısı askıda kalmasın.
+        inner.emit(EngineEvent::Delivered { folder: f.id, sent: vec![], sent_more: 0, received: vec![], received_more: 0 });
+    }
+    result
+}
+/// Arayüze giden listeler kısa kalsın (binlerce dosyalık ilk senkronda bellek ve kanal şişmesin).
+fn cap_list(mut v: Vec<String>) -> (Vec<String>, usize) {
+    const MAX: usize = 50;
+    let more = v.len().saturating_sub(MAX);
+    v.truncate(MAX);
+    (v, more)
+}
+
+/// Oturum boyunca karşıdan gelip bu bilgisayarda değişen dosyalar.
+fn received_paths(store: &Store, before: Option<Oid>) -> Vec<String> {
+    let Some(after) = store.head() else { return vec![] };
+    if Some(after) == before {
+        return vec![];
+    }
+    let tree = |id: Oid| store.repo().find_commit(id).and_then(|c| c.tree()).ok();
+    let Some(new) = tree(after) else { return vec![] };
+    let old = before.and_then(tree);
+    let mut v: Vec<String> = store
+        .changes_between(old.as_ref(), &new)
+        .map(|c| c.into_iter().map(|c| crate::store::git_path(&c.path)).collect())
+        .unwrap_or_default();
+    v.sort();
+    v.dedup();
+    v
 }
 
 fn handle_outcome(inner: &Inner, f: &Folder, store: &mut Store, out: Result<SessionOutcome>) -> (FolderState, bool) {

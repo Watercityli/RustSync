@@ -38,6 +38,27 @@ pub struct CommitInfo {
     pub changed: Vec<FileChange>,
 }
 
+/// Tek bir dosyanın bir sürümü (sürüm geçmişi ekranı için).
+#[derive(Debug, Clone, serde::Serialize)]
+pub struct FileVersion {
+    /// Bu sürümün oluştuğu commit.
+    #[serde(serialize_with = "ser_oid")]
+    pub id: Oid,
+    pub author: String,
+    pub time: i64,
+    /// "added" | "modified" | "deleted"
+    pub kind: &'static str,
+    /// Bayt; silindiyse ya da içerik budanmışsa yok.
+    pub size: Option<u64>,
+    /// İçerik hâlâ depoda mı (saklama sınırıyla budanmamış mı). Değilse geri dönülemez.
+    pub available: bool,
+    pub merge: bool,
+}
+
+fn ser_oid<S: serde::Serializer>(o: &Oid, s: S) -> std::result::Result<S::Ok, S::Error> {
+    s.serialize_str(&o.to_string())
+}
+
 /// Okunamadığı için bu turda atlanan dosya (önceki sürümü geçmişte korunur, karşıda silinmez).
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
 pub struct Skipped {
@@ -452,6 +473,57 @@ impl Store {
                 merge,
                 changed,
             });
+        }
+        Ok(out)
+    }
+
+    /// Tek dosyanın sürümleri, en yenisi başta. Her commit'te dosyanın içeriği bir öncekinden (ilk ebeveyn)
+    /// farklıysa bir sürüm sayılır. Ağaçtaki yol karşılaştırması ucuz, içerik okunmaz.
+    /// Çok uzun geçmişte ekran donmasın diye en fazla `scan` commit'e bakılır.
+    pub fn file_history(&self, path: &Path, limit: usize, scan: usize) -> Result<Vec<FileVersion>> {
+        let mut out = Vec::new();
+        let Some(head) = self.head() else { return Ok(out) };
+        let gp = git_path(path);
+        let gp = Path::new(&gp);
+        let odb = self.repo.odb()?;
+        let blob_at = |c: &git2::Commit| -> Option<Oid> {
+            c.tree().ok()?.get_path(gp).ok().filter(|e| e.kind() == Some(ObjectType::Blob)).map(|e| e.id())
+        };
+        let mut walk = self.repo.revwalk()?;
+        walk.set_sorting(Sort::TIME | Sort::TOPOLOGICAL)?;
+        walk.push(head)?;
+        for id in walk.take(scan) {
+            let c = self.repo.find_commit(id?)?;
+            let now = blob_at(&c);
+            let before = if c.parent_count() > 0 { c.parent(0).ok().and_then(|p| blob_at(&p)) } else { None };
+            if now == before {
+                continue;
+            }
+            let kind = match (before, now) {
+                (None, Some(_)) => "added",
+                (Some(_), None) => "deleted",
+                _ => "modified",
+            };
+            let (size, available) = match now {
+                Some(b) => match odb.read_header(b) {
+                    Ok((n, _)) => (Some(n as u64), true),
+                    Err(_) => (None, false),
+                },
+                // Silinmiş sürüme "dön" = silinmeden önceki hâli geri getir; o içerik duruyor mu?
+                None => (None, before.is_some_and(|b| odb.exists(b))),
+            };
+            out.push(FileVersion {
+                id: c.id(),
+                author: c.author().name().unwrap_or("").to_string(),
+                time: c.time().seconds(),
+                kind,
+                size,
+                available,
+                merge: c.parent_count() > 1,
+            });
+            if out.len() >= limit {
+                break;
+            }
         }
         Ok(out)
     }

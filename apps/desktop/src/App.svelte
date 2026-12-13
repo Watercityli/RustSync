@@ -2,7 +2,7 @@
   import { onMount } from "svelte";
   import { getCurrentWindow } from "@tauri-apps/api/window";
   import { open } from "@tauri-apps/plugin-dialog";
-  import { api, ago, bytes, type Folder } from "./lib/api";
+  import { api, ago, bytes, transferProgress, type Folder } from "./lib/api";
   import { app, type View } from "./lib/state.svelte";
   import Icon from "./lib/Icon.svelte";
   import Logo from "./lib/Logo.svelte";
@@ -14,12 +14,14 @@
   import Welcome from "./routes/Welcome.svelte";
   import VoicePanel from "./lib/VoicePanel.svelte";
   import ScreenViewer from "./lib/ScreenViewer.svelte";
+  import UpdateOverlay from "./lib/UpdateOverlay.svelte";
   import { screenShare } from "./lib/screen.svelte";
   // Başka bir sayfaya geçince izleme biter (görüntü ana alanı kaplıyor).
   let lastView = "";
   $effect(() => {
     const v = app.view;
     if (lastView && v !== lastView && screenShare.watching) screenShare.watch(null);
+    if (lastView && v !== lastView && screenShare.selfView === "full") screenShare.viewSelf("off");
     lastView = v;
   });
   import { voice } from "./lib/voice.svelte";
@@ -30,6 +32,8 @@
   import TeamSwitcher from "./lib/TeamSwitcher.svelte";
   import Etkinlik from "./routes/Etkinlik.svelte";
   import ErrorLog from "./lib/ErrorLog.svelte";
+  import SurumGecmisi from "./lib/SurumGecmisi.svelte";
+  import { listen } from "@tauri-apps/api/event";
 
   let palette = $state(false);
   // Klavye kısayolları (ekipteyken).
@@ -69,7 +73,8 @@
     for (const f of app.settings?.folders ?? []) {
       if (app.states[f.id]?.type === "Syncing") {
         const tr = app.transfers[f.id];
-        if (tr?.to_send && tr.sent < tr.to_send) return t("{name}: gönderiliyor %{p}", { name: f.name, p: Math.floor((tr.sent / tr.to_send) * 100) });
+        const pr = transferProgress(tr);
+        if (pr !== null) return t("{name}: aktarılıyor %{p}", { name: f.name, p: Math.floor(pr * 100) });
         if (tr?.received) return t("{name}: alınıyor {size}", { name: f.name, size: bytes(tr.received) });
         return t("{name}: aktarılıyor", { name: f.name });
       }
@@ -87,7 +92,9 @@
     const skipped = app.skipped[id]?.length ?? 0;
     switch (s?.type) {
       case "Syncing":
-        if (tr?.to_send && tr.sent < tr.to_send) return t("Gönderiliyor {p}%", { p: Math.floor((tr.sent / tr.to_send) * 100) });
+        if (tr?.to_send && tr.sent < tr.to_send && !tr.to_receive) return t("Gönderiliyor {p}%", { p: Math.floor((tr.sent / tr.to_send) * 100) });
+        if (tr?.to_receive && tr.received < tr.to_receive && !tr.to_send) return t("Alınıyor {p}%", { p: Math.floor((tr.received / tr.to_receive) * 100) });
+        if (transferProgress(tr) !== null) return t("Aktarılıyor {p}%", { p: Math.floor(transferProgress(tr)! * 100) });
         if (tr?.received) return t("Alınıyor {size}", { size: bytes(tr.received) });
         return t("Aktarılıyor…");
       case "Waiting": return t("{n} sn sonra gönderilecek", { n: app.secsLeft(id) ?? s.remaining_secs });
@@ -178,9 +185,32 @@
     }
   });
   let ready = $state(false);
+  // Dosya Gezgini'nde sağ tık → "RustSync: Sürüm geçmişi" ile gelen tam yol.
+  async function openFromExplorer(full: string) {
+    try {
+      const hit = await api.locatePath(full);
+      if (hit) app.fileHistory = hit;
+      else app.notify(t("Bu dosya RustSync'te paylaşılan bir klasörde değil."), "error");
+    } catch (e) {
+      app.notify(String(e), "error");
+    }
+  }
+  onMount(() => {
+    let un: (() => void) | undefined;
+    // Hazır değilken gelirse Rust tarafında bekler, aşağıda init bitince alınır.
+    listen<string>("gecmis-ac", async () => {
+      if (!ready) return;
+      const p = await api.takePendingHistory().catch(() => null);
+      if (p) openFromExplorer(p);
+    }).then((f) => (un = f)).catch(() => {});
+    return () => un?.();
+  });
   onMount(async () => {
     await app.init();
     ready = true;
+    // Uygulama Gezgin'den açıldıysa o dosyanın geçmişini göster.
+    const pending = await api.takePendingHistory().catch(() => null);
+    if (pending) openFromExplorer(pending);
   });
 
   const conflictCount = (id: string) => {
@@ -249,6 +279,9 @@
               <span class="chan-text">
                 <span class="chan-name">{f.name}</span>
                 <span class="chan-sub">{statusLine(f.id)}</span>
+                {#if app.states[f.id]?.type === "Syncing" && transferProgress(app.transfers[f.id]) !== null}
+                  <span class="chan-bar" aria-hidden="true"><i style="width: {transferProgress(app.transfers[f.id])! * 100}%"></i></span>
+                {/if}
               </span>
               {#if conflictCount(f.id)}<span class="badge num">{conflictCount(f.id)}</span>
               {:else if app.skipped[f.id]?.length}<span class="warnb num" title={t("Okunamayan dosya var")}>!</span>{/if}
@@ -347,8 +380,8 @@
       <Welcome />
     {:else}
       <div class="body">
-        <main class:watching={!!screenShare.watching}>
-          {#if screenShare.watching}<ScreenViewer />
+        <main class:watching={!!screenShare.watching || screenShare.selfView === "full"}>
+          {#if screenShare.watching || screenShare.selfView === "full"}<ScreenViewer />
           {:else if app.view === "klasor"}<FolderView onshare={share} />
           {:else if app.view === "sohbet"}<Sohbet />
           {:else if app.view === "etkinlik"}<Etkinlik />
@@ -381,6 +414,7 @@
   </div>
 
   {#if app.inviteOpen}<InviteModal />{/if}
+  {#if app.fileHistory}<SurumGecmisi />{/if}
   {#if app.switching !== null}
     <div class="switching" role="status" aria-live="polite">
       <div class="sw-bar"></div>
@@ -407,6 +441,8 @@
       </div>
     </div>
   {/if}
+
+  {#if app.update.kind === "downloading" || app.update.kind === "installing"}<UpdateOverlay />{/if}
 
   <div class="notices" aria-live="polite">
     {#each app.notices as n (n.id)}
@@ -505,6 +541,8 @@
   .chan:hover { background: transparent; }
   .chan-text { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.3; }
   .chan-name { font-weight: 550; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .chan-bar { display: block; height: 3px; margin-top: 4px; border-radius: 2px; background: rgba(255, 255, 255, 0.07); overflow: hidden; }
+  .chan-bar i { display: block; height: 100%; border-radius: 2px; background: linear-gradient(90deg, var(--accent), var(--signal)); transition: width 300ms ease; }
   .chan-sub { font-size: 11.5px; color: var(--faint); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .chan-row.active .chan-sub { color: var(--muted); }
   .more { opacity: 0; width: 26px; height: 26px; padding: 0; margin-right: 4px; display: grid; place-items: center; border: 0; background: transparent; color: var(--muted); border-radius: 6px; flex: none; }
@@ -541,5 +579,6 @@
   .notice.warn { border-color: var(--warn-line); }
   .notice.error { border-color: rgba(248, 113, 113, 0.45); }
   .notice.ok { border-color: rgba(61, 220, 151, 0.4); }
+  .notice.sync { border-color: rgba(91, 140, 255, 0.45); }
   .notice .x { border: 0; background: transparent; padding: 0 4px; color: var(--muted); font-size: 18px; }
 </style>

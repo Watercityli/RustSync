@@ -5,7 +5,7 @@ use tokio::io::{AsyncRead, AsyncWrite};
 use uuid::Uuid;
 
 use crate::merge::{Conflict, MergeOutcome};
-use crate::protocol::{oid_bytes, recv, send, send_pack, to_oid, Msg};
+use crate::protocol::{oid_bytes, recv, recv_with_caps, send, send_pack, send_with_caps, to_oid, Msg, CAP_RESUME, MY_CAPS};
 use crate::store::Store;
 use crate::writer::{apply_tree, snapshot, ApplyResult, SelfWrites};
 use crate::Result;
@@ -104,8 +104,9 @@ pub async fn run_session_with<S: AsyncRead + AsyncWrite + Unpin>(
     let my_head = store.head();
 
     // 1) Tanışma
-    send(&mut stream, &Msg::Hello { folder, head: my_head.map(oid_bytes), wants_sync, node }).await?;
-    let (peer_folder, peer_head, peer_wants, peer_node) = match recv(&mut stream).await? {
+    send_with_caps(&mut stream, &Msg::Hello { folder, head: my_head.map(oid_bytes), wants_sync, node }, MY_CAPS).await?;
+    let (hello, peer_caps) = recv_with_caps(&mut stream).await?;
+    let (peer_folder, peer_head, peer_wants, peer_node) = match hello {
         Msg::Hello { folder, head, wants_sync, node } => (folder, head.map(|h| to_oid(&h)), wants_sync, node),
         Msg::Error(e) => anyhow::bail!("karşı taraf: {e}"),
         m => anyhow::bail!("beklenmeyen mesaj: {m:?}"),
@@ -139,8 +140,13 @@ pub async fn run_session_with<S: AsyncRead + AsyncWrite + Unpin>(
         m => anyhow::bail!("beklenmeyen mesaj: {m:?}"),
     };
 
-    // 3) Eksik nesneler (parça parça; bellek sınırlı kalır)
-    crate::protocol::exchange_packs(&mut stream, store, &peer_have, my_head, progress).await?;
+    // 3) Eksik nesneler (parça parça; bellek sınırlı kalır). İki taraf da biliyorsa kaldığı yerden devam
+    //    eden yol; karşı eski sürümse eski yol (bağlantı koparsa baştan).
+    if peer_caps & CAP_RESUME != 0 {
+        crate::resume::exchange(&mut stream, store.repo().path().to_path_buf(), &peer_have, my_head, progress).await?;
+    } else {
+        crate::protocol::exchange_packs(&mut stream, store, &peer_have, my_head, progress).await?;
+    }
 
     // 4) Birleştirme yalnızca yöneticide
     if is_leader(&node, wants_sync, &peer_node, peer_wants) {

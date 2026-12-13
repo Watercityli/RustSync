@@ -1,6 +1,8 @@
 import { Channel, invoke } from "@tauri-apps/api/core";
 import { screenShare } from "./screen.svelte";
 import { t } from "./i18n.svelte";
+import { listen, type UnlistenFn } from "@tauri-apps/api/event";
+import { isClick } from "./voicefx";
 
 const RATE = 48000;
 const FRAME = 960; // 20 ms
@@ -33,6 +35,13 @@ export type VoiceSettings = {
   sounds: boolean;
   /** Üye başına ses düzeyi (yüzde). */
   peerVolume: Record<string, number>;
+  /** Klavye tıkırtıları ses eşiğini açmasın. */
+  keyboardFilter: boolean;
+  /** Bas-konuş: sadece tuş basılıyken ses gider. */
+  pttMode: boolean;
+  /** Windows sanal tuş kodu (fare yan tuşları 5 ve 6). */
+  pttVk: number;
+  pttLabel: string;
 };
 
 /** Karşı taraf konuşurken mikrofon eşiğine eklenen pay (dB) ve sesin bitişinden sonra tutma süresi.
@@ -56,7 +65,13 @@ const DEFAULTS: VoiceSettings = {
   bitrate: 64,
   sounds: true,
   peerVolume: {},
+  keyboardFilter: true,
+  pttMode: false,
+  pttVk: 86,
+  pttLabel: "V",
 };
+/** Bas-konuş tuşu bırakıldıktan sonra son hece kesilmesin diye bu kadar daha gönderilir. */
+const PTT_TAIL_MS = 200;
 
 function load(): VoiceSettings {
   try {
@@ -118,6 +133,13 @@ class VoiceState {
   /** Bluetooth kulaklıkta çıkış otomatik olarak "Kulaklık (…)" ucuna alındıysa açıklaması. */
   sinkNote = $state<string | null>(null);
   meId = "";
+  /** Bas-konuş tuşu şu an basılı mı (pencere içinden ya da Windows genelinden). */
+  pttDown = $state(false);
+  private pttLocal = false;
+  private pttGlobal = false;
+  private pttUntil = 0;
+  private pttUnlisten: UnlistenFn | null = null;
+  private pttWatching = false;
 
   private ctx: AudioContext | null = null;
   private stream: MediaStream | null = null;
@@ -190,6 +212,7 @@ class VoiceState {
     if (this.out) this.out.gain.value = this.deafened ? 0 : s.outputVolume / 100;
     if (patch.outputId !== undefined && patch.outputId !== prev.outputId) await this.applySink();
     if (patch.bitrate !== undefined && patch.bitrate !== prev.bitrate && this.joined) this.makeEncoder();
+    if (patch.pttMode !== undefined || patch.pttVk !== undefined) this.syncPtt();
     const inputChanged = ["inputId", "echoCancellation", "noiseSuppression", "autoGain"].some(
       (k) => k in patch && (patch as any)[k] !== (prev as any)[k],
     );
@@ -416,6 +439,7 @@ class VoiceState {
       this.testing = false;
       this.stats = { sent: 0, received: 0, decoded: 0 };
       this.tick ??= setInterval(() => this.decay(), 150);
+      this.syncPtt();
       this.chime("join");
     } catch (e) {
       this.error = (e as { name?: string })?.name ? micError(e) : t("Ses kanalına katılınamadı: {error}", { error: String(e) });
@@ -471,6 +495,7 @@ class VoiceState {
       await this.applySink();
       this.testing = true;
       this.tick ??= setInterval(() => this.decay(), 150);
+      this.syncPtt();
     } catch (e) {
       this.error = micError(e);
       await this.cleanup();
@@ -514,8 +539,11 @@ class VoiceState {
     // Kulaklıktan sızan karşı taraf sesi mikrofona girip geri gitmesin: karşı taraf konuşurken
     // ve hemen ardından eşik yükselir. Gerçek konuşma çok daha yüksek olduğu için geçer.
     const guard = now < this.remoteUntil ? (this.settings.echoCancellation ? ECHO_GUARD_AEC_DB : ECHO_GUARD_DB) : 0;
-    if (db >= thr + guard) this.openUntil = now + HANGOVER_MS;
-    const open = now < this.openUntil;
+    // Klavye tıkırtısı eşiği açmaz ve açık eşiği uzatmaz; yazarken konuşmuyorsan karşıya tuş sesi gitmez.
+    const click = this.settings.keyboardFilter && isClick(pcm);
+    if (db >= thr + guard && !click) this.openUntil = now + HANGOVER_MS;
+    // Bas-konuşta eşik yerine tuş karar verir: basılıyken her şey gider (fısıltı dahil).
+    const open = this.settings.pttMode ? this.pttDown || now < this.pttUntil : now < this.openUntil;
     if (now - this.lastLevelPush > 60) {
       this.lastLevelPush = now;
       this.levelDb = db;
@@ -590,6 +618,60 @@ class VoiceState {
     dec.decode(new EncodedAudioChunk({ type: "key", timestamp: seq * 20000, data: b.subarray(66) }));
   }
 
+  // ---------------- Bas-konuş ----------------
+
+  private setPtt(local: boolean | null, global: boolean | null) {
+    if (local !== null) this.pttLocal = local;
+    if (global !== null) this.pttGlobal = global;
+    const down = this.pttLocal || this.pttGlobal;
+    if (this.pttDown && !down) this.pttUntil = performance.now() + PTT_TAIL_MS;
+    this.pttDown = down;
+  }
+  private onKey = (e: KeyboardEvent) => {
+    if (e.keyCode !== this.settings.pttVk || e.repeat) return;
+    this.setPtt(e.type === "keydown", null);
+  };
+  private onMouse = (e: MouseEvent) => {
+    // Fare yan tuşları: Windows'ta 5 ve 6, tarayıcıda 3 ve 4.
+    const vk = e.button === 3 ? 5 : e.button === 4 ? 6 : 0;
+    if (vk && vk === this.settings.pttVk) this.setPtt(e.type === "mousedown", null);
+  };
+  private onBlur = () => this.setPtt(false, null);
+
+  /** Kanaldayken (ya da testte) bas-konuş açıksa tuşu dinlemeye başlar, değilse bırakır. */
+  private async syncPtt() {
+    const want = this.settings.pttMode && (this.joined || this.testing);
+    if (!want) return this.stopPtt();
+    if (!this.pttWatching) {
+      this.pttWatching = true;
+      window.addEventListener("keydown", this.onKey, true);
+      window.addEventListener("keyup", this.onKey, true);
+      window.addEventListener("mousedown", this.onMouse, true);
+      window.addEventListener("mouseup", this.onMouse, true);
+      window.addEventListener("blur", this.onBlur);
+      this.pttUnlisten = await listen<boolean>("ptt", (e) => this.setPtt(null, e.payload)).catch(() => null);
+    }
+    // Pencere arkadayken de (oyun, tarayıcı) çalışsın: Windows'ta tuş durumunu motor izler.
+    await invoke("ptt_watch", { vkey: this.settings.pttVk }).catch(() => {});
+  }
+
+  private stopPtt() {
+    if (this.pttWatching) {
+      window.removeEventListener("keydown", this.onKey, true);
+      window.removeEventListener("keyup", this.onKey, true);
+      window.removeEventListener("mousedown", this.onMouse, true);
+      window.removeEventListener("mouseup", this.onMouse, true);
+      window.removeEventListener("blur", this.onBlur);
+      this.pttUnlisten?.();
+      this.pttUnlisten = null;
+      this.pttWatching = false;
+      invoke("ptt_stop").catch(() => {});
+    }
+    this.pttLocal = this.pttGlobal = false;
+    this.pttDown = false;
+    this.pttUntil = 0;
+  }
+
   private decay() {
     const now = performance.now();
     const next: Record<string, boolean> = {};
@@ -627,6 +709,7 @@ class VoiceState {
   }
 
   private async cleanup() {
+    this.stopPtt();
     if (this.tick) clearInterval(this.tick);
     this.tick = null;
     this.stream?.getTracks().forEach((tr) => tr.stop());

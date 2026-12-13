@@ -4,6 +4,7 @@
   import { screenShare, FPS_CHOICES, type ScreenRes } from "./screen.svelte";
   import Avatar from "./Avatar.svelte";
   import { t } from "./i18n.svelte";
+  import { srcObject } from "./srcObject";
 
   const inside = $derived(app.team?.members.filter((m) => m.in_voice || (m.me && voice.joined)) ?? []);
   const me = $derived(app.team?.members.find((m) => m.me));
@@ -12,6 +13,19 @@
   let sharePick = $state(false);
   let pickRes = $state<ScreenRes>(screenShare.res);
   let pickFps = $state(screenShare.fps);
+  /** Kendi yayınımızın küçük penceresi açık mı. */
+  let livePop = $state(false);
+  $effect(() => {
+    if (!screenShare.sharing) livePop = false;
+  });
+  function toggleLivePop() {
+    livePop = !livePop;
+    // Pencere kapanınca küçük önizleme de kapanır: arkada çizim kalmasın.
+    if (!livePop && screenShare.selfView === "mini") screenShare.selfView = "off";
+  }
+  function watchPeer(m: { id: string; screen?: import("./api").ScreenInfo | null }) {
+    screenShare.watch(screenShare.watching === m.id ? null : m.id, m.screen ?? undefined);
+  }
 
   async function startShare() {
     sharePick = false;
@@ -65,19 +79,57 @@
     <ul>
       {#each inside as m (m.id)}
         <li class:talk={!!voice.speaking[m.id]}>
-          <button class="person" disabled={m.me || !voice.joined} onclick={() => (volFor = volFor === m.id ? null : m.id)} title={m.me ? "" : t("Ses düzeyini ayarla")}>
+          <button class="person" disabled={(m.me && !(m.screen && screenShare.sharing)) || !voice.joined} onclick={() => (m.me ? toggleLivePop() : (volFor = volFor === m.id ? null : m.id))} title={m.me ? (m.screen ? t("Kendi yayınını izle") : "") : t("Ses düzeyini ayarla")}>
             <Avatar id={m.id} name={m.name} size={22} speaking={!!voice.speaking[m.id]} />
             <span class="who">{m.name}{#if m.me}<span class="faint">&nbsp;({t("sen")})</span>{/if}</span>
+            {#if m.screen}
+              <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
+              <span
+                class="live"
+                class:on={m.me ? livePop : screenShare.watching === m.id}
+                title={m.me ? t("Kendi yayınını izle") : t("{name} yayında, izlemek için tıkla", { name: m.name })}
+                onclick={(e) => {
+                  e.stopPropagation();
+                  if (!voice.joined) return;
+                  if (m.me) toggleLivePop();
+                  else watchPeer(m);
+                }}>{t("YAYINDA")}</span>
+            {/if}
             {#if m.me && voice.deafened}<span class="tag bad" title={t("Sağırlaştırıldı")}>{t("sağır")}</span>
             {:else if m.me && voice.muted}<span class="tag bad" title={t("Mikrofon kapalı")}>{t("sessiz")}</span>
+            {:else if m.me && voice.settings.pttMode}<span class="tag" class:ptt={voice.pttDown} title={t("Bas-konuş: {key}", { key: voice.settings.pttLabel })}>{voice.pttDown ? t("konuşuyor") : voice.settings.pttLabel}</span>
+            {:else if voice.speaking[m.id]}<span class="wave" aria-label={t("konuşuyor")}><i></i><i></i><i></i></span>
             {:else if !m.me && voice.joined && !m.voice_connected}<span class="tag warn" title={t("Ses bağlantısı kuruluyor")}>{t("bağlanıyor")}</span>
             {:else if !m.me && voice.peerVolume(m.id) !== 100}<span class="tag num">%{voice.peerVolume(m.id)}</span>{/if}
           </button>
           {#if m.screen && voice.joined}
             {#if m.me}
-              <span class="mine-live">{t("Ekranını paylaşıyorsun")} · {m.screen.height}p {m.screen.fps} fps</span>
+              {#if livePop && screenShare.sharing}
+                <div class="livepop" role="dialog" aria-label={t("Kendi yayının")}>
+                  <div class="lp-head">
+                    <span class="live on">{t("YAYINDA")}</span>
+                    <span class="lp-meta num">{m.screen.height}p · {m.screen.fps} fps</span>
+                    <button class="lp-x" aria-label={t("Kapat")} onclick={toggleLivePop}>×</button>
+                  </div>
+                  {#if screenShare.selfView === "mini"}
+                    <video class="lp-video" muted playsinline autoplay use:srcObject={screenShare.local}></video>
+                  {:else}
+                    <p class="lp-hint">{t("Başkalarının gördüğünü sen de izleyebilirsin. Önizleme açık değilken ek bellek ya da işlemci harcanmaz.")}</p>
+                  {/if}
+                  <div class="lp-acts">
+                    {#if screenShare.selfView === "mini"}
+                      <button onclick={() => screenShare.viewSelf("off")}>{t("Önizlemeyi kapat")}</button>
+                      <button onclick={() => { screenShare.viewSelf("full"); livePop = false; }}>{t("Büyük izle")}</button>
+                    {:else}
+                      <button class="primary" onclick={() => screenShare.viewSelf("mini")}>{t("Yayınımı izle")}</button>
+                      <button onclick={() => { screenShare.viewSelf("full"); livePop = false; }}>{t("Büyük izle")}</button>
+                    {/if}
+                    <button class="lp-stop" onclick={() => screenShare.stop()}>{t("Yayını bitir")}</button>
+                  </div>
+                </div>
+              {/if}
             {:else}
-              <button class="watch" class:on={screenShare.watching === m.id} onclick={() => screenShare.watch(screenShare.watching === m.id ? null : m.id, m.screen ?? undefined)}>
+              <button class="watch" class:on={screenShare.watching === m.id} onclick={() => watchPeer(m)}>
                 <svg width="13" height="13" viewBox="0 0 16 16" aria-hidden="true"><rect x="1.5" y="2.5" width="13" height="9" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.3" /><path d="M5.5 14h5M8 11.5V14" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" /></svg>
                 {screenShare.watching === m.id ? t("İzliyorsun") : t("Ekranını izle")}
               </button>
@@ -177,6 +229,14 @@
   .wait { color: var(--warn); font-size: 12.5px; font-weight: 600; }
   .resume { font-size: 12.5px; color: var(--warn); border-color: var(--warn-line); background: var(--warn-soft); padding: 6px 10px; }
   li.talk { color: var(--text); }
+  .tag.ptt { color: var(--ok); border-color: rgba(61, 220, 151, 0.4); }
+  /* Konuşanın yanında küçük ses dalgası. */
+  .wave { margin-left: auto; display: inline-flex; gap: 2px; align-items: center; height: 12px; }
+  .wave i { width: 2px; height: 100%; border-radius: 1px; background: var(--ok); animation: wv 0.9s ease-in-out infinite; }
+  .wave i:nth-child(2) { animation-delay: -0.3s; }
+  .wave i:nth-child(3) { animation-delay: -0.6s; }
+  @keyframes wv { 0%, 100% { transform: scaleY(0.35); } 50% { transform: scaleY(1); } }
+  @media (prefers-reduced-motion: reduce) { .wave i { animation: none; } }
   li.talk .person { color: var(--text); }
   .who { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .small { font-size: 12px; }
@@ -187,7 +247,18 @@
   .ic.live:hover { background: var(--accent-hi); }
   .watch { align-self: flex-start; margin: 3px 0 0 30px; display: inline-flex; align-items: center; gap: 6px; font-size: 11.5px; padding: 3px 9px; border-radius: 7px; color: var(--accent-hi); background: var(--accent-soft); border-color: transparent; }
   .watch.on { background: var(--accent); color: #fff; }
-  .mine-live { margin: 2px 0 0 30px; font-size: 11.5px; color: var(--accent-hi); }
+  /* Discord'daki gibi "yayında" rozeti; renkler mavi paletten. */
+  .live { flex: none; font-size: 9.5px; font-weight: 700; letter-spacing: 0.06em; line-height: 1; padding: 3px 6px; border-radius: 5px; color: #fff; background: var(--accent); cursor: pointer; }
+  .live:hover, .live.on { background: var(--accent-hi); }
+  .livepop { margin: 6px 0 2px 30px; display: grid; gap: 8px; padding: 10px; border-radius: 11px; background: #121826; border: 1px solid rgba(91, 140, 255, 0.35); box-shadow: 0 14px 34px -14px rgba(0, 0, 0, 0.85); }
+  .lp-head { display: flex; align-items: center; gap: 8px; }
+  .lp-meta { flex: 1; font-size: 11.5px; color: var(--muted); }
+  .lp-x { border: 0; background: transparent; padding: 0 4px; color: var(--muted); font-size: 17px; line-height: 1; }
+  .lp-video { width: 100%; max-height: 150px; aspect-ratio: 16 / 9; object-fit: contain; border-radius: 7px; background: #000; display: block; }
+  .lp-hint { margin: 0; font-size: 11.5px; line-height: 1.45; color: var(--faint); }
+  .lp-acts { display: flex; flex-wrap: wrap; gap: 5px; }
+  .lp-acts button { font-size: 12px; padding: 4px 9px; }
+  .lp-stop:hover { color: #fff; background: #c42b1c; border-color: transparent; }
   .bar { position: relative; }
   .share { position: absolute; left: 0; right: 0; bottom: calc(100% + 8px); z-index: 20; display: grid; gap: 7px; padding: 12px; border-radius: 12px; background: #121826; border: 1px solid var(--line); box-shadow: 0 18px 40px -12px rgba(0, 0, 0, 0.8); }
   .lab { font-size: 11.5px; color: var(--muted); }

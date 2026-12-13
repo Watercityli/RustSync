@@ -32,6 +32,39 @@
     setTimeout(() => (copied = false), 2000);
   }
 
+  // Bas-konuş tuşu atama: düğmeye bas, sonra istediğin tuşa (ya da farenin yan tuşuna) bas.
+  let binding = $state(false);
+  function keyName(e: KeyboardEvent) {
+    if (e.code === "Space") return t("Boşluk");
+    if (e.key.length === 1) return e.key.toLocaleUpperCase("tr");
+    return e.key;
+  }
+  function startBind() {
+    binding = true;
+    const done = () => {
+      binding = false;
+      window.removeEventListener("keydown", onKey, true);
+      window.removeEventListener("mousedown", onMouse, true);
+    };
+    const onKey = (e: KeyboardEvent) => {
+      e.preventDefault();
+      e.stopPropagation();
+      if (e.key !== "Escape" && e.keyCode) voice.update({ pttVk: e.keyCode, pttLabel: keyName(e) });
+      done();
+    };
+    const onMouse = (e: MouseEvent) => {
+      if (e.button !== 3 && e.button !== 4) return;
+      e.preventDefault();
+      voice.update({ pttVk: e.button === 3 ? 5 : 6, pttLabel: e.button === 3 ? t("Fare yan tuşu 1") : t("Fare yan tuşu 2") });
+      done();
+    };
+    // Düğmenin kendi tıklaması yakalanmasın diye bir sonraki turda dinlemeye başla.
+    setTimeout(() => {
+      window.addEventListener("keydown", onKey, true);
+      window.addEventListener("mousedown", onMouse, true);
+    });
+  }
+
   function testToggle() {
     voice.testing ? voice.stopTest() : voice.startTest();
   }
@@ -128,9 +161,29 @@
   </div>
 
   <div class="field">
+    <div class="row between">
+      <div>
+        <div>{t("Bas-konuş")}</div>
+        <div class="faint small">{s.pttMode
+          ? t("Sesin sadece {key} basılıyken gider. Oyundayken ya da başka pencere öndeyken de çalışır.", { key: s.pttLabel })
+          : t("Kapalıyken konuşunca ses kendiliğinden açılır (yukarıdaki hassasiyete göre).")}</div>
+      </div>
+      <button class="toggle" class:on={s.pttMode} onclick={() => voice.update({ pttMode: !s.pttMode })} role="switch" aria-checked={s.pttMode}><span class="knob"></span>{s.pttMode ? t("Açık") : t("Kapalı")}</button>
+    </div>
+    {#if s.pttMode}
+      <div class="row">
+        <span class="faint small">{t("Tuş:")}</span>
+        <button class="small" class:on={binding} onclick={startBind}>{binding ? t("Bir tuşa bas… (Esc: vazgeç)") : s.pttLabel}</button>
+        {#if live}<span class="pill" class:ok={voice.pttDown}>{voice.pttDown ? t("Konuşuyorsun") : t("Tuş bırakıldı")}</span>{/if}
+      </div>
+    {/if}
+  </div>
+
+  <div class="field">
     <span class="label">{t("Ses işleme")}</span>
     <div class="checks">
-      <label class="check"><input type="checkbox" class="sr" checked={s.noiseSuppression} onchange={(e) => voice.update({ noiseSuppression: e.currentTarget.checked })} /><span class="knob" aria-hidden="true"></span><span><b>{t("Gürültü bastırma")}</b><small class="faint">{t("Fan, klima, klavye gibi sabit sesleri azaltır.")}</small></span></label>
+      <label class="check"><input type="checkbox" class="sr" checked={s.noiseSuppression} onchange={(e) => voice.update({ noiseSuppression: e.currentTarget.checked })} /><span class="knob" aria-hidden="true"></span><span><b>{t("Gürültü bastırma")}</b><small class="faint">{t("Fan, klima, uğultu gibi sürekli sesleri azaltır.")}</small></span></label>
+      <label class="check"><input type="checkbox" class="sr" checked={s.keyboardFilter} onchange={(e) => voice.update({ keyboardFilter: e.currentTarget.checked })} /><span class="knob" aria-hidden="true"></span><span><b>{t("Klavye seslerini engelle")}</b><small class="faint">{t("Konuşmuyorken tuş vuruşları mikrofonu açmaz, karşıya tıkırtı gitmez.")}</small></span></label>
       <label class="check"><input type="checkbox" class="sr" checked={s.echoCancellation} onchange={(e) => voice.update({ echoCancellation: e.currentTarget.checked })} /><span class="knob" aria-hidden="true"></span><span><b>{t("Yankı engelleme")}</b><small class="faint">{t("Hoparlörden gelen sesin mikrofona geri girmesini önler.")}</small></span></label>
       <label class="check"><input type="checkbox" class="sr" checked={s.autoGain} onchange={(e) => voice.update({ autoGain: e.currentTarget.checked })} /><span class="knob" aria-hidden="true"></span><span><b>{t("Otomatik kazanç")}</b><small class="faint">{t("Uzak ya da kısık konuşunca sesini dengeler.")}</small></span></label>
       <label class="check"><input type="checkbox" class="sr" checked={s.sounds} onchange={(e) => voice.update({ sounds: e.currentTarget.checked })} /><span class="knob" aria-hidden="true"></span><span><b>{t("Bildirim sesleri")}</b><small class="faint">{t("Biri kanala girince, çıkınca ve mikrofon açılıp kapanınca kısa ses.")}</small></span></label>

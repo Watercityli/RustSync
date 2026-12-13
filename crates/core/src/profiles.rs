@@ -25,6 +25,8 @@ pub struct Profile {
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Device {
+    /// Windows'ta diskte şifreli durur (bkz. keyguard).
+    #[serde(with = "crate::keyguard")]
     pub secret_key: [u8; 32],
     pub device_name: String,
     pub profiles: Vec<Profile>,
@@ -71,7 +73,20 @@ pub fn load_or_migrate(root: &Path) -> Result<Device> {
     std::fs::create_dir_all(root)?;
     let file = root.join(DEVICE_FILE);
     if file.exists() {
-        return serde_json::from_slice(&std::fs::read(&file)?).context("device.json okunamadı");
+        let raw: serde_json::Value = serde_json::from_slice(&std::fs::read(&file)?).context("device.json okunamadı")?;
+        let migrate = crate::keyguard::needs_migration(&raw);
+        let d: Device = serde_json::from_value(raw).context("device.json okunamadı")?;
+        // Taşıma başarısız olsa bile uygulama açılır; anahtar zaten okundu.
+        if migrate && save(root, &d).is_ok() {
+            // Profillerin ayarlarında da aynı anahtarın düz kopyası duruyor; onları da şifreli yaz.
+            for p in &d.profiles {
+                let dir = profile_dir(root, p.id);
+                if dir.join("settings.json").exists() {
+                    let _ = Settings::load_or_create(&dir);
+                }
+            }
+        }
+        return Ok(d);
     }
     let pdir = root.join(PROFILES_DIR);
     // Yarıda kalmış bir taşıma varsa onun profil klasörüyle devam et.

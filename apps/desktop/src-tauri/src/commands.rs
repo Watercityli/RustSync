@@ -143,6 +143,29 @@ pub async fn get_history(engine: CurEngine, folder_id: String, limit: usize) -> 
         .collect())
 }
 
+/// Tek dosyanın sürümleri (en yenisi başta).
+#[tauri::command]
+pub async fn get_file_history(
+    engine: CurEngine,
+    folder_id: String,
+    path: String,
+    limit: usize,
+) -> CmdResult<Vec<rustsync_core::store::FileVersion>> {
+    engine.file_history(uuid(&folder_id)?, &PathBuf::from(path), limit.min(1000)).await.map_err(err)
+}
+
+#[derive(Serialize)]
+pub struct Located {
+    folder: String,
+    path: String,
+}
+
+/// Gezgin'den gelen tam yol hangi paylaşılan klasörde (yoksa null).
+#[tauri::command]
+pub fn locate_path(engine: CurEngine, path: String) -> Option<Located> {
+    engine.locate(std::path::Path::new(&path)).map(|(id, rel)| Located { folder: id.to_string(), path: rel })
+}
+
 #[tauri::command]
 pub async fn get_file_diff(
     engine: CurEngine,
@@ -566,6 +589,24 @@ pub fn reveal_file(engine: CurEngine, folder_id: String, path: String) -> CmdRes
     open_in_explorer(&dir, false)
 }
 
+/// Destek sayfası. Adres sabit; arayüzden adres gelmez, yani başka bir siteyi açtırmak mümkün değil.
+pub const SUPPORT_URL: &str = "https://www.patreon.com/cw/ErenGun/membership";
+
+/// Destek sayfasını varsayılan tarayıcıda açar (uygulamanın içinde değil).
+#[tauri::command]
+pub fn open_support() -> CmdResult<()> {
+    #[cfg(windows)]
+    let res = {
+        use std::os::windows::process::CommandExt;
+        std::process::Command::new("rundll32").args(["url.dll,FileProtocolHandler", SUPPORT_URL]).creation_flags(0x0800_0000).spawn()
+    };
+    #[cfg(target_os = "macos")]
+    let res = std::process::Command::new("open").arg(SUPPORT_URL).spawn();
+    #[cfg(all(unix, not(target_os = "macos")))]
+    let res = std::process::Command::new("xdg-open").arg(SUPPORT_URL).spawn();
+    res.map(|_| ()).map_err(|e| format!("Tarayıcı açılamadı: {e}"))
+}
+
 fn open_in_explorer(p: &std::path::Path, select: bool) -> CmdResult<()> {
     #[cfg(windows)]
     let res = {
@@ -609,4 +650,60 @@ pub fn browse(engine: CurEngine, folder_id: String, path: String) -> CmdResult<V
 #[tauri::command]
 pub fn voice_stats(engine: CurEngine) -> Vec<rustsync_core::engine::VoicePeerStats> {
     engine.voice_stats()
+}
+
+// ---- Bas-konuş (push-to-talk) ----
+// Pencere öndeyken tuşu arayüz zaten yakalıyor. Oyun ya da başka bir pencere öndeyken de çalışsın diye
+// Windows'ta tuşun durumuna 15 ms'de bir bakıyoruz (GetAsyncKeyState). Tuşu yutmuyoruz, kanca da kurmuyoruz;
+// sadece "basılı mı" diye soruyoruz, diğer uygulamalar tuşu normal görmeye devam ediyor.
+
+#[derive(Default)]
+pub struct PushToTalk(std::sync::Mutex<Option<std::sync::Arc<std::sync::atomic::AtomicBool>>>);
+
+#[cfg(windows)]
+#[link(name = "user32")]
+extern "system" {
+    fn GetAsyncKeyState(vkey: i32) -> i16;
+}
+
+/// `vkey`: Windows sanal tuş kodu (ör. 0x56 = V). Durum değişince "ptt" olayıyla true/false gönderir.
+#[tauri::command]
+pub fn ptt_watch(app: tauri::AppHandle, state: tauri::State<'_, PushToTalk>, vkey: i32) -> CmdResult<()> {
+    use std::sync::atomic::Ordering;
+    let stop = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+    if let Some(old) = state.0.lock().unwrap().replace(stop.clone()) {
+        old.store(true, Ordering::Relaxed);
+    }
+    #[cfg(windows)]
+    {
+        use tauri::Emitter;
+        if !(1..=0xFE).contains(&vkey) {
+            return Err("Geçersiz tuş".into());
+        }
+        std::thread::spawn(move || {
+            let mut down = false;
+            while !stop.load(Ordering::Relaxed) {
+                // En üst bit = şu an basılı.
+                let now = unsafe { GetAsyncKeyState(vkey) } < 0;
+                if now != down {
+                    down = now;
+                    let _ = app.emit("ptt", down);
+                }
+                std::thread::sleep(std::time::Duration::from_millis(15));
+            }
+            if down {
+                let _ = app.emit("ptt", false);
+            }
+        });
+    }
+    #[cfg(not(windows))]
+    let _ = (app, vkey);
+    Ok(())
+}
+
+#[tauri::command]
+pub fn ptt_stop(state: tauri::State<'_, PushToTalk>) {
+    if let Some(s) = state.0.lock().unwrap().take() {
+        s.store(true, std::sync::atomic::Ordering::Relaxed);
+    }
 }

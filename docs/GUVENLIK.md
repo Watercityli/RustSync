@@ -4,7 +4,7 @@ RustSync küçük ekipler için tasarlandı. Güvenlik modeli de bunu yansıtıy
 
 ## Kimlik
 
-- Her kurulum ilk açılışta rastgele bir **Ed25519 gizli anahtarı** üretir ve `%APPDATA%\RustSync\settings.json` içinde saklar. Cihazın kimliği (node ID) bu anahtarın açık anahtarıdır.
+- Her kurulum ilk açılışta rastgele bir **Ed25519 gizli anahtarı** üretir ve `%APPDATA%\RustSync\settings.json` içinde saklar. Cihazın kimliği (node ID) bu anahtarın açık anahtarıdır. Windows'ta bu anahtar diske **Windows'un kendi şifrelemesiyle (DPAPI)** yazılır: dosyayı başka bir kullanıcı ya da başka bir bilgisayar alsa da çözemez. Eski sürümlerden kalan düz anahtar ilk açılışta aynı değerle şifreli hâle getirilir, cihazın kimliği değişmez.
 - Tüm bağlantılar iroh'un QUIC/TLS 1.3 katmanından geçer. Bağlanılan cihazın kimliği TLS el sıkışmasında kriptografik olarak doğrulanır, yani bağlantı taklit edilemez ve aradaki biri trafiği okuyamaz.
 
 ## Davet (eşleşme)
@@ -37,7 +37,7 @@ Bunların hepsi `crates/core/tests/net.rs` içinde testlerle doğrulanır.
 ## Bilinen sınırlar
 
 - **Bilet gizlidir.** Bileti gören herkes 10 dakika içinde eşleşebilir. Bileti sadece arkadaşına, güvendiğin bir yoldan gönder. Bilet ayrıca bilgisayarının ağ adreslerini içerir.
-- **Gizli anahtar şifrelenmeden saklanır.** `settings.json`, SSH anahtarları gibi kullanıcı profilinde düz dosyadır. Bilgisayarına erişimi olan biri bu cihazı taklit edebilir. Şüphelenirsen iki tarafta da yeniden eşleş.
+- **Gizli anahtar bu Windows hesabına bağlıdır.** DPAPI, aynı Windows oturumunda çalışan programlara karşı koruma sağlamaz; bilgisayarı senin hesabınla kullanan biri ya da kötü amaçlı bir program anahtarı yine okuyabilir. `%APPDATA%\RustSync` klasörünü başka bir bilgisayara ya da kullanıcıya kopyalarsan anahtar çözülmez; o cihazı ekibe yeniden davetle eklemek gerekir. Yönetici Windows parolanı sıfırlarsa da aynı durum olabilir. 0.7.1 ve öncesine geri dönülürse eski sürüm şifreli anahtarı okuyamaz.
 - **Ekip üyeleri güvenilirdir.** Bir üyenin bilgisayarı ele geçirilirse paylaşılan klasörlerdeki dosyaları değiştirebilir ya da silebilir, yeni üye davet edebilir. Ama her değişiklik geçmişte kalır ve geri yüklenebilir. Şüphelenirsen o üyeyi **Ayarlar → Ekipten çıkar** ile çıkar.
 
 ## Güncellemeler

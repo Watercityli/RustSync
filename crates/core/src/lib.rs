@@ -1,4 +1,5 @@
 pub mod ipc;
+pub mod keyguard;
 pub mod profiles;
 pub mod config;
 pub mod debounce;
@@ -10,6 +11,7 @@ pub mod protocol;
 pub mod screen;
 pub mod session;
 mod restore;
+pub mod resume;
 pub mod watcher;
 pub mod writer;
 pub mod store;

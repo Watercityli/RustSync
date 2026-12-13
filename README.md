@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/images/logo.png" width="84" alt="RustSync logosu" />
+  <img src="docs/images/logo.png" width="128" alt="RustSync logosu" />
 </p>
 
 <h1 align="center">RustSync</h1>
@@ -8,17 +8,19 @@
 
 <p align="center">
   <b>Ekibinin klasörleri için kendi OneDrive'ın.</b><br />
-  Seçtiğin klasörleri ekipteki herkesle senkron tutar, her değişikliğin geçmişini saklar,<br />
-  sohbet ve ses kanalıyla ekibi bir arada tutar. Sunucu yok, bulut yok, sadece sizin bilgisayarlarınız.
+  Seçtiğin klasörleri ekipteki herkesle senkron tutar, her dosyanın bütün sürümlerini saklar,<br />
+  sohbet, ses kanalı ve ekran paylaşımıyla ekibi bir arada tutar.<br />
+  Sunucu yok, bulut yok: dosyaların uçtan uca şifreli, doğrudan sizin bilgisayarlarınız arasında gider.
 </p>
 
 <p align="center">
-  <a href="https://github.com/Watercityli/rustsync/releases/latest"><img src="https://img.shields.io/badge/s%C3%BCr%C3%BCm-0.7.1-5b8cff" alt="Sürüm 0.7.1" /></a>
+  <a href="https://github.com/Watercityli/rustsync/releases/latest"><img src="https://img.shields.io/badge/s%C3%BCr%C3%BCm-0.8.0-5b8cff" alt="Sürüm 0.8.0" /></a>
   <img src="https://img.shields.io/badge/platform-Windows%2010%20%2F%2011-5b8cff" alt="Platform: Windows 10 / 11" />
   <img src="https://img.shields.io/badge/%C3%A7ekirdek-Rust-dea584" alt="Çekirdek: Rust" />
   <img src="https://img.shields.io/badge/aray%C3%BCz-Tauri%202%20%2B%20Svelte%205-24c8db" alt="Arayüz: Tauri 2 + Svelte 5" />
-  <img src="https://img.shields.io/badge/test-141%20ge%C3%A7iyor-3ddc97" alt="141 test geçiyor" />
+  <img src="https://img.shields.io/badge/test-157%20ge%C3%A7iyor-3ddc97" alt="157 test geçiyor" />
   <a href="LICENSE"><img src="https://img.shields.io/badge/lisans-kullan%C4%B1m%20lisans%C4%B1-8b8fa3" alt="Lisans: kullanım lisansı" /></a>
+  <a href="https://www.patreon.com/cw/ErenGun/membership"><img src="https://img.shields.io/badge/Patreon-destek%20ol-5b8cff?logo=patreon&logoColor=white" alt="Patreon'da destek ol" /></a>
 </p>
 
 <p align="center">
@@ -45,7 +47,22 @@ OneDrive'a tek bir proje klasörünü paylaştırmak isterken o Masaüstü'nü, 
 - **Hiçbir değişiklik kaybolmaz.** Her senkron bir sürümdür; aynı satıra iki kişi dokunduysa ikisini yan yana görüp sen seçersin.
 - **Ekip tek yerde.** Kim çevrim içi, kim hangi dosyada çalışıyor, sohbet ve ses kanalı aynı pencerede.
 
-## Yenilikler (0.7)
+## Yenilikler (0.8)
+
+- 🕘 **Sürüm geçmişi:** Dosya Gezgini'nde herhangi bir dosyaya sağ tıkla → **RustSync: Sürüm geçmişi**. Ya da uygulamada **Geçmiş**'te dosyaya sağ tıkla. Dosyanın bütün sürümleri gün gün, kimin değiştirdiğiyle birlikte listelenir; tek tıkla farkı gör, tek tıkla geri dön. Geri dönmek hiçbir şeyi silmez: şu anki hâl de geçmişte durur. Silinmiş bir dosyayı da silinmeden önceki hâliyle geri getirebilirsin.
+- ⏯️ **Kaldığı yerden devam eden aktarım:** Büyük bir dosya giderken bağlantı koparsa ya da bilgisayar kapanırsa aktarım baştan başlamaz, kaldığı yerden sürer. Gelen her parça doğrulanır; eksik ya da bozuk veri asla dosyaya yazılmaz. Kenar çubuğunda ve ana ekranda ne kadarının tamamlandığını gösteren ilerleme çubuğu var.
+- 🔔 **Senkron bildirimleri:** Dosyaların karşıya giderken "karşı tarafa yükleniyor", bitince "yüklendi, senkron tamamlandı" der; karşıdan gelenler için de "bu bilgisayara geldi" yazar.
+- 🎙️ **Daha temiz ses:** Klavye tıkırtısı filtresi konuşmuyorken tuş seslerinin mikrofonu açmasını engeller. **Bas-konuş** (push-to-talk): istediğin tuşa ya da farenin yan tuşuna bas, konuş; pencere arkadayken de çalışır. Konuşanın yanında küçük bir ses dalgası oynar.
+- 📡 **Yayında rozeti:** Ekran paylaşan herkesin adının yanında **YAYINDA** yazar, ekipteki herkes görür. Rozete tıklayıp yayını izlersin. Kendi rozetine tıklayınca küçük bir pencere açılır: **Yayınımı izle** ile başkalarının ne gördüğünü küçük önizlemede, **Büyük izle** ile tam alanda izlersin. Önizleme kapalıyken ek bellek ya da işlemci harcanmaz.
+- 🚀 **Akıcı yayın başlangıcı:** Görüntü kodlayıcı artık ayrı bir iş parçacığında çalışıyor; yayını açarken arayüzdeki kısa kasma gitti.
+- 🔐 **Cihaz anahtarı Windows ile korunuyor:** Bilgisayarının RustSync kimliği artık Windows'un kendi şifrelemesiyle (DPAPI) saklanıyor; ayar dosyası başka bir bilgisayara ya da kullanıcıya kopyalansa işe yaramaz. Güncelleyince kendiliğinden geçer, hiçbir şey kaybolmaz.
+- 🧪 **Sıfır dosya kaybı testleri:** İkili, boş, büyük, Türkçe/Japonca/emoji adlı ve 260 karakteri aşan yollu dosyaların bit bit aynı gittiği; aktarım yarıda kesilip uygulama yeniden açılınca dosyanın bozulmadan tamamlandığı; iki kişinin aynı anda yaptığı değişikliklerin hiçbirinin kaybolmadığı yeni testlerle doğrulanıyor.
+- ✨ **Yeni güncelleme ekranı:** Güncellerken klasik kurulum penceresi yerine uygulamanın kendi ekranı açılır: logo, ilerleme çubuğu ve sürüm notları. Kurulum arkada sessizce yapılır, uygulama kendiliğinden yeniden açılır. İlk kurulum sihirbazı da yeni logoyla yenilendi. (Bu ekran 0.8.0'dan sonraki güncellemelerde görünür.)
+- 🎨 **Yeni logo:** Uygulama simgesi, tepsi simgeleri, kurulum dosyası ve uygulama içi logo yenilendi.
+- ☕ **Destek ol:** **Ayarlar → Genel**'de Patreon sayfasını tarayıcıda açan bir **Destek ol** düğmesi var.
+
+<details>
+<summary>0.7'de gelenler</summary>
 
 - 🖥️ **Ekran paylaşımı:** Ses kanalındayken alt çubuktaki ekran düğmesine bas, kaliteyi (720p ya da 1080p) ve kare hızını (15, 30, 45, 60) seç, paylaşacağın ekranı ya da pencereyi seç. Aynı anda birden fazla kişi paylaşabilir; kimi izleyeceğini sen seçersin. Kareler sadece izleyenlere gider, kimse izlemiyorsa ağ kullanılmaz. Görüntü ekran kartıyla kodlanır, işlemciyi yormaz.
 - 🔒 **Dosya kilidi:** Bir dosyayı kilitlediğinde ekipteki diğer herkeste salt okunur olur, sen açana kadar kimse üstüne kaydedemez. İlk kilitleyen kazanır; kilidi zorla açmayı sadece sahip ve yöneticiler yapabilir. Kilit kendiliğinden kalkmaz. Klasörün **Genel** sekmesinden ya da **Geçmiş**'teki dosyadan kilitle.
@@ -54,6 +71,7 @@ OneDrive'a tek bir proje klasörünü paylaştırmak isterken o Masaüstü'nü, 
 - 📏 **Klasör boyutu:** **Genel** sekmesinde dosyaların ve geçmişin ne kadar yer kapladığı.
 - 🧯 **Hata izleme:** Bir şey ters giderse sağ alttaki **Hatalar** düğmesi kırmızıya döner; tıklayınca ne olduğu listelenir.
 - 🗂️ Klasörü sadece kendi bilgisayarından kaldırmak ya da paylaşımı herkes için kapatmak için klasör menüsüne **RustSync'ten kaldır** eklendi. Sohbete dosya sürükleyince önce mesajın altına eklenir, yazını yazıp birlikte gönderirsin.
+</details>
 
 <details>
 <summary>0.6'da gelenler</summary>
@@ -144,18 +162,19 @@ Ekip modu (sınırsız üye, sohbet, "kim hangi dosyada" göstergesi), süreli v
 | **Kim neyle uğraşıyor** | Üye listesinde herkesin çevrim içi olup olmadığını ve **henüz göndermediği değişikliklerin hangi dosyalarda olduğunu** görürsün. Aynı dosyaya girmeden önce haber verirsin, çakışma hiç çıkmaz. |
 | **Sohbet** | Ekip içi mesajlaşma, okunmamış sayacıyla. Dosya, fotoğraf ve sesli mesaj gönderilebilir. Mesajlar da diğer her şey gibi doğrudan ve şifreli gider. |
 | **Roller** | Sahip, yönetici ve üye. Kim üye çıkarabilir, kim davet edebilir, kurallar kimde: hepsi Ayarlar → Ekip'te. |
-| **Ses kanalı** | Opus ile sıkıştırılmış, uçtan uca şifreli ses. Mikrofon/hoparlör seçimi, hassasiyet, gürültü bastırma ve üye başına ses düzeyi ayarlanır. Kanaldayken pencereyi kapatsan bile görüşme sürer. |
+| **Ses kanalı** | Discord tarzı, Opus ile sıkıştırılmış, uçtan uca şifreli ses. Gürültü bastırma, klavye tıkırtısı filtresi ve bas-konuş; mikrofon/hoparlör seçimi, hassasiyet ve üye başına ses düzeyi ayarlanır. Kanaldayken pencereyi kapatsan bile görüşme sürer. |
+| **Ekran paylaşımı** | 720p ya da 1080p, 60 fps'e kadar. Paylaşanın adında **YAYINDA** rozeti; kendi yayınını da izleyebilirsin. Kareler sadece izleyenlere gider, görüntü ekran kartıyla kodlanır. |
 
 ### 🛡️ Senkron ve güvenlik
 
 | | |
 |---|---|
 | **Otomatik ya da elle** | Kaydedince 20 sn'lik sayaç başlar, değişiklik durunca gönderilir. İstersen klasör başına kapat: o zaman sen **Senkronla**'ya basmadan hiçbir şey gidip gelmez. |
-| **Versiyon geçmişi** | Her senkron bir sürüm. Farkı gör, tek dosyayı ya da tüm klasörü eski hâline döndür. Geri yükleme geçmişi silmez. Ekip isterse her dosyanın sadece son N sürümü saklanır, geçmiş şişmez. |
+| **Sürüm geçmişi** | Her senkron bir sürüm. Dosya Gezgini'nde sağ tık → **RustSync: Sürüm geçmişi** ile bir dosyanın bütün sürümlerini gör, tek tıkla geri dön. Tüm klasörü de eski hâline döndürebilirsin. Geri yükleme geçmişi silmez. Ekip isterse her dosyanın sadece son N sürümü saklanır, geçmiş şişmez. |
 | **Akıllı birleştirme** | Farklı satırlardaki değişiklikler kendiliğinden birleşir. Aynı satırdaysa iki sürüm yan yana gelir: **Benimki**, **Onunki**, **İkisi de** ya da **Düzenle**. |
 | **Sıfır veri kaybı** | Kaydettiğin dosya senkron sırasında asla ezilmez. Dosyalar bayt bayt aynen aktarılır. 2 ve 3 cihazlı rastgele stres testleriyle doğrulanır. |
-| **Doğrudan ve şifreli** | Bilgisayarlar [iroh](https://iroh.computer) (QUIC) ile birbirine bağlanır. Port açmak gerekmez, aynı ağda olmanız gerekmez, trafik uçtan uca şifreli. |
-| **Büyük dosyalar** | Gigabaytlık dosyalar parça parça, kesintiye dayanıklı gider; ilerleme MB olarak görünür. Okunamayan dosya senkronu durdurmaz, atlanır ve yeniden denenir. |
+| **Doğrudan ve şifreli** | Bilgisayarlar [iroh](https://iroh.computer) (QUIC) ile birbirine bağlanır. Port açmak gerekmez, aynı ağda olmanız gerekmez, trafik uçtan uca şifreli. Cihaz anahtarın Windows'un kendi şifrelemesiyle (DPAPI) korunur. |
+| **Büyük dosyalar** | Gigabaytlık dosyalar parça parça gider; bağlantı koparsa kaldığı yerden devam eder, her parça doğrulanır. İlerleme çubuğu ve "yükleniyor / yüklendi / senkron tamamlandı" bildirimleri. Okunamayan dosya senkronu durdurmaz, atlanır ve yeniden denenir. |
 | **Projene karışmaz** | Klasöre `.git` ya da gizli dosya koymaz. Geçmiş `%APPDATA%\RustSync` altında durur, kendi Git deponuz varsa ona dokunulmaz. |
 
 ### 🪶 Hafiflik
@@ -249,6 +268,8 @@ Yaz, Enter'a bas. Ek göndermek için ataş düğmesini kullan, dosyaları sohbe
 2. Kanaldakiler altta listelenir, konuşanın avatarı yeşil halkayla yanar. Bir üyenin adına tıklayıp sesini kısıp açabilirsin.
 3. Alttaki çubuktan mikrofonu kapat/aç, sesi kes, 👂 ile kendi sesini duy (kulaklıkla), ⚙ ile ses ayarlarını aç ya da kanaldan ayrıl.
 
+**Bas-konuş:** Ayarlar → **Ses ve mikrofon** → **Bas-konuş**'u aç, **Tuş:** yanındaki düğmeye basıp istediğin tuşa ya da farenin yan tuşuna bas. Tuşu basılı tuttuğun sürece sesin gider; pencere arkadayken de çalışır. **Klavye seslerini engelle** açıkken (varsayılan) konuşmuyorken tuş vuruşları mikrofonu açmaz.
+
 **Ses ayarları** (Ayarlar → **Ses ve mikrofon** sekmesi): mikrofon ve hoparlör seçimi, giriş/çıkış ses düzeyi, **Mikrofonu test et** ve **Kendimi duy**, giriş hassasiyeti (göstergedeki çizginin altındaki sesler gönderilmez), gürültü bastırma, yankı engelleme, otomatik kazanç, ses kalitesi ve üye başına ses düzeyi. Bir üye "bağlanıyor" olarak kalırsa altta **Bağlantı tanısı** neyin gidip gelmediğini gösterir.
 
 5–6 kişiye kadar rahat çalışır.
@@ -257,7 +278,8 @@ Yaz, Enter'a bas. Ek göndermek için ataş düğmesini kullan, dosyaları sohbe
 
 1. Ses kanalına katıl, alt çubuktaki ekran düğmesine bas.
 2. **Kalite** (720p / 1080p) ve **Kare hızı** (15 / 30 / 45 / 60) seç, **Paylaşmaya başla**. Windows hangi ekranı ya da pencereyi paylaşacağını sorar.
-3. Paylaşan kişinin adının altında **Ekranını izle** belirir. Birden fazla kişi paylaşıyorsa izleme ekranının üstünden kimi izleyeceğini seç. **F** ya da çift tıklama tam ekran, **Esc** izlemeyi bırakır.
+3. Paylaşan kişinin adının yanında **YAYINDA** rozeti, altında **Ekranını izle** belirir; rozet üye listesinde de görünür. Rozete ya da düğmeye tıklayınca izlemeye başlarsın. Birden fazla kişi paylaşıyorsa izleme ekranının üstünden kimi izleyeceğini seç. **F** ya da çift tıklama tam ekran, **Esc** izlemeyi bırakır.
+4. **Kendi yayınını izlemek için** kendi adına ya da **YAYINDA** rozetine tıkla: küçük pencerede **Yayınımı izle** önizlemeyi açar, **Büyük izle** izleme alanında gösterir, **Yayını bitir** paylaşımı kapatır.
 
 Yavaş bilgisayarlarda ya da zayıf bağlantıda 720p ve 30 fps daha akıcıdır.
 
@@ -277,13 +299,17 @@ Klasörün **Bu bilgisayara inenler** sekmesinde ekipteki her alt klasör ve dos
 
 ### Eski bir sürüme dönmek
 
+**Tek bir dosya için en kolayı:** Dosya Gezgini'nde dosyaya sağ tıkla → **RustSync: Sürüm geçmişi** (Windows 11'de önce **Daha fazla seçenek göster**). RustSync açılır, dosyanın bütün sürümleri listelenir; birine tıklayıp farkını gör, **Bu sürüme dön**. Uygulamada **Geçmiş**'te dosyaya sağ tıklayarak da açabilirsin.
+
+Tüm klasör için:
+
 1. **Geçmiş** sekmesinde her sürümün altında hangi dosyada kaç satır eklenip silindiği yazar.
 2. Dosyaya tıkla, farkı gör.
 3. **Bu hâline geri yükle** ya da tüm klasör için **Bu sürüme döndür**. Döndüğün hâl de yeni bir sürüm olur, istersen geri alırsın.
 
 ### Güncelleme
 
-Uygulama açılışta yeni sürüm olup olmadığına bakar; **Ayarlar → Güncellemeleri denetle** ile elle de bakabilirsin. Yeni sürüm varsa başlık çubuğundaki sürüm rozeti **Güncelle**'ye dönüşür; basınca kendisi indirip kurar ve yeniden başlar.
+Uygulama açılışta yeni sürüm olup olmadığına bakar; **Ayarlar → Güncellemeleri denetle** ile elle de bakabilirsin. Yeni sürüm varsa başlık çubuğundaki sürüm rozeti **Güncelle**'ye dönüşür; basınca uygulamanın kendi güncelleme ekranı açılır, indirme ilerlemesini ve sürüm notlarını gösterir, kurulumu arkada sessizce yapıp kendiliğinden yeniden açılır. Dosyaların, geçmişin ve ayarların olduğu gibi kalır.
 
 ### Senkronlanmayan dosyalar (Hariç tutulanlar)
 
@@ -404,18 +430,26 @@ rustsync/
 ├── apps/desktop/
 │   ├── src-tauri/        Tauri kabuğu: komutlar, sistem tepsisi, güncelleyici
 │   ├── src/              Svelte 5 arayüz
-│   ├── public/           Ses işleme (AudioWorklet)
+│   ├── public/           Ses işleme (AudioWorklet) ve ekran kodlayıcı (Worker)
 │   └── preview/          Tarayıcıda sahte verilerle arayüz önizlemesi
 └── docs/                 Mimari, güvenlik, tasarım dokümanı ve planlar
 ```
 
 ## Durum
 
-Sürüm **0.7.1**. Senkron motoru 141 otomatik testle doğrulanıyor: dosya kilitleri, bilgisayara özel seçici senkron (hariç tutulan dosyanın inmemesi ve buradaki silinmesinin ekibe gitmemesi), sadece izleyenlere giden ekran paylaşımı, ekip profillerine taşıma ve ekip değiştirirken motorun güvenle kapanması, birleştirme, çakışma, eski sürümleri temizledikten sonra senkron ve yeni üye katılımı, roller ve yetkiler, yarıda kesilen ve eşzamanlı senkron, güvensiz dosya yolları, davet saldırıları, 2 ve 3 cihazlı rastgele stres testleri (herkesin aynı sonuca varması ve hiçbir sürümün kaybolmaması) ve üç motorun gerçek ağ üzerinden uçtan uca ekip senkronu. Testler her gönderimde Windows'ta da çalışır.
+Sürüm **0.8.0**. Senkron motoru 157 otomatik testle doğrulanıyor: her türden dosyanın (ikili, boş, büyük, Unicode adlı, 260 karakteri aşan yollu) bit bit aynı gitmesi, yarıda kopan aktarımın uygulama yeniden açılınca kaldığı yerden bozulmadan tamamlanması, aynı anda yapılan değişikliklerin hiçbirinin kaybolmaması, Windows'ta kilitli dosyaya gelen sürümün kilit kalkınca yazılması, cihaz anahtarının Windows şifrelemesine kayıpsız geçişi, dosya bazında senkron bildirimleri, dosya kilitleri, bilgisayara özel seçici senkron (hariç tutulan dosyanın inmemesi ve buradaki silinmesinin ekibe gitmemesi), sadece izleyenlere giden ekran paylaşımı, ekip profillerine taşıma ve ekip değiştirirken motorun güvenle kapanması, birleştirme, çakışma, eski sürümleri temizledikten sonra senkron ve yeni üye katılımı, roller ve yetkiler, yarıda kesilen ve eşzamanlı senkron, güvensiz dosya yolları, davet saldırıları, 2 ve 3 cihazlı rastgele stres testleri (herkesin aynı sonuca varması ve hiçbir sürümün kaybolmaması) ve üç motorun gerçek ağ üzerinden uçtan uca ekip senkronu. Testler her gönderimde Windows'ta da çalışır.
 
 Bilinen sınırlar:
 - Windows için tasarlandı; macOS ve Linux derlenir ama test edilmedi.
 - Kurulum dosyası kod imzalama sertifikası taşımadığı için ilk kurulumda SmartScreen uyarısı çıkar. Güncellemeler ise ayrı bir anahtarla imzalanır ve doğrulanır.
+
+## Destek ol
+
+RustSync'i beğendiysen, bir kahve ısmarlar gibi Patreon'dan geliştirilmesine destek olabilirsin. Uygulamada da **Ayarlar → Genel → Destek ol** ile aynı sayfaya ulaşırsın.
+
+<p align="center">
+  <a href="https://www.patreon.com/cw/ErenGun/membership"><img src="https://img.shields.io/badge/%E2%98%95%20Patreon%27da%20destek%20ol-5b8cff?style=for-the-badge&logo=patreon&logoColor=white" alt="Patreon'da destek ol" /></a>
+</p>
 
 ## Lisans
 

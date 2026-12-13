@@ -3,7 +3,7 @@ import { api, bytes, type ProfileInfo, type ChatMsg, type EngineEvent, type Fold
 import { checkForUpdate, installUpdate, currentVersion, type UpdateState } from "./update";
 import { t } from "./i18n.svelte";
 
-export type Notice = { id: number; key?: string; text: string; tone: "info" | "warn" | "error" | "ok"; action?: { label: string; run: () => void } };
+export type Notice = { id: number; key?: string; text: string; tone: "info" | "warn" | "error" | "ok" | "sync"; action?: { label: string; run: () => void } };
 /** Aynı anda en fazla bu kadar bildirim görünür. */
 const MAX_NOTICES = 4;
 const MAX_ERRORS = 200;
@@ -69,6 +69,8 @@ class AppState {
   returningTo = $state<string | null>(null);
   /** Etkinlik akışından açılan fark: Geçmiş sekmesi bu sürümü ve dosyayı seçili açar. */
   historyFocus = $state<{ folder: string; commit: string; path: string } | null>(null);
+  /** Açık "Sürüm geçmişi" penceresi: tek bir dosyanın bütün sürümleri. */
+  fileHistory = $state<{ folder: string; path: string } | null>(null);
   /** Sohbete sürüklenip bırakılan, mesaj kutusunda bekleyecek dosya yolları. */
   chatDrops = $state<string[]>([]);
   /** Hata izleme: uygulamada olan hatalar (en yenisi sonda). Yeniden açılışta korunur. */
@@ -243,6 +245,37 @@ class AppState {
     const tm = this.noticeTimers.get(id);
     if (tm) clearTimeout(tm);
     this.noticeTimers.delete(id);
+  }
+
+  /** Bir dosya listesini kısaca anlatır: tek dosyaysa adı, değilse "a.txt ve 3 dosya daha". */
+  private describeFiles(paths: string[], more: number): string {
+    const name = (p: string) => p.split("/").pop() || p;
+    const total = paths.length + more;
+    if (total === 1) return `"${name(paths[0])}"`;
+    if (total === 2 && paths.length === 2) return t('"{a}" ve "{b}"', { a: name(paths[0]), b: name(paths[1]) });
+    return t('"{a}" ve {n} dosya daha', { a: name(paths[0]), n: total - 1 });
+  }
+
+  /** Senkron başladı, değişen dosyalar karşıya gidiyor. Aynı anahtarla gelen "yüklendi" bunun yerine geçer. */
+  private onUploading(folder: string, paths: string[], more: number) {
+    if (paths.length === 0) return;
+    this.notify(t("{files} karşı tarafa yükleniyor…", { files: this.describeFiles(paths, more) }), "sync", undefined, `sync:${folder}`);
+  }
+
+  /** Senkron bitti: ne gittiyse "yüklendi", ne geldiyse "geldi", hiçbiri yoksa sessiz kalırız. */
+  private onDelivered(folder: string, sent: string[], sentMore: number, received: string[], receivedMore: number) {
+    const parts: string[] = [];
+    if (sent.length) parts.push(t("{files} karşıya yüklendi.", { files: this.describeFiles(sent, sentMore) }));
+    if (received.length) parts.push(t("{files} bu bilgisayara geldi.", { files: this.describeFiles(received, receivedMore) }));
+    if (!parts.length) {
+      // "Yükleniyor" yazısı açık kaldıysa onu kapat.
+      const old = this.notices.find((n) => n.key === `sync:${folder}`);
+      if (old) this.dismiss(old.id);
+      return;
+    }
+    const name = this.settings?.folders.find((f) => f.id === folder)?.name;
+    const done = name ? t("{name}: senkron tamamlandı.", { name }) : t("Senkron tamamlandı.");
+    this.notify(`${done} ${parts.join(" ")}`, "ok", undefined, `sync:${folder}`);
   }
 
   /** Sürekli değişen dosyaları birkaç saniye toplayıp tek, anlamlı bir öneriyle bildirir. */
@@ -522,6 +555,12 @@ class AppState {
         break;
       case "Progress":
         this.transfers = { ...this.transfers, [e.folder]: e.transfer };
+        break;
+      case "Uploading":
+        this.onUploading(e.folder, e.paths, e.more);
+        break;
+      case "Delivered":
+        this.onDelivered(e.folder, e.sent, e.sent_more, e.received, e.received_more);
         break;
       case "Skipped":
         this.skipped = { ...this.skipped, [e.folder]: e.files };

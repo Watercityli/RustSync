@@ -121,7 +121,7 @@
           <ul>
             {#each c.changed as ch}
               <li>
-                <button class="file {ch.kind}" class:active={sel?.commit.id === c.id && sel?.change.path === ch.path} onclick={() => pick(c, ch)} title="{t(kindLabel[ch.kind])}: {ch.path}">
+                <button class="file {ch.kind}" class:active={sel?.commit.id === c.id && sel?.change.path === ch.path} onclick={() => pick(c, ch)} oncontextmenu={(e) => { e.preventDefault(); app.fileHistory = { folder: folderId!, path: ch.path }; }} title="{t(kindLabel[ch.kind])}: {ch.path} ({t("sağ tık: sürüm geçmişi")})">
                   <span class="kind {ch.kind}" aria-label={t(kindLabel[ch.kind])}>
                     <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true">
                       {#if ch.kind === "added"}<path d="M5 2v6M2 5h6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" />
@@ -167,6 +167,7 @@
           </div>
         </div>
         <div class="dacts">
+          <button class="ghost" onclick={() => (app.fileHistory = { folder: folderId!, path: sel!.change.path })} title={t("Bu dosyanın bütün sürümleri")}>{t("Sürüm geçmişi")}</button>
           {#if sel.change.kind !== "deleted"}<button class="ghost" onclick={() => app.reveal(app.selected!, sel!.change.path)} title={t("Dosya Gezgini'nde göster")}>{t("Klasörde göster")}</button>{/if}
           {#if sel.change.kind !== "deleted" && app.team}
             {@const lk = app.lockOf(app.selected!, sel.change.path)}

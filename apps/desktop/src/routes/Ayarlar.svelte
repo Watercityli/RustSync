@@ -92,6 +92,16 @@
     </div>
     <div class="row between">
       <div>
+        <div>{t("RustSync'e destek ol")}</div>
+        <div class="faint small">{t("RustSync'i beğendiysen Patreon'dan geliştirilmesine destek olabilirsin. Tarayıcında açılır.")}</div>
+      </div>
+      <button class="support" onclick={() => api.openSupport().catch((e) => app.notify(String(e), "error"))}>
+        <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 6h9v3.5a3.5 3.5 0 0 1-3.5 3.5H6a3.5 3.5 0 0 1-3.5-3.5z M11.5 7h.8a1.7 1.7 0 0 1 0 3.4h-1" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" /><path d="M5.5 2.5c-.5.8.5 1.2 0 2M8 2.5c-.5.8.5 1.2 0 2" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" /></svg>
+        {t("Destek ol")}
+      </button>
+    </div>
+    <div class="row between">
+      <div>
         <div>{t("Dil")}</div>
         <div class="faint small">{t("Arayüz dili. Değişiklik hemen uygulanır.")}</div>
       </div>
@@ -191,4 +201,6 @@
   .seg { display: flex; padding: 3px; border-radius: 10px; background: var(--ink); border: 1px solid var(--line); }
   .seg button { border: none; background: transparent; padding: 6px 14px; border-radius: 7px; font-size: 13px; color: var(--muted); }
   .seg button.on { background: var(--accent); color: #fff; }
+  .support { display: inline-flex; align-items: center; gap: 6px; color: var(--accent-hi); border-color: rgba(91, 140, 255, 0.35); background: var(--accent-soft); }
+  .support:hover { color: #fff; background: var(--accent); }
 </style>

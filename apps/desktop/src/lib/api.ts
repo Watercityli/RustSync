@@ -17,7 +17,17 @@ export type ScreenInfo = { width: number; height: number; fps: number; codec: st
 export type SelectEntry = { name: string; path: string; is_dir: boolean; size: number | null; excluded: boolean; inherited: boolean; on_disk: boolean };
 export type BrowseEntry = { name: string; path: string; is_dir: boolean; size: number | null; ignored: boolean; rule: string | null; default_rule: boolean };
 export type VoicePeerStats = { id: string; connected: boolean; sent: number; received: number; send_errors: number; last_error: string | null; max_datagram: number | null; connects: number };
-export type Transfer = { sent: number; to_send: number; received: number };
+export type Transfer = { sent: number; to_send: number; received: number; to_receive?: number };
+/** Aktarımın ne kadarı bitti (0..1). Toplam bilinmiyorsa null (eski sürümle konuşurken alınacak miktar bilinmez). */
+export function transferProgress(tr: Transfer | undefined): number | null {
+  if (!tr) return null;
+  const toRecv = tr.to_receive ?? 0;
+  const total = tr.to_send + toRecv;
+  if (!total) return null;
+  const done = Math.min(tr.sent, tr.to_send) + Math.min(tr.received, toRecv);
+  return Math.max(0, Math.min(1, done / total));
+}
+export type FileVersion = { id: string; author: string; time: number; kind: "added" | "modified" | "deleted"; size: number | null; available: boolean; merge: boolean };
 export type Skipped = { path: string; reason: string };
 
 export type FileLock = { folder: string; path: string; owner: string; owner_name: string; at: number; mine: boolean };
@@ -33,6 +43,8 @@ export type EngineEvent =
   | { type: "State"; folder: string; state: FolderState }
   | { type: "LargeFile"; folder: string; path: string }
   | { type: "Progress"; folder: string; transfer: Transfer }
+  | { type: "Uploading"; folder: string; paths: string[]; more: number }
+  | { type: "Delivered"; folder: string; sent: string[]; sent_more: number; received: string[]; received_more: number }
   | { type: "Skipped"; folder: string; files: Skipped[] }
   | { type: "NoisyFile"; folder: string; path: string }
   | { type: "PeerOnline"; online: boolean }
@@ -92,6 +104,7 @@ export const api = {
   settings: () => invoke<Settings>("get_settings"),
   syncNow: (folderId: string) => invoke<void>("sync_now", { folderId }),
   openFolder: (folderId: string) => invoke<void>("open_folder", { folderId }),
+  openSupport: () => invoke<void>("open_support"),
   browse: (folderId: string, path: string) => invoke<BrowseEntry[]>("browse", { folderId, path }),
   voiceStats: () => invoke<VoicePeerStats[]>("voice_stats"),
   unshareFolder: (folderId: string) => invoke<void>("unshare_folder", { folderId }),
@@ -105,6 +118,11 @@ export const api = {
   conflicts: (folderId: string) => invoke<Conflict[]>("get_conflicts", { folderId }),
   resolve: (folderId: string, resolutions: [string, Resolution][]) =>
     invoke<void>("resolve_conflicts", { folderId, resolutions }),
+  fileHistory: (folderId: string, path: string, limit = 300) => invoke<FileVersion[]>("get_file_history", { folderId, path, limit }),
+  locatePath: (path: string) => invoke<{ folder: string; path: string } | null>("locate_path", { path }),
+  takePendingHistory: () => invoke<string | null>("take_pending_history"),
+  pttWatch: (vkey: number) => invoke<void>("ptt_watch", { vkey }),
+  pttStop: () => invoke<void>("ptt_stop"),
   restore: (folderId: string, commitId: string, path?: string) => invoke<void>("restore", { folderId, commitId, path }),
   setDebounce: (folderId: string, secs: number) => invoke<void>("set_debounce", { folderId, secs }),
   setAutoSync: (folderId: string, on: boolean) => invoke<void>("set_auto_sync", { folderId, on }),

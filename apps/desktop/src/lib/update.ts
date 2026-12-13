@@ -13,6 +13,11 @@ export type UpdateState =
 
 let pending: Update | null = null;
 
+/** İndirilen sürümün notları (güncelleme ekranında gösterilir). */
+export function pendingNotes(): string {
+  return pending?.body ?? "";
+}
+
 export async function currentVersion(): Promise<string> {
   try {
     return await getVersion();
