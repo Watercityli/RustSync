@@ -625,6 +625,7 @@ impl Engine {
             presence_wake: Notify::new(),
             voice: Voice::default(),
         });
+        inner.voice.screen.set_runtime(tokio::runtime::Handle::current());
         let engine = Engine { inner: inner.clone() };
         engine.migrate_legacy()?;
         let team_cfg = inner.settings.lock().unwrap().team.clone();
