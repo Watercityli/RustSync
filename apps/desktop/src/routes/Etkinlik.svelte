@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { api, type Change, type Commit } from "../lib/api";
+  import { api, dayLabel, type Change, type Commit } from "../lib/api";
   import { app } from "../lib/state.svelte";
   import Avatar from "../lib/Avatar.svelte";
   import { t, i18n } from "../lib/i18n.svelte";
@@ -53,15 +53,6 @@
     return out;
   });
 
-  function dayLabel(sec: number) {
-    const d = new Date(sec * 1000);
-    const today = new Date();
-    const y = new Date(today);
-    y.setDate(today.getDate() - 1);
-    if (d.toDateString() === today.toDateString()) return t("Bugün");
-    if (d.toDateString() === y.toDateString()) return t("Dün");
-    return d.toLocaleDateString(i18n.locale, { weekday: "long", day: "numeric", month: "long" });
-  }
   const clock = (sec: number) => new Date(sec * 1000).toLocaleTimeString(i18n.locale, { hour: "2-digit", minute: "2-digit" });
   const me = $derived(app.settings?.device_name ?? "");
   // Geçmişte yazar adı var; avatar rengi üye listesindekiyle aynı olsun diye adı üye kimliğine çeviriyoruz.

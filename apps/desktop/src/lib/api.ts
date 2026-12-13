@@ -149,6 +149,17 @@ export function decode(b: number[] | null): string {
   return b ? new TextDecoder().decode(new Uint8Array(b)) : "";
 }
 
+/** Gün başlığı: Bugün / Dün / "Cuma 11 Aralık". Etkinlik ve Geçmiş aynı yazsın diye tek yerde. */
+export function dayLabel(unix: number): string {
+  const d = new Date(unix * 1000);
+  const today = new Date();
+  const y = new Date(today);
+  y.setDate(today.getDate() - 1);
+  if (d.toDateString() === today.toDateString()) return t("Bugün");
+  if (d.toDateString() === y.toDateString()) return t("Dün");
+  return d.toLocaleDateString(i18n.locale, { weekday: "long", day: "numeric", month: "long", year: d.getFullYear() === today.getFullYear() ? undefined : "numeric" });
+}
+
 export function ago(unix: number): string {
   const s = Math.max(0, Math.round(Date.now() / 1000 - unix));
   if (s < 10) return t("az önce");
