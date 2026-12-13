@@ -90,7 +90,7 @@
         if (tr?.to_send && tr.sent < tr.to_send) return t("Gönderiliyor {p}%", { p: Math.floor((tr.sent / tr.to_send) * 100) });
         if (tr?.received) return t("Alınıyor {size}", { size: bytes(tr.received) });
         return t("Aktarılıyor…");
-      case "Waiting": return t("{n} sn sonra gönderilecek", { n: s.remaining_secs });
+      case "Waiting": return t("{n} sn sonra gönderilecek", { n: app.secsLeft(id) ?? s.remaining_secs });
       case "Synced": return skipped ? t("{n} dosya bekliyor", { n: skipped }) : t("Senkron, {ago}", { ago: ago(s.at) });
       case "Conflict": return t("{n} çakışma", { n: s.conflicts.length });
       case "PeerConflict": return t("Üye çakışma çözüyor");
