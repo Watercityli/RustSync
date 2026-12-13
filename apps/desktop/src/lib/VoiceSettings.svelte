@@ -141,8 +141,8 @@
     <span class="label">{t("Ses kalitesi")}</span>
     <select value={String(s.bitrate)} onchange={(e) => voice.update({ bitrate: +e.currentTarget.value })}>
       <option value="24">{t("Düşük (24 kbit/s): zayıf internet için")}</option>
-      <option value="48">{t("Normal (48 kbit/s)")}</option>
-      <option value="96">{t("Yüksek (96 kbit/s): müzik, iyi mikrofon")}</option>
+      <option value="64">{t("Normal (64 kbit/s)")}</option>
+      <option value="128">{t("Yüksek (128 kbit/s): müzik, iyi mikrofon")}</option>
     </select>
   </label>
 
