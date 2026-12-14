@@ -14,11 +14,11 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Watercityli/rustsync/releases/latest"><img src="https://img.shields.io/badge/s%C3%BCr%C3%BCm-0.8.0-5b8cff" alt="Sürüm 0.8.0" /></a>
+  <a href="https://github.com/Watercityli/rustsync/releases/latest"><img src="https://img.shields.io/badge/s%C3%BCr%C3%BCm-0.8.1-5b8cff" alt="Sürüm 0.8.1" /></a>
   <img src="https://img.shields.io/badge/platform-Windows%2010%20%2F%2011-5b8cff" alt="Platform: Windows 10 / 11" />
   <img src="https://img.shields.io/badge/%C3%A7ekirdek-Rust-dea584" alt="Çekirdek: Rust" />
   <img src="https://img.shields.io/badge/aray%C3%BCz-Tauri%202%20%2B%20Svelte%205-24c8db" alt="Arayüz: Tauri 2 + Svelte 5" />
-  <img src="https://img.shields.io/badge/test-157%20ge%C3%A7iyor-3ddc97" alt="157 test geçiyor" />
+  <img src="https://img.shields.io/badge/test-166%20ge%C3%A7iyor-3ddc97" alt="166 test geçiyor" />
   <a href="LICENSE"><img src="https://img.shields.io/badge/lisans-kullan%C4%B1m%20lisans%C4%B1-8b8fa3" alt="Lisans: kullanım lisansı" /></a>
   <a href="https://www.patreon.com/cw/ErenGun/membership"><img src="https://img.shields.io/badge/Patreon-destek%20ol-5b8cff?logo=patreon&logoColor=white" alt="Patreon'da destek ol" /></a>
 </p>
@@ -47,7 +47,20 @@ OneDrive'a tek bir proje klasörünü paylaştırmak isterken o Masaüstü'nü, 
 - **Hiçbir değişiklik kaybolmaz.** Her senkron bir sürümdür; aynı satıra iki kişi dokunduysa ikisini yan yana görüp sen seçersin.
 - **Ekip tek yerde.** Kim çevrim içi, kim hangi dosyada çalışıyor, sohbet ve ses kanalı aynı pencerede.
 
-## Yenilikler (0.8)
+## Yenilikler (0.8.1)
+
+- 🖥️ **RustSync'in kendi paylaşım seçicisi:** Ekran düğmesine basınca artık Windows'un ve tarayıcının sade listesi değil, uygulamanın kendi penceresi açılır. Pencereler ve ekranlar ayrı sekmelerde, canlı küçük önizlemeleri ve uygulama simgeleriyle listelenir. Simge durumundaki pencereler de görünür. Kaliteyi ve kare hızını aynı pencerede seçersin; **Enter** ya da çift tıklama paylaşımı başlatır.
+- 🚫 **Altta açılan paylaşım çubuğu yok:** Paylaşırken ekranın altında açılan "paylaşılıyor" çubuğu ve görev çubuğundaki ayrı pencere kalktı. Yakalama ve kodlama artık RustSync'in içinde yapılıyor.
+- 🔁 **Kaynağı değiştir:** Yayını bitirmeden başka bir pencereye ya da ekrana geç; izleyenlerin yayını kesilmez.
+- 🔔 **Yayın bitince haber:** Paylaştığın pencereyi kapatırsan yayın kendiliğinden biter ve bunu söyleyen bir bildirim çıkar.
+- 🪶 **Kimse izlemiyorsa iş yok:** Görüntü sadece biri izlerken ya da sen kendi yayınına bakarken kodlanır. Önizlemeler sadece seçici açıkken üretilir, kapatınca bellekten çıkar.
+
+<p align="center">
+  <img src="docs/images/ekran-paylasimi.png" width="820" alt="RustSync'in kendi ekran paylaşımı seçicisi: pencereler, önizlemeler, kalite ve kare hızı" />
+</p>
+
+<details>
+<summary>0.8'de gelenler</summary>
 
 - 🕘 **Sürüm geçmişi:** Dosya Gezgini'nde herhangi bir dosyaya sağ tıkla → **RustSync: Sürüm geçmişi**. Ya da uygulamada **Geçmiş**'te dosyaya sağ tıkla. Dosyanın bütün sürümleri gün gün, kimin değiştirdiğiyle birlikte listelenir; tek tıkla farkı gör, tek tıkla geri dön. Geri dönmek hiçbir şeyi silmez: şu anki hâl de geçmişte durur. Silinmiş bir dosyayı da silinmeden önceki hâliyle geri getirebilirsin.
 - ⏯️ **Kaldığı yerden devam eden aktarım:** Büyük bir dosya giderken bağlantı koparsa ya da bilgisayar kapanırsa aktarım baştan başlamaz, kaldığı yerden sürer. Gelen her parça doğrulanır; eksik ya da bozuk veri asla dosyaya yazılmaz. Kenar çubuğunda ve ana ekranda ne kadarının tamamlandığını gösteren ilerleme çubuğu var.
@@ -60,11 +73,12 @@ OneDrive'a tek bir proje klasörünü paylaştırmak isterken o Masaüstü'nü, 
 - ✨ **Yeni güncelleme ekranı:** Güncellerken klasik kurulum penceresi yerine uygulamanın kendi ekranı açılır: logo, ilerleme çubuğu ve sürüm notları. Kurulum arkada sessizce yapılır, uygulama kendiliğinden yeniden açılır. İlk kurulum sihirbazı da yeni logoyla yenilendi. (Bu ekran 0.8.0'dan sonraki güncellemelerde görünür.)
 - 🎨 **Yeni logo:** Uygulama simgesi, tepsi simgeleri, kurulum dosyası ve uygulama içi logo yenilendi.
 - ☕ **Destek ol:** **Ayarlar → Genel**'de Patreon sayfasını tarayıcıda açan bir **Destek ol** düğmesi var.
+</details>
 
 <details>
 <summary>0.7'de gelenler</summary>
 
-- 🖥️ **Ekran paylaşımı:** Ses kanalındayken alt çubuktaki ekran düğmesine bas, kaliteyi (720p ya da 1080p) ve kare hızını (15, 30, 45, 60) seç, paylaşacağın ekranı ya da pencereyi seç. Aynı anda birden fazla kişi paylaşabilir; kimi izleyeceğini sen seçersin. Kareler sadece izleyenlere gider, kimse izlemiyorsa ağ kullanılmaz. Görüntü ekran kartıyla kodlanır, işlemciyi yormaz.
+- 🖥️ **Ekran paylaşımı:** Ses kanalındayken alt çubuktaki ekran düğmesine bas, kaliteyi (720p ya da 1080p) ve kare hızını (15, 30, 45, 60) seç, paylaşacağın ekranı ya da pencereyi seç. Aynı anda birden fazla kişi paylaşabilir; kimi izleyeceğini sen seçersin. Kareler sadece izleyenlere gider, kimse izlemiyorsa ağ kullanılmaz.
 - 🔒 **Dosya kilidi:** Bir dosyayı kilitlediğinde ekipteki diğer herkeste salt okunur olur, sen açana kadar kimse üstüne kaydedemez. İlk kilitleyen kazanır; kilidi zorla açmayı sadece sahip ve yöneticiler yapabilir. Kilit kendiliğinden kalkmaz. Klasörün **Genel** sekmesinden ya da **Geçmiş**'teki dosyadan kilitle.
 - 📥 **Bu bilgisayara inenler (seçici senkron):** Klasörün yeni sekmesinden hangi alt klasörlerin ve dosyaların bu bilgisayara ineceğini kutucuklarla seç. Seçim sadece senin bilgisayarın için geçerlidir; işaretini kaldırdığın şey burada kalır ama artık güncellenmez, ekipte kimseden silinmez. Yeni eklenenler varsayılan olarak iner.
 - 📈 **Etkinlik:** Son 7 günde kimin hangi dosyada ne değiştirdiği, zaman sırasıyla ve satır sayılarıyla. Kişiye ya da klasöre göre süz, dosyaya tıklayıp farkını gör. Kısayol: **Ctrl+3**.
@@ -163,7 +177,7 @@ Ekip modu (sınırsız üye, sohbet, "kim hangi dosyada" göstergesi), süreli v
 | **Sohbet** | Ekip içi mesajlaşma, okunmamış sayacıyla. Dosya, fotoğraf ve sesli mesaj gönderilebilir. Mesajlar da diğer her şey gibi doğrudan ve şifreli gider. |
 | **Roller** | Sahip, yönetici ve üye. Kim üye çıkarabilir, kim davet edebilir, kurallar kimde: hepsi Ayarlar → Ekip'te. |
 | **Ses kanalı** | Discord tarzı, Opus ile sıkıştırılmış, uçtan uca şifreli ses. Gürültü bastırma, klavye tıkırtısı filtresi ve bas-konuş; mikrofon/hoparlör seçimi, hassasiyet ve üye başına ses düzeyi ayarlanır. Kanaldayken pencereyi kapatsan bile görüşme sürer. |
-| **Ekran paylaşımı** | 720p ya da 1080p, 60 fps'e kadar. Paylaşanın adında **YAYINDA** rozeti; kendi yayınını da izleyebilirsin. Kareler sadece izleyenlere gider, görüntü ekran kartıyla kodlanır. |
+| **Ekran paylaşımı** | 720p ya da 1080p, 60 fps'e kadar. Uygulamanın kendi seçicisiyle pencere ya da ekran seç (önizlemeli), yayını kesmeden kaynağı değiştir. Paylaşanın adında **YAYINDA** rozeti; kendi yayınını da izleyebilirsin. Görüntü H.264 ile sadece biri izlerken kodlanır ve sadece izleyenlere gider. |
 
 ### 🛡️ Senkron ve güvenlik
 
@@ -183,17 +197,21 @@ Rust çekirdek. Boştayken **~17 MB RAM**, açık ağ oturumu ya da sürekli ça
 
 ## Ekranlar
 
-| Geçmiş: dosya başına satır değişimi | Çakışma çözücü |
+| Ekran paylaşımı seçicisi | Yayındayken |
 |---|---|
-| <img src="docs/images/gecmis.png" alt="Geçmiş ekranı" /> | <img src="docs/images/cakisma.png" alt="Çakışma ekranı" /> |
-| **Ses kanalı** | **Ekip sohbeti** |
-| <img src="docs/images/ses.png" alt="Ses kanalında iki kişi" /> | <img src="docs/images/sohbet.png" alt="Sohbet ekranı" /> |
-| **Klasör yönetimi ve büyük dosyalar** | **Ses ayarları** |
-| <img src="docs/images/klasor-yonetimi.png" alt="Klasör menüsü, aktarım ilerlemesi ve atlanan dosyalar" /> | <img src="docs/images/ses-ayarlari.png" alt="Ses ve mikrofon ayarları" /> |
-| **Ekipte paylaşılan klasörler** | **Davet kodu** |
-| <img src="docs/images/klasorler.png" alt="Katılabileceğin klasörler, yeniden katıl ve paylaşımı kapat" /> | <img src="docs/images/invite.png" alt="Davet penceresi" /> |
-| **Hariç tutulanlar** | **Ekip rolleri ve kuralları** |
-| <img src="docs/images/haric.png" alt="Hariç tutulanlar: dosya listesi ve kurallar" /> | <img src="docs/images/ekip.png" alt="Ekip ayarları: üyeler, roller ve sürüm saklama sınırı" /> |
+| <img src="docs/images/ekran-paylasimi.png" alt="Kendi ekran paylaşımı seçicisi" /> | <img src="docs/images/yayin.png" alt="YAYINDA rozeti ve kendi yayınını izleme penceresi" /> |
+| **Bir dosyanın sürüm geçmişi** | **Geçmiş: dosya başına satır değişimi** |
+| <img src="docs/images/surum-gecmisi.png" alt="Tek dosyanın bütün sürümleri ve farkı" /> | <img src="docs/images/gecmis.png" alt="Geçmiş ekranı" /> |
+| **Çakışma çözücü** | **Ekip sohbeti** |
+| <img src="docs/images/cakisma.png" alt="Çakışma ekranı" /> | <img src="docs/images/sohbet.png" alt="Sohbet ekranı" /> |
+| **Ses kanalı** | **Ses ayarları** |
+| <img src="docs/images/ses.png" alt="Ses kanalında konuşan ve yayın yapan üyeler" /> | <img src="docs/images/ses-ayarlari.png" alt="Ses ve mikrofon ayarları" /> |
+| **Klasör yönetimi ve aktarım ilerlemesi** | **Ekipte paylaşılan klasörler** |
+| <img src="docs/images/klasor-yonetimi.png" alt="Klasör menüsü, aktarım ilerlemesi ve atlanan dosyalar" /> | <img src="docs/images/klasorler.png" alt="Katılabileceğin klasörler, yeniden katıl ve paylaşımı kapat" /> |
+| **Davet kodu** | **Hariç tutulanlar** |
+| <img src="docs/images/invite.png" alt="Davet penceresi" /> | <img src="docs/images/haric.png" alt="Hariç tutulanlar: dosya listesi ve kurallar" /> |
+| **Ekip rolleri ve kuralları** | |
+| <img src="docs/images/ekip.png" alt="Ekip ayarları: üyeler, roller ve sürüm saklama sınırı" /> | |
 
 ## Kurulum
 
@@ -276,12 +294,12 @@ Yaz, Enter'a bas. Ek göndermek için ataş düğmesini kullan, dosyaları sohbe
 
 ### Ekran paylaşımı
 
-1. Ses kanalına katıl, alt çubuktaki ekran düğmesine bas.
-2. **Kalite** (720p / 1080p) ve **Kare hızı** (15 / 30 / 45 / 60) seç, **Paylaşmaya başla**. Windows hangi ekranı ya da pencereyi paylaşacağını sorar.
+1. Ses kanalına katıl, alt çubuktaki ekran düğmesine bas. RustSync'in paylaşım seçicisi açılır.
+2. **Pencereler** ya da **Ekranlar** sekmesinden paylaşacağın şeyi seç; her birinin canlı önizlemesi ve simgesi görünür. **Kalite** (720p / 1080p) ve **Kare hızı** (15 / 30 / 45 / 60) seç, **Paylaşmaya başla** (ya da çift tıkla, Enter'a bas).
 3. Paylaşan kişinin adının yanında **YAYINDA** rozeti, altında **Ekranını izle** belirir; rozet üye listesinde de görünür. Rozete ya da düğmeye tıklayınca izlemeye başlarsın. Birden fazla kişi paylaşıyorsa izleme ekranının üstünden kimi izleyeceğini seç. **F** ya da çift tıklama tam ekran, **Esc** izlemeyi bırakır.
-4. **Kendi yayınını izlemek için** kendi adına ya da **YAYINDA** rozetine tıkla: küçük pencerede **Yayınımı izle** önizlemeyi açar, **Büyük izle** izleme alanında gösterir, **Yayını bitir** paylaşımı kapatır.
+4. **Kendi yayınını izlemek için** kendi adına ya da **YAYINDA** rozetine tıkla: küçük pencerede **Yayınımı izle** önizlemeyi açar, **Büyük izle** izleme alanında gösterir, **Kaynağı değiştir** seçiciyi yeniden açar (yayın kesilmez), **Yayını bitir** paylaşımı kapatır.
 
-Yavaş bilgisayarlarda ya da zayıf bağlantıda 720p ve 30 fps daha akıcıdır.
+Paylaştığın pencereyi kapatırsan yayın kendiliğinden biter ve bildirim çıkar. Yavaş bilgisayarlarda ya da zayıf bağlantıda 720p ve 30 fps daha akıcıdır.
 
 ### Dosya kilidi
 
@@ -403,6 +421,9 @@ Gereksinimler: [Rust](https://rustup.rs) (stable), Node.js 20+, Windows'ta WebVi
 # senkron motorunun testleri (stres testleri dahil)
 cargo test -p rustsync-core
 
+# ekran yakalama ve kodlayıcının testleri
+cargo test -p rustsync-capture
+
 # uygulamayı geliştirme modunda çalıştır
 cd apps/desktop
 npm install
@@ -413,11 +434,11 @@ set RUSTSYNC_DATA_DIR=C:\temp\rustsync-ikinci
 npx tauri dev
 ```
 
-Tauri olmadan, sahte verilerle sadece arayüzü görmek için `apps/desktop` içinde `npx vite` çalıştırıp `http://localhost:5173/preview/index.html?s=pano` adresini aç. `s` şunlardan biri olabilir: `pano`, `syncing`, `synced`, `manual`, `gecmis`, `cakisma`, `sohbet`, `ayarlar`, `welcome`, `invite`, `update`, `voice`, `sesayar`, `buyuk`, `bos`, `haric`, `ekip`.
+Tauri olmadan, sahte verilerle sadece arayüzü görmek için `apps/desktop` içinde `npx vite` çalıştırıp `http://localhost:5173/preview/index.html?s=pano` adresini aç. `s` şunlardan biri olabilir: `pano`, `syncing`, `synced`, `manual`, `gecmis`, `surum`, `cakisma`, `sohbet`, `ayarlar`, `welcome`, `invite`, `update`, `voice`, `paylas`, `yayin`, `sesayar`, `buyuk`, `bos`, `haric`, `ekip`. README'deki ekran görüntüleri bu sahnelerden, örnek verilerle alındı.
 
 ### Sürüm yayınlama
 
-1. Sürüm numarasını `apps/desktop/src-tauri/tauri.conf.json`, `apps/desktop/package.json` ve iki `Cargo.toml` içinde artır, commit'le ve gönder.
+1. Sürüm numarasını `apps/desktop/src-tauri/tauri.conf.json`, `apps/desktop/package.json` (ve `package-lock.json`), üç `Cargo.toml` (`crates/core`, `crates/capture`, `apps/desktop/src-tauri`) ve `Cargo.lock` içinde artır, commit'le ve gönder.
 2. GitHub'da **Actions → Release → Run workflow**, etikete sürümü yaz (ör. `v0.5.0`). Ya da terminalden `git tag v0.5.0 && git push origin v0.5.0`.
 
 İş akışı Windows'ta testleri çalıştırır, kurulum dosyasını üretir, güncelleme için imzalar ve `latest.json` ile birlikte Releases'e yükler. İmzalama için depo ayarlarında `TAURI_SIGNING_PRIVATE_KEY` gizli değeri tanımlı olmalı.
@@ -426,18 +447,24 @@ Tauri olmadan, sahte verilerle sadece arayüzü görmek için `apps/desktop` iç
 
 ```
 rustsync/
-├── crates/core/          Senkron motoru: depolama, birleştirme, ağ, ekip, ses (tüm testler burada)
+├── crates/core/          Senkron motoru: depolama, birleştirme, ağ, ekip, ses
+├── crates/capture/       Ekran paylaşımı: pencere/ekran listesi, önizlemeler, yakalama ve H.264 kodlama
 ├── apps/desktop/
 │   ├── src-tauri/        Tauri kabuğu: komutlar, sistem tepsisi, güncelleyici
 │   ├── src/              Svelte 5 arayüz
-│   ├── public/           Ses işleme (AudioWorklet) ve ekran kodlayıcı (Worker)
+│   ├── public/           Ses işleme (AudioWorklet)
 │   └── preview/          Tarayıcıda sahte verilerle arayüz önizlemesi
 └── docs/                 Mimari, güvenlik, tasarım dokümanı ve planlar
 ```
 
 ## Durum
 
-Sürüm **0.8.0**. Senkron motoru 157 otomatik testle doğrulanıyor: her türden dosyanın (ikili, boş, büyük, Unicode adlı, 260 karakteri aşan yollu) bit bit aynı gitmesi, yarıda kopan aktarımın uygulama yeniden açılınca kaldığı yerden bozulmadan tamamlanması, aynı anda yapılan değişikliklerin hiçbirinin kaybolmaması, Windows'ta kilitli dosyaya gelen sürümün kilit kalkınca yazılması, cihaz anahtarının Windows şifrelemesine kayıpsız geçişi, dosya bazında senkron bildirimleri, dosya kilitleri, bilgisayara özel seçici senkron (hariç tutulan dosyanın inmemesi ve buradaki silinmesinin ekibe gitmemesi), sadece izleyenlere giden ekran paylaşımı, ekip profillerine taşıma ve ekip değiştirirken motorun güvenle kapanması, birleştirme, çakışma, eski sürümleri temizledikten sonra senkron ve yeni üye katılımı, roller ve yetkiler, yarıda kesilen ve eşzamanlı senkron, güvensiz dosya yolları, davet saldırıları, 2 ve 3 cihazlı rastgele stres testleri (herkesin aynı sonuca varması ve hiçbir sürümün kaybolmaması) ve üç motorun gerçek ağ üzerinden uçtan uca ekip senkronu. Testler her gönderimde Windows'ta da çalışır.
+Sürüm **0.8.1**. 166 otomatik test her gönderimde Linux'ta ve Windows'ta çalışır. Neleri doğruladıkları:
+
+- **Veri bütünlüğü:** Her türden dosya (ikili, boş, büyük, Unicode adlı, 260 karakteri aşan yollu) bit bit aynı gider. Yarıda kopan aktarım, uygulama yeniden açılınca kaldığı yerden bozulmadan tamamlanır. Aynı anda yapılan değişikliklerin hiçbiri kaybolmaz; Windows'ta kilitli dosyaya gelen sürüm kilit kalkınca yazılır.
+- **Senkron:** Birleştirme, çakışma, yarıda kesilen ve eşzamanlı senkron, eski sürümler temizlendikten sonra senkron, 2 ve 3 cihazlı rastgele stres testleri (herkes aynı sonuca varır, hiçbir sürüm kaybolmaz) ve üç motorun gerçek ağ üzerinden uçtan uca ekip senkronu.
+- **Ekip ve güvenlik:** Roller ve yetkiler, yeni üye katılımı, davet saldırıları, güvensiz dosya yolları, cihaz anahtarının Windows şifrelemesine kayıpsız geçişi, ekip profillerine taşıma ve ekip değiştirirken motorun güvenle kapanması.
+- **Özellikler:** Dosya kilitleri, bilgisayara özel seçici senkron, dosya bazında senkron bildirimleri, sadece izleyenlere giden ekran paylaşımı ve ekran kodlayıcısı (kimse izlemiyorken kodlamaması, kaynak değişince ve istek gelince anahtar kare üretmesi, renk dönüşümü).
 
 Bilinen sınırlar:
 - Windows için tasarlandı; macOS ve Linux derlenir ama test edilmedi.

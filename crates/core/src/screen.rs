@@ -139,6 +139,12 @@ impl ScreenHub {
         rx
     }
 
+    /// Şu an yayınımızı izleyen var mı? Kimse yokken kodlayıcı hiç çalışmasın diye soruluyor.
+    pub fn watched(&self) -> bool {
+        let st = self.st.lock().unwrap();
+        st.mine.is_some() && !st.watchers.is_empty()
+    }
+
     pub fn mine(&self) -> Option<ScreenInfo> {
         self.st.lock().unwrap().mine.clone()
     }

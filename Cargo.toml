@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["crates/core", "apps/desktop/src-tauri"]
+members = ["crates/core", "crates/capture", "apps/desktop/src-tauri"]
 
 [profile.release]
 lto = true
@@ -19,4 +19,11 @@ opt-level = 3
 [profile.release.package.ring]
 opt-level = 3
 [profile.release.package.curve25519-dalek]
+opt-level = 3
+# Ekran paylaşımındaki renk çevirisi ve H.264 kodlayıcı her karede koşuyor; bunlar da tam hız.
+[profile.release.package.rustsync-capture]
+opt-level = 3
+[profile.release.package.openh264]
+opt-level = 3
+[profile.release.package.openh264-sys2]
 opt-level = 3

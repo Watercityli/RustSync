@@ -1,0 +1,238 @@
+// Yakalayıcı yerine sentetik kareler itip kodlayıcının çıktısını gerçekten çözüyoruz.
+// Windows olmadan da yolun büyük kısmı burada denenmiş oluyor.
+
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
+
+use openh264::decoder::Decoder;
+use openh264::formats::YUVSource;
+use rustsync_capture::convert::{bgra_to_i420, fit, is_blank, Yuv};
+use rustsync_capture::{Chunk, EndReason, Options, Pipeline, Sink, StreamInfo};
+
+#[derive(Default)]
+struct Rec {
+    infos: Mutex<Vec<StreamInfo>>,
+    chunks: Mutex<Vec<Chunk>>,
+    ended: Mutex<Option<EndReason>>,
+    wanted: AtomicBool,
+}
+
+impl Sink for Rec {
+    fn info(&self, i: &StreamInfo) {
+        self.infos.lock().unwrap().push(i.clone());
+    }
+    fn chunk(&self, c: &Chunk) {
+        self.chunks.lock().unwrap().push(c.clone());
+    }
+    fn wanted(&self) -> bool {
+        self.wanted.load(Ordering::Relaxed)
+    }
+    fn ended(&self, r: EndReason) {
+        *self.ended.lock().unwrap() = Some(r);
+    }
+}
+
+fn frame(w: usize, h: usize, shift: usize) -> Vec<u8> {
+    let mut v = vec![0u8; w * h * 4];
+    for y in 0..h {
+        for x in 0..w {
+            let o = (y * w + x) * 4;
+            v[o] = ((x + shift) % 256) as u8; // B
+            v[o + 1] = (y % 256) as u8; // G
+            v[o + 2] = (((x + y) / 3 + shift) % 256) as u8; // R
+            v[o + 3] = 255;
+        }
+    }
+    v
+}
+
+fn wait_for(mut f: impl FnMut() -> bool) -> bool {
+    let t = Instant::now();
+    while t.elapsed() < Duration::from_secs(10) {
+        if f() {
+            return true;
+        }
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    false
+}
+
+#[test]
+fn fit_keeps_aspect_and_even() {
+    assert_eq!(fit(1920, 1080, 1080), (1920, 1080));
+    assert_eq!(fit(3840, 2160, 1080), (1920, 1080));
+    assert_eq!(fit(2560, 1440, 720), (1280, 720));
+    // Geniş ekran 16:9 genişliğe sığar.
+    assert_eq!(fit(3440, 1440, 1080), (1920, 804));
+    // Küçük pencere büyütülmez, tek sayılar çifte yuvarlanır.
+    assert_eq!(fit(801, 601, 1080), (802, 602));
+    let (w, h) = fit(1, 1, 1080);
+    assert!(w >= 2 && h >= 2);
+}
+
+#[test]
+fn colors_are_bt709_limited() {
+    // Beyaz, siyah ve saf kırmızı 2x2 bloklar.
+    for (bgra, y, u, v) in [([255u8, 255, 255, 255], 235, 128, 128), ([0, 0, 0, 255], 16, 128, 128), ([0, 0, 255, 255], 63, 102, 240)] {
+        let src: Vec<u8> = bgra.iter().copied().cycle().take(16).collect();
+        let mut dst = Yuv::new(2, 2);
+        bgra_to_i420(&src, 2, 2, 8, &mut dst);
+        assert!(dst.y.iter().all(|&p| (p as i32 - y).abs() <= 1), "y {:?} beklenen {y}", dst.y);
+        assert!((dst.u[0] as i32 - u).abs() <= 2, "u {} beklenen {u}", dst.u[0]);
+        assert!((dst.v[0] as i32 - v).abs() <= 2, "v {} beklenen {v}", dst.v[0]);
+    }
+}
+
+#[test]
+fn downscale_averages_and_respects_stride() {
+    // 4x2 kaynak, satır sonunda 8 bayt dolgu; 2x2'ye inince her hedef piksel 2 kaynağın ortalaması.
+    let stride = 4 * 4 + 8;
+    let mut src = vec![0u8; stride * 2];
+    for y in 0..2 {
+        for x in 0..4 {
+            let g = if x % 2 == 0 { 0 } else { 200 };
+            src[y * stride + x * 4..y * stride + x * 4 + 4].copy_from_slice(&[g, g, g, 255]);
+        }
+        src[y * stride + 16..y * stride + 24].fill(255); // dolgu çevriye girmemeli
+    }
+    let mut dst = Yuv::new(2, 2);
+    bgra_to_i420(&src, 4, 2, stride, &mut dst);
+    let expect = 16 + ((47 + 157 + 16) * 100 + 128) / 256;
+    assert!(dst.y.iter().all(|&p| (p as i32 - expect as i32).abs() <= 1), "{:?}", dst.y);
+}
+
+#[test]
+fn blank_detection() {
+    assert!(is_blank(&vec![0u8; 64 * 64 * 4]));
+    assert!(!is_blank(&frame(64, 64, 3)));
+}
+
+#[test]
+fn encodes_decodable_h264_and_reacts_to_key_requests() {
+    let rec = Arc::new(Rec::default());
+    rec.wanted.store(true, Ordering::Relaxed);
+    let (mut pipe, mut feed) = Pipeline::start(Options { res: 720, fps: 30 }, rec.clone());
+
+    // 1440p kaynak 720p'ye inmeli.
+    for i in 0..6 {
+        feed.push_bgra(&frame(2560, 1440, i * 5), 2560, 1440, 2560 * 4);
+        std::thread::sleep(Duration::from_millis(40));
+    }
+    assert!(wait_for(|| rec.chunks.lock().unwrap().len() >= 3), "paket gelmedi");
+    let info = rec.infos.lock().unwrap()[0].clone();
+    assert_eq!((info.width, info.height, info.fps), (1280, 720, 30));
+    assert_eq!(info.codec, "avc1.42E01F");
+
+    let chunks = rec.chunks.lock().unwrap().clone();
+    assert!(chunks[0].key, "ilk paket anahtar kare olmalı");
+    assert!(chunks.windows(2).all(|w| w[0].ts <= w[1].ts), "zaman damgaları sıralı olmalı");
+
+    // Gerçekten çözülüyor mu, boyutu doğru mu?
+    let mut dec = Decoder::new().unwrap();
+    let mut decoded = 0;
+    for c in &chunks {
+        if let Ok(Some(img)) = dec.decode(&c.data) {
+            assert_eq!(img.dimensions(), (1280, 720));
+            decoded += 1;
+        }
+    }
+    assert!(decoded >= 2, "çözülen kare: {decoded}");
+
+    // Ekran durağan (yeni kare yok) ama yeni izleyen anahtar kare istiyor: son kare tekrar kodlanmalı.
+    let before = rec.chunks.lock().unwrap().len();
+    std::thread::sleep(Duration::from_millis(200));
+    pipe.request_key();
+    assert!(wait_for(|| rec.chunks.lock().unwrap().len() > before), "istek üzerine kare gelmedi");
+    assert!(rec.chunks.lock().unwrap().last().unwrap().key, "istenen kare anahtar kare olmalı");
+
+    pipe.stop();
+    assert!(!pipe.is_running());
+    assert!(feed.stopped());
+    assert_eq!(*rec.ended.lock().unwrap(), None, "kullanıcı durdurunca 'bitti' olayı gelmemeli");
+}
+
+#[test]
+fn nobody_watching_means_no_encoding_but_info_is_announced() {
+    let rec = Arc::new(Rec::default());
+    let (mut pipe, mut feed) = Pipeline::start(Options { res: 1080, fps: 30 }, rec.clone());
+    feed.push_bgra(&frame(1920, 1080, 0), 1920, 1080, 1920 * 4);
+    assert!(wait_for(|| !rec.infos.lock().unwrap().is_empty()), "yayın bilgisi duyurulmalı");
+    std::thread::sleep(Duration::from_millis(150));
+    assert!(rec.chunks.lock().unwrap().is_empty(), "izleyen yokken kodlama yapılmamalı");
+
+    // Biri izlemeye başlayınca, yeni kare gelmese de anahtar kare gitmeli.
+    rec.wanted.store(true, Ordering::Relaxed);
+    pipe.request_key();
+    assert!(wait_for(|| !rec.chunks.lock().unwrap().is_empty()), "izleyen gelince kare gitmeli");
+    assert!(rec.chunks.lock().unwrap()[0].key);
+    pipe.stop();
+}
+
+#[test]
+fn resize_reannounces_and_restarts_with_key() {
+    let rec = Arc::new(Rec::default());
+    rec.wanted.store(true, Ordering::Relaxed);
+    let (mut pipe, mut feed) = Pipeline::start(Options { res: 1080, fps: 30 }, rec.clone());
+    feed.push_bgra(&frame(800, 600, 0), 800, 600, 800 * 4);
+    assert!(wait_for(|| rec.chunks.lock().unwrap().len() == 1));
+    std::thread::sleep(Duration::from_millis(40));
+    feed.push_bgra(&frame(1000, 500, 0), 1000, 500, 1000 * 4);
+    assert!(wait_for(|| rec.infos.lock().unwrap().len() == 2 && rec.chunks.lock().unwrap().len() == 2));
+    let infos = rec.infos.lock().unwrap().clone();
+    assert_eq!((infos[1].width, infos[1].height), (1000, 500));
+    assert!(rec.chunks.lock().unwrap()[1].key, "boyut değişince anahtar kare");
+    pipe.stop();
+}
+
+#[test]
+fn capture_end_is_reported_once() {
+    let rec = Arc::new(Rec::default());
+    let (pipe, feed) = Pipeline::start(Options { res: 720, fps: 15 }, rec.clone());
+    feed.end(EndReason::Closed);
+    assert!(wait_for(|| rec.ended.lock().unwrap().is_some()));
+    assert_eq!(*rec.ended.lock().unwrap(), Some(EndReason::Closed));
+    assert!(!pipe.is_running());
+    assert!(feed.stopped());
+}
+
+#[test]
+fn fps_limit_drops_extra_frames() {
+    let rec = Arc::new(Rec::default());
+    rec.wanted.store(true, Ordering::Relaxed);
+    let (mut pipe, mut feed) = Pipeline::start(Options { res: 720, fps: 10 }, rec.clone());
+    let f = frame(320, 240, 0);
+    let t = Instant::now();
+    while t.elapsed() < Duration::from_millis(500) {
+        feed.push_bgra(&f, 320, 240, 320 * 4);
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    std::thread::sleep(Duration::from_millis(150));
+    let n = rec.chunks.lock().unwrap().len();
+    assert!((3..=7).contains(&n), "10 fps'de yarım saniyede ~5 kare beklenir, gelen {n}");
+    pipe.stop();
+}
+
+/// Hız ölçümü: `cargo test --release -p rustsync-capture -- --ignored --nocapture`
+#[test]
+#[ignore]
+fn bench_convert_and_encode() {
+    use openh264::encoder::Encoder;
+    for (sw, sh, res) in [(1920usize, 1080usize, 1080u32), (2560, 1440, 1080), (3840, 2160, 1080), (1920, 1080, 720)] {
+        let src = frame(sw, sh, 1);
+        let (dw, dh) = fit(sw as u32, sh as u32, res);
+        let mut y = Yuv::new(dw as usize, dh as usize);
+        let t = Instant::now();
+        for _ in 0..20 {
+            bgra_to_i420(&src, sw, sh, sw * 4, &mut y);
+        }
+        let conv = t.elapsed() / 20;
+        let mut enc = Encoder::new().unwrap();
+        let t = Instant::now();
+        for i in 0..20 {
+            bgra_to_i420(&frame(sw, sh, i), sw, sh, sw * 4, &mut y);
+            let _ = enc.encode(&y).unwrap().to_vec();
+        }
+        println!("{sw}x{sh} -> {dw}x{dh}: çevirme {conv:?}, çevirme+kodlama+kare üretme {:?}/kare", t.elapsed() / 20);
+    }
+}

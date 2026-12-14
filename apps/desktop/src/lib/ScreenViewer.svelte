@@ -3,7 +3,6 @@
   import { screenShare } from "./screen.svelte";
   import Avatar from "./Avatar.svelte";
   import { t } from "./i18n.svelte";
-  import { srcObject } from "./srcObject";
 
   let canvas = $state<HTMLCanvasElement | null>(null);
   let stage = $state<HTMLDivElement | null>(null);
@@ -11,7 +10,7 @@
 
   const sharers = $derived(app.team?.members.filter((m) => !m.me && m.screen) ?? []);
   const cur = $derived(sharers.find((m) => m.id === screenShare.watching) ?? null);
-  /** Kendi yayınımızı büyük izliyoruz: çözücü yok, yakalanan görüntü doğrudan gösterilir. */
+  /** Kendi yayınımızı büyük izliyoruz: izleyenlere giden kareler aynı tuvale çizilir. */
   const self = $derived(screenShare.selfView === "full" && !screenShare.watching);
   const me = $derived(app.team?.members.find((m) => m.me) ?? null);
   function close() {
@@ -88,11 +87,7 @@
     </div>
   </header>
   <div class="stage" bind:this={stage} ondblclick={toggleFull} role="presentation">
-    {#if self}
-      <video muted playsinline autoplay use:srcObject={screenShare.local}></video>
-    {:else}
-      <canvas bind:this={canvas}></canvas>
-    {/if}
+    <canvas bind:this={canvas}></canvas>
     {#if !self && screenShare.waitingKey}
       <div class="wait"><span class="spin" aria-hidden="true"></span>{t("Görüntü bekleniyor…")}</div>
     {/if}
@@ -115,8 +110,6 @@
   .stage { position: relative; flex: 1; min-height: 0; display: grid; place-items: center; background: #000; }
   canvas { max-width: 100%; max-height: 100%; width: auto; height: auto; object-fit: contain; display: block; }
   .stage:fullscreen canvas { width: 100%; height: 100%; }
-  video { max-width: 100%; max-height: 100%; display: block; object-fit: contain; }
-  .stage:fullscreen video { width: 100%; height: 100%; }
   .live { margin-left: 6px; vertical-align: 2px; font-size: 9.5px; font-weight: 700; letter-spacing: 0.06em; padding: 3px 6px; border-radius: 5px; color: #fff; background: var(--accent); }
   .wait { position: absolute; display: flex; align-items: center; gap: 10px; color: var(--muted); font-size: 13px; }
   .spin { width: 14px; height: 14px; border-radius: 50%; border: 2px solid rgba(255, 255, 255, 0.15); border-top-color: var(--accent-hi); animation: sp 0.8s linear infinite; }

@@ -4,6 +4,7 @@ mod commands;
 mod explorer;
 mod profile;
 mod rename;
+mod share;
 
 use std::collections::HashMap;
 use std::sync::Mutex;
@@ -140,6 +141,7 @@ fn main() {
         .setup(|app| {
             app.manage(commands::VoiceActive(std::sync::atomic::AtomicBool::new(false)));
             app.manage(commands::PushToTalk::default());
+            app.manage(share::NativeShare::default());
             // Gezgin'den "Sürüm geçmişi" ile açıldıysa arayüz hazır olunca o dosyayı göstersin.
             let args: Vec<String> = std::env::args().collect();
             app.manage(explorer::PendingHistory(Mutex::new(explorer::history_arg(&args))));
@@ -230,6 +232,11 @@ fn main() {
             commands::screen_watch,
             commands::screen_request_key,
             commands::screen_send,
+            share::screen_sources,
+            share::screen_thumb,
+            share::screen_share_start,
+            share::screen_self_view,
+            share::screen_self_view_off,
             commands::get_local_exclude,
             commands::set_local_exclude,
             commands::lock_file,

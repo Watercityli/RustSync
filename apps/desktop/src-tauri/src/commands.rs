@@ -447,10 +447,19 @@ pub async fn voice_join(
 
 /// Ekran paylaşımı olayları: `[0][üye 64][anahtar][zaman 8][kare]` ya da `[1]` (anahtar kare iste).
 #[tauri::command]
-pub async fn screen_subscribe(engine: CurEngine, on_event: tauri::ipc::Channel<tauri::ipc::InvokeResponseBody>) -> CmdResult<()> {
+pub async fn screen_subscribe(
+    engine: CurEngine,
+    app: tauri::AppHandle,
+    on_event: tauri::ipc::Channel<tauri::ipc::InvokeResponseBody>,
+) -> CmdResult<()> {
+    use tauri::Manager;
     let mut rx = engine.screen_events();
     tauri::async_runtime::spawn(async move {
         while let Some(ev) = rx.recv().await {
+            // Anahtar kare isteği doğrudan Rust'taki kodlayıcıya; arayüze gidip gelmesin.
+            if matches!(ev, rustsync_core::engine::ScreenEvent::KeyRequest) {
+                app.state::<crate::share::NativeShare>().request_key();
+            }
             let b = match ev {
                 rustsync_core::engine::ScreenEvent::Frame { peer, key, ts, data } => {
                     let mut b = Vec::with_capacity(74 + data.len());
@@ -479,7 +488,10 @@ pub async fn screen_start(engine: CurEngine, info: rustsync_core::engine::Screen
 }
 
 #[tauri::command]
-pub async fn screen_stop(engine: CurEngine) {
+pub async fn screen_stop(engine: CurEngine, app: tauri::AppHandle) {
+    use tauri::Manager;
+    // Yakalama iş parçacığının kapanmasını beklerken tokio'yu tıkamayalım.
+    let _ = tauri::async_runtime::spawn_blocking(move || app.state::<crate::share::NativeShare>().stop()).await;
     engine.screen_stop();
 }
 

@@ -16,6 +16,7 @@
   import ScreenViewer from "./lib/ScreenViewer.svelte";
   import UpdateOverlay from "./lib/UpdateOverlay.svelte";
   import { screenShare } from "./lib/screen.svelte";
+  import ScreenPicker from "./lib/ScreenPicker.svelte";
   // Başka bir sayfaya geçince izleme biter (görüntü ana alanı kaplıyor).
   let lastView = "";
   $effect(() => {
@@ -24,6 +25,9 @@
     if (lastView && v !== lastView && screenShare.selfView === "full") screenShare.viewSelf("off");
     lastView = v;
   });
+  // Paylaşılan pencere kapanınca ya da yakalama bozulunca haber verelim.
+  screenShare.onEnded = (why) =>
+    app.notify(why === "closed" ? t("Paylaştığın pencere kapandı, yayın bitti.") : why === "failed" ? t("Ekran yakalanamadı, yayın durdu.") : why, why === "closed" ? "info" : "error");
   import { voice } from "./lib/voice.svelte";
   import FolderMenu from "./lib/FolderMenu.svelte";
   import SharedFolders from "./lib/SharedFolders.svelte";
@@ -414,6 +418,7 @@
   </div>
 
   {#if app.inviteOpen}<InviteModal />{/if}
+  {#if screenShare.pickerOpen}<ScreenPicker />{/if}
   {#if app.fileHistory}<SurumGecmisi />{/if}
   {#if app.switching !== null}
     <div class="switching" role="status" aria-live="polite">

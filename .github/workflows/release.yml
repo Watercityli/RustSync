@@ -26,6 +26,7 @@ jobs:
         with:
           node-version: 22
       - run: cargo test -p rustsync-core
+      - run: cargo test -p rustsync-capture
       - working-directory: apps/desktop
         run: npm ci
       - uses: tauri-apps/tauri-action@v0

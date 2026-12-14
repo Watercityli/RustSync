@@ -1,62 +1,62 @@
 import { Channel, invoke } from "@tauri-apps/api/core";
+import { listen } from "@tauri-apps/api/event";
 import { t } from "./i18n.svelte";
+import type { ScreenInfo } from "./api";
 
 export type ScreenRes = 720 | 1080;
 export const FPS_CHOICES = [15, 30, 45, 60] as const;
-import type { ScreenInfo } from "./api";
 
-// Chromium'a (WebView2) özgü; TypeScript'in DOM tanımlarında yok.
-declare class MediaStreamTrackProcessor {
-  constructor(init: { track: MediaStreamTrack });
-  readable: ReadableStream<VideoFrame>;
-}
+/** Seçicide gösterilen bir pencere ya da ekran (Rust'taki `Source`). */
+export type ScreenSource = {
+  id: string;
+  kind: "window" | "screen";
+  title: string;
+  app: string;
+  width: number;
+  height: number;
+  primary: boolean;
+  minimized: boolean;
+  /** RustSync'in kendi penceresi: listede en sona atılır. */
+  own: boolean;
+};
+
+/** Önizleme: küçük resim ve uygulama simgesi (ikisi de düz RGBA). */
+export type ScreenThumb = { width: number; height: number; blank: boolean; rgba: Uint8ClampedArray; icon: Uint8ClampedArray | null };
 
 const PREF = "rustsync.screen";
-/** Anahtar kare aralığı (ms): yeni izleyen en geç bu kadar bekler. */
-const KEY_EVERY = 4000;
-
-/** Kodlayıcı adayları: önce donanımla hızlanan H.264, olmazsa VP9/VP8. */
-function codecs(h: number, fps: number): string[] {
-  const avcLevel = h > 720 || fps > 30 ? "2A" : "1F";
-  return [`avc1.42E0${avcLevel}`, `avc1.4D40${avcLevel}`, "vp09.00.41.08", "vp8"];
-}
-
-/** Görüntü kalitesine göre bit hızı (bit/sn). */
-function bitrate(h: number, fps: number) {
-  const base = h > 720 ? 4_500_000 : 2_200_000;
-  return Math.round(base * Math.max(0.5, Math.min(1.6, fps / 30)));
-}
+const ICON = 32;
+/** Kendi yayınımızı çözerken: H.264 ana profil 4.2, bizim kodlayıcının çıkardığı her boyutu kapsıyor. */
+const SELF_CODEC = "avc1.42E02A";
 
 class Screen {
   sharing = $state(false);
   starting = $state(false);
   res = $state<ScreenRes>(1080);
   fps = $state<number>(30);
+  /** Seçici penceresi açık mı. */
+  pickerOpen = $state(false);
+  /** Paylaştığımız kaynak (rozette adı yazsın diye). */
+  source = $state<ScreenSource | null>(null);
   /** İzlenen kişinin kimliği. */
   watching = $state<string | null>(null);
   error = $state<string | null>(null);
   /** İzlerken: saniyedeki kare ve kbit/sn. */
   viewStats = $state({ fps: 0, kbps: 0, w: 0, h: 0 });
   waitingKey = $state(false);
-  /** Kendi yayınını izleme: kapalıyken hiçbir şey çizilmez, ek bellek/işlemci yok. */
+  /** Kendi yayınını izleme: kapalıyken hiçbir şey çizilmez, kodlayıcı da kimse izlemiyorsa durur. */
   selfView = $state<"off" | "mini" | "full">("off");
-  /** Kendi yayınımızın akışı (önizleme bunu gösterir; ayrıca kodlanmaz). */
-  local = $state.raw<MediaStream | null>(null);
+  /** Paylaşım kendi kendine bittiğinde (pencere kapandı vs.) arayüz bildirim göstersin diye. */
+  onEnded: (why: string) => void = () => {};
 
   private subscribed = false;
-  private stream: MediaStream | null = null;
-  private worker: Worker | null = null;
-  private encoder: VideoEncoder | null = null;
-  private reader: ReadableStreamDefaultReader<VideoFrame> | null = null;
-  private forceKey = true;
-  private lastKey = 0;
-  private encW = 0;
-  private encH = 0;
-  private codec = "";
   private decoder: VideoDecoder | null = null;
   private decCodec = "";
   private canvas: HTMLCanvasElement | null = null;
   private ctx2d: CanvasRenderingContext2D | null = null;
+  private miniCanvas: HTMLCanvasElement | null = null;
+  private miniCtx: CanvasRenderingContext2D | null = null;
+  private selfDecoder: VideoDecoder | null = null;
+  private selfWaitKey = true;
   private counter = { frames: 0, bytes: 0, at: performance.now() };
 
   constructor() {
@@ -65,6 +65,13 @@ class Screen {
       if (p.res === 720 || p.res === 1080) this.res = p.res;
       if (FPS_CHOICES.includes(p.fps)) this.fps = p.fps;
     } catch {}
+    // Paylaşılan pencere kapanırsa ya da yakalama bozulursa Rust haber veriyor.
+    listen<string>("screen-share-ended", (e) => {
+      if (!this.sharing) return;
+      this.sharing = false;
+      this.cleanupShare();
+      this.onEnded(e.payload);
+    }).catch(() => {});
   }
 
   private savePref() {
@@ -82,11 +89,8 @@ class Screen {
   }
 
   private onEvent(b: Uint8Array) {
-    if (b[0] === 1) {
-      this.forceKey = true;
-      this.worker?.postMessage({ type: "key" });
-      return;
-    }
+    // 1: biri anahtar kare istedi. Bunu artık Rust kendisi hallediyor.
+    if (b[0] === 1) return;
     if (b[0] !== 0 || b.length < 74) return;
     const peer = new TextDecoder().decode(b.subarray(1, 65));
     if (peer !== this.watching) return;
@@ -98,216 +102,58 @@ class Screen {
 
   // ---- Paylaşma ----
 
-  async start(res: ScreenRes, fps: number) {
-    if (this.sharing || this.starting) return;
+  /** Seçiciyi açar. Zaten paylaşıyorsak da açılır: başka pencereye geçmek için. */
+  openPicker() {
+    this.error = null;
+    this.pickerOpen = true;
+  }
+
+  async sources(): Promise<ScreenSource[]> {
+    return (await invoke<ScreenSource[]>("screen_sources")) ?? [];
+  }
+
+  /** Bir kaynağın önizlemesi. Kaynak kaybolduysa `null`. */
+  async thumb(id: string, maxW: number, maxH: number): Promise<ScreenThumb | null> {
+    const r = await invoke<ArrayBuffer | number[] | null>("screen_thumb", { id, maxW, maxH }).catch(() => null);
+    if (!r) return null;
+    const b = r instanceof ArrayBuffer ? new Uint8Array(r) : new Uint8Array(r);
+    if (b.length < 6) return null;
+    const v = new DataView(b.buffer, b.byteOffset, b.byteLength);
+    const width = v.getUint16(0, true);
+    const height = v.getUint16(2, true);
+    const len = width * height * 4;
+    if (b.length < 6 + len) return null;
+    const rgba = new Uint8ClampedArray(b.buffer, b.byteOffset + 6, len);
+    const il = ICON * ICON * 4;
+    const icon = b[5] === 1 && b.length >= 6 + len + il ? new Uint8ClampedArray(b.buffer, b.byteOffset + 6 + len, il) : null;
+    return { width, height, blank: b[4] === 1, rgba, icon };
+  }
+
+  async start(source: ScreenSource, res: ScreenRes, fps: number) {
+    if (this.starting) return;
     this.res = res;
     this.fps = fps;
     this.savePref();
     this.error = null;
     this.starting = true;
     try {
-      if (typeof VideoEncoder === "undefined" || typeof MediaStreamTrackProcessor === "undefined") {
-        throw new Error(t("Bu sistem ekran paylaşımını desteklemiyor."));
-      }
       await this.subscribe();
-      const stream = await navigator.mediaDevices.getDisplayMedia({
-        video: { height: { max: res }, width: { max: Math.round((res * 16) / 9) }, frameRate: { ideal: fps, max: fps } },
-        audio: false,
-      });
-      const track = stream.getVideoTracks()[0];
-      track.contentHint = "detail";
-      track.onended = () => this.stop();
-      this.stream = stream;
-      this.local = stream;
-      const s = track.getSettings();
-      // Kodlayıcı ayrı iş parçacığında: kurulumu ve her kare arayüzü kasmasın.
-      if (!(await this.startWorker(track, s.width ?? 1920, s.height ?? 1080))) {
-        const { w, h } = this.fit(s.width ?? 1920, s.height ?? 1080);
-        await this.configure(w, h);
-        await invoke("screen_start", { info: { width: w, height: h, fps, codec: this.codec } });
-        this.sharing = true;
-        this.pump(track);
-      }
+      await invoke("screen_share_start", { source: source.id, res, fps });
+      this.source = source;
+      this.sharing = true;
+      // Başka kaynağa geçtiysek açık önizleme yeni yayından devam etsin.
+      if (this.selfView !== "off") await this.openSelf();
     } catch (e) {
-      const msg = e instanceof Error ? e.message : String(e);
-      // Kullanıcı seçim penceresini kapattıysa hata sayılmaz.
-      if (!/NotAllowed|Permission|denied|AbortError/i.test(msg)) this.error = msg;
-      this.cleanupShare();
+      this.error = e instanceof Error ? e.message : String(e);
     } finally {
       this.starting = false;
     }
   }
 
-  /** Kodlamayı işçiye verir. İlk ayar oturunca `true`; işçi kullanılamıyorsa `false` (eski yol devreye girer). */
-  private startWorker(track: MediaStreamTrack, width: number, height: number): Promise<boolean> {
-    return new Promise((resolve, reject) => {
-      let w: Worker;
-      let settled = false;
-      const done = (ok: boolean) => {
-        if (settled) return;
-        settled = true;
-        if (!ok) {
-          w?.terminate();
-          if (this.worker === w) this.worker = null;
-        }
-        resolve(ok);
-      };
-      try {
-        w = new Worker("/screen-encoder.js");
-        const proc = new MediaStreamTrackProcessor({ track });
-        w.onmessage = (e) => {
-          const m = e.data;
-          if (m.type === "chunk") {
-            invoke("screen_send", m.data).catch(() => {});
-          } else if (m.type === "configured") {
-            this.codec = m.codec;
-            invoke("screen_start", { info: { width: m.width, height: m.height, fps: m.fps, codec: m.codec } })
-              .then(() => {
-                if (!settled) {
-                  this.sharing = true;
-                  settled = true;
-                  resolve(true);
-                }
-              })
-              .catch((err) => {
-                if (!settled) {
-                  settled = true;
-                  w.terminate();
-                  this.worker = null;
-                  reject(err);
-                }
-              });
-          } else if (m.type === "unsupported") {
-            done(false);
-          } else if (m.type === "error") {
-            const msg = m.message === "no-encoder" ? t("Görüntü kodlayıcı bulunamadı.") : t("Görüntü kodlayıcı: {error}", { error: m.message });
-            if (!settled) {
-              settled = true;
-              w.terminate();
-              this.worker = null;
-              reject(new Error(msg));
-            } else {
-              this.error = msg;
-              this.stop();
-            }
-          } else if (m.type === "ended") {
-            this.stop();
-          }
-        };
-        w.onerror = () => done(false);
-        this.worker = w;
-        w.postMessage({ type: "start", readable: proc.readable, width, height, res: this.res, fps: this.fps }, [proc.readable as unknown as Transferable]);
-      } catch {
-        done(false);
-      }
-    });
-  }
-
-  /** Kaynak boyutunu seçilen yüksekliğe sığdırır (çift sayılar: kodlayıcılar ister). */
-  private fit(sw: number, sh: number) {
-    const scale = Math.min(1, this.res / sh);
-    const w = Math.max(2, Math.round((sw * scale) / 2) * 2);
-    const h = Math.max(2, Math.round((sh * scale) / 2) * 2);
-    return { w, h };
-  }
-
-  private async configure(w: number, h: number) {
-    // Önce ekran kartının kodlayıcısı (işlemciyi yormaz), yoksa yazılımla.
-    const tries = (["prefer-hardware", "no-preference"] as const).flatMap((hw) => codecs(h, this.fps).map((codec) => ({ codec, hw })));
-    for (const { codec, hw } of tries) {
-      const cfg: VideoEncoderConfig = {
-        codec,
-        width: w,
-        height: h,
-        bitrate: bitrate(h, this.fps),
-        framerate: this.fps,
-        latencyMode: "realtime",
-        hardwareAcceleration: hw,
-        ...(codec.startsWith("avc1") ? { avc: { format: "annexb" } } : {}),
-      } as VideoEncoderConfig;
-      const ok = await VideoEncoder.isConfigSupported(cfg).catch(() => null);
-      if (!ok?.supported) continue;
-      try {
-        this.encoder?.close();
-      } catch {}
-      this.encoder = new VideoEncoder({
-        output: (chunk) => this.sendChunk(chunk),
-        error: (e) => {
-          this.error = t("Görüntü kodlayıcı: {error}", { error: e.message });
-          this.stop();
-        },
-      });
-      this.encoder.configure(cfg);
-      this.codec = codec;
-      this.encW = w;
-      this.encH = h;
-      this.forceKey = true;
-      return;
-    }
-    throw new Error(t("Görüntü kodlayıcı bulunamadı."));
-  }
-
-  private sendChunk(chunk: EncodedVideoChunk) {
-    const b = new Uint8Array(9 + chunk.byteLength);
-    b[0] = chunk.type === "key" ? 1 : 0;
-    new DataView(b.buffer).setBigUint64(1, BigInt(Math.max(0, Math.round(chunk.timestamp))));
-    chunk.copyTo(b.subarray(9));
-    invoke("screen_send", b).catch(() => {});
-  }
-
-  private async pump(track: MediaStreamTrack) {
-    const proc = new MediaStreamTrackProcessor({ track });
-    this.reader = proc.readable.getReader();
-    const minGap = 1000 / this.fps - 2;
-    let last = 0;
-    while (this.sharing && this.reader) {
-      const r = await this.reader.read().catch(() => null);
-      if (!r || r.done) break;
-      const frame = r.value;
-      try {
-        const now = performance.now();
-        const enc = this.encoder;
-        // Kaynak daha hızlıysa kare atla; kodlayıcı geride kaldıysa bekletme, at.
-        if (!enc || now - last < minGap || enc.encodeQueueSize > 2) continue;
-        last = now;
-        const { w, h } = this.fit(frame.displayWidth, frame.displayHeight);
-        if (w !== this.encW || h !== this.encH) {
-          // Paylaşılan pencere boyut değiştirdi.
-          await this.configure(w, h);
-          await invoke("screen_start", { info: { width: w, height: h, fps: this.fps, codec: this.codec } }).catch(() => {});
-        }
-        const key = this.forceKey || now - this.lastKey > KEY_EVERY;
-        if (key) {
-          this.forceKey = false;
-          this.lastKey = now;
-        }
-        this.encoder!.encode(frame, { keyFrame: key });
-      } catch {
-        // Tek karelik hata akışı durdurmasın.
-      } finally {
-        frame.close();
-      }
-    }
-  }
-
   private cleanupShare() {
-    if (this.worker) {
-      this.worker.postMessage({ type: "stop" });
-      const w = this.worker;
-      // Kodlayıcıyı kapatma fırsatı tanı, sonra iş parçacığını tamamen bırak.
-      setTimeout(() => w.terminate(), 300);
-      this.worker = null;
-    }
+    this.closeSelf();
     this.selfView = "off";
-    this.local = null;
-    this.reader?.cancel().catch(() => {});
-    this.reader = null;
-    this.stream?.getTracks().forEach((tr) => tr.stop());
-    this.stream = null;
-    try {
-      this.encoder?.close();
-    } catch {}
-    this.encoder = null;
+    this.source = null;
   }
 
   async stop() {
@@ -315,6 +161,79 @@ class Screen {
     this.sharing = false;
     this.cleanupShare();
     if (was) await invoke("screen_stop").catch(() => {});
+  }
+
+  // ---- Kendi yayınını izleme ----
+
+  /** Küçük önizleme penceresi kendi tuvalini buradan bağlıyor. */
+  attachMini(canvas: HTMLCanvasElement | null) {
+    this.miniCanvas = canvas;
+    this.miniCtx = canvas?.getContext("2d", { alpha: false, desynchronized: true }) ?? null;
+  }
+
+  private async openSelf() {
+    this.closeSelf();
+    try {
+      const d = new VideoDecoder({
+        output: (f) => this.drawSelf(f),
+        error: () => {
+          this.selfWaitKey = true;
+        },
+      });
+      d.configure({ codec: SELF_CODEC, optimizeForLatency: true } as VideoDecoderConfig);
+      this.selfDecoder = d;
+    } catch {
+      return;
+    }
+    this.selfWaitKey = true;
+    const ch = new Channel<ArrayBuffer | number[]>();
+    ch.onmessage = (m) => {
+      const b = m instanceof ArrayBuffer ? new Uint8Array(m) : new Uint8Array(m);
+      const d = this.selfDecoder;
+      if (!d || b.length < 10) return;
+      const key = b[0] === 1;
+      if (this.selfWaitKey && !key) return;
+      if (d.state !== "configured") {
+        // Hata sonrası çözücü kapandıysa baştan kur.
+        this.openSelf();
+        return;
+      }
+      if (d.decodeQueueSize > 3 && !key) return;
+      const ts = Number(new DataView(b.buffer, b.byteOffset + 1, 8).getBigUint64(0));
+      try {
+        d.decode(new EncodedVideoChunk({ type: key ? "key" : "delta", timestamp: ts, data: b.subarray(9) }));
+        if (key) this.selfWaitKey = false;
+      } catch {
+        this.selfWaitKey = true;
+      }
+    };
+    await invoke("screen_self_view", { onFrame: ch }).catch(() => {});
+  }
+
+  private closeSelf() {
+    if (this.selfDecoder) {
+      try {
+        this.selfDecoder.close();
+      } catch {}
+      this.selfDecoder = null;
+      invoke("screen_self_view_off").catch(() => {});
+    }
+  }
+
+  private drawSelf(f: VideoFrame) {
+    try {
+      const full = this.selfView === "full";
+      const c = full ? this.canvas : this.miniCanvas;
+      const g = full ? this.ctx2d : this.miniCtx;
+      if (!c || !g) return;
+      if (c.width !== f.displayWidth || c.height !== f.displayHeight) {
+        c.width = f.displayWidth;
+        c.height = f.displayHeight;
+      }
+      g.drawImage(f, 0, 0);
+    } finally {
+      f.close();
+    }
   }
 
   // ---- İzleme ----
@@ -329,10 +248,14 @@ class Screen {
     if (mode !== "off" && !this.sharing) return;
     if (mode === "full" && this.watching) this.watch(null);
     this.selfView = mode;
+    // Mini ↔ büyük geçişte de baştan açıyoruz: Rust yeni kanalı görünce anahtar kare yolluyor,
+    // ekran durağan olsa bile yeni tuval boş kalmıyor.
+    if (mode === "off") this.closeSelf();
+    else this.openSelf();
   }
 
   async watch(peer: string | null, info?: ScreenInfo) {
-    if (peer && this.selfView === "full") this.selfView = "off";
+    if (peer && this.selfView === "full") this.viewSelf("off");
     if (peer === this.watching) return;
     this.closeDecoder();
     this.watching = peer;

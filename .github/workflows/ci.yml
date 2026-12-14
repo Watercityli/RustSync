@@ -12,6 +12,7 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
       - run: cargo test -p rustsync-core
+      - run: cargo test -p rustsync-capture
 
   windows:
     runs-on: windows-latest
@@ -24,6 +25,8 @@ jobs:
           node-version: 22
       - name: Motor testleri (Windows'a özel testler dahil)
         run: cargo test -p rustsync-core
+      - name: Ekran yakalama testleri (gerçek pencere listesi ve yakalama dahil)
+        run: cargo test -p rustsync-capture -- --nocapture
       - name: Arayüz kontrolü
         working-directory: apps/desktop
         run: |

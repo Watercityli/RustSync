@@ -666,7 +666,8 @@ async fn screen_share_reaches_only_watchers_and_asks_for_keyframe() {
         bb.team().is_some_and(|t| t.members.iter().any(|m| m.id == a_id && m.screen.as_ref().is_some_and(|s| s.height == 720 && s.fps == 30)))
     })
     .await;
-    // Kimse izlemezken kare gönderilmez.
+    // Kimse izlemezken kare gönderilmez (kodlayıcı da çalışmaz).
+    assert!(!a.engine.screen_watched());
     a.engine.screen_send(true, 1, b"kare-0");
     assert!(tokio::time::timeout(Duration::from_millis(800), ev_b.recv()).await.is_err(), "izlemeyen kare almamalı");
 
@@ -681,6 +682,7 @@ async fn screen_share_reaches_only_watchers_and_asks_for_keyframe() {
     })
     .await;
     assert!(req.is_ok(), "anahtar kare istenmedi");
+    assert!(a.engine.screen_watched(), "izleyen varken kodlayıcı çalışmalı");
     let big = random_bytes(300_000, 7);
     a.engine.screen_send(true, 42, &big);
     a.engine.screen_send(false, 43, b"delta");
@@ -703,6 +705,7 @@ async fn screen_share_reaches_only_watchers_and_asks_for_keyframe() {
     tokio::time::sleep(Duration::from_millis(500)).await;
     a.engine.screen_send(true, 44, b"kare-2");
     assert!(tokio::time::timeout(Duration::from_millis(800), ev_b.recv()).await.is_err(), "bıraktıktan sonra kare gelmemeli");
+    until(20, "izleyen kalmadı", || !aa.screen_watched()).await;
     a.engine.screen_stop();
     until(20, "paylaşım bitti", || bb.team().is_some_and(|t| t.members.iter().all(|m| m.screen.is_none()))).await;
 }

@@ -14,11 +14,11 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Watercityli/rustsync/releases/latest"><img src="https://img.shields.io/badge/version-0.8.0-5b8cff" alt="Version 0.8.0" /></a>
+  <a href="https://github.com/Watercityli/rustsync/releases/latest"><img src="https://img.shields.io/badge/version-0.8.1-5b8cff" alt="Version 0.8.1" /></a>
   <img src="https://img.shields.io/badge/platform-Windows%2010%20%2F%2011-5b8cff" alt="Platform: Windows 10 / 11" />
   <img src="https://img.shields.io/badge/core-Rust-dea584" alt="Core: Rust" />
   <img src="https://img.shields.io/badge/UI-Tauri%202%20%2B%20Svelte%205-24c8db" alt="UI: Tauri 2 + Svelte 5" />
-  <img src="https://img.shields.io/badge/tests-157%20passing-3ddc97" alt="157 tests passing" />
+  <img src="https://img.shields.io/badge/tests-166%20passing-3ddc97" alt="166 tests passing" />
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-usage%20license-8b8fa3" alt="License: usage license" /></a>
   <a href="https://www.patreon.com/cw/ErenGun/membership"><img src="https://img.shields.io/badge/Patreon-support-5b8cff?logo=patreon&logoColor=white" alt="Support on Patreon" /></a>
 </p>
@@ -49,7 +49,20 @@ Ask OneDrive to share a single project folder and it starts backing up your Desk
 - **No change is ever lost.** Every sync is a version; if two people touched the same line, you see both side by side and choose.
 - **The team in one place.** Who's online, who's working on which file, chat and voice, all in the same window.
 
-## What's new (0.8)
+## What's new (0.8.1)
+
+- 🖥️ **RustSync's own share picker:** The screen button now opens RustSync's own window instead of the plain Windows and browser list. Windows and screens sit on separate tabs, each with a live thumbnail and the app's icon. Minimized windows show up too. Quality and frame rate are picked in the same window; **Enter** or a double-click starts sharing.
+- 🚫 **No more sharing bar at the bottom:** The "sharing" bar that opened at the bottom of the screen, and its separate window on the taskbar, are gone. Capture and encoding now happen inside RustSync.
+- 🔁 **Change source:** Switch to another window or screen without ending the stream; viewers keep watching.
+- 🔔 **Told when it ends:** If you close the window you're sharing, the stream ends by itself and a notification says so.
+- 🪶 **No work when nobody watches:** Video is only encoded while someone watches or while you watch your own stream. Thumbnails exist only while the picker is open and leave memory when it closes.
+
+<p align="center">
+  <img src="docs/images/ekran-paylasimi.png" width="820" alt="RustSync's own screen share picker: windows, thumbnails, quality and frame rate" />
+</p>
+
+<details>
+<summary>New in 0.8</summary>
 
 - 🕘 **Version history:** Right-click any file in File Explorer → **RustSync: Version history**, or right-click a file in the app's **History**. Every version of the file is listed day by day with who changed it; see the diff in one click and go back in one click. Going back deletes nothing: the current state stays in the history too. A deleted file can be brought back as it was before deletion.
 - ⏯️ **Transfers that resume:** If the connection drops or the computer shuts down while a large file is on its way, the transfer picks up where it left off instead of starting over. Every piece is verified; missing or damaged data is never written to the file. A progress bar in the sidebar and on the main screen shows how much is done.
@@ -62,11 +75,12 @@ Ask OneDrive to share a single project folder and it starts backing up your Desk
 - ✨ **New update screen:** Updating no longer shows the classic setup window; the app shows its own screen with the logo, a progress bar and the release notes. Installation happens quietly in the background and the app reopens by itself. The first-install wizard got the new logo too. (You'll see this screen on updates after 0.8.0.)
 - 🎨 **New logo:** New app icon, tray icons, installer icon and in-app logo.
 - ☕ **Support:** **Settings → General** has a **Support** button that opens the Patreon page in your browser.
+</details>
 
 <details>
 <summary>New in 0.7</summary>
 
-- 🖥️ **Screen sharing:** While in the voice channel, press the screen button in the bottom bar, pick the quality (720p or 1080p) and frame rate (15, 30, 45, 60), then choose a screen or window. Several people can share at once; you choose whom to watch. Frames only go to people watching, so nothing is sent when nobody watches. Video is encoded on the graphics card where available, so it stays light on the CPU.
+- 🖥️ **Screen sharing:** While in the voice channel, press the screen button in the bottom bar, pick the quality (720p or 1080p) and frame rate (15, 30, 45, 60), then choose a screen or window. Several people can share at once; you choose whom to watch. Frames only go to people watching, so nothing is sent when nobody watches.
 - 🔒 **File locks:** Lock a file and it becomes read-only for everyone else on the team until you unlock it. The first lock wins; only the owner and admins can force a lock open. A lock never expires on its own. Lock from the folder's **General** tab or from a file in **History**.
 - 📥 **On this computer (selective sync):** A new folder tab lets you tick which subfolders and files download to this computer. The choice is yours alone; anything you untick stays here but stops updating, and nobody on the team loses it. New items download by default.
 - 📈 **Activity:** Who changed what in the last 7 days, in time order with line counts. Filter by person or folder, click a file to see its diff. Shortcut: **Ctrl+3**.
@@ -109,7 +123,7 @@ Ask OneDrive to share a single project folder and it starts backing up your Desk
 | **Chat** | Team messaging with an unread counter. Send files, photos and voice messages. Messages travel directly and encrypted, like everything else. |
 | **Roles** | Owner, admin and member. Who can remove members, who can invite, who sets the rules: all in Settings → Team. |
 | **Voice channel** | Discord-style, Opus-compressed, end-to-end encrypted voice. Noise suppression, keyboard filter and push to talk; choose microphone and speakers, sensitivity and per-member volume. The call continues even if you close the window. |
-| **Screen sharing** | 720p or 1080p, up to 60 fps. A **LIVE** badge on the sharer's name; you can watch your own stream too. Frames only go to viewers, video is encoded on the graphics card. |
+| **Screen sharing** | 720p or 1080p, up to 60 fps. Pick a window or screen in RustSync's own picker (with thumbnails) and switch source without ending the stream. A **LIVE** badge on the sharer's name; you can watch your own stream too. Video is encoded with H.264 only while someone watches, and only goes to viewers. |
 
 ### 🛡️ Sync and safety
 
@@ -129,15 +143,21 @@ Rust core. **~17 MB RAM** when idle, no open network session or constantly runni
 
 ## Screenshots
 
-| History: lines changed per file | Conflict resolver |
+| Screen share picker | While live |
 |---|---|
-| <img src="docs/images/gecmis.png" alt="History screen" /> | <img src="docs/images/cakisma.png" alt="Conflict screen" /> |
-| **Voice channel** | **Team chat** |
-| <img src="docs/images/ses.png" alt="Two people in the voice channel" /> | <img src="docs/images/sohbet.png" alt="Chat screen" /> |
-| **Team roles and rules** | **Invite code** |
-| <img src="docs/images/ekip.png" alt="Team settings: members, roles and version history limit" /> | <img src="docs/images/invite.png" alt="Invite window" /> |
-| **Folder management and large files** | **Excluded files** |
-| <img src="docs/images/klasor-yonetimi.png" alt="Folder menu, transfer progress and skipped files" /> | <img src="docs/images/haric.png" alt="Excluded: file list and rules" /> |
+| <img src="docs/images/ekran-paylasimi.png" alt="RustSync's own screen share picker" /> | <img src="docs/images/yayin.png" alt="LIVE badge and the watch-my-stream window" /> |
+| **A file's version history** | **History: lines changed per file** |
+| <img src="docs/images/surum-gecmisi.png" alt="Every version of one file and its diff" /> | <img src="docs/images/gecmis.png" alt="History screen" /> |
+| **Conflict resolver** | **Team chat** |
+| <img src="docs/images/cakisma.png" alt="Conflict screen" /> | <img src="docs/images/sohbet.png" alt="Chat screen" /> |
+| **Voice channel** | **Voice settings** |
+| <img src="docs/images/ses.png" alt="Members talking and streaming in the voice channel" /> | <img src="docs/images/ses-ayarlari.png" alt="Voice and microphone settings" /> |
+| **Folder management and transfer progress** | **Folders shared in the team** |
+| <img src="docs/images/klasor-yonetimi.png" alt="Folder menu, transfer progress and skipped files" /> | <img src="docs/images/klasorler.png" alt="Folders you can join, rejoin and stop sharing" /> |
+| **Invite code** | **Excluded files** |
+| <img src="docs/images/invite.png" alt="Invite window" /> | <img src="docs/images/haric.png" alt="Excluded: file list and rules" /> |
+| **Team roles and rules** | |
+| <img src="docs/images/ekip.png" alt="Team settings: members, roles and version history limit" /> | |
 
 ## Installation
 
@@ -216,12 +236,12 @@ Works comfortably for up to 5–6 people.
 
 ### Screen sharing
 
-1. Join the voice channel and press the screen button in the bottom bar.
-2. Pick **Quality** (720p / 1080p) and **Frame rate** (15 / 30 / 45 / 60), then **Start sharing**. Windows asks which screen or window to share.
+1. Join the voice channel and press the screen button in the bottom bar. RustSync's share picker opens.
+2. Pick what to share on the **Windows** or **Screens** tab; each shows a live thumbnail and its icon. Pick **Quality** (720p / 1080p) and **Frame rate** (15 / 30 / 45 / 60), then **Start sharing** (or double-click, or press Enter).
 3. A **LIVE** badge appears next to the sharer's name and **Watch screen** under it; the badge also shows in the member list. Click either to start watching. If several people share, choose whom to watch at the top of the viewer. **F** or double-click for full screen, **Esc** to stop watching.
-4. **To watch your own stream**, click your name or your **LIVE** badge: in the small window **Watch my stream** opens the preview, **Watch large** shows it in the main area, **End stream** stops sharing.
+4. **To watch your own stream**, click your name or your **LIVE** badge: in the small window **Watch my stream** opens the preview, **Watch large** shows it in the main area, **Change source** opens the picker again (the stream keeps going), **End stream** stops sharing.
 
-On slower computers or weak connections, 720p at 30 fps runs smoother.
+If you close the window you're sharing, the stream ends by itself and you get a notification. On slower computers or weak connections, 720p at 30 fps runs smoother.
 
 ### File locks
 
@@ -331,6 +351,9 @@ Requirements: [Rust](https://rustup.rs) (stable), Node.js 20+, WebView2 on Windo
 # sync engine tests (including stress tests)
 cargo test -p rustsync-core
 
+# screen capture and encoder tests
+cargo test -p rustsync-capture
+
 # run the app in development mode
 cd apps/desktop
 npm install
@@ -341,13 +364,13 @@ set RUSTSYNC_DATA_DIR=C:\temp\rustsync-second
 npx tauri dev
 ```
 
-To see just the UI with mock data, without Tauri, run `npx vite` in `apps/desktop` and open `http://localhost:5173/preview/index.html?s=pano`. `s` can be: `pano`, `syncing`, `synced`, `manual`, `gecmis`, `cakisma`, `sohbet`, `ayarlar`, `ekip`, `welcome`, `invite`, `update`, `voice`, `sesayar`, `buyuk`, `bos`, `haric`.
+To see just the UI with mock data, without Tauri, run `npx vite` in `apps/desktop` and open `http://localhost:5173/preview/index.html?s=pano`. `s` can be: `pano`, `syncing`, `synced`, `manual`, `gecmis`, `surum`, `cakisma`, `sohbet`, `ayarlar`, `ekip`, `welcome`, `invite`, `update`, `voice`, `paylas`, `yayin`, `sesayar`, `buyuk`, `bos`, `haric`. The screenshots in this README come from these scenes, with sample data.
 
 Interface text is written in Turkish and translated with `t("…")`; English strings live in `apps/desktop/src/lib/i18n/*.ts`.
 
 ### Releasing
 
-1. Bump the version in `apps/desktop/src-tauri/tauri.conf.json`, `apps/desktop/package.json` and both `Cargo.toml` files, then commit and push.
+1. Bump the version in `apps/desktop/src-tauri/tauri.conf.json`, `apps/desktop/package.json` (and `package-lock.json`), the three `Cargo.toml` files (`crates/core`, `crates/capture`, `apps/desktop/src-tauri`) and `Cargo.lock`, then commit and push.
 2. On GitHub: **Actions → Release → Run workflow** with the tag (e.g. `v0.5.0`).
 
 The workflow runs the tests on Windows, builds the installer, signs it for the updater and uploads it with `latest.json` to Releases. The `TAURI_SIGNING_PRIVATE_KEY` secret must be set in the repository settings.
@@ -356,18 +379,24 @@ The workflow runs the tests on Windows, builds the installer, signs it for the u
 
 ```
 rustsync/
-├── crates/core/          Sync engine: storage, merging, network, team, voice (all tests live here)
+├── crates/core/          Sync engine: storage, merging, network, team, voice
+├── crates/capture/       Screen sharing: window/screen list, thumbnails, capture and H.264 encoding
 ├── apps/desktop/
 │   ├── src-tauri/        Tauri shell: commands, system tray, updater
 │   ├── src/              Svelte 5 UI
-│   ├── public/           Audio processing (AudioWorklet) and screen encoder (Worker)
+│   ├── public/           Audio processing (AudioWorklet)
 │   └── preview/          UI preview in the browser with mock data
 └── docs/                 Architecture, security, design notes and plans (Turkish)
 ```
 
 ## Status
 
-Version **0.8.0**. The sync engine is verified by 157 automated tests: every kind of file (binary, empty, large, Unicode-named, paths over 260 characters) arriving bit for bit, a transfer cut off midway completing intact after the app reopens, simultaneous edits never being lost, an update to a locked file on Windows being written once the lock is released, lossless migration of the device key to Windows encryption, per-file sync notifications, file locks, per-computer selective sync (excluded files never download and deleting them here never reaches the team), screen frames reaching only viewers, migrating to team profiles and shutting the engine down safely when switching teams, merging, conflicts, interrupted and concurrent syncs, syncing and new members joining after old versions are cleaned up, roles and permissions, unsafe file paths, invite attacks, randomized stress tests on 2 and 3 devices (everyone converging and no version lost, with and without cleanup), and end-to-end team sync between three engines over a real network. Tests also run on Windows for every push.
+Version **0.8.1**. 166 automated tests run on Linux and Windows for every push. What they verify:
+
+- **Data integrity:** Every kind of file (binary, empty, large, Unicode-named, paths over 260 characters) arrives bit for bit. A transfer cut off midway completes intact after the app reopens. Simultaneous edits are never lost; an update to a locked file on Windows is written once the lock is released.
+- **Sync:** Merging, conflicts, interrupted and concurrent syncs, syncing after old versions are cleaned up, randomized stress tests on 2 and 3 devices (everyone converges, no version is lost) and end-to-end team sync between three engines over a real network.
+- **Team and security:** Roles and permissions, new members joining, invite attacks, unsafe file paths, lossless migration of the device key to Windows encryption, migrating to team profiles and shutting the engine down safely when switching teams.
+- **Features:** File locks, per-computer selective sync, per-file sync notifications, screen frames reaching only viewers, and the screen encoder (no encoding while nobody watches, key frames on source change and on request, color conversion).
 
 Known limits:
 - Designed for Windows; macOS and Linux compile but are untested.

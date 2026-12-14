@@ -1783,6 +1783,11 @@ impl Engine {
         self.inner.emit(EngineEvent::TeamChanged);
     }
 
+    /// Yayınımızı izleyen biri var mı.
+    pub fn screen_watched(&self) -> bool {
+        self.inner.voice.screen.watched()
+    }
+
     pub fn screen_send(&self, key: bool, ts: u64, data: &[u8]) {
         self.inner.voice.screen.send(key, ts, data);
     }

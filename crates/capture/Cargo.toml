@@ -1,0 +1,30 @@
+[package]
+name = "rustsync-capture"
+version = "0.8.1"
+edition = "2021"
+license-file = "../../LICENSE"
+repository = "https://github.com/Watercityli/rustsync"
+authors = ["Eren Gün"]
+description = "RustSync ekran paylaşımı: pencere/ekran listesi, önizleme, yakalama ve H.264 kodlama"
+
+[dependencies]
+openh264 = { version = "0.9", default-features = false, features = ["source"] }
+serde = { version = "1", features = ["derive"] }
+
+[target.'cfg(windows)'.dependencies]
+windows-capture = "2.0"
+windows = { version = "0.62", features = [
+    "Foundation",
+    "Graphics_Capture",
+    "Security_Authorization_AppCapabilityAccess",
+    "Win32_Foundation",
+    "Win32_Graphics_Direct3D11",
+    "Win32_Graphics_Dxgi_Common",
+    "Win32_Graphics_Dwm",
+    "Win32_Graphics_Gdi",
+    "Win32_Storage_FileSystem",
+    "Win32_Storage_Xps",
+    "Win32_System_Threading",
+    "Win32_UI_Shell",
+    "Win32_UI_WindowsAndMessaging",
+] }

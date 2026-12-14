@@ -29,7 +29,7 @@
       <li class:dim={!inFolder(m)}>
         <Avatar id={m.id} name={m.name} size={34} online={m.me ? true : m.online === true} speaking={!!voice.speaking[m.id]} />
         <div class="info">
-          <div class="name">{m.name}{#if m.me}<span class="faint">&nbsp;({t("sen")})</span>{/if}{#if m.role === "owner"}<span class="rb" title={t("Ekip sahibi")}><svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor"><path d="M3 18h18l-1.5-10-5 4L12 5l-2.5 7-5-4z"/></svg></span>{:else if m.role === "admin"}<span class="rb adm" title={t("Yönetici")}><svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l8 3.5v6c0 5-3.4 9.3-8 10.5-4.6-1.2-8-5.5-8-10.5v-6z"/></svg></span>{/if}{#if m.in_voice}<span class="vic" title={t("Ses kanalında")}><svg width="12" height="12" viewBox="0 0 16 16"><path d="M3 6h2.5L9 3v10L5.5 10H3z" fill="currentColor"/><path d="M11.5 5.5a3.5 3.5 0 0 1 0 5" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg></span>{/if}{#if m.screen}<span class="live" title={t("Ekranını paylaşıyor")}>{t("YAYINDA")}</span>{/if}</div>
+          <div class="name"><span class="nm">{m.name}{#if m.me}<span class="faint">&nbsp;({t("sen")})</span>{/if}</span>{#if m.role === "owner"}<span class="rb" title={t("Ekip sahibi")}><svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor"><path d="M3 18h18l-1.5-10-5 4L12 5l-2.5 7-5-4z"/></svg></span>{:else if m.role === "admin"}<span class="rb adm" title={t("Yönetici")}><svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l8 3.5v6c0 5-3.4 9.3-8 10.5-4.6-1.2-8-5.5-8-10.5v-6z"/></svg></span>{/if}{#if m.in_voice}<span class="vic" title={t("Ses kanalında")}><svg width="12" height="12" viewBox="0 0 16 16"><path d="M3 6h2.5L9 3v10L5.5 10H3z" fill="currentColor"/><path d="M11.5 5.5a3.5 3.5 0 0 1 0 5" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg></span>{/if}{#if m.screen}<span class="live" title={t("Ekranını paylaşıyor")}>{t("YAYINDA")}</span>{/if}</div>
           {#if files.length}
             <div class="working" title={files.join("\n")}>
               <span class="pulse"></span>
@@ -60,7 +60,10 @@
   li { display: flex; gap: 10px; align-items: center; transition: opacity 200ms; }
   li.dim { opacity: 0.5; }
   .info { min-width: 0; }
-  .name { font-weight: 550; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .name { font-weight: 550; display: flex; align-items: center; min-width: 0; white-space: nowrap; }
+  /* Uzun adda kısalan sadece ad olsun; YAYINDA rozeti ve simgeler hep tam görünsün. */
+  .nm { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  .name > :not(.nm) { flex: none; }
   .rb { color: var(--accent-hi); margin-left: 6px; vertical-align: -1px; }
   .rb.adm { color: var(--violet); }
   .vic { color: var(--ok); margin-left: 6px; vertical-align: -1px; }
