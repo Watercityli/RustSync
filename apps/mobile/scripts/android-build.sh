@@ -31,4 +31,6 @@ fi
 "$BT/apksigner" sign --ks ks.p12 --ks-type PKCS12 --ks-pass env:KS_PASS --out RustSync-Android.apk aligned.apk
 "$BT/apksigner" verify --print-certs RustSync-Android.apk | head -n 3
 rm -f ks.p12 aligned.apk
+# İzinler ve en düşük Android sürümü (günlükte görünsün)
+"$BT/aapt" dump badging RustSync-Android.apk | grep -E "^(package|sdkVersion|targetSdkVersion|uses-permission|native-code)" || true
 ls -la RustSync-Android.apk
