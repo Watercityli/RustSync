@@ -72,7 +72,6 @@ jobs:
       - name: Telefon uygulaması (APK)
         working-directory: apps/mobile
         env:
-          NDK_HOME: ${{ env.ANDROID_HOME }}/ndk/27.2.12479018
           ANDROID_KEYSTORE: ${{ secrets.ANDROID_KEYSTORE }}
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
         run: bash scripts/android-build.sh

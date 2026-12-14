@@ -4,6 +4,11 @@
 # yoksa geçici bir anahtar üretilir (o zaman telefonda güncelleme için eski uygulamayı silmek gerekir).
 set -euo pipefail
 
+# GitHub makinesinde ANDROID_HOME hazır; NDK, iş akışının kurduğu sürüm.
+export NDK_HOME="${NDK_HOME:-${ANDROID_HOME:-$ANDROID_SDK_ROOT}/ndk/27.2.12479018}"
+echo "NDK: $NDK_HOME"
+ls "$NDK_HOME" >/dev/null
+
 npx tauri android init --ci
 npx tauri icon src-tauri/icons/icon.png
 python3 scripts/android-prepare.py src-tauri/gen/android
