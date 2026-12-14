@@ -135,10 +135,12 @@ async fn wrong_key_is_refused_and_link_locks_after_five() {
     let p = src.path().join("gizli.txt");
     random_file(&p, 1000, 3);
     let l = links.create(p, 3600).await.unwrap();
-    // Anahtarın son karakterini değiştirerek sahte bağlantı üret.
-    let mut fake = l.ticket.clone();
-    let last = fake.pop().unwrap();
-    fake.push(if last == 'A' { 'B' } else { 'A' });
+    // Anahtarın ortasından bir karakteri değiştirerek sahte bağlantı üret. (Son karakter olmaz: base32'nin
+    // son karakterinde kullanılmayan bitler var, o zaman bağlantı hiç çözülmez ve gönderene ulaşmaz.)
+    let mut chars: Vec<char> = l.ticket.chars().collect();
+    let i = chars.len() - 8;
+    chars[i] = if chars[i] == 'A' { 'B' } else { 'A' };
+    let fake: String = chars.into_iter().collect();
     let mut refused = 0;
     for _ in 0..5 {
         if link::peek(&b, &fake).await.is_err() {
