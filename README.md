@@ -9,16 +9,16 @@
 <p align="center">
   <b>Ekibinin klasörleri için kendi OneDrive'ın.</b><br />
   Seçtiğin klasörleri ekipteki herkesle senkron tutar, her dosyanın bütün sürümlerini saklar,<br />
-  sohbet, ses kanalı ve ekran paylaşımıyla ekibi bir arada tutar.<br />
+  sohbet, ses, kamera, ekran paylaşımı ve birlikte düzenlemeyle ekibi bir arada tutar.<br />
   Sunucu yok, bulut yok: dosyaların uçtan uca şifreli, doğrudan sizin bilgisayarlarınız arasında gider.
 </p>
 
 <p align="center">
-  <a href="https://github.com/Watercityli/rustsync/releases/latest"><img src="https://img.shields.io/badge/s%C3%BCr%C3%BCm-0.8.2-5b8cff" alt="Sürüm 0.8.2" /></a>
-  <img src="https://img.shields.io/badge/platform-Windows%2010%20%2F%2011-5b8cff" alt="Platform: Windows 10 / 11" />
+  <a href="https://github.com/Watercityli/rustsync/releases/latest"><img src="https://img.shields.io/badge/s%C3%BCr%C3%BCm-0.9.0-5b8cff" alt="Sürüm 0.9.0" /></a>
+  <img src="https://img.shields.io/badge/platform-Windows%2010%20%2F%2011%20%C2%B7%20Android-5b8cff" alt="Platform: Windows 10 / 11 · Android" />
   <img src="https://img.shields.io/badge/%C3%A7ekirdek-Rust-dea584" alt="Çekirdek: Rust" />
   <img src="https://img.shields.io/badge/aray%C3%BCz-Tauri%202%20%2B%20Svelte%205-24c8db" alt="Arayüz: Tauri 2 + Svelte 5" />
-  <img src="https://img.shields.io/badge/test-166%20ge%C3%A7iyor-3ddc97" alt="166 test geçiyor" />
+  <img src="https://img.shields.io/badge/test-200%2B%20ge%C3%A7iyor-3ddc97" alt="200+ test geçiyor" />
   <a href="LICENSE"><img src="https://img.shields.io/badge/lisans-kullan%C4%B1m%20lisans%C4%B1-8b8fa3" alt="Lisans: kullanım lisansı" /></a>
   <a href="https://www.patreon.com/cw/ErenGun/membership"><img src="https://img.shields.io/badge/Patreon-destek%20ol-5b8cff?logo=patreon&logoColor=white" alt="Patreon'da destek ol" /></a>
 </p>
@@ -47,7 +47,19 @@ OneDrive'a tek bir proje klasörünü paylaştırmak isterken o Masaüstü'nü, 
 - **Hiçbir değişiklik kaybolmaz.** Her senkron bir sürümdür; aynı satıra iki kişi dokunduysa ikisini yan yana görüp sen seçersin.
 - **Ekip tek yerde.** Kim çevrim içi, kim hangi dosyada çalışıyor, sohbet ve ses kanalı aynı pencerede.
 
-## Yenilikler (0.8.2)
+## Yenilikler (0.9.0)
+
+- 🖱️ **Uzaktan kontrol:** Ekran paylaşımını izlerken **Kontrol iste**'ye bas. Paylaşan kişide RustSync'in kendi penceresi açılır; o **İzin ver** demeden tek bir tıklama bile gitmez. İzin verince paylaşılan ekranı farenle ve klavyenle kullanırsın. Paylaşan kişi **Kontrolü geri al** ile ya da her an **Ctrl+Alt+Esc** ile kontrolü anında geri alır; yayını bitirmek de kontrolü kapatır.
+- ✍️ **Birlikte düzenleme:** Yeni **Dosyalar** sekmesinde bir metin dosyasını aç, **Birlikte düzenle**. Aynı dosyayı açan herkes aynı anda yazar, her kişinin imleci kendi rengi ve adıyla görünür. Dosyayı tek bir bilgisayar kaydeder, diğerlerine her zamanki senkronla gider; böylece aynı dosya iki yerden yazılıp çakışmaz. 1 MB'a kadar metin dosyaları için.
+- 🔗 **Ekip dışına tek seferlik dosya bağlantısı:** Bir dosyayı ekipte olmayan birine göndermek için **Dosyalar**'da dosyayı seç, **Bağlantıyla gönder**, süresini seç (1 saat, 1 gün ya da 7 gün). `RSL1-` ile başlayan bağlantıyı gönder. Dosya sunucuya yüklenmez: doğrudan senin bilgisayarından, uçtan uca şifreli gider ve bir kez indirildikten sonra bağlantı kapanır. Ayrıntılar aşağıda, [Tek seferlik dosya bağlantısı](#tek-seferlik-dosya-bağlantısı) bölümünde.
+- 📷 **Ses kanalında kamera:** Alt çubuktaki kamera düğmesiyle kameranı aç. Kamerası açık olanın adının yanında kamera simgesi çıkar; ona ya da açık kamera sayısını gösteren **Kameraları göster** düğmesine tıklayınca görüntüleri büyük alanda izlersin. Görüntü, ekran paylaşımı gibi sadece izleyenlere ve şifreli gider.
+- 📱 **Android uygulaması:** Telefonundan ekibe katıl; paylaşılan klasörlerdeki dosyalara ekipteki bilgisayar üzerinden bak (fotoğraf, video, ses ve metin dosyaları uygulamanın içinde açılır), sohbete yaz ve ses kanalına katıl. Telefon klasörleri indirmez, yer kaplamaz. Ayrıntılar [Telefon (Android)](#telefon-android) bölümünde.
+- 🔑 **Daha kısa ve daha güvenli davet kodu:** Kod artık **RS** ile başlıyor ve 5 kutucuktan oluşuyor (eskiden 15 kutuydu). **2 dakika** geçerli, tek kullanımlık; 5 yanlış denemede kendiliğinden kapanıyor. Katılırken kodu kutulara yazman ya da bütün olarak yapıştırman yeterli, kutular kendiliğinden dolar. Eski `OS1-` kodlar da hâlâ çalışır.
+- 🖥️ **Daha anlaşılır izleme ekranı:** Kimin ekranını izlediğin, görüntü kalitesi ve kontrolün kimde olduğu üst şeritte yazıyor; izleme ekranından çıkmadan başka yayına geçebilirsin.
+- 🧪 **Daha sıkı testler:** Yeni özelliklerin her biri için testler eklendi (birlikte düzenlemede yazılanların kaybolmaması, bağlantıyla 24 MB'lık ve 40 farklı boyutta dosyanın bayt bayt aynı inmesi, yarıda kalan indirmenin devam etmesi, telefonun dosyaları doğrulayarak açması). 2 ve 3 cihazlı rastgele stres testleri bu sürüm için her biri 300 farklı senaryoyla çalıştırıldı; eski sürüm temizliği açıkken senkronun takılabildiği nadir bir durum bulunup düzeltildi.
+
+<details>
+<summary>0.8'de gelenler</summary>
 
 - ⚡ **Seçici artık kasmıyor (0.8.2):** Seçici açıkken arka plandaki bulanıklık ve animasyonlar duruyor, önizlemeler sırayla ve sadece görünen kartlar için, üç saniyede bir yenileniyor. RustSync'in kendi penceresi önizlenmiyor, çünkü bu arayüzü her seferinde dondurup baştan çizdiriyordu. Küçültme de daha hızlı bir yöntemle yapılıyor.
 - 🖥️ **RustSync'in kendi paylaşım seçicisi:** Ekran düğmesine basınca artık Windows'un ve tarayıcının sade listesi değil, uygulamanın kendi penceresi açılır. Pencereler ve ekranlar ayrı sekmelerde, canlı küçük önizlemeleri ve uygulama simgeleriyle listelenir. Simge durumundaki pencereler de görünür. Kaliteyi ve kare hızını aynı pencerede seçersin; **Enter** ya da çift tıklama paylaşımı başlatır.
@@ -55,14 +67,6 @@ OneDrive'a tek bir proje klasörünü paylaştırmak isterken o Masaüstü'nü, 
 - 🔁 **Kaynağı değiştir:** Yayını bitirmeden başka bir pencereye ya da ekrana geç; izleyenlerin yayını kesilmez.
 - 🔔 **Yayın bitince haber:** Paylaştığın pencereyi kapatırsan yayın kendiliğinden biter ve bunu söyleyen bir bildirim çıkar.
 - 🪶 **Kimse izlemiyorsa iş yok:** Görüntü sadece biri izlerken ya da sen kendi yayınına bakarken kodlanır. Önizlemeler sadece seçici açıkken üretilir, kapatınca bellekten çıkar.
-
-<p align="center">
-  <img src="docs/images/ekran-paylasimi.png" width="820" alt="RustSync'in kendi ekran paylaşımı seçicisi: pencereler, önizlemeler, kalite ve kare hızı" />
-</p>
-
-<details>
-<summary>0.8'de gelenler</summary>
-
 - 🕘 **Sürüm geçmişi:** Dosya Gezgini'nde herhangi bir dosyaya sağ tıkla → **RustSync: Sürüm geçmişi**. Ya da uygulamada **Geçmiş**'te dosyaya sağ tıkla. Dosyanın bütün sürümleri gün gün, kimin değiştirdiğiyle birlikte listelenir; tek tıkla farkı gör, tek tıkla geri dön. Geri dönmek hiçbir şeyi silmez: şu anki hâl de geçmişte durur. Silinmiş bir dosyayı da silinmeden önceki hâliyle geri getirebilirsin.
 - ⏯️ **Kaldığı yerden devam eden aktarım:** Büyük bir dosya giderken bağlantı koparsa ya da bilgisayar kapanırsa aktarım baştan başlamaz, kaldığı yerden sürer. Gelen her parça doğrulanır; eksik ya da bozuk veri asla dosyaya yazılmaz. Kenar çubuğunda ve ana ekranda ne kadarının tamamlandığını gösteren ilerleme çubuğu var.
 - 🔔 **Senkron bildirimleri:** Dosyaların karşıya giderken "karşı tarafa yükleniyor", bitince "yüklendi, senkron tamamlandı" der; karşıdan gelenler için de "bu bilgisayara geldi" yazar.
@@ -178,7 +182,11 @@ Ekip modu (sınırsız üye, sohbet, "kim hangi dosyada" göstergesi), süreli v
 | **Sohbet** | Ekip içi mesajlaşma, okunmamış sayacıyla. Dosya, fotoğraf ve sesli mesaj gönderilebilir. Mesajlar da diğer her şey gibi doğrudan ve şifreli gider. |
 | **Roller** | Sahip, yönetici ve üye. Kim üye çıkarabilir, kim davet edebilir, kurallar kimde: hepsi Ayarlar → Ekip'te. |
 | **Ses kanalı** | Discord tarzı, Opus ile sıkıştırılmış, uçtan uca şifreli ses. Gürültü bastırma, klavye tıkırtısı filtresi ve bas-konuş; mikrofon/hoparlör seçimi, hassasiyet ve üye başına ses düzeyi ayarlanır. Kanaldayken pencereyi kapatsan bile görüşme sürer. |
+| **Kamera** | Ses kanalında kameranı aç; görüntü sadece izleyenlere ve şifreli gider. |
 | **Ekran paylaşımı** | 720p ya da 1080p, 60 fps'e kadar. Uygulamanın kendi seçicisiyle pencere ya da ekran seç (önizlemeli), yayını kesmeden kaynağı değiştir. Paylaşanın adında **YAYINDA** rozeti; kendi yayınını da izleyebilirsin. Görüntü H.264 ile sadece biri izlerken kodlanır ve sadece izleyenlere gider. |
+| **Uzaktan kontrol** | İzleyen kontrol ister, paylaşan izin verirse ekranı farenle ve klavyeyle kullanır. Paylaşan her an geri alır (**Ctrl+Alt+Esc**). |
+| **Birlikte düzenleme** | Bir metin dosyasını aynı anda birden fazla kişi düzenler, herkesin imleci görünür. |
+| **Telefon** | Android uygulamasıyla dosyalara bak, sohbet et, ses kanalına katıl. |
 
 ### 🛡️ Senkron ve güvenlik
 
@@ -189,6 +197,7 @@ Ekip modu (sınırsız üye, sohbet, "kim hangi dosyada" göstergesi), süreli v
 | **Akıllı birleştirme** | Farklı satırlardaki değişiklikler kendiliğinden birleşir. Aynı satırdaysa iki sürüm yan yana gelir: **Benimki**, **Onunki**, **İkisi de** ya da **Düzenle**. |
 | **Sıfır veri kaybı** | Kaydettiğin dosya senkron sırasında asla ezilmez. Dosyalar bayt bayt aynen aktarılır. 2 ve 3 cihazlı rastgele stres testleriyle doğrulanır. |
 | **Doğrudan ve şifreli** | Bilgisayarlar [iroh](https://iroh.computer) (QUIC) ile birbirine bağlanır. Port açmak gerekmez, aynı ağda olmanız gerekmez, trafik uçtan uca şifreli. Cihaz anahtarın Windows'un kendi şifrelemesiyle (DPAPI) korunur. |
+| **Tek seferlik bağlantı** | Ekip dışındaki birine dosyayı süreli, tek kullanımlık ve şifreli bir bağlantıyla doğrudan kendi bilgisayarından gönder. Sunucuya hiçbir şey yüklenmez. |
 | **Büyük dosyalar** | Gigabaytlık dosyalar parça parça gider; bağlantı koparsa kaldığı yerden devam eder, her parça doğrulanır. İlerleme çubuğu ve "yükleniyor / yüklendi / senkron tamamlandı" bildirimleri. Okunamayan dosya senkronu durdurmaz, atlanır ve yeniden denenir. |
 | **Projene karışmaz** | Klasöre `.git` ya da gizli dosya koymaz. Geçmiş `%APPDATA%\RustSync` altında durur, kendi Git deponuz varsa ona dokunulmaz. |
 
@@ -224,6 +233,8 @@ Gereksinim: Windows 10 ya da 11. WebView2 Windows 11'de hazır gelir; Windows 10
 
 Bir kez kurman yeterli: sonraki sürümleri uygulama kendisi bulur ve **Şimdi güncelle** der.
 
+**Telefon:** Android uygulaması aynı sayfada `RustSync-Android.apk` olarak duruyor. Kurulumu [Telefon (Android)](#telefon-android) bölümünde.
+
 ## Kullanım
 
 ### 1. Ekip kur ya da katıl
@@ -235,11 +246,11 @@ Bir kez kurman yeterli: sonraki sürümleri uygulama kendisi bulur ve **Şimdi g
 
 ### 2. Üye davet et
 
-1. Sağ üstteki **Davet et**'e bas, **Kodu kopyala**.
+1. Sağ üstteki **Davet et**'e bas, **Kodu kopyala**. Kod **RS** ile başlar ve 5 kutudan oluşur.
 2. Kodu güvendiğin bir yoldan gönder (WhatsApp, Discord…).
-3. Katılınca pencerede "… ekibe katıldı" yazar.
+3. Karşı taraf kodu karşılama ekranındaki 5 kutuya yazar ya da bütün olarak yapıştırır. Katılınca pencerede "… ekibe katıldı" yazar.
 
-Kod **10 dakika** geçerli ve **tek kullanımlık**. Süresi dolunca pencere bunu gösterir; **Yeni kod** eskisini geçersiz kılar ve her yeni kod tamamen farklıdır. Varsayılan olarak ekipteki herkes davet edebilir; sahip ya da yöneticiler bunu **Ayarlar → Ekip**'ten sadece yöneticilere bırakabilir. Yeni üyeyi herkes otomatik tanır.
+Kod **2 dakika** geçerli ve **tek kullanımlık**; 5 yanlış denemede kendiliğinden kapanır. Kodun içinde 115 bitlik rastgele bir sır var: tahmin edilmesi pratikte imkânsız, kod tutulsa bile 2 dakika sonra işe yaramaz. Bağlanma adresi ve eşleşme anahtarı bu sırdan türetilir, kodun kendisi ağda hiç gönderilmez. Süresi dolunca pencere bunu gösterir; **Yeni kod** eskisini geçersiz kılar ve her yeni kod tamamen farklıdır. Varsayılan olarak ekipteki herkes davet edebilir; sahip ya da yöneticiler bunu **Ayarlar → Ekip**'ten sadece yöneticilere bırakabilir. Yeni üyeyi herkes otomatik tanır.
 
 ### 3. Klasör paylaş
 
@@ -301,6 +312,59 @@ Yaz, Enter'a bas. Ek göndermek için ataş düğmesini kullan, dosyaları sohbe
 4. **Kendi yayınını izlemek için** kendi adına ya da **YAYINDA** rozetine tıkla: küçük pencerede **Yayınımı izle** önizlemeyi açar, **Büyük izle** izleme alanında gösterir, **Kaynağı değiştir** seçiciyi yeniden açar (yayın kesilmez), **Yayını bitir** paylaşımı kapatır.
 
 Paylaştığın pencereyi kapatırsan yayın kendiliğinden biter ve bildirim çıkar. Yavaş bilgisayarlarda ya da zayıf bağlantıda 720p ve 30 fps daha akıcıdır.
+
+### Kamera
+
+Ses kanalındayken alt çubuktaki kamera düğmesine bas. İlk seferde Windows kamera izni isteyebilir. Kamerası açık olanların adının yanında kamera simgesi çıkar; simgeye ya da **Kameraları göster**'e tıklayınca görüntüler büyük alanda açılır. Kendi kameranı açınca kendi görüntün de görünür. Kimse izlemiyorsa görüntü gönderilmez.
+
+### Uzaktan kontrol
+
+1. Birinin ekranını izlerken izleme ekranının üst şeridindeki **Kontrol iste**'ye bas.
+2. Paylaşan kişide RustSync'in kendi **Kontrol isteği** penceresi açılır: **İzin ver** ya da **Reddet**. İzin verilmeden hiçbir tıklama ya da tuş gitmez.
+3. Kontrol sendeyken üst şeritte "Kontrol sende" yazar; paylaşılan ekranı kendi farenle ve klavyenle kullanırsın. **Kontrolü bırak** ile bırakırsın.
+4. Paylaşan kişi **Kontrolü geri al**'a basarak ya da her an **Ctrl+Alt+Esc** ile kontrolü anında geri alır. Yayın biterse ya da kanaldan çıkılırsa kontrol de kapanır.
+
+Kontrol sadece paylaşılan pencerenin ya da ekranın içinde çalışır. Windows'un yönetici izni isteyen pencerelerine (UAC) tıklama gönderilemez.
+
+### Birlikte düzenleme
+
+1. Klasörün **Dosyalar** sekmesini aç, bir metin dosyası seç (kod, not, `.md`, `.txt`…).
+2. **Birlikte düzenle**'ye bas. Aynı dosyayı açan herkesin yazdıkları anında birbirine görünür, her kişinin imleci adıyla ve rengiyle durur.
+3. Değişiklikler kendiliğinden kaydedilir. Dosyayı ekipten tek bir bilgisayar diske yazar ve üst şeritte kimin yazdığı görünür; diğerlerine her zamanki senkronla gelir. Böylece aynı dosya iki yerden yazılıp çakışmaz.
+
+1 MB'a kadar metin dosyalarında çalışır. Oturumdayken dosyayı başka bir programda (ör. Not Defteri) değiştirirsen o değişiklik de belgeye işlenir, kaybolmaz.
+
+### Tek seferlik dosya bağlantısı
+
+Ekipte olmayan birine bir dosya göndermek için:
+
+1. **Dosyalar** sekmesinde dosyayı seç, **Bağlantıyla gönder**.
+2. Süreyi seç (**1 saat**, **1 gün** ya da **7 gün**), **Bağlantı oluştur**, **Kopyala**. Bağlantı `RSL1-` ile başlar.
+3. Bağlantıyı karşı tarafa gönder. Gönderdiğin bağlantılar **Dosyalar**'daki **Gönderdiğin bağlantılar** listesinde durur: bekliyor, indirildi, süresi doldu ya da iptal. İstediğin zaman **İptal et**.
+
+**Alan kişinin ihtiyacı olanlar:**
+
+- RustSync **0.9.0 ya da üstü**. Ekibe katılması, hesap açması gerekmez.
+- Karşılama ekranındaki **Bağlantıyla dosya al**'a (ya da ekipteyse **Dosyalar → Bağlantıyla dosya al**'a) basıp bağlantıyı yapıştırır. Dosyanın adı ve boyutu görünür, **İndir** der. Dosya **İndirilenler** klasörüne iner; aynı adda dosya varsa üstüne yazılmaz, `ad (2).uzantı` olarak kaydedilir.
+
+**Bilmen gerekenler:**
+
+- Dosya senin bilgisayarından gider, sunucu yok. İndirme bitene kadar bilgisayarın açık ve RustSync çalışıyor olmalı.
+- Bağlantı tek kullanımlık: dosya eksiksiz indirilip karşı taraf doğruladıktan sonra kapanır. İndirme yarıda kalırsa aynı bağlantıyla kaldığı yerden devam edilir.
+- Bağlantıyı oluşturduktan sonra dosyayı değiştirirsen bağlantı çalışmaz; yenisini oluştur.
+- Aktarım uçtan uca şifreli. İnen dosyanın her baytı gönderilenle karşılaştırılır; tutmazsa dosya kaydedilmez. Bağlantıda yanlış anahtarla 5 deneme yapılırsa bağlantı kilitlenir.
+
+### Telefon (Android)
+
+1. [Son sürümün](https://github.com/Watercityli/rustsync/releases/latest) altındaki `RustSync-Android.apk` dosyasını telefonuna indir ve kur (Android 8 ya da üstü). Telefon bilinmeyen kaynaktan kurulum için izin isteyebilir.
+2. Bilgisayardaki RustSync'te **Davet et**'e bas, telefonda adını yaz ve RS ile başlayan kodu 5 kutuya gir.
+3. Alttaki sekmeler: **Dosyalar**, **Sohbet**, **Ses**, **Ekip**.
+
+- **Dosyalar:** Paylaşılan klasörleri gezersin. Dosyalar telefona inmez; açtığın dosya ekipteki, o klasörü tutan ve açık olan bir bilgisayardan doğrulanarak gelir. Fotoğraf, video, ses ve 2 MB'a kadar metin dosyaları uygulamanın içinde açılır. Açılanlar küçük bir önbellekte durur, **Ekip → Açılan dosyaların önbelleğini temizle** ile silinir. Klasörü tutan bilgisayarların hepsi kapalıysa bunu söyler.
+- **Sohbet:** Ekip sohbetini okur ve yazarsın; fotoğraf eklerini açarsın.
+- **Ses:** Ses kanalına katılırsın; mikrofon izni ilk seferde sorulur. Uygulama arka plana alınınca Android sesi kesebilir.
+
+Telefon klasörleri senkronlamaz, dosya değiştirmez; sadece bakar. Ekran paylaşımı, kamera, uzaktan kontrol ve birlikte düzenleme şimdilik sadece bilgisayarda.
 
 ### Dosya kilidi
 
@@ -389,7 +453,7 @@ Evet. iroh önce bilgisayarları doğrudan bağlamayı dener, olmazsa ücretsiz 
 <details>
 <summary><b>Davet kodu çalışmıyor.</b></summary>
 
-Kod 10 dakika geçerli ve tek kullanımlık. Kod kutusu kodun biçimini hemen kontrol eder; "davet kodu gibi görünmüyor" diyorsa eksik kopyalanmıştır. 0.4 ve öncesinin uzun kodları da hâlâ çalışır. Tamamını kopyaladığından ve davet edenin uygulamasının açık olduğundan emin ol. Olmazsa **Yeni kod** iste.
+Kod 2 dakika geçerli ve tek kullanımlık; 5 yanlış denemede kapanır. Kutular kodun biçimini hemen kontrol eder; eksik ya da yanlış harf varsa katılmadan önce söyler. `OS1-` ile başlayan eski kodlar ve 0.4 ve öncesinin uzun kodları da hâlâ çalışır. Tamamını kopyaladığından ve davet edenin uygulamasının açık olduğundan emin ol. Olmazsa **Yeni kod** iste.
 </details>
 
 <details>
@@ -439,10 +503,24 @@ Tauri olmadan, sahte verilerle sadece arayüzü görmek için `apps/desktop` iç
 
 ### Sürüm yayınlama
 
-1. Sürüm numarasını `apps/desktop/src-tauri/tauri.conf.json`, `apps/desktop/package.json` (ve `package-lock.json`), üç `Cargo.toml` (`crates/core`, `crates/capture`, `apps/desktop/src-tauri`) ve `Cargo.lock` içinde artır, commit'le ve gönder.
+1. Sürüm numarasını `apps/desktop/src-tauri/tauri.conf.json`, `apps/desktop/package.json` (ve `package-lock.json`), üç `Cargo.toml` (`crates/core`, `crates/capture`, `apps/desktop/src-tauri`) ve `Cargo.lock` içinde artır, commit'le ve gönder. Telefon uygulamasının sürümü `apps/mobile/package.json` ve `apps/mobile/src-tauri` altındaki `Cargo.toml` ile `tauri.conf.json` içinde.
 2. GitHub'da **Actions → Release → Run workflow**, etikete sürümü yaz (ör. `v0.5.0`). Ya da terminalden `git tag v0.5.0 && git push origin v0.5.0`.
 
 İş akışı Windows'ta testleri çalıştırır, kurulum dosyasını üretir, güncelleme için imzalar ve `latest.json` ile birlikte Releases'e yükler. İmzalama için depo ayarlarında `TAURI_SIGNING_PRIVATE_KEY` gizli değeri tanımlı olmalı.
+
+Aynı iş akışı Android APK'sını da derleyip sürüme ekler. APK'nın her sürümde aynı anahtarla imzalanması için depo ayarlarında (**Settings → Secrets and variables → Actions**) iki gizli değer tanımla:
+
+```bash
+# bir kez, kendi bilgisayarında (Java'nın keytool'u gerekir)
+keytool -genkeypair -v -storetype PKCS12 -keystore rustsync.p12 -alias rustsync -keyalg RSA -keysize 4096 -validity 10000
+# ANDROID_KEYSTORE: dosyanın base64 hâli
+base64 -w0 rustsync.p12
+```
+
+- `ANDROID_KEYSTORE`: yukarıdaki base64 çıktısı
+- `ANDROID_KEYSTORE_PASSWORD`: anahtar deposunun parolası
+
+Bu değerler yoksa APK her derlemede geçici bir anahtarla imzalanır ve telefona yeni sürümü kurmak için önce eskisini kaldırmak gerekir. Anahtar dosyasını kaybetme ve kimseyle paylaşma.
 
 ### Proje yapısı
 
@@ -455,20 +533,23 @@ rustsync/
 │   ├── src/              Svelte 5 arayüz
 │   ├── public/           Ses işleme (AudioWorklet)
 │   └── preview/          Tarayıcıda sahte verilerle arayüz önizlemesi
+├── apps/mobile/          Android uygulaması (Tauri 2 + Svelte 5): dosyalar, sohbet, ses
 └── docs/                 Mimari, güvenlik, tasarım dokümanı ve planlar
 ```
 
 ## Durum
 
-Sürüm **0.8.2**. 168 otomatik test her gönderimde Linux'ta ve Windows'ta çalışır. Neleri doğruladıkları:
+Sürüm **0.9.0**. 200'den fazla otomatik test her gönderimde Linux'ta ve Windows'ta çalışır; Android uygulaması da her gönderimde derlenir. Neleri doğruladıkları:
 
 - **Veri bütünlüğü:** Her türden dosya (ikili, boş, büyük, Unicode adlı, 260 karakteri aşan yollu) bit bit aynı gider. Yarıda kopan aktarım, uygulama yeniden açılınca kaldığı yerden bozulmadan tamamlanır. Aynı anda yapılan değişikliklerin hiçbiri kaybolmaz; Windows'ta kilitli dosyaya gelen sürüm kilit kalkınca yazılır.
-- **Senkron:** Birleştirme, çakışma, yarıda kesilen ve eşzamanlı senkron, eski sürümler temizlendikten sonra senkron, 2 ve 3 cihazlı rastgele stres testleri (herkes aynı sonuca varır, hiçbir sürüm kaybolmaz) ve üç motorun gerçek ağ üzerinden uçtan uca ekip senkronu.
+- **Senkron:** Birleştirme, çakışma, yarıda kesilen ve eşzamanlı senkron, eski sürümler temizlendikten sonra senkron, 2 ve 3 cihazlı rastgele stres testleri (herkes aynı sonuca varır, hiçbir sürüm kaybolmaz) ve üç motorun gerçek ağ üzerinden uçtan uca ekip senkronu. Stres testleri istenirse daha çok senaryoyla çalıştırılabilir (`FUZZ_SEEDS=1000 cargo test --release -p rustsync-core --test fuzz`).
 - **Ekip ve güvenlik:** Roller ve yetkiler, yeni üye katılımı, davet saldırıları, güvensiz dosya yolları, cihaz anahtarının Windows şifrelemesine kayıpsız geçişi, ekip profillerine taşıma ve ekip değiştirirken motorun güvenle kapanması.
+- **0.9.0'ın yenileri:** Birlikte düzenlemede iki kişinin yazdıklarının hiçbirinin kaybolmaması ve dosyanın tek yerden yazılması; tek seferlik bağlantıyla 24 MB'lık ve 0 bayttan 3 MB'a 40 farklı boyutta dosyanın bayt bayt aynı inmesi, yarıda kalan indirmenin devam etmesi, yanlış anahtarın reddedilip bağlantının kilitlenmesi, süresi dolan ya da değişen dosyanın gönderilmemesi, var olan dosyanın üstüne yazılmaması; telefonun dosyaları doğrulayarak açması, ekip dışındakilerin dosyalara bakamaması; yeni davet kodunun tek kullanımı, 2 dakikalık süresi ve yanlış denemelerde kapanması; uzaktan kontrolün izin olmadan çalışmaması ve geri alınabilmesi.
 - **Özellikler:** Dosya kilitleri, bilgisayara özel seçici senkron, dosya bazında senkron bildirimleri, sadece izleyenlere giden ekran paylaşımı ve ekran kodlayıcısı (kimse izlemiyorken kodlamaması, kaynak değişince ve istek gelince anahtar kare üretmesi, renk dönüşümü).
 
 Bilinen sınırlar:
 - Windows için tasarlandı; macOS ve Linux derlenir ama test edilmedi.
+- Android uygulaması otomatik olarak derleniyor, ama henüz gerçek telefonlarda geniş çaplı denenmedi. Sorun görürsen bildir.
 - Kurulum dosyası kod imzalama sertifikası taşımadığı için ilk kurulumda SmartScreen uyarısı çıkar. Güncellemeler ise ayrı bir anahtarla imzalanır ve doğrulanır.
 
 ## Destek ol

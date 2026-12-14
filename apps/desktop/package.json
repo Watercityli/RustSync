@@ -1,7 +1,7 @@
 {
   "name": "rustsync-desktop",
   "private": true,
-  "version": "0.8.2",
+  "version": "0.9.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -16,7 +16,8 @@
     "@tauri-apps/plugin-autostart": "^2",
     "@tauri-apps/plugin-dialog": "^2",
     "@tauri-apps/plugin-process": "^2",
-    "@tauri-apps/plugin-updater": "^2"
+    "@tauri-apps/plugin-updater": "^2",
+    "yjs": "^13.6.33"
   },
   "devDependencies": {
     "@sveltejs/vite-plugin-svelte": "^6",

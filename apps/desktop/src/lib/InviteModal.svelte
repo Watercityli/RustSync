@@ -3,7 +3,7 @@
   import { app } from "./state.svelte";
   import { t } from "./i18n.svelte";
 
-  const TOTAL = 10 * 60 * 1000;
+  const TOTAL = 2 * 60 * 1000;
   let now = $state(Date.now());
   $effect(() => {
     if (app.invite.kind !== "open") return;
@@ -16,12 +16,10 @@
   // Süre arayüzde dolduysa motorun kapanış olayını beklemeden geçersiz göster.
   const expired = $derived(app.invite.kind === "open" && left === 0);
   let copied = $state(false);
-  let reveal = $state(false);
 
   const ticket = $derived(app.invite.kind === "open" ? app.invite.invite.ticket : "");
+  // Kod 5 kutu: RSxxx-xxxxx-xxxxx-xxxxx-xxxxx. Hepsi görünür, sesli de okunabilir.
   const groups = $derived(ticket.split("-").filter(Boolean));
-  // Kısa görünüm: ilk iki ve son iki grup. Tamamı kopyalanır.
-  const preview = $derived(groups.length > 6 ? [...groups.slice(0, 3), "…", ...groups.slice(-2)] : groups);
 
   async function copy() {
     if (!ticket) return;
@@ -38,7 +36,6 @@
     app.inviteOpen = false;
   }
   async function fresh() {
-    reveal = false;
     await app.newInvite();
   }
 </script>
@@ -65,16 +62,9 @@
           <span class="num">{mmss}</span>
         </div>
         <div class="code-wrap">
-          {#if reveal}
-            <code class="full">{ticket}</code>
-          {:else}
-            <div class="chips" aria-label={t("Davet kodu (kısaltılmış)")}>
-              {#each preview as g, i (i)}
-                {#if g === "…"}<span class="gap">•••</span>{:else}<span class="chip" class:pre={i === 0}>{g}</span>{/if}
-              {/each}
-            </div>
-          {/if}
-          <button class="link" onclick={() => (reveal = !reveal)}>{reveal ? t("Kısalt") : t("Kodun tamamını göster")}</button>
+          <div class="chips" aria-label={t("Davet kodu")}>
+            {#each groups as g, i (i)}<span class="chip" class:pre={i === 0}>{g}</span>{/each}
+          </div>
         </div>
       </div>
 
@@ -87,9 +77,9 @@
       </button>
 
       <ul class="facts">
-        <li>{t("Tek kullanımlık, 10 dakika geçerli")}</li>
+        <li>{t("Tek kullanımlık, 2 dakika geçerli")}</li>
         <li>{t("Her yeni kod tamamen farklıdır; eskisi hemen geçersiz olur")}</li>
-        <li>{t("Bilgisayarının adresi kodun içinde şifreli durur")}</li>
+        <li>{t("5 yanlış denemede kod kendiliğinden kapanır")}</li>
       </ul>
 
       <div class="row">
@@ -137,10 +127,6 @@
   .chips { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
   .chip { font-family: ui-monospace, "Cascadia Code", Consolas, monospace; font-size: 15px; letter-spacing: 0.06em; padding: 5px 8px; border-radius: 7px; background: var(--ink); border: 1px solid var(--line); color: var(--text); }
   .chip.pre { color: var(--accent-hi); border-color: rgba(91, 140, 255, 0.35); }
-  .gap { color: var(--faint); letter-spacing: 0.1em; }
-  .full { display: block; width: 100%; max-height: 110px; overflow: auto; word-break: break-all; font-size: 12px; line-height: 1.6; color: var(--signal); }
-  .link { padding: 0; border: none; background: none; color: var(--muted); font-size: 12px; text-decoration: underline; text-underline-offset: 3px; }
-  .link:hover { color: var(--text); }
 
   .big { display: inline-flex; justify-content: center; align-items: center; gap: 8px; height: 42px; font-size: 14px; }
   .facts { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; font-size: 12.5px; color: var(--muted); }

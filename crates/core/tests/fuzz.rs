@@ -312,14 +312,17 @@ async fn run_with(seed: u64, n_nodes: usize, steps: usize, prune: bool) {
 
 #[tokio::test]
 async fn fuzz_two_devices() {
-    for seed in 1..=25u64 {
+    // Daha çok tur için: FUZZ_SEEDS=200 cargo test --test fuzz
+    let seeds: u64 = std::env::var("FUZZ_SEEDS").ok().and_then(|v| v.parse().ok()).unwrap_or(25);
+    for seed in 1..=seeds {
         run(seed * 7919, 2, 60).await;
     }
 }
 
 #[tokio::test]
 async fn fuzz_three_devices() {
-    for seed in 1..=20u64 {
+    let seeds: u64 = std::env::var("FUZZ_SEEDS").ok().and_then(|v| v.parse().ok()).unwrap_or(20);
+    for seed in 1..=seeds {
         run(seed * 104_729, 3, 70).await;
     }
     use std::sync::atomic::Ordering::Relaxed;
@@ -329,7 +332,22 @@ async fn fuzz_three_devices() {
 #[tokio::test]
 async fn fuzz_with_pruning() {
     let seeds: u64 = std::env::var("FUZZ_SEEDS").ok().and_then(|v| v.parse().ok()).unwrap_or(20);
-    for seed in 1..=seeds {
+    let from: u64 = std::env::var("FUZZ_FROM").ok().and_then(|v| v.parse().ok()).unwrap_or(1);
+    for seed in from..=seeds {
+        if std::env::var("FUZZ_TRACE").is_ok() { eprintln!("tohum {seed}"); }
         run_with(seed * 15_485_863, 3, 70, true).await;
     }
+}
+
+/// 0.9.0 öncesi takılma: tek taraflı değişen dosyanın budanmış ata kaydı birleştirmeyi durduruyordu (tohum 132).
+#[tokio::test]
+async fn pruned_base_with_one_sided_change_merges() {
+    run_with(132 * 15_485_863, 3, 70, true).await;
+}
+
+/// 0.9.0 öncesi takılma: karşının HEAD'indeki içerik budanmıştı ve gönderilmiyordu; birleştirme duruyordu
+/// (tohum 249). Artık iki taraf eksik içeriği birbirinden istiyor.
+#[tokio::test]
+async fn missing_content_of_peer_head_is_fetched() {
+    run_with(249 * 15_485_863, 3, 70, true).await;
 }

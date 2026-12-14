@@ -20,6 +20,14 @@ use crate::Result;
 pub const PAIR_ALPN: &[u8] = b"otonomsync/pair/1";
 /// Ses kanalı: düşük gecikmeli QUIC datagram'ları.
 pub const VOICE_ALPN: &[u8] = b"otonomsync/voice/1";
+/// Birlikte düzenleme (canlı imleçli ortak dosya); sadece ekip üyeleri.
+pub const COEDIT_ALPN: &[u8] = b"rustsync/coedit/1";
+/// Telefondan dosyalara bakma; sadece ekip üyeleri.
+pub const REMOTE_ALPN: &[u8] = b"rustsync/remote/1";
+/// Tek seferlik dosya bağlantısı: ekipte olmayan biri de bağlanabilir, kapıyı bağlantıdaki gizli anahtar tutuyor.
+pub const LINK_ALPN: &[u8] = b"rustsync/link/1";
+/// Bağlantı (link) üzerinden aynı anda en fazla bu kadar yabancı bağlantı; fazlası hemen kapanır.
+const MAX_LINK_CONNS: usize = 8;
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(15);
 const CLOSE_TIMEOUT: Duration = Duration::from_secs(10);
 
@@ -89,6 +97,73 @@ enum PairMsg {
     Join { code: String, name: String, addr: EndpointAddr },
     Ok { name: String, team: Option<TeamInfo> },
     Rejected,
+    /// Kısa kodla eşleşme (RS-…): geçici kapıdan cevap verilir, asıl adres burada gelir.
+    OkV2 { name: String, team: Option<TeamInfo>, addr: EndpointAddr },
+}
+
+/// Kısa davet kodu: "RS" + 23 karakter, 5'li 5 kutu (RSxxx-xxxxx-xxxxx-xxxxx-xxxxx).
+/// Karakterler karıştırılmasın diye I, L, O, U yok (Crockford base32). 23 × 5 = 115 bit rastgelelik.
+pub const SHORT_ALPHABET: &[u8] = b"0123456789ABCDEFGHJKMNPQRSTVWXYZ";
+pub const SHORT_LEN: usize = 25;
+
+/// Yeni kısa davet kodu üretir.
+pub fn new_short_code() -> String {
+    let mut rng = rand::thread_rng();
+    let mut s = String::from("RS");
+    while s.len() < SHORT_LEN {
+        s.push(SHORT_ALPHABET[rng.gen_range(0..SHORT_ALPHABET.len())] as char);
+    }
+    s
+}
+
+/// Kodu tek biçime getirir: boşluk/tire yok, büyük harf, karışabilen harfler düzeltilmiş.
+/// Kısa kod değilse `None`.
+pub fn normalize_short_code(code: &str) -> Option<String> {
+    let s: String = code
+        .chars()
+        .filter(|c| c.is_ascii_alphanumeric())
+        .map(|c| match c.to_ascii_uppercase() {
+            'O' => '0',
+            'I' | 'L' => '1',
+            c => c,
+        })
+        .collect();
+    (s.len() == SHORT_LEN && s.starts_with("RS") && s.bytes().all(|b| SHORT_ALPHABET.contains(&b))).then_some(s)
+}
+
+/// Kısa kodu 5'li gruplara böler (gösterim için).
+pub fn format_short_code(code: &str) -> String {
+    code.as_bytes().chunks(5).map(|c| std::str::from_utf8(c).unwrap()).collect::<Vec<_>>().join("-")
+}
+
+/// Koddan iki ayrı şey türetilir: geçici kapının anahtarı (kimliği herkese açık adres kaydında görünür)
+/// ve eşleşme sırrı (sadece kodu bilen bilir). Kimlikten koda ya da sırra geri gidilemez.
+fn short_key(code: &str) -> SecretKey {
+    SecretKey::from_bytes(&blake3::derive_key("rustsync kisa davet v2 kapi anahtari", code.as_bytes()))
+}
+fn short_secret(code: &str) -> String {
+    data_encoding::BASE32_NOPAD.encode(&blake3::derive_key("rustsync kisa davet v2 esleme sirri", code.as_bytes())[..16])
+}
+
+/// Testlerde (yerel mod) geçici kapıların adresini bulmak için süreç içi adres defteri.
+fn local_lookup() -> iroh::address_lookup::MemoryLookup {
+    static L: std::sync::OnceLock<iroh::address_lookup::MemoryLookup> = std::sync::OnceLock::new();
+    L.get_or_init(iroh::address_lookup::MemoryLookup::new).clone()
+}
+
+/// Kısa kodla açılan geçici eşleşme kapısı. Düşünce kapanır.
+pub struct ShortGate {
+    ep: Endpoint,
+}
+
+impl Drop for ShortGate {
+    fn drop(&mut self) {
+        local_lookup().remove_endpoint_info(self.ep.id());
+        let ep = self.ep.clone();
+        if let Ok(h) = tokio::runtime::Handle::try_current() {
+            h.spawn(async move { ep.close().await });
+        }
+    }
 }
 
 /// Yanlış kodla en fazla bu kadar deneme; sonra eşleşme kapanır.
@@ -190,6 +265,7 @@ fn ct_eq(a: &str, b: &str) -> bool {
 #[derive(Clone)]
 pub struct Net {
     ep: Endpoint,
+    mode: NetMode,
     /// Bağlanmasına izin verilen cihazlar (takım üyeleri).
     peers: Arc<Mutex<HashMap<[u8; 32], PeerInfo>>>,
     pairing_open: Arc<AtomicBool>,
@@ -197,6 +273,10 @@ pub struct Net {
     pair_rx: Arc<AsyncMutex<mpsc::Receiver<Connection>>>,
     sync_rx: Arc<AsyncMutex<mpsc::Receiver<([u8; 32], Uuid, String, NetStreamParts)>>>,
     voice_rx: Arc<AsyncMutex<mpsc::Receiver<([u8; 32], Connection)>>>,
+    coedit_rx: Arc<AsyncMutex<mpsc::Receiver<([u8; 32], Connection)>>>,
+    remote_rx: Arc<AsyncMutex<mpsc::Receiver<([u8; 32], Connection)>>>,
+    link_rx: Arc<AsyncMutex<mpsc::Receiver<Connection>>>,
+    link_conns: Arc<std::sync::atomic::AtomicUsize>,
 }
 
 type NetStreamParts = (Connection, SendStream, RecvStream);
@@ -207,24 +287,34 @@ impl Net {
             NetMode::Internet => Endpoint::builder(presets::N0),
             NetMode::LocalOnly => Endpoint::builder(presets::Minimal)
                 .relay_mode(iroh::RelayMode::Disabled)
-                .clear_address_lookup(),
+                .clear_address_lookup()
+                .address_lookup(local_lookup()),
         };
         let ep = builder
             .secret_key(SecretKey::from_bytes(&secret))
-            .alpns(vec![ALPN.to_vec(), PAIR_ALPN.to_vec(), VOICE_ALPN.to_vec()])
+            .alpns(vec![ALPN.to_vec(), PAIR_ALPN.to_vec(), VOICE_ALPN.to_vec(), COEDIT_ALPN.to_vec(), REMOTE_ALPN.to_vec(), LINK_ALPN.to_vec()])
             .bind()
             .await?;
         let (pair_tx, pair_rx) = mpsc::channel(4);
         let (sync_tx, sync_rx) = mpsc::channel(16);
         let (voice_tx, voice_rx) = mpsc::channel(16);
+        let (coedit_tx, coedit_rx) = mpsc::channel(16);
+        let (remote_tx, remote_rx) = mpsc::channel(16);
+        let (link_tx, link_rx) = mpsc::channel(MAX_LINK_CONNS);
+        let link_conns = Arc::new(std::sync::atomic::AtomicUsize::new(0));
         let net = Net {
             ep: ep.clone(),
+            mode,
             peers: Arc::new(Mutex::new(HashMap::new())),
             pairing_open: Arc::new(AtomicBool::new(false)),
             hints: Arc::new(Mutex::new(HashMap::new())),
             pair_rx: Arc::new(AsyncMutex::new(pair_rx)),
             sync_rx: Arc::new(AsyncMutex::new(sync_rx)),
             voice_rx: Arc::new(AsyncMutex::new(voice_rx)),
+            coedit_rx: Arc::new(AsyncMutex::new(coedit_rx)),
+            remote_rx: Arc::new(AsyncMutex::new(remote_rx)),
+            link_rx: Arc::new(AsyncMutex::new(link_rx)),
+            link_conns: link_conns.clone(),
         };
         let peers = net.peers.clone();
         let pairing_open = net.pairing_open.clone();
@@ -233,6 +323,10 @@ impl Net {
                 let pair_tx = pair_tx.clone();
                 let sync_tx = sync_tx.clone();
                 let voice_tx = voice_tx.clone();
+                let coedit_tx = coedit_tx.clone();
+                let remote_tx = remote_tx.clone();
+                let link_tx = link_tx.clone();
+                let link_conns = link_conns.clone();
                 let peers = peers.clone();
                 let pairing_open = pairing_open.clone();
                 tokio::spawn(async move {
@@ -246,6 +340,13 @@ impl Net {
                         }
                         return;
                     }
+                    if conn.alpn() == LINK_ALPN {
+                        // Yabancıya açık tek kapı: sayıyı sınırlı tut, gerisini bağlantı anahtarı korusun.
+                        if link_conns.load(Ordering::SeqCst) >= MAX_LINK_CONNS || link_tx.try_send(conn.clone()).is_err() {
+                            conn.close(3u32.into(), b"mesgul");
+                        }
+                        return;
+                    }
                     // Sadece takım üyeleri.
                     let remote = *conn.remote_id().as_bytes();
                     if !peers.lock().unwrap().contains_key(&remote) {
@@ -254,6 +355,14 @@ impl Net {
                     }
                     if conn.alpn() == VOICE_ALPN {
                         let _ = voice_tx.send((remote, conn)).await;
+                        return;
+                    }
+                    if conn.alpn() == COEDIT_ALPN {
+                        let _ = coedit_tx.send((remote, conn)).await;
+                        return;
+                    }
+                    if conn.alpn() == REMOTE_ALPN {
+                        let _ = remote_tx.send((remote, conn)).await;
                         return;
                     }
                     let Ok((s, mut r)) = conn.accept_bi().await else { return };
@@ -396,12 +505,109 @@ impl Net {
         Ok(PeerInfo { node_id: *conn.remote_id().as_bytes(), name: sanitize_name(&name) })
     }
 
+    /// Kısa kod için geçici kapıyı açar: kimliği koddan türeyen ayrı bir uç nokta, sadece eşleşme kabul eder.
+    pub async fn open_short_gate(&self, code: &str) -> Result<ShortGate> {
+        let builder = match self.mode {
+            NetMode::Internet => Endpoint::builder(presets::N0),
+            NetMode::LocalOnly => Endpoint::builder(presets::Minimal).relay_mode(iroh::RelayMode::Disabled).clear_address_lookup(),
+        };
+        let ep = builder.secret_key(short_key(code)).alpns(vec![PAIR_ALPN.to_vec()]).bind().await?;
+        if self.mode == NetMode::LocalOnly {
+            local_lookup().add_endpoint_info(ep.addr());
+        }
+        Ok(ShortGate { ep })
+    }
+
+    /// Geçici kapıdan gelen eşleşmeleri kabul eder. Doğru kodla gelen ilk kişi katılır ve kapı kapanır
+    /// (tek kullanımlık). `MAX_PAIR_FAILURES` hatalı denemede kapı kapanır; her hatadan sonra kısa bekleme var.
+    pub async fn pair_accept_short(&self, gate: ShortGate, code: &str, my_name: &str, team: Option<TeamInfo>) -> Result<PeerInfo> {
+        let secret = short_secret(code);
+        let mut failures = 0;
+        loop {
+            let incoming = gate.ep.accept().await.ok_or_else(|| anyhow::anyhow!("kapı kapandı"))?;
+            let Ok(conn) = incoming.await else { continue };
+            if conn.alpn() != PAIR_ALPN {
+                conn.close(2u32.into(), b"yanlis");
+                continue;
+            }
+            match self.handle_pair_v2(&conn, &secret, my_name, team.clone()).await {
+                Ok(peer) => return Ok(peer),
+                Err(e) => {
+                    failures += 1;
+                    if failures >= MAX_PAIR_FAILURES {
+                        anyhow::bail!("çok fazla hatalı eşleşme denemesi; yeni kod oluştur ({e})");
+                    }
+                    tokio::time::sleep(Duration::from_millis(500 * failures as u64)).await;
+                }
+            }
+        }
+    }
+
+    async fn handle_pair_v2(&self, conn: &Connection, secret: &str, my_name: &str, team: Option<TeamInfo>) -> Result<PeerInfo> {
+        let (mut s, mut r) = tokio::time::timeout(CONNECT_TIMEOUT, conn.accept_bi()).await??;
+        let msg: PairMsg = postcard::from_bytes(&tokio::time::timeout(CONNECT_TIMEOUT, read_frame(&mut r)).await??)?;
+        let PairMsg::Join { code, name, addr } = msg else { anyhow::bail!("geçersiz eşleşme mesajı") };
+        if addr.id != conn.remote_id() || !ct_eq(&code, secret) {
+            write_frame(&mut s, &postcard::to_allocvec(&PairMsg::Rejected)?).await?;
+            let _ = s.finish();
+            let _ = tokio::time::timeout(Duration::from_secs(2), conn.closed()).await;
+            anyhow::bail!("eşleşme kodu yanlış");
+        }
+        let ok = PairMsg::OkV2 { name: sanitize_name(my_name), team, addr: self.ep.addr() };
+        write_frame(&mut s, &postcard::to_allocvec(&ok)?).await?;
+        let _ = s.finish();
+        let _ = tokio::time::timeout(CLOSE_TIMEOUT, conn.closed()).await;
+        self.add_addr_hint(addr);
+        Ok(PeerInfo { node_id: *conn.remote_id().as_bytes(), name: sanitize_name(&name) })
+    }
+
+    /// Kısa kodla katılır: koddan geçici kapının kimliğini bulur, sırrı gösterir, asıl adresi alır.
+    async fn pair_join_short(&self, code: &str, my_name: &str) -> Result<(PeerInfo, Option<TeamInfo>)> {
+        self.pair_join_gate(code, &short_secret(code), my_name).await
+    }
+
+    /// Sadece testler: kapıya yanlış sırla gelen saldırganı taklit eder.
+    #[doc(hidden)]
+    pub async fn join_short_with_wrong_secret_for_test(&self, code: &str, my_name: &str) -> Result<(PeerInfo, Option<TeamInfo>)> {
+        self.pair_join_gate(code, &short_secret(&format!("{code}x")), my_name).await
+    }
+
+    async fn pair_join_gate(&self, code: &str, secret: &str, my_name: &str) -> Result<(PeerInfo, Option<TeamInfo>)> {
+        let gate = short_key(code).public();
+        // Kapının adresi yayılırken birkaç saniye geçebilir; kısa aralıklarla bir süre dene.
+        let start = std::time::Instant::now();
+        let conn = loop {
+            match tokio::time::timeout(CONNECT_TIMEOUT, self.ep.connect(EndpointAddr::new(gate), PAIR_ALPN)).await {
+                Ok(Ok(c)) => break c,
+                _ if start.elapsed() < Duration::from_secs(20) => tokio::time::sleep(Duration::from_secs(2)).await,
+                _ => anyhow::bail!("bu kodla açık bir davet bulunamadı (süresi geçmiş ya da kullanılmış olabilir)"),
+            }
+        };
+        let (mut s, mut r) = conn.open_bi().await?;
+        let join = PairMsg::Join { code: secret.to_string(), name: sanitize_name(my_name), addr: self.ep.addr() };
+        write_frame(&mut s, &postcard::to_allocvec(&join)?).await?;
+        let reply = read_frame(&mut r).await.map_err(|_| anyhow::anyhow!("davet kapandı"))?;
+        let reply: PairMsg = postcard::from_bytes(&reply)?;
+        conn.close(0u32.into(), b"bitti");
+        match reply {
+            PairMsg::OkV2 { name, team, addr } => {
+                self.add_addr_hint(addr.clone());
+                let team = team.map(|t| TeamInfo { id: t.id, name: sanitize_name(&t.name) });
+                Ok((PeerInfo { node_id: *addr.id.as_bytes(), name: sanitize_name(&name) }, team))
+            }
+            _ => anyhow::bail!("davet kodu reddedildi"),
+        }
+    }
+
     pub async fn pair_join(&self, ticket: &str, my_name: &str) -> Result<PeerInfo> {
         Ok(self.pair_join_team(ticket, my_name).await?.0)
     }
 
     /// Davet koduyla katılır; davet edenin bilgisini ve (varsa) takım bilgisini döner.
     pub async fn pair_join_team(&self, ticket: &str, my_name: &str) -> Result<(PeerInfo, Option<TeamInfo>)> {
+        if let Some(code) = normalize_short_code(ticket) {
+            return self.pair_join_short(&code, my_name).await;
+        }
         let (addr, code) = decode_ticket(ticket)?;
         let code = code.as_str();
         let conn = tokio::time::timeout(CONNECT_TIMEOUT, self.ep.connect(addr.clone(), PAIR_ALPN)).await??;
@@ -477,6 +683,38 @@ impl Net {
         self.voice_rx.lock().await.recv().await.ok_or_else(|| anyhow::anyhow!("ağ kapandı"))
     }
 
+    /// Bir üyeye verilen ALPN ile bağlantı açar (birlikte düzenleme, telefon).
+    pub async fn connect_member(&self, peer: &[u8; 32], alpn: &[u8]) -> Result<Connection> {
+        if !self.peers.lock().unwrap().contains_key(peer) {
+            anyhow::bail!("takım üyesi değil");
+        }
+        let id = EndpointId::from_bytes(peer)?;
+        let addr = self.hints.lock().unwrap().get(&id).cloned().unwrap_or_else(|| EndpointAddr::new(id));
+        Ok(tokio::time::timeout(CONNECT_TIMEOUT, self.ep.connect(addr, alpn)).await??)
+    }
+
+    /// Birlikte düzenleme için gelen bir sonraki bağlantı.
+    pub async fn accept_coedit(&self) -> Result<([u8; 32], Connection)> {
+        self.coedit_rx.lock().await.recv().await.ok_or_else(|| anyhow::anyhow!("ağ kapandı"))
+    }
+
+    /// Telefondan gelen bir sonraki dosya bağlantısı.
+    pub async fn accept_remote(&self) -> Result<([u8; 32], Connection)> {
+        self.remote_rx.lock().await.recv().await.ok_or_else(|| anyhow::anyhow!("ağ kapandı"))
+    }
+
+    /// Tek seferlik bağlantıyla gelen bir sonraki yabancı. Dönen sayaç düşünce yer açılır.
+    pub async fn accept_link(&self) -> Result<(Connection, LinkSlot)> {
+        let c = self.link_rx.lock().await.recv().await.ok_or_else(|| anyhow::anyhow!("ağ kapandı"))?;
+        self.link_conns.fetch_add(1, Ordering::SeqCst);
+        Ok((c, LinkSlot(self.link_conns.clone())))
+    }
+
+    /// Adresi bilinen herhangi bir cihaza bağlanır (bağlantıyla dosya alırken; ekip şartı yok).
+    pub async fn connect_addr(&self, addr: EndpointAddr, alpn: &[u8]) -> Result<Connection> {
+        Ok(tokio::time::timeout(CONNECT_TIMEOUT, self.ep.connect(addr, alpn)).await??)
+    }
+
     /// İlk izinli cihaz şu an ulaşılabilir mi (testler için).
     pub async fn ping(&self, timeout: Duration) -> bool {
         match self.peer() {
@@ -499,6 +737,15 @@ impl Net {
 
     pub async fn shutdown(&self) {
         self.ep.close().await;
+    }
+}
+
+/// Açık bir yabancı bağlantının yeri; düşünce sayaç azalır.
+pub struct LinkSlot(Arc<std::sync::atomic::AtomicUsize>);
+
+impl Drop for LinkSlot {
+    fn drop(&mut self) {
+        self.0.fetch_sub(1, Ordering::SeqCst);
     }
 }
 

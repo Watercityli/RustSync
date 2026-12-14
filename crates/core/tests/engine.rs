@@ -689,8 +689,9 @@ async fn screen_share_reaches_only_watchers_and_asks_for_keyframe() {
     let mut got = Vec::new();
     while got.len() < 2 {
         match tokio::time::timeout(Duration::from_secs(20), ev_b.recv()).await.expect("kare gelmedi") {
-            Some(ScreenEvent::Frame { peer, key, ts, data }) => {
+            Some(ScreenEvent::Frame { peer, cam, key, ts, data }) => {
                 assert_eq!(peer, a_id);
+                assert!(!cam, "ekran karesi kamera diye gelmemeli");
                 got.push((key, ts, data));
             }
             Some(_) => {}
@@ -708,4 +709,178 @@ async fn screen_share_reaches_only_watchers_and_asks_for_keyframe() {
     until(20, "izleyen kalmadı", || !aa.screen_watched()).await;
     a.engine.screen_stop();
     until(20, "paylaşım bitti", || bb.team().is_some_and(|t| t.members.iter().all(|m| m.screen.is_none()))).await;
+}
+
+/// Ses kanalında iki kişi; A'nın kimliğiyle beraber döner.
+async fn voice_pair() -> (E, E, String, String) {
+    let mut a = engine().await;
+    let mut b = engine().await;
+    pair(&mut a, &mut b).await;
+    std::mem::forget(a.engine.voice_join().await.unwrap());
+    std::mem::forget(b.engine.voice_join().await.unwrap());
+    let (aa, bb) = (a.engine.clone(), b.engine.clone());
+    until(20, "ses bağlantısı", || bb.team().is_some_and(|t| t.members.iter().any(|m| !m.me && m.voice_connected))).await;
+    until(20, "ses bağlantısı A", || aa.team().is_some_and(|t| t.members.iter().any(|m| !m.me && m.voice_connected))).await;
+    let a_id = aa.team().unwrap().members.iter().find(|m| m.me).unwrap().id.clone();
+    let b_id = bb.team().unwrap().members.iter().find(|m| m.me).unwrap().id.clone();
+    (a, b, a_id, b_id)
+}
+
+async fn next_control(rx: &mut tokio::sync::mpsc::Receiver<rustsync_core::engine::ScreenEvent>, f: impl Fn(&rustsync_core::engine::ControlState) -> bool) {
+    use rustsync_core::engine::ScreenEvent;
+    tokio::time::timeout(Duration::from_secs(20), async {
+        loop {
+            match rx.recv().await {
+                Some(ScreenEvent::Control(c)) if f(&c) => return,
+                Some(_) => {}
+                None => panic!("kanal kapandı"),
+            }
+        }
+    })
+    .await
+    .expect("beklenen kontrol durumu gelmedi");
+}
+
+async fn next_input(rx: &mut tokio::sync::mpsc::Receiver<rustsync_core::engine::ScreenEvent>, ms: u64) -> Option<Vec<rustsync_core::engine::InputEvent>> {
+    use rustsync_core::engine::ScreenEvent;
+    tokio::time::timeout(Duration::from_millis(ms), async {
+        loop {
+            match rx.recv().await {
+                Some(ScreenEvent::Input(v)) => return v,
+                Some(_) => {}
+                None => std::future::pending::<()>().await,
+            }
+        }
+    })
+    .await
+    .ok()
+}
+
+#[tokio::test]
+async fn remote_control_needs_permission_and_can_be_taken_back() {
+    use rustsync_core::engine::{InputEvent, ScreenInfo};
+    let (a, b, a_id, b_id) = voice_pair().await;
+    let mut ev_a = a.engine.screen_events();
+    let mut ev_b = b.engine.screen_events();
+    let bb = b.engine.clone();
+
+    // Paylaşım yokken kontrol istenemez.
+    assert!(b.engine.control_request(&a_id).is_err());
+    a.engine.screen_start(ScreenInfo { width: 1280, height: 720, fps: 30, codec: "avc1.42E01F".into() }).unwrap();
+    until(20, "B paylaşımı görür", || bb.team().is_some_and(|t| t.members.iter().any(|m| m.id == a_id && m.screen.is_some()))).await;
+    // İzlemeden de istenemez.
+    assert!(b.engine.control_request(&a_id).is_err());
+    b.engine.screen_watch(Some(a_id.clone())).unwrap();
+    until(20, "B izliyor", || a.engine.screen_watched()).await;
+
+    // İzin yokken girdi gitmez (B gönderemez, gönderse de A almaz).
+    let mv = InputEvent::Move { x: 0.5, y: 0.5 };
+    assert!(!b.engine.control_input(&[mv.clone()]));
+    assert!(next_input(&mut ev_a, 600).await.is_none(), "izinsiz girdi gelmemeli");
+
+    // İstek → A görür → A reddeder → B'nin isteği düşer.
+    b.engine.control_request(&a_id).unwrap();
+    next_control(&mut ev_a, |c| c.requests == vec![b_id.clone()]).await;
+    a.engine.control_answer(&b_id, false).unwrap();
+    next_control(&mut ev_b, |c| c.requested.is_none() && c.controlling.is_none()).await;
+    assert!(a.engine.control_state().controller.is_none());
+    // İstenmemiş birine izin verilemez.
+    assert!(a.engine.control_answer(&b_id, true).is_err());
+
+    // Tekrar iste → izin ver → girdiler sırayla gelir.
+    b.engine.control_request(&a_id).unwrap();
+    next_control(&mut ev_a, |c| c.requests == vec![b_id.clone()]).await;
+    a.engine.control_answer(&b_id, true).unwrap();
+    next_control(&mut ev_b, |c| c.controlling.as_deref() == Some(a_id.as_str())).await;
+    assert_eq!(a.engine.control_state().controller.as_deref(), Some(b_id.as_str()));
+    let mut sent = Vec::new();
+    for i in 0..300u32 {
+        let ev = match i % 4 {
+            0 => InputEvent::Move { x: (i as f32) / 300.0, y: 0.25 },
+            1 => InputEvent::Button { b: 0, down: true },
+            2 => InputEvent::Button { b: 0, down: false },
+            _ => InputEvent::Key { code: format!("Key{}", (b'A' + (i % 26) as u8) as char), down: true },
+        };
+        sent.push(ev.clone());
+        assert!(b.engine.control_input(&[ev]));
+    }
+    let mut got = Vec::new();
+    while got.len() < sent.len() {
+        got.extend(next_input(&mut ev_a, 20_000).await.expect("girdi gelmedi"));
+    }
+    assert_eq!(got, sent, "girdiler eksiksiz ve sırayla gelmeli");
+
+    // Geçersiz değerler ayıklanır.
+    assert!(b.engine.control_input(&[InputEvent::Move { x: f32::NAN, y: 0.1 }, InputEvent::Key { code: "../x".into(), down: true }, InputEvent::Move { x: 9.0, y: -3.0 }]));
+    let v = next_input(&mut ev_a, 20_000).await.expect("girdi gelmedi");
+    assert_eq!(v, vec![InputEvent::Move { x: 1.0, y: 0.0 }]);
+
+    // A kontrolü geri alır: B artık gönderemez.
+    a.engine.control_revoke();
+    next_control(&mut ev_b, |c| c.controlling.is_none()).await;
+    assert!(!b.engine.control_input(&[mv.clone()]));
+    assert!(next_input(&mut ev_a, 600).await.is_none());
+
+    // Yeniden izin → B bırakır.
+    b.engine.control_request(&a_id).unwrap();
+    next_control(&mut ev_a, |c| c.requests == vec![b_id.clone()]).await;
+    a.engine.control_answer(&b_id, true).unwrap();
+    next_control(&mut ev_b, |c| c.controlling.is_some()).await;
+    b.engine.control_release();
+    next_control(&mut ev_a, |c| c.controller.is_none()).await;
+
+    // İzin → paylaşım biter → kontrol de biter.
+    b.engine.control_request(&a_id).unwrap();
+    next_control(&mut ev_a, |c| c.requests == vec![b_id.clone()]).await;
+    a.engine.control_answer(&b_id, true).unwrap();
+    next_control(&mut ev_b, |c| c.controlling.is_some()).await;
+    a.engine.screen_stop();
+    next_control(&mut ev_b, |c| c.controlling.is_none()).await;
+    assert!(a.engine.control_state().controller.is_none());
+}
+
+#[tokio::test]
+async fn camera_reaches_only_watchers() {
+    use rustsync_core::engine::{ScreenEvent, ScreenInfo};
+    let (a, b, a_id, _b_id) = voice_pair().await;
+    let mut ev_a = a.engine.screen_events();
+    let mut ev_b = b.engine.screen_events();
+    let bb = b.engine.clone();
+    // Saçma boyutlar reddedilir.
+    assert!(a.engine.camera_start(ScreenInfo { width: 8000, height: 8000, fps: 30, codec: "vp8".into() }).is_err());
+    a.engine.camera_start(ScreenInfo { width: 640, height: 360, fps: 24, codec: "vp8".into() }).unwrap();
+    until(20, "B kamerayı görür", || bb.team().is_some_and(|t| t.members.iter().any(|m| m.id == a_id && m.camera.as_ref().is_some_and(|c| c.width == 640)))).await;
+    assert!(!a.engine.camera_watched());
+    a.engine.camera_send(true, 1, b"cam-0");
+    assert!(tokio::time::timeout(Duration::from_millis(600), ev_b.recv()).await.is_err());
+
+    b.engine.camera_watch(vec![a_id.clone()]).unwrap();
+    tokio::time::timeout(Duration::from_secs(20), async {
+        loop {
+            if let Some(ScreenEvent::CamKeyRequest) = ev_a.recv().await {
+                return;
+            }
+        }
+    })
+    .await
+    .expect("kamera anahtar karesi istenmedi");
+    assert!(a.engine.camera_watched());
+    // Ekran paylaşımı yokken kamera karesi ekran diye gitmesin.
+    a.engine.screen_send(true, 5, b"ekran");
+    a.engine.camera_send(true, 7, b"kamera-1");
+    let f = tokio::time::timeout(Duration::from_secs(20), async {
+        loop {
+            if let Some(ScreenEvent::Frame { peer, cam, key, ts, data }) = ev_b.recv().await {
+                return (peer, cam, key, ts, data);
+            }
+        }
+    })
+    .await
+    .unwrap();
+    assert_eq!(f, (a_id.clone(), true, true, 7, b"kamera-1".to_vec()));
+
+    b.engine.camera_watch(vec![]).unwrap();
+    until(20, "kamera izleyeni kalmadı", || !a.engine.camera_watched()).await;
+    a.engine.camera_stop();
+    until(20, "kamera kapandı", || bb.team().is_some_and(|t| t.members.iter().all(|m| m.camera.is_none()))).await;
 }

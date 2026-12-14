@@ -7,6 +7,7 @@
   import Cakisma from "./Cakisma.svelte";
   import Haric from "./Haric.svelte";
   import Secici from "./Secici.svelte";
+  import Dosyalar from "./Dosyalar.svelte";
 
   import FolderMenu from "../lib/FolderMenu.svelte";
   import SharedFolders from "../lib/SharedFolders.svelte";
@@ -26,6 +27,7 @@
   const conflicts = $derived(st?.type === "Conflict" ? st.conflicts.length : 0);
   const tabs: { id: Tab; label: string }[] = [
     { id: "genel", label: "Genel" },
+    { id: "dosyalar", label: "Dosyalar" },
     { id: "gecmis", label: "Geçmiş" },
     { id: "cakisma", label: "Çakışmalar" },
     { id: "secici", label: "Bu bilgisayara inenler" },
@@ -122,6 +124,7 @@
   </nav>
   <div class="content">
     {#if app.tab === "genel"}<Pano />
+    {:else if app.tab === "dosyalar"}<Dosyalar />
     {:else if app.tab === "gecmis"}<Gecmis />
     {:else if app.tab === "secici"}<Secici />
     {:else if app.tab === "haric"}<Haric />

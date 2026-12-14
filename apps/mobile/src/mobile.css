@@ -1,0 +1,8 @@
+/* Telefon: dokunmatik için daha büyük hedefler, seçim ve vurgu kapalı, klavye açılınca sayfa kısalsın. */
+html, body { overscroll-behavior: none; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
+input, textarea, pre, .bubble p { -webkit-user-select: text; user-select: text; }
+body { background: var(--ink); font-size: 15px; }
+input { font: inherit; color: inherit; background: var(--ink); border: 1px solid var(--line); border-radius: 10px; padding: 0 12px; outline: none; }
+input:focus { border-color: var(--accent); }
+button { min-height: 40px; touch-action: manipulation; }
+button.small { min-height: 34px; padding: 4px 12px; font-size: 13px; }

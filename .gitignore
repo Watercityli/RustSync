@@ -3,3 +3,5 @@ node_modules/
 dist/
 apps/desktop/src-tauri/gen/schemas/
 .superpowers/
+
+apps/mobile/src-tauri/gen/

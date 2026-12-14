@@ -3,6 +3,7 @@
 //! kodluyoruz. Arayüz sadece listeyi gösterip seçimi bize söylüyor.
 
 pub mod convert;
+pub mod input;
 pub mod share;
 
 #[cfg(windows)]

@@ -1,0 +1,218 @@
+//! RustSync telefon uygulaması. Masaüstündeki motorun aynısı çalışır; telefon ekibe normal üye olarak katılır
+//! ama klasörleri indirmez: dosyalara, klasörü tutan bir bilgisayardan bakar (bkz. `rustsync_core::remote`).
+//! Sohbet ve ses masaüstüyle aynı yoldan gider.
+
+use rustsync_core::engine::{ChatDto, Engine, TeamDto};
+use rustsync_core::net::NetMode;
+use std::path::PathBuf;
+use tauri::ipc::{Channel, InvokeBody, InvokeResponseBody, Request, Response};
+use tauri::{Emitter, Manager, State};
+use uuid::Uuid;
+
+type CmdResult<T> = Result<T, String>;
+
+fn err<E: std::fmt::Display>(e: E) -> String {
+    e.to_string()
+}
+
+fn uuid(s: &str) -> CmdResult<Uuid> {
+    Uuid::parse_str(s).map_err(err)
+}
+
+struct App {
+    engine: Engine,
+    cache: PathBuf,
+}
+
+/// Önizleme için arayüze gönderilecek en büyük dosya.
+const MAX_PREVIEW: u64 = 200 * 1024 * 1024;
+
+#[derive(serde::Serialize)]
+struct Status {
+    name: String,
+    me: String,
+    team: Option<TeamDto>,
+}
+
+#[tauri::command]
+fn m_status(app: State<'_, App>) -> Status {
+    Status {
+        name: app.engine.settings().device_name,
+        me: rustsync_core::team::hex(&app.engine.node_id()),
+        team: app.engine.team(),
+    }
+}
+
+#[tauri::command]
+fn m_set_name(app: State<'_, App>, name: String) -> CmdResult<()> {
+    app.engine.set_device_name(&name).map_err(err)
+}
+
+#[tauri::command]
+async fn m_join(app: State<'_, App>, code: String) -> CmdResult<()> {
+    app.engine.join(code.trim()).await.map_err(err)
+}
+
+#[tauri::command]
+async fn m_leave(app: State<'_, App>) -> CmdResult<()> {
+    app.engine.leave_team().await.map_err(err)
+}
+
+#[tauri::command]
+fn get_chat(app: State<'_, App>, limit: usize) -> Vec<ChatDto> {
+    app.engine.chat(limit)
+}
+
+#[tauri::command]
+async fn send_chat(app: State<'_, App>, text: String) -> CmdResult<ChatDto> {
+    app.engine.send_chat(&text).await.map_err(err)
+}
+
+#[tauri::command]
+fn read_attachment(app: State<'_, App>, path: String) -> CmdResult<Response> {
+    app.engine.read_attachment(&path).map(Response::new).map_err(err)
+}
+
+#[tauri::command]
+async fn remote_list(app: State<'_, App>, folder_id: String, dir: String) -> CmdResult<Vec<rustsync_core::remote::RemoteEntry>> {
+    app.engine.remote_list(uuid(&folder_id)?, &dir).await.map_err(err)
+}
+
+/// Dosyayı telefona indirir (önbelleğe) ve içeriğini ham olarak verir. İlerleme `[alınan, toplam]`.
+#[tauri::command]
+async fn remote_open(app: State<'_, App>, folder_id: String, path: String, size: u64, on_progress: Channel<(u64, u64)>) -> CmdResult<Response> {
+    if size > MAX_PREVIEW {
+        return Err("Bu dosya telefonda açmak için çok büyük (200 MB üstü).".into());
+    }
+    let folder = uuid(&folder_id)?;
+    // Önbellekte klasör + yol karması ile tutulur; aynı dosya ikinci açılışta tekrar inmez.
+    let key = blake3::hash(format!("{folder}/{path}").as_bytes()).to_hex();
+    let dest = app.cache.join("dosyalar").join(&key[..32]);
+    let cached = std::fs::metadata(&dest).map(|m| m.len() == size).unwrap_or(false);
+    if !cached {
+        let last = std::sync::Mutex::new(std::time::Instant::now() - std::time::Duration::from_secs(1));
+        app.engine
+            .remote_fetch(folder, &path, &dest, |d, t| {
+                let mut l = last.lock().unwrap();
+                if d == t || l.elapsed() >= std::time::Duration::from_millis(150) {
+                    *l = std::time::Instant::now();
+                    let _ = on_progress.send((d, t));
+                }
+            })
+            .await
+            .map_err(err)?;
+    }
+    let b = tokio::fs::read(&dest).await.map_err(err)?;
+    Ok(Response::new(b))
+}
+
+/// Önbelleği temizler (telefonda yer açmak için).
+#[tauri::command]
+async fn m_clear_cache(app: State<'_, App>) -> CmdResult<u64> {
+    let dir = app.cache.join("dosyalar");
+    let mut freed = 0;
+    if let Ok(mut rd) = tokio::fs::read_dir(&dir).await {
+        while let Ok(Some(e)) = rd.next_entry().await {
+            if let Ok(m) = e.metadata().await {
+                if m.is_file() && tokio::fs::remove_file(e.path()).await.is_ok() {
+                    freed += m.len();
+                }
+            }
+        }
+    }
+    Ok(freed)
+}
+
+// --- Ses: masaüstündeki voice.svelte.ts aynen kullanılıyor, komut adları aynı. ---
+
+#[tauri::command]
+async fn voice_join(app: State<'_, App>, on_frame: Channel<InvokeResponseBody>) -> CmdResult<()> {
+    let mut rx = app.engine.voice_join().await.map_err(err)?;
+    tauri::async_runtime::spawn(async move {
+        while let Some(f) = rx.recv().await {
+            let mut b = Vec::with_capacity(66 + f.data.len());
+            b.extend_from_slice(f.peer.as_bytes());
+            b.extend_from_slice(&f.seq.to_be_bytes());
+            b.extend_from_slice(&f.data);
+            if on_frame.send(InvokeResponseBody::Raw(b)).is_err() {
+                break;
+            }
+        }
+    });
+    Ok(())
+}
+
+#[tauri::command]
+async fn voice_leave(app: State<'_, App>) -> CmdResult<()> {
+    app.engine.voice_leave().await;
+    Ok(())
+}
+
+#[tauri::command]
+fn voice_send(app: State<'_, App>, request: Request<'_>) {
+    match request.body() {
+        InvokeBody::Raw(b) => app.engine.voice_send(b),
+        InvokeBody::Json(v) => {
+            if let Some(b) = rustsync_core::ipc::json_bytes(v) {
+                app.engine.voice_send(&b);
+            }
+        }
+    }
+}
+
+#[tauri::command]
+fn voice_ipc_stats() -> serde_json::Value {
+    serde_json::Value::Null
+}
+
+/// Telefonda bas-konuş tuşu yok; ses kodu çağırırsa sessizce geçsin.
+#[tauri::command]
+fn ptt_watch(vkey: u32) {
+    let _ = vkey;
+}
+
+#[tauri::command]
+fn ptt_stop() {}
+
+#[cfg_attr(mobile, tauri::mobile_entry_point)]
+pub fn run() {
+    tauri::Builder::default()
+        .setup(|app| {
+            let data = app.path().app_data_dir()?;
+            let cache = app.path().app_cache_dir().unwrap_or_else(|_| data.join("cache"));
+            let (engine, mut rx) = tauri::async_runtime::block_on(Engine::start(data.join("motor"), NetMode::Internet))?;
+            // İlk açılışta bilgisayar adı yerine "Telefon" görünsün.
+            let n = engine.settings().device_name;
+            if engine.team().is_none() && (n.trim().is_empty() || n == "bilgisayar" || n == "localhost") {
+                let _ = engine.set_device_name("Telefon");
+            }
+            let handle = app.handle().clone();
+            tauri::async_runtime::spawn(async move {
+                while let Some(ev) = rx.recv().await {
+                    let _ = handle.emit("engine-event", &ev);
+                }
+            });
+            app.manage(App { engine, cache });
+            Ok(())
+        })
+        .invoke_handler(tauri::generate_handler![
+            m_status,
+            m_set_name,
+            m_join,
+            m_leave,
+            get_chat,
+            send_chat,
+            read_attachment,
+            remote_list,
+            remote_open,
+            m_clear_cache,
+            voice_join,
+            voice_leave,
+            voice_send,
+            voice_ipc_stats,
+            ptt_watch,
+            ptt_stop
+        ])
+        .run(tauri::generate_context!())
+        .expect("RustSync açılamadı");
+}

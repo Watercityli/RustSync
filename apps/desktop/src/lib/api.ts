@@ -1,4 +1,4 @@
-import { invoke } from "@tauri-apps/api/core";
+import { Channel, invoke } from "@tauri-apps/api/core";
 import { t, i18n } from "./i18n.svelte";
 
 export type FolderState =
@@ -14,6 +14,23 @@ export type FolderState =
   | { type: "Error"; message: string };
 
 export type ScreenInfo = { width: number; height: number; fps: number; codec: string };
+/** Uzaktan kontrolün durumu (Rust'taki `ControlState`). */
+export type ControlState = {
+  /** Paylaşırken: kontrol isteyenler. */
+  requests: string[];
+  /** Paylaşırken: ekranımı şu an kontrol eden. */
+  controller: string | null;
+  /** İzlerken: kontrol istediğim kişi (cevap bekliyorum). */
+  requested: string | null;
+  /** İzlerken: ekranını kontrol ettiğim kişi. */
+  controlling: string | null;
+};
+/** Uzaktan kontrolde giden tek olay. */
+export type InputEvent =
+  | { t: "move"; x: number; y: number }
+  | { t: "btn"; b: number; down: boolean }
+  | { t: "wheel"; dx: number; dy: number }
+  | { t: "key"; code: string; down: boolean };
 export type SelectEntry = { name: string; path: string; is_dir: boolean; size: number | null; excluded: boolean; inherited: boolean; on_disk: boolean };
 export type BrowseEntry = { name: string; path: string; is_dir: boolean; size: number | null; ignored: boolean; rule: string | null; default_rule: boolean };
 export type VoicePeerStats = { id: string; connected: boolean; sent: number; received: number; send_errors: number; last_error: string | null; max_datagram: number | null; connects: number };
@@ -85,7 +102,7 @@ export type Change = {
 export type Commit = { id: string; author: string; time: number; merge: boolean; changed: Change[] };
 export type Diff = { before: string | null; after: string | null; binary: boolean; too_large?: boolean };
 export type WorkingOn = { folder: string; paths: string[] };
-export type Member = { id: string; name: string; me: boolean; online: boolean | null; in_voice: boolean; voice_connected: boolean; screen?: ScreenInfo | null; working: WorkingOn[]; folders: string[]; role: Role; joined_at: number };
+export type Member = { id: string; name: string; me: boolean; online: boolean | null; in_voice: boolean; voice_connected: boolean; screen?: ScreenInfo | null; camera?: ScreenInfo | null; working: WorkingOn[]; folders: string[]; role: Role; joined_at: number };
 export type TeamFolder = { id: string; name: string; shared_by: string; joined: boolean; mine: boolean; synced_by: string[] };
 export type Team = { id: string; name: string; members: Member[]; folders: TeamFolder[]; settings: TeamSettings; my_role: Role; can_manage: boolean; can_invite: boolean; locks?: FileLock[] };
 export type Invite = { ticket: string; expires_at: number };
@@ -100,7 +117,30 @@ function packAttachment(data: Uint8Array, meta: object): Uint8Array {
   return out;
 }
 
+export interface LinkInfo {
+  id: string;
+  ticket: string;
+  name: string;
+  size: number;
+  created: number;
+  expires: number;
+  state: "waiting" | "sending" | "used" | "revoked" | "locked" | "expired";
+  sent: number;
+}
+export interface LinkPeek {
+  name: string;
+  size: number;
+}
+
 export const api = {
+  linkCreate: (folderId: string, path: string, ttl: number) => invoke<LinkInfo>("link_create", { folderId, path, ttl }),
+  linkList: () => invoke<LinkInfo[]>("link_list"),
+  linkRevoke: (id: string) => invoke<void>("link_revoke", { id }),
+  linkForget: (id: string) => invoke<void>("link_forget", { id }),
+  linkLooks: (text: string) => invoke<boolean>("link_looks", { text }),
+  linkPeek: (ticket: string) => invoke<LinkPeek>("link_peek", { ticket }),
+  linkReceive: (ticket: string, onProgress: Channel<[number, number]>) => invoke<string>("link_receive", { ticket, onProgress }),
+  linkReveal: (path: string) => invoke<void>("link_reveal", { path }),
   settings: () => invoke<Settings>("get_settings"),
   syncNow: (folderId: string) => invoke<void>("sync_now", { folderId }),
   openFolder: (folderId: string) => invoke<void>("open_folder", { folderId }),

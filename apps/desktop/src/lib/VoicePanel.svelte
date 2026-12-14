@@ -2,6 +2,7 @@
   import { app } from "./state.svelte";
   import { voice } from "./voice.svelte";
   import { screenShare } from "./screen.svelte";
+  import { camera } from "./camera.svelte";
   import Avatar from "./Avatar.svelte";
   import { t } from "./i18n.svelte";
 
@@ -48,13 +49,24 @@
     app.openSettings("ses");
   }
 
+  const camsOn = $derived(inside.filter((m) => !m.me && m.camera).length + (camera.on ? 1 : 0));
+  async function toggleCamera() {
+    await camera.toggle();
+    if (camera.error) app.notify(camera.error, "error");
+    // Kamerayı açınca kendini görebilesin diye sahne de açılsın.
+    else if (camera.on && !screenShare.watching && screenShare.selfView !== "full") screenShare.stage = true;
+  }
+
   async function join() {
     await voice.join(me?.id ?? "");
+    // Kontrol istekleri ve kamera kareleri ekrana bakmasan da gelsin.
+    if (voice.joined) screenShare.subscribe().catch(() => {});
     await app.reload();
     if (voice.error) app.notify(voice.error, "error");
   }
   async function leave() {
     screenShare.pickerOpen = false;
+    await camera.reset();
     await screenShare.reset();
     await voice.leave();
     await app.reload();
@@ -86,6 +98,16 @@
                   if (m.me) toggleLivePop();
                   else watchPeer(m);
                 }}>{t("YAYINDA")}</span>
+            {/if}
+            {#if m.camera}
+              <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
+              <span
+                class="cam"
+                title={m.me ? t("Kameran açık") : t("{name} kamerası açık, görmek için tıkla", { name: m.name })}
+                onclick={(e) => {
+                  e.stopPropagation();
+                  if (voice.joined) screenShare.stage = true;
+                }}><svg width="12" height="12" viewBox="0 0 16 16" aria-hidden="true"><rect x="1.5" y="4" width="9" height="8" rx="1.6" fill="none" stroke="currentColor" stroke-width="1.4" /><path d="m10.5 7 4-2.2v6.4l-4-2.2" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" /></svg></span>
             {/if}
             {#if m.me && voice.deafened}<span class="tag bad" title={t("Sağırlaştırıldı")}>{t("sağır")}</span>
             {:else if m.me && voice.muted}<span class="tag bad" title={t("Mikrofon kapalı")}>{t("sessiz")}</span>
@@ -138,6 +160,12 @@
       {/each}
     </ul>
   {/if}
+  {#if voice.joined && camsOn > 0 && !screenShare.stage && !screenShare.watching}
+    <button class="watch cams-btn" onclick={() => (screenShare.stage = true)}>
+      <svg width="13" height="13" viewBox="0 0 16 16" aria-hidden="true"><rect x="1.5" y="4" width="9" height="8" rx="1.6" fill="none" stroke="currentColor" stroke-width="1.3" /><path d="m10.5 7 4-2.2v6.4l-4-2.2" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round" /></svg>
+      {t("Kameraları göster ({n})", { n: camsOn })}
+    </button>
+  {/if}
   {#if voice.joined && voice.ctxState === "suspended"}
     <button class="resume" onclick={() => voice.resume()}>{t("Ses durdu, başlatmak için tıkla")}</button>
   {/if}
@@ -168,6 +196,9 @@
       </button>
       <button class="ic" class:live={screenShare.sharing} onclick={shareButton} disabled={screenShare.starting} title={screenShare.sharing ? t("Ekran paylaşımını bitir") : t("Ekranını paylaş")} aria-pressed={screenShare.sharing} aria-haspopup="dialog">
         <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><rect x="1.5" y="2.5" width="13" height="9" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.4" /><path d="M5.5 14h5M8 11.5V14" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" />{#if screenShare.sharing}<path d="m6 5 4 4M10 5 6 9" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" />{:else}<path d="M8 9.2V4.8M6.2 6.5 8 4.7l1.8 1.8" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" />{/if}</svg>
+      </button>
+      <button class="ic" class:live={camera.on} onclick={toggleCamera} disabled={camera.starting} title={camera.on ? t("Kamerayı kapat") : t("Kamerayı aç")} aria-pressed={camera.on}>
+        <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><rect x="1.5" y="4" width="9" height="8" rx="1.6" fill="none" stroke="currentColor" stroke-width="1.4" /><path d="m10.5 7 4-2.2v6.4l-4-2.2" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" />{#if !camera.on}<path d="M2 2l12 12" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" />{/if}</svg>
       </button>
       <button class="ic" onclick={openSettings} title={t("Ses ayarları")}>
         <svg width="16" height="16" viewBox="0 0 16 16"><circle cx="8" cy="8" r="2.2" fill="none" stroke="currentColor" stroke-width="1.4" /><path d="M8 1.5v2M8 12.5v2M1.5 8h2M12.5 8h2M3.4 3.4l1.4 1.4M11.2 11.2l1.4 1.4M3.4 12.6l1.4-1.4M11.2 4.8l1.4-1.4" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" /></svg>
@@ -214,7 +245,9 @@
   .small { font-size: 12px; }
   .bar { display: flex; flex-direction: column; gap: 6px; padding: 8px; border-radius: 12px; background: rgba(61, 220, 151, 0.08); border: 1px solid rgba(61, 220, 151, 0.25); }
   .status { min-width: 0; display: flex; flex-direction: column; line-height: 1.25; padding: 0 4px; }
-  .controls { display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px; }
+  .controls { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
+  .cam { display: inline-grid; place-items: center; width: 20px; height: 18px; border-radius: 5px; color: var(--accent-hi); background: var(--accent-soft); cursor: pointer; flex: none; }
+  .cams-btn { margin: 6px 0 2px 10px; }
   .ic.live { color: #fff; background: var(--accent); }
   .ic.live:hover { background: var(--accent-hi); }
   .watch { align-self: flex-start; margin: 3px 0 0 30px; display: inline-flex; align-items: center; gap: 6px; font-size: 11.5px; padding: 3px 9px; border-radius: 7px; color: var(--accent-hi); background: var(--accent-soft); border-color: transparent; }

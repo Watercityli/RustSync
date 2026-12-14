@@ -1,0 +1,55 @@
+import { Channel, invoke } from "@tauri-apps/api/core";
+
+export type Member = { id: string; name: string; me: boolean; online: boolean | null; in_voice: boolean; voice_connected: boolean; folders: string[] };
+export type TeamFolder = { id: string; name: string; shared_by: string; joined: boolean; synced_by: string[] };
+export type Team = { id: string; name: string; members: Member[]; folders: TeamFolder[] };
+export type Status = { name: string; me: string; team: Team | null };
+export type Attachment = { name: string; path: string; size: number; mime: string; kind: string; duration_ms?: number };
+export type Chat = { id: string; from: string; name: string; mine: boolean; at: number; text: string; attachment: Attachment | null };
+export type RemoteEntry = { name: string; path: string; is_dir: boolean; size: number };
+
+export const api = {
+  status: () => invoke<Status>("m_status"),
+  setName: (name: string) => invoke<void>("m_set_name", { name }),
+  join: (code: string) => invoke<void>("m_join", { code }),
+  leave: () => invoke<void>("m_leave"),
+  chat: (limit = 300) => invoke<Chat[]>("get_chat", { limit }),
+  send: (text: string) => invoke<Chat>("send_chat", { text }),
+  attachment: (path: string) => invoke<ArrayBuffer>("read_attachment", { path }),
+  list: (folderId: string, dir: string) => invoke<RemoteEntry[]>("remote_list", { folderId, dir }),
+  open: (folderId: string, path: string, size: number, onProgress: Channel<[number, number]>) =>
+    invoke<ArrayBuffer>("remote_open", { folderId, path, size, onProgress }),
+  clearCache: () => invoke<number>("m_clear_cache"),
+};
+
+export function bytes(n: number): string {
+  if (n < 1024) return `${n} B`;
+  const u = ["KB", "MB", "GB", "TB"];
+  let i = -1;
+  do {
+    n /= 1024;
+    i++;
+  } while (n >= 1024 && i < u.length - 1);
+  return `${n.toFixed(n < 10 ? 1 : 0)} ${u[i]}`;
+}
+
+/** Üye kimliğinden sabit bir renk tonu (masaüstüyle aynı fikir). */
+export function hue(id: string): number {
+  let h = 0;
+  for (let i = 0; i < id.length; i++) h = (h * 31 + id.charCodeAt(i)) % 360;
+  return h;
+}
+
+export function mime(name: string): string {
+  const ext = name.split(".").pop()?.toLowerCase() ?? "";
+  const m: Record<string, string> = {
+    png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", gif: "image/gif", webp: "image/webp", bmp: "image/bmp", svg: "image/svg+xml", avif: "image/avif",
+    mp4: "video/mp4", webm: "video/webm", mov: "video/mp4", m4v: "video/mp4",
+    mp3: "audio/mpeg", m4a: "audio/mp4", ogg: "audio/ogg", opus: "audio/ogg", wav: "audio/wav", flac: "audio/flac",
+    pdf: "application/pdf",
+  };
+  return m[ext] ?? "";
+}
+
+const TEXT = /\.(txt|md|markdown|json|jsonc|ya?ml|toml|ini|cfg|conf|csv|tsv|log|xml|html?|css|scss|js|mjs|cjs|ts|tsx|jsx|svelte|vue|rs|go|py|rb|php|java|kt|kts|swift|c|h|cpp|hpp|cc|cs|sh|bat|ps1|sql|lua|gd|tex|srt|env|gitignore|dockerfile)$/i;
+export const isText = (name: string) => TEXT.test(name) || !name.includes(".");

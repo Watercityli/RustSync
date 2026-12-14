@@ -1,0 +1,213 @@
+<script lang="ts">
+  import { Channel } from "@tauri-apps/api/core";
+  import { t } from "../../../desktop/src/lib/i18n.svelte";
+  import { api, bytes, isText, mime, type RemoteEntry, type TeamFolder } from "./api";
+  import { m } from "./state.svelte";
+
+  let folder = $state<TeamFolder | null>(null);
+  let dir = $state("");
+  let entries = $state<RemoteEntry[]>([]);
+  let loading = $state(false);
+  let error = $state<string | null>(null);
+  let filter = $state("");
+  // Açık dosya: indirme ilerlemesi ve önizleme.
+  let open = $state<{ e: RemoteEntry; got: number; total: number; url: string | null; text: string | null; kind: string; err: string | null } | null>(null);
+  let seq = 0;
+
+  const folders = $derived(m.team?.folders ?? []);
+  const crumbs = $derived(dir ? dir.split("/") : []);
+  const shown = $derived(entries.filter((e) => !filter || e.name.toLocaleLowerCase("tr").includes(filter.toLocaleLowerCase("tr"))));
+  // Klasörü tutan çevrimiçi üye sayısı.
+  const holders = (f: TeamFolder) => m.team?.members.filter((x) => !x.me && x.folders.includes(f.id) && x.online) ?? [];
+
+  async function load() {
+    if (!folder) return;
+    const my = ++seq;
+    loading = true;
+    error = null;
+    try {
+      const v = await api.list(folder.id, dir);
+      if (my === seq) entries = v;
+    } catch (e) {
+      if (my === seq) {
+        error = String(e);
+        entries = [];
+      }
+    } finally {
+      if (my === seq) loading = false;
+    }
+  }
+  function go(f: TeamFolder | null, d = "") {
+    folder = f;
+    dir = d;
+    filter = "";
+    entries = [];
+    if (f) load();
+  }
+  function up() {
+    if (!dir) return go(null);
+    dir = crumbs.slice(0, -1).join("/");
+    load();
+  }
+
+  async function view(e: RemoteEntry) {
+    if (!folder) return;
+    closeView();
+    const type = mime(e.name);
+    const kind = type.split("/")[0] || (isText(e.name) && e.size <= 2 * 1024 * 1024 ? "text" : "other");
+    open = { e, got: 0, total: e.size, url: null, text: null, kind, err: null };
+    const ch = new Channel<[number, number]>();
+    ch.onmessage = ([g, tt]) => {
+      if (open && open.e === e) {
+        open.got = g;
+        open.total = tt;
+      }
+    };
+    try {
+      const buf = await api.open(folder.id, e.path, e.size, ch);
+      if (!open || open.e !== e) return;
+      if (kind === "text") open.text = new TextDecoder().decode(buf);
+      else if (kind !== "other" || type) open.url = URL.createObjectURL(new Blob([buf], { type: type || "application/octet-stream" }));
+      open.got = open.total;
+    } catch (err) {
+      if (open && open.e === e) open.err = String(err);
+    }
+  }
+  function closeView() {
+    if (open?.url) URL.revokeObjectURL(open.url);
+    open = null;
+  }
+  // Android geri tuşu: önce önizleme, sonra üst klasör.
+  $effect(() => {
+    const onPop = () => {
+      if (open) closeView();
+      else if (folder) up();
+    };
+    window.addEventListener("rustsync-back", onPop);
+    return () => window.removeEventListener("rustsync-back", onPop);
+  });
+  const pct = $derived(open && open.total ? Math.floor((open.got / open.total) * 100) : 0);
+</script>
+
+{#if !folder}
+  <section class="pad">
+    <h2>{t("Klasörler")}</h2>
+    {#if !folders.length}
+      <p class="muted">{t("Ekipte henüz paylaşılan klasör yok. Bilgisayardan bir klasör paylaşınca burada görünür.")}</p>
+    {:else}
+      <ul class="list">
+        {#each folders as f (f.id)}
+          {@const h = holders(f)}
+          <li>
+            <button class="item" onclick={() => go(f)}>
+              <svg class="ic" width="22" height="22" viewBox="0 0 16 16" aria-hidden="true"><path d="M1.5 4h5l1.5 1.5h6.5v8h-13z" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round" /></svg>
+              <span class="txt">
+                <span class="nm">{f.name}</span>
+                <span class="sub" class:off={!h.length}>{h.length ? t("{who} bilgisayarından", { who: h.map((x) => x.name).join(", ") }) : t("Tutan bilgisayar şu an kapalı")}</span>
+              </span>
+              <span class="chev" aria-hidden="true">›</span>
+            </button>
+          </li>
+        {/each}
+      </ul>
+    {/if}
+  </section>
+{:else}
+  <section class="browse">
+    <div class="top">
+      <button class="back" onclick={up} aria-label={t("Geri")}>‹</button>
+      <div class="where">
+        <span class="nm">{crumbs.length ? crumbs[crumbs.length - 1] : folder.name}</span>
+        <span class="sub">{crumbs.length ? `${folder.name}/${crumbs.slice(0, -1).join("/")}` : t("Klasör")}</span>
+      </div>
+      <button class="back" onclick={load} aria-label={t("Yenile")} disabled={loading}>↻</button>
+    </div>
+    {#if entries.length > 12}<input class="search" placeholder={t("Bu klasörde ara")} bind:value={filter} />{/if}
+    {#if error}
+      <div class="pad"><p class="err">{error}</p><button onclick={load}>{t("Tekrar dene")}</button></div>
+    {:else if loading && !entries.length}
+      <p class="pad muted">{t("Yükleniyor…")}</p>
+    {:else if !shown.length}
+      <p class="pad muted">{filter ? t("Eşleşen dosya yok.") : t("Bu klasör boş.")}</p>
+    {:else}
+      <ul class="list scroll">
+        {#each shown as e (e.path)}
+          <li>
+            <button class="item" onclick={() => (e.is_dir ? ((dir = e.path), (filter = ""), load()) : view(e))}>
+              {#if e.is_dir}
+                <svg class="ic" width="20" height="20" viewBox="0 0 16 16" aria-hidden="true"><path d="M1.5 4h5l1.5 1.5h6.5v8h-13z" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round" /></svg>
+              {:else}
+                <svg class="ic file" width="20" height="20" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 1.5h5.5L13 5v9.5H4z M9.5 1.5V5H13" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round" /></svg>
+              {/if}
+              <span class="txt"><span class="nm">{e.name}</span>{#if !e.is_dir}<span class="sub">{bytes(e.size)}</span>{/if}</span>
+              {#if e.is_dir}<span class="chev" aria-hidden="true">›</span>{/if}
+            </button>
+          </li>
+        {/each}
+      </ul>
+    {/if}
+  </section>
+{/if}
+
+{#if open}
+  <div class="viewer" role="dialog" aria-modal="true" aria-label={open.e.name}>
+    <div class="vtop">
+      <button class="back" onclick={closeView} aria-label={t("Kapat")}>✕</button>
+      <span class="nm">{open.e.name}</span>
+    </div>
+    <div class="vbody">
+      {#if open.err}
+        <p class="err">{open.err}</p>
+        <button onclick={() => open && view(open.e)}>{t("Tekrar dene")}</button>
+      {:else if open.got < open.total || (!open.url && open.text === null && open.kind !== "other")}
+        <div class="prog">
+          <div class="bar"><span style="width:{pct}%"></span></div>
+          <p class="muted">{bytes(open.got)} / {bytes(open.total)} · {pct}%</p>
+        </div>
+      {:else if open.kind === "image" && open.url}
+        <img src={open.url} alt={open.e.name} />
+      {:else if open.kind === "video" && open.url}
+        <!-- svelte-ignore a11y_media_has_caption -->
+        <video src={open.url} controls playsinline></video>
+      {:else if open.kind === "audio" && open.url}
+        <audio src={open.url} controls></audio>
+      {:else if open.text !== null}
+        <pre>{open.text}</pre>
+      {:else}
+        <p class="muted center">{t("Bu dosya türü telefonda önizlenemiyor. Dosya doğrulanarak indirildi; bilgisayarda açabilirsin.")}</p>
+      {/if}
+    </div>
+  </div>
+{/if}
+
+<style>
+  .pad { padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+  .browse { display: flex; flex-direction: column; height: 100%; min-height: 0; }
+  .top, .vtop { display: flex; align-items: center; gap: 8px; padding: 10px 10px 10px 6px; border-bottom: 1px solid var(--line); }
+  .back { width: 44px; height: 44px; padding: 0; font-size: 22px; border: none; background: transparent; color: var(--accent-hi); flex: none; }
+  .where { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+  .search { margin: 10px 12px 0; height: 42px; font-size: 15px; }
+  .list { list-style: none; margin: 0; padding: 0; }
+  .scroll { overflow: auto; flex: 1; -webkit-overflow-scrolling: touch; padding-bottom: 12px; }
+  .list li + li { border-top: 1px solid var(--line); }
+  .item { all: unset; box-sizing: border-box; width: 100%; min-height: 60px; display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 10px 16px; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+  .item:active { background: rgba(91, 140, 255, 0.1); }
+  .ic { color: var(--accent); }
+  .ic.file { color: var(--muted); }
+  .txt { display: flex; flex-direction: column; min-width: 0; }
+  .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 15px; }
+  .sub { font-size: 12.5px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .sub.off { color: var(--faint); }
+  .chev { color: var(--faint); font-size: 22px; }
+  .err { color: var(--bad); }
+  .viewer { position: fixed; inset: 0; z-index: 30; background: var(--ink); display: flex; flex-direction: column; padding-top: env(safe-area-inset-top); padding-bottom: env(safe-area-inset-bottom); }
+  .vtop .nm { flex: 1; }
+  .vbody { flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 12px; }
+  .vbody img, .vbody video { max-width: 100%; max-height: 100%; object-fit: contain; }
+  .vbody audio { width: 100%; }
+  .vbody pre { align-self: stretch; margin: 0; white-space: pre-wrap; word-break: break-word; font-family: ui-monospace, monospace; font-size: 12.5px; line-height: 1.55; flex: 1; }
+  .prog { width: 80%; display: flex; flex-direction: column; gap: 8px; align-items: center; }
+  .bar { width: 100%; height: 8px; border-radius: 999px; background: var(--ink-3); overflow: hidden; }
+  .bar span { display: block; height: 100%; background: var(--accent); transition: width 0.2s linear; }
+  .center { text-align: center; max-width: 30ch; }
+</style>

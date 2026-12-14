@@ -17,14 +17,34 @@
   import UpdateOverlay from "./lib/UpdateOverlay.svelte";
   import { screenShare } from "./lib/screen.svelte";
   import ScreenPicker from "./lib/ScreenPicker.svelte";
+  import ControlPrompt from "./lib/ControlPrompt.svelte";
+  import { UserAttentionType } from "@tauri-apps/api/window";
   // Başka bir sayfaya geçince izleme biter (görüntü ana alanı kaplıyor).
   let lastView = "";
   $effect(() => {
     const v = app.view;
     if (lastView && v !== lastView && screenShare.watching) screenShare.watch(null);
     if (lastView && v !== lastView && screenShare.selfView === "full") screenShare.viewSelf("off");
+    if (lastView && v !== lastView) screenShare.stage = false;
     lastView = v;
   });
+  // Ses kanalındayken kontrol istekleri ve kamera kareleri her zaman gelsin.
+  $effect(() => {
+    if (voice.joined) screenShare.subscribe().catch(() => {});
+  });
+  // Uzaktan kontrolde olan biteni kısa notlarla söyleyelim.
+  screenShare.onControl = (prev, now) => {
+    const nameOf = (id: string | null) => app.team?.members.find((m) => m.id === id)?.name ?? "";
+    // İzleyen taraf: isteğimize cevap geldi ya da kontrol geri alındı.
+    if (prev.requested && !now.requested && now.controlling === prev.requested) app.notify(t("{name} izin verdi, kontrol sende.", { name: nameOf(now.controlling) }));
+    else if (prev.requested && !now.requested && !now.controlling) app.notify(t("{name} kontrol isteğini kabul etmedi.", { name: nameOf(prev.requested) }));
+    if (prev.controlling && !now.controlling && !now.requested) app.notify(t("Kontrol sona erdi."));
+    // Paylaşan taraf: yeni istek geldi. RustSync arkada kalmış olabilir, görev çubuğunda yanıp sönsün.
+    if (now.requests.some((id) => !prev.requests.includes(id))) {
+      voice.chime("peer-join");
+      win.requestUserAttention(UserAttentionType.Informational).catch(() => {});
+    }
+  };
   // Paylaşılan pencere kapanınca ya da yakalama bozulunca haber verelim.
   screenShare.onEnded = (why) =>
     app.notify(why === "closed" ? t("Paylaştığın pencere kapandı, yayın bitti.") : why === "failed" ? t("Ekran yakalanamadı, yayın durdu.") : why, why === "closed" ? "info" : "error");
@@ -384,8 +404,8 @@
       <Welcome />
     {:else}
       <div class="body">
-        <main class:watching={!!screenShare.watching || screenShare.selfView === "full"}>
-          {#if screenShare.watching || screenShare.selfView === "full"}<ScreenViewer />
+        <main class:watching={!!screenShare.watching || screenShare.selfView === "full" || screenShare.stage}>
+          {#if screenShare.watching || screenShare.selfView === "full" || screenShare.stage}<ScreenViewer />
           {:else if app.view === "klasor"}<FolderView onshare={share} />
           {:else if app.view === "sohbet"}<Sohbet />
           {:else if app.view === "etkinlik"}<Etkinlik />
@@ -419,6 +439,7 @@
 
   {#if app.inviteOpen}<InviteModal />{/if}
   {#if screenShare.pickerOpen}<ScreenPicker />{/if}
+  <ControlPrompt />
   {#if app.fileHistory}<SurumGecmisi />{/if}
   {#if app.switching !== null}
     <div class="switching" role="status" aria-live="polite">
