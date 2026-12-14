@@ -71,9 +71,12 @@
     }
   }
 
-  // Önizlemeler sırayla, ikişer ikişer: arayüz akıcı kalsın, işlemci de boşuna yorulmasın.
+  // Önizlemeler tek tek ve sırayla geliyor; aralarda arayüze nefes aldırıyoruz. İlk turda hepsi, sonra
+  // sadece ekranda görünen kartlar yenileniyor. Kendi penceremiz (RustSync) bir kez, sadece simgesi için soruluyor.
+  const visible = new Set<string>();
   let running = false;
   let again = false;
+  const breathe = () => new Promise<void>((r) => setTimeout(r, 30));
   async function refreshThumbs() {
     if (running) {
       again = true;
@@ -83,15 +86,18 @@
     try {
       do {
         again = false;
-        const todo = shown.map((s) => s.id);
-        const work = async () => {
-          for (let id = todo.shift(); id && alive; id = todo.shift()) {
-            const th = await screenShare.thumb(id, TW, TH);
-            if (!alive) return;
-            thumbs = { ...thumbs, [id]: th };
-          }
-        };
-        await Promise.all([work(), work()]);
+        const firstTime = shown.filter((s) => !(s.id in thumbs));
+        const stale = shown.filter((s) => s.id in thumbs && visible.has(s.id) && !s.own && !s.minimized);
+        for (const s of [...firstTime, ...stale]) {
+          if (!alive) return;
+          const th = await screenShare.thumb(s.id, TW, TH);
+          if (!alive) return;
+          // Simge değişmiyor: eskisini tut ki simge tuvali boşuna yeniden çizilmesin.
+          const prev = thumbs[s.id];
+          if (th && prev?.icon) th.icon = prev.icon;
+          thumbs = { ...thumbs, [s.id]: th };
+          await breathe();
+        }
       } while (again && alive);
     } finally {
       running = false;
@@ -101,18 +107,45 @@
   let timer: ReturnType<typeof setTimeout> | undefined;
   async function loop() {
     if (!alive) return;
-    await loadList();
-    await refreshThumbs();
+    // Pencere arkadaysa (simge durumunda) hiç uğraşma.
+    if (!document.hidden) {
+      await loadList();
+      await refreshThumbs();
+    }
     if (!alive) return;
-    // Ekranlar hızlı değişir, pencerelerin listesi o kadar sık değil.
-    timer = setTimeout(loop, tab === "screen" ? 1500 : 2500);
+    timer = setTimeout(loop, 3000);
+  }
+
+  /** Kart ekranda görünüyor mu? Kaydırınca görünmeyenlerin önizlemesi yenilenmiyor. */
+  let io: IntersectionObserver | undefined;
+  function seen(node: HTMLElement, id: string) {
+    node.dataset.sid = id;
+    io ??= new IntersectionObserver((es) => {
+      for (const e of es) {
+        const k = (e.target as HTMLElement).dataset.sid;
+        if (!k) continue;
+        if (e.isIntersecting) visible.add(k);
+        else visible.delete(k);
+      }
+    });
+    io.observe(node);
+    return {
+      destroy() {
+        io?.unobserve(node);
+        visible.delete(id);
+      },
+    };
   }
 
   onMount(() => {
+    // Seçici açıkken arkadaki animasyonlar (konuşma dalgası vs.) dursun; zaten koyu perdenin arkasındalar.
+    document.documentElement.classList.add("sp-open");
     loop();
   });
   onDestroy(() => {
+    document.documentElement.classList.remove("sp-open");
     alive = false;
+    io?.disconnect();
     clearTimeout(timer);
     thumbs = {};
     list = [];
@@ -220,6 +253,7 @@
         {#each shown as s, i (s.id)}
           {@const th = thumbs[s.id]}
           <button
+            use:seen={s.id}
             class="card"
             role="option"
             aria-selected={picked === s.id}
@@ -298,8 +332,10 @@
 </div>
 
 <style>
-  .backdrop { position: fixed; inset: 0; background: rgba(5, 7, 12, 0.62); backdrop-filter: blur(6px); display: grid; place-items: center; z-index: 20; }
-  .modal { width: min(900px, 94vw); max-height: min(720px, 88vh); padding: 20px 22px; display: flex; flex-direction: column; gap: 14px; background: var(--ink-2); border: 1px solid var(--line-strong); border-radius: 16px; box-shadow: 0 30px 80px rgba(0, 0, 0, 0.5); }
+  /* Arkayı bulanıklaştırmıyoruz: WebView ekran kartsız çalışıyor, bulanıklık her karede işlemciyle baştan
+     hesaplanıyordu (arkada biri konuşurken dalga animasyonu yüzünden saniyede 60 kez). Kasmanın büyük kısmı buydu. */
+  .backdrop { position: fixed; inset: 0; background: rgba(5, 7, 12, 0.8); display: grid; place-items: center; z-index: 20; contain: strict; }
+  .modal { width: min(900px, 94vw); max-height: min(720px, 88vh); padding: 20px 22px; display: flex; flex-direction: column; gap: 14px; background: var(--ink-2); border: 1px solid var(--line-strong); border-radius: 16px; box-shadow: 0 18px 40px rgba(0, 0, 0, 0.45); contain: layout paint; }
   header { display: grid; grid-template-columns: auto 1fr auto; gap: 14px; align-items: start; }
   header h2 { margin: 0 0 4px; font-family: var(--display); font-size: 19px; }
   header p { margin: 0; font-size: 13px; line-height: 1.5; }
@@ -315,7 +351,7 @@
   .tabs button.on .count { background: var(--accent); color: #fff; }
 
   .grid { flex: 1; min-height: 220px; overflow-y: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(196px, 1fr)); gap: 12px; align-content: start; padding: 2px 4px 4px 2px; margin: 0 -4px 0 -2px; }
-  .card { all: unset; box-sizing: border-box; cursor: pointer; display: flex; flex-direction: column; gap: 8px; padding: 7px; border-radius: 12px; background: rgba(255, 255, 255, 0.025); border: 1px solid var(--line); transition: border-color 0.12s, background 0.12s, transform 0.12s; }
+  .card { all: unset; box-sizing: border-box; cursor: pointer; display: flex; flex-direction: column; gap: 8px; padding: 7px; border-radius: 12px; background: rgba(255, 255, 255, 0.025); border: 1px solid var(--line); transition: border-color 0.12s, background 0.12s; contain: layout paint; }
   .card:hover { background: rgba(91, 140, 255, 0.06); border-color: rgba(91, 140, 255, 0.35); }
   .card:focus-visible { outline: 2px solid var(--accent-hi); outline-offset: 2px; }
   .card.on { background: rgba(91, 140, 255, 0.1); border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent), 0 10px 26px -14px rgba(91, 140, 255, 0.7); }
@@ -323,8 +359,8 @@
   .thumb canvas { max-width: 100%; max-height: 100%; display: block; }
   .ph { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; color: var(--faint); font-size: 11.5px; background: radial-gradient(120% 90% at 50% 30%, rgba(91, 140, 255, 0.14), transparent 70%), #070a11; }
   .ph-ic { width: 40px !important; height: 40px !important; image-rendering: auto; }
-  .ph.loading, .skel .thumb { background: linear-gradient(100deg, #0b0f18 30%, #141b2b 50%, #0b0f18 70%) 0 0 / 300% 100%; animation: shimmer 1.3s linear infinite; }
-  @keyframes shimmer { to { background-position: -150% 0; } }
+  /* Yüklenirken parıltı animasyonu yok: sürekli çizim istiyordu. Düz bir zemin yeter, önizleme zaten hemen geliyor. */
+  .ph.loading, .skel .thumb { background: linear-gradient(160deg, #0d121d, #0a0e16); }
   .flag { position: absolute; top: 6px; left: 6px; font-size: 9.5px; font-weight: 700; letter-spacing: 0.05em; padding: 3px 6px; border-radius: 5px; color: var(--signal); background: rgba(10, 13, 20, 0.85); border: 1px solid var(--line-strong); }
   .flag.live { color: #fff; background: var(--accent); border-color: transparent; }
   .tick { position: absolute; top: 6px; right: 6px; width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; color: #fff; background: var(--accent); box-shadow: 0 2px 8px rgba(0, 0, 0, 0.5); }
@@ -356,6 +392,7 @@
   .go { display: inline-flex; align-items: center; gap: 8px; min-width: 150px; justify-content: center; height: 38px; font-size: 13.5px; }
   .spin { width: 13px; height: 13px; border-radius: 50%; border: 2px solid rgba(255, 255, 255, 0.3); border-top-color: #fff; animation: sp 0.8s linear infinite; }
   @keyframes sp { to { transform: rotate(360deg); } }
-  @media (prefers-reduced-motion: reduce) { .ph.loading, .skel .thumb, .spin { animation: none; } }
+  :global(html.sp-open *:not(.spin)) { animation-play-state: paused !important; }
+  @media (prefers-reduced-motion: reduce) { .spin { animation: none; } }
   @media (max-width: 640px) { footer { flex-direction: column; align-items: stretch; } .acts { justify-content: flex-end; } }
 </style>

@@ -14,7 +14,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Watercityli/rustsync/releases/latest"><img src="https://img.shields.io/badge/s%C3%BCr%C3%BCm-0.8.1-5b8cff" alt="Sürüm 0.8.1" /></a>
+  <a href="https://github.com/Watercityli/rustsync/releases/latest"><img src="https://img.shields.io/badge/s%C3%BCr%C3%BCm-0.8.2-5b8cff" alt="Sürüm 0.8.2" /></a>
   <img src="https://img.shields.io/badge/platform-Windows%2010%20%2F%2011-5b8cff" alt="Platform: Windows 10 / 11" />
   <img src="https://img.shields.io/badge/%C3%A7ekirdek-Rust-dea584" alt="Çekirdek: Rust" />
   <img src="https://img.shields.io/badge/aray%C3%BCz-Tauri%202%20%2B%20Svelte%205-24c8db" alt="Arayüz: Tauri 2 + Svelte 5" />
@@ -47,8 +47,9 @@ OneDrive'a tek bir proje klasörünü paylaştırmak isterken o Masaüstü'nü, 
 - **Hiçbir değişiklik kaybolmaz.** Her senkron bir sürümdür; aynı satıra iki kişi dokunduysa ikisini yan yana görüp sen seçersin.
 - **Ekip tek yerde.** Kim çevrim içi, kim hangi dosyada çalışıyor, sohbet ve ses kanalı aynı pencerede.
 
-## Yenilikler (0.8.1)
+## Yenilikler (0.8.2)
 
+- ⚡ **Seçici artık kasmıyor (0.8.2):** Seçici açıkken arka plandaki bulanıklık ve animasyonlar duruyor, önizlemeler sırayla ve sadece görünen kartlar için, üç saniyede bir yenileniyor. RustSync'in kendi penceresi önizlenmiyor, çünkü bu arayüzü her seferinde dondurup baştan çizdiriyordu. Küçültme de daha hızlı bir yöntemle yapılıyor.
 - 🖥️ **RustSync'in kendi paylaşım seçicisi:** Ekran düğmesine basınca artık Windows'un ve tarayıcının sade listesi değil, uygulamanın kendi penceresi açılır. Pencereler ve ekranlar ayrı sekmelerde, canlı küçük önizlemeleri ve uygulama simgeleriyle listelenir. Simge durumundaki pencereler de görünür. Kaliteyi ve kare hızını aynı pencerede seçersin; **Enter** ya da çift tıklama paylaşımı başlatır.
 - 🚫 **Altta açılan paylaşım çubuğu yok:** Paylaşırken ekranın altında açılan "paylaşılıyor" çubuğu ve görev çubuğundaki ayrı pencere kalktı. Yakalama ve kodlama artık RustSync'in içinde yapılıyor.
 - 🔁 **Kaynağı değiştir:** Yayını bitirmeden başka bir pencereye ya da ekrana geç; izleyenlerin yayını kesilmez.
@@ -459,7 +460,7 @@ rustsync/
 
 ## Durum
 
-Sürüm **0.8.1**. 166 otomatik test her gönderimde Linux'ta ve Windows'ta çalışır. Neleri doğruladıkları:
+Sürüm **0.8.2**. 168 otomatik test her gönderimde Linux'ta ve Windows'ta çalışır. Neleri doğruladıkları:
 
 - **Veri bütünlüğü:** Her türden dosya (ikili, boş, büyük, Unicode adlı, 260 karakteri aşan yollu) bit bit aynı gider. Yarıda kopan aktarım, uygulama yeniden açılınca kaldığı yerden bozulmadan tamamlanır. Aynı anda yapılan değişikliklerin hiçbiri kaybolmaz; Windows'ta kilitli dosyaya gelen sürüm kilit kalkınca yazılır.
 - **Senkron:** Birleştirme, çakışma, yarıda kesilen ve eşzamanlı senkron, eski sürümler temizlendikten sonra senkron, 2 ve 3 cihazlı rastgele stres testleri (herkes aynı sonuca varır, hiçbir sürüm kaybolmaz) ve üç motorun gerçek ağ üzerinden uçtan uca ekip senkronu.

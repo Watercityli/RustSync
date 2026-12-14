@@ -14,7 +14,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Watercityli/rustsync/releases/latest"><img src="https://img.shields.io/badge/version-0.8.1-5b8cff" alt="Version 0.8.1" /></a>
+  <a href="https://github.com/Watercityli/rustsync/releases/latest"><img src="https://img.shields.io/badge/version-0.8.2-5b8cff" alt="Version 0.8.2" /></a>
   <img src="https://img.shields.io/badge/platform-Windows%2010%20%2F%2011-5b8cff" alt="Platform: Windows 10 / 11" />
   <img src="https://img.shields.io/badge/core-Rust-dea584" alt="Core: Rust" />
   <img src="https://img.shields.io/badge/UI-Tauri%202%20%2B%20Svelte%205-24c8db" alt="UI: Tauri 2 + Svelte 5" />
@@ -49,8 +49,9 @@ Ask OneDrive to share a single project folder and it starts backing up your Desk
 - **No change is ever lost.** Every sync is a version; if two people touched the same line, you see both side by side and choose.
 - **The team in one place.** Who's online, who's working on which file, chat and voice, all in the same window.
 
-## What's new (0.8.1)
+## What's new (0.8.2)
 
+- ⚡ **The picker no longer stutters (0.8.2):** While the picker is open, the background blur and animations stop, and thumbnails refresh one at a time, only for visible cards, every three seconds. RustSync's own window is no longer previewed, because that froze the UI and forced a full redraw each time. Downscaling is faster too.
 - 🖥️ **RustSync's own share picker:** The screen button now opens RustSync's own window instead of the plain Windows and browser list. Windows and screens sit on separate tabs, each with a live thumbnail and the app's icon. Minimized windows show up too. Quality and frame rate are picked in the same window; **Enter** or a double-click starts sharing.
 - 🚫 **No more sharing bar at the bottom:** The "sharing" bar that opened at the bottom of the screen, and its separate window on the taskbar, are gone. Capture and encoding now happen inside RustSync.
 - 🔁 **Change source:** Switch to another window or screen without ending the stream; viewers keep watching.
@@ -391,7 +392,7 @@ rustsync/
 
 ## Status
 
-Version **0.8.1**. 166 automated tests run on Linux and Windows for every push. What they verify:
+Version **0.8.2**. 168 automated tests run on Linux and Windows for every push. What they verify:
 
 - **Data integrity:** Every kind of file (binary, empty, large, Unicode-named, paths over 260 characters) arrives bit for bit. A transfer cut off midway completes intact after the app reopens. Simultaneous edits are never lost; an update to a locked file on Windows is written once the lock is released.
 - **Sync:** Merging, conflicts, interrupted and concurrent syncs, syncing after old versions are cleaned up, randomized stress tests on 2 and 3 devices (everyone converges, no version is lost) and end-to-end team sync between three engines over a real network.

@@ -5,7 +5,8 @@
 
 use std::collections::HashMap;
 use std::ffi::c_void;
-use std::time::Duration;
+use std::sync::{Mutex, OnceLock};
+use std::time::{Duration, Instant};
 
 use windows::core::{BOOL, HSTRING, PCWSTR};
 use windows::Win32::Foundation::{CloseHandle, HWND, LPARAM, RECT, WPARAM};
@@ -15,9 +16,9 @@ use windows::Win32::Graphics::Direct3D11::{
 use windows::Win32::Graphics::Dwm::{DwmGetWindowAttribute, DWMWA_CLOAKED, DWMWA_EXTENDED_FRAME_BOUNDS};
 use windows::Win32::Graphics::Dxgi::Common::DXGI_SAMPLE_DESC;
 use windows::Win32::Graphics::Gdi::{
-    CreateCompatibleBitmap, CreateCompatibleDC, CreateDIBSection, DeleteDC, DeleteObject, EnumDisplayMonitors, GetDC, GetMonitorInfoW,
-    PatBlt, ReleaseDC, SelectObject, SetBrushOrgEx, SetStretchBltMode, StretchBlt, BITMAPINFO, BITMAPINFOHEADER, BI_RGB, BLACKNESS,
-    DIB_RGB_COLORS, HALFTONE, HBITMAP, HDC, HGDIOBJ, HMONITOR, MONITORINFO, MONITORINFOEXW, SRCCOPY, WHITENESS,
+    BitBlt, CreateCompatibleDC, CreateDIBSection, DeleteDC, DeleteObject, EnumDisplayMonitors, GetDC, GetMonitorInfoW, PatBlt, ReleaseDC,
+    SelectObject, BITMAPINFO, BITMAPINFOHEADER, BI_RGB, BLACKNESS, DIB_RGB_COLORS, HBITMAP, HDC, HGDIOBJ, HMONITOR, MONITORINFO,
+    MONITORINFOEXW, SRCCOPY, WHITENESS,
 };
 use windows::Win32::Storage::FileSystem::{GetFileVersionInfoSizeW, GetFileVersionInfoW, VerQueryValueW};
 use windows::Win32::Storage::Xps::{PrintWindow, PRINT_WINDOW_FLAGS};
@@ -41,7 +42,7 @@ use windows_capture::settings::{
 };
 use windows_capture::window::Window;
 
-use crate::convert::{bgra_to_rgba_in_place, is_blank};
+use crate::convert::Shrink;
 use crate::share::{EndReason, Feeder, Options};
 use crate::{Source, Thumb, ICON};
 
@@ -118,9 +119,42 @@ fn monitors() -> Vec<Source> {
     out
 }
 
+#[derive(Clone)]
 struct AppInfo {
     name: String,
     path: Option<Vec<u16>>,
+}
+
+/// Seçici açıkken liste ve önizlemeler birkaç saniyede bir yenileniyor. Her seferinde .exe'nin sürüm
+/// bilgisini okumak ve simgeyi yeniden çizmek boşa iş; kısa süre aklımızda tutuyoruz.
+const CACHE_FOR: Duration = Duration::from_secs(30);
+
+fn cached<K: std::hash::Hash + Eq + Copy, V: Clone>(
+    map: &'static OnceLock<Mutex<HashMap<K, (Instant, V)>>>,
+    key: K,
+    make: impl FnOnce() -> V,
+) -> V {
+    let m = map.get_or_init(Default::default);
+    if let Some((at, v)) = m.lock().unwrap().get(&key) {
+        if at.elapsed() < CACHE_FOR {
+            return v.clone();
+        }
+    }
+    let v = make();
+    let mut g = m.lock().unwrap();
+    // Eskiyenleri ara ara süpür; seçici kapalıyken zaten kimse buraya gelmiyor.
+    if g.len() > 128 {
+        g.retain(|_, (at, _)| at.elapsed() < CACHE_FOR);
+    }
+    g.insert(key, (Instant::now(), v.clone()));
+    v
+}
+
+static APPS: OnceLock<Mutex<HashMap<u32, (Instant, AppInfo)>>> = OnceLock::new();
+static ICONS: OnceLock<Mutex<HashMap<usize, (Instant, Option<Vec<u8>>)>>> = OnceLock::new();
+
+fn app_of(pid: u32) -> AppInfo {
+    cached(&APPS, pid, || app_info(pid))
 }
 
 fn windows_list() -> Vec<Source> {
@@ -142,7 +176,7 @@ fn windows_list() -> Vec<Source> {
         let Some((w, hgt, minimized)) = (unsafe { shareable(h) }) else { continue };
         let mut pid = 0u32;
         unsafe { GetWindowThreadProcessId(h, Some(&mut pid)) };
-        let app = apps.entry(pid).or_insert_with(|| app_info(pid));
+        let app = apps.entry(pid).or_insert_with(|| app_of(pid));
         let title = unsafe {
             let n = GetWindowTextLengthW(h);
             let mut buf = vec![0u16; n as usize + 1];
@@ -317,8 +351,12 @@ impl Dib {
         Some(Dib { dc, bmp, old, bits: bits as *mut u8, w, h })
     }
 
+    unsafe fn bytes(&self) -> &[u8] {
+        std::slice::from_raw_parts(self.bits, (self.w * self.h * 4) as usize)
+    }
+
     unsafe fn pixels(&self) -> Vec<u8> {
-        std::slice::from_raw_parts(self.bits, (self.w * self.h * 4) as usize).to_vec()
+        self.bytes().to_vec()
     }
 }
 
@@ -350,16 +388,6 @@ fn thumb_size(w: i32, h: i32, max_w: u32, max_h: u32) -> (i32, i32) {
     (((w as f64 * s).round() as i32).max(1), ((h as f64 * s).round() as i32).max(1))
 }
 
-unsafe fn finish(dib: &Dib) -> (Vec<u8>, bool) {
-    let mut px = dib.pixels();
-    let blank = is_blank(&px);
-    bgra_to_rgba_in_place(&mut px);
-    for a in px.iter_mut().skip(3).step_by(4) {
-        *a = 255;
-    }
-    (px, blank)
-}
-
 pub fn thumbnail(id: &str, max_w: u32, max_h: u32) -> Option<Thumb> {
     let max_w = max_w.clamp(16, 640);
     let max_h = max_h.clamp(16, 400);
@@ -373,8 +401,11 @@ pub fn thumbnail(id: &str, max_w: u32, max_h: u32) -> Option<Thumb> {
         }
         let mut pid = 0u32;
         GetWindowThreadProcessId(h, Some(&mut pid));
-        let icon = window_icon(h, app_info(pid).path.as_deref());
-        let mut t = window_thumb(h, max_w, max_h).unwrap_or(Thumb { width: 0, height: 0, rgba: Vec::new(), blank: true, icon: None });
+        let icon = cached(&ICONS, h.0 as usize, || window_icon(h, app_of(pid).path.as_deref()));
+        let none = Thumb { width: 0, height: 0, rgba: Vec::new(), blank: true, icon: None };
+        // Kendi penceremizi çizdirmiyoruz: PrintWindow bizim arayüz iş parçacığımızı bütün pencereyi
+        // baştan çizmeye zorluyordu, seçici de tam o pencerenin içinde olduğu için her seferinde takılıyordu.
+        let mut t = if pid == GetCurrentProcessId() { none } else { window_thumb(h, max_w, max_h).unwrap_or(none) };
         t.icon = icon;
         Some(t)
     }
@@ -387,14 +418,24 @@ unsafe fn monitor_thumb(m: HMONITOR, max_w: u32, max_h: u32) -> Option<Thumb> {
     }
     let r = mi.rcMonitor;
     let (w, h) = (r.right - r.left, r.bottom - r.top);
+    if w <= 0 || h <= 0 {
+        return None;
+    }
     let (tw, th) = thumb_size(w, h, max_w, max_h);
     let screen = ScreenDc::get()?;
-    let dib = Dib::new(screen.0, tw, th)?;
-    // Ekrandan doğrudan küçülterek kopyala: tam boy ara görüntü yok, bellek de harcanmıyor.
-    SetStretchBltMode(dib.dc, HALFTONE);
-    let _ = SetBrushOrgEx(dib.dc, 0, 0, None);
-    let _ = StretchBlt(dib.dc, 0, 0, tw, th, Some(screen.0), r.left, r.top, w, h, SRCCOPY);
-    let (rgba, blank) = finish(&dib);
+    // Ekranı şerit şerit kopyalayıp küçültüyoruz: 4K ekranda bile tam boy kopya (33 MB) tutulmuyor,
+    // tek seferde en fazla birkaç MB'lık şerit var.
+    const BAND: i32 = 240;
+    let band = Dib::new(screen.0, w, BAND.min(h))?;
+    let mut sh = Shrink::new(w as usize, h as usize, tw as usize, th as usize);
+    let mut y = 0;
+    while y < h {
+        let n = BAND.min(h - y);
+        BitBlt(band.dc, 0, 0, w, n, Some(screen.0), r.left, r.top + y, SRCCOPY).ok()?;
+        sh.feed(band.bytes(), w as usize * 4, 0, y as usize, n as usize);
+        y += n;
+    }
+    let (tw, th, rgba, blank) = sh.finish();
     Some(Thumb { width: tw as u32, height: th as u32, rgba, blank, icon: None })
 }
 
@@ -411,31 +452,21 @@ unsafe fn window_thumb(h: HWND, max_w: u32, max_h: u32) -> Option<Thumb> {
         return None;
     }
     let screen = ScreenDc::get()?;
-    // Pencereyi kendi boyunda geçici bir tuvale çizdir. PW_RENDERFULLCONTENT (2) olmazsa Chrome, Edge,
-    // oyunlar gibi GPU ile çizenler kapkara gelir; WebView2'nin seçicisindeki siyah kutular bundandı.
-    let full_dc = CreateCompatibleDC(Some(screen.0));
-    let full_bmp = CreateCompatibleBitmap(screen.0, ww, wh);
-    let old = SelectObject(full_dc, full_bmp.into());
-    let ok = PrintWindow(h, full_dc, PRINT_WINDOW_FLAGS(2)).as_bool();
-    let result = if ok {
-        // Görünmez kenarı kırp, sonra küçült.
-        let (ox, oy) = ((vr.left - wr.left).clamp(0, ww), (vr.top - wr.top).clamp(0, wh));
-        let (vw, vh) = ((vr.right - vr.left).clamp(1, ww - ox), (vr.bottom - vr.top).clamp(1, wh - oy));
-        let (tw, th) = thumb_size(vw, vh, max_w, max_h);
-        Dib::new(screen.0, tw, th).map(|dib| {
-            SetStretchBltMode(dib.dc, HALFTONE);
-            let _ = SetBrushOrgEx(dib.dc, 0, 0, None);
-            let _ = StretchBlt(dib.dc, 0, 0, tw, th, Some(full_dc), ox, oy, vw, vh, SRCCOPY);
-            let (rgba, blank) = finish(&dib);
-            Thumb { width: tw as u32, height: th as u32, rgba, blank, icon: None }
-        })
-    } else {
-        None
-    };
-    SelectObject(full_dc, old);
-    let _ = DeleteDC(full_dc);
-    let _ = DeleteObject(full_bmp.into());
-    result
+    // Pencereyi kendi boyunda, piksellerine doğrudan eriştiğimiz bir tuvale çizdir. PW_RENDERFULLCONTENT (2)
+    // olmazsa Chrome, Edge, oyunlar gibi GPU ile çizenler kapkara gelir.
+    let full = Dib::new(screen.0, ww, wh)?;
+    if !PrintWindow(h, full.dc, PRINT_WINDOW_FLAGS(2)).as_bool() {
+        return None;
+    }
+    // Görünmez kenarı kırp, sonra kendi küçültücümüzle indir (GDI'ın HALFTONE'u çok yavaştı).
+    let (ox, oy) = ((vr.left - wr.left).clamp(0, ww - 1), (vr.top - wr.top).clamp(0, wh - 1));
+    let (vw, vh) = ((vr.right - vr.left).clamp(1, ww - ox), (vr.bottom - vr.top).clamp(1, wh - oy));
+    let (tw, th) = thumb_size(vw, vh, max_w, max_h);
+    let mut sh = Shrink::new(vw as usize, vh as usize, tw as usize, th as usize);
+    let stride = ww as usize * 4;
+    sh.feed(&full.bytes()[oy as usize * stride..], stride, ox as usize, 0, vh as usize);
+    let (tw, th, rgba, blank) = sh.finish();
+    Some(Thumb { width: tw as u32, height: th as u32, rgba, blank, icon: None })
 }
 
 /// Pencerenin simgesi, 32x32 RGBA. Saydamlığı doğru çıkarmak için simgeyi bir siyah bir beyaz

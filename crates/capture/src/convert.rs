@@ -129,3 +129,76 @@ pub fn is_blank(bgra: &[u8]) -> bool {
     let lit = bgra.chunks_exact(4).step_by(7).filter(|p| p[0] > 12 || p[1] > 12 || p[2] > 12).count();
     lit * 7 * 100 < n // %1'den azı aydınlık
 }
+
+/// Önizleme küçültücü: büyük bir BGRA görüntüyü (istersek şerit şerit) alıp küçük bir RGBA'ya
+/// ortalama alarak indiriyor. GDI'ın HALFTONE küçültmesi büyük pencerede onlarca milisaniye
+/// sürüyordu; bu hem hızlı hem de tam boy ara kopya istemiyor (ekranlar şerit şerit okunuyor).
+pub struct Shrink {
+    sw: usize,
+    sh: usize,
+    tw: usize,
+    th: usize,
+    /// Kaynakta kaç pikselde bir örnek alalım (çok küçültürken hepsini toplamaya gerek yok).
+    step: usize,
+    /// Kaynak sütun → hedef sütun.
+    xmap: Vec<u32>,
+    sums: Vec<u32>,
+    counts: Vec<u32>,
+}
+
+impl Shrink {
+    pub fn new(sw: usize, sh: usize, tw: usize, th: usize) -> Self {
+        let (sw, sh, tw, th) = (sw.max(1), sh.max(1), tw.clamp(1, sw.max(1)), th.clamp(1, sh.max(1)));
+        // 4 kattan fazla küçültüyorsak her iki pikselden birini almak gözle fark edilmiyor, iş dörtte bire iniyor.
+        let step = if sw / tw >= 4 && sh / th >= 4 { 2 } else { 1 };
+        let xmap = (0..sw).map(|x| (x * tw / sw) as u32).collect();
+        Shrink { sw, sh, tw, th, step, xmap, sums: vec![0; tw * th * 3], counts: vec![0; tw * th] }
+    }
+
+    /// Kaynağın `y0`'dan başlayan satırlarını ekler. `rows` BGRA, satır aralığı `stride` bayt;
+    /// her satırda `x0`'dan itibaren `sw` piksel okunur (pencerenin görünmez kenarını atlamak için).
+    pub fn feed(&mut self, rows: &[u8], stride: usize, x0: usize, y0: usize, n: usize) {
+        let step = self.step;
+        for r in 0..n {
+            let y = y0 + r;
+            if y >= self.sh {
+                break;
+            }
+            if y % step != 0 {
+                continue;
+            }
+            let ty = y * self.th / self.sh;
+            let line = r * stride + x0 * 4;
+            let Some(src) = rows.get(line..line + self.sw * 4) else { break };
+            let base = ty * self.tw;
+            let sums = &mut self.sums[base * 3..(base + self.tw) * 3];
+            let counts = &mut self.counts[base..base + self.tw];
+            for (p, &tx) in src.chunks_exact(4).zip(self.xmap.iter()).step_by(step) {
+                let tx = tx as usize;
+                let s = &mut sums[tx * 3..tx * 3 + 3];
+                s[0] += p[0] as u32;
+                s[1] += p[1] as u32;
+                s[2] += p[2] as u32;
+                counts[tx] += 1;
+            }
+        }
+    }
+
+    /// Bitti: RGBA (alfa hep 255) ve "neredeyse tamamen siyah mı" bilgisi.
+    pub fn finish(self) -> (usize, usize, Vec<u8>, bool) {
+        let mut out = vec![255u8; self.tw * self.th * 4];
+        let mut lit = 0usize;
+        for i in 0..self.tw * self.th {
+            let c = self.counts[i].max(1);
+            let (b, g, r) = (self.sums[i * 3] / c, self.sums[i * 3 + 1] / c, self.sums[i * 3 + 2] / c);
+            out[i * 4] = r as u8;
+            out[i * 4 + 1] = g as u8;
+            out[i * 4 + 2] = b as u8;
+            if r > 12 || g > 12 || b > 12 {
+                lit += 1;
+            }
+        }
+        let n = self.tw * self.th;
+        (self.tw, self.th, out, lit * 100 < n)
+    }
+}

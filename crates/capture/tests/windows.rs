@@ -73,3 +73,80 @@ fn list_thumbnails_and_capture() {
     cap.stop();
     assert!(t.elapsed() < Duration::from_secs(3), "durdurmak takıldı");
 }
+
+/// Seçicinin kasmaması için: önizlemeler hızlı olmalı, kendi penceremiz hiç çizdirilmemeli
+/// (çizdirmek bizim arayüz iş parçacığımızı kilitliyordu). Süreleri CI günlüğüne yazıyoruz.
+#[test]
+fn thumbnails_are_quick_and_skip_our_own_window() {
+    use windows::core::w;
+    use windows::Win32::UI::WindowsAndMessaging::{
+        CreateWindowExW, DispatchMessageW, GetMessageW, TranslateMessage, MSG, WINDOW_EX_STYLE, WS_OVERLAPPEDWINDOW, WS_VISIBLE,
+    };
+
+    // Başka bir uygulamanın büyük penceresi: düz renkli bir PowerShell formu.
+    let mut child = std::process::Command::new("powershell")
+        .args([
+            "-NoProfile",
+            "-Command",
+            "Add-Type -AssemblyName System.Windows.Forms; $f=New-Object Windows.Forms.Form; $f.Text='Deneme formu'; \
+             $f.Width=1920; $f.Height=1080; $f.BackColor='SteelBlue'; [Windows.Forms.Application]::Run($f)",
+        ])
+        .spawn()
+        .ok();
+    // Kendi sürecimizin penceresi (uygulamadaki RustSync penceresinin yerine).
+    std::thread::spawn(|| unsafe {
+        let _ = CreateWindowExW(
+            WINDOW_EX_STYLE(0),
+            w!("STATIC"),
+            w!("RustSync kendi pencere testi"),
+            WS_OVERLAPPEDWINDOW | WS_VISIBLE,
+            40,
+            40,
+            1600,
+            900,
+            None,
+            None,
+            None,
+            None,
+        );
+        let mut m = MSG::default();
+        while GetMessageW(&mut m, None, 0, 0).as_bool() {
+            let _ = TranslateMessage(&m);
+            DispatchMessageW(&m);
+        }
+    });
+
+    let t = Instant::now();
+    let mut list = sources();
+    while t.elapsed() < Duration::from_secs(15) && !(list.iter().any(|s| s.title == "Deneme formu") && list.iter().any(|s| s.own)) {
+        std::thread::sleep(Duration::from_millis(250));
+        list = sources();
+    }
+    for _ in 0..2 {
+        let t = Instant::now();
+        let n = sources().len();
+        println!("liste: {n} kaynak, {:?}", t.elapsed());
+    }
+    for s in &list {
+        for round in 0..2 {
+            let t = Instant::now();
+            let th = thumbnail(&s.id, 600, 338);
+            let took = t.elapsed();
+            let (w, h, blank, icon) = th.as_ref().map(|t| (t.width, t.height, t.blank, t.icon.is_some())).unwrap_or_default();
+            println!("  {} {:?} tur {round}: {w}x{h} boş={blank} simge={icon} {took:?}", s.kind, s.title);
+            if s.own {
+                let th = th.as_ref().expect("kendi penceremizin simgeli boş kartı gelmeli");
+                assert!(th.blank && th.rgba.is_empty(), "kendi penceremiz çizdirilmemeli");
+                assert!(took < Duration::from_millis(200), "kendi penceremiz için önizleme yavaş: {took:?}");
+            }
+            if s.title == "Deneme formu" {
+                let th = th.as_ref().expect("formun önizlemesi gelmeli");
+                assert!(!th.blank, "düz mavi form boş görünmemeli");
+                assert!(took < Duration::from_secs(1), "önizleme çok yavaş: {took:?}");
+            }
+        }
+    }
+    if let Some(c) = child.as_mut() {
+        let _ = c.kill();
+    }
+}

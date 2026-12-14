@@ -236,3 +236,55 @@ fn bench_convert_and_encode() {
         println!("{sw}x{sh} -> {dw}x{dh}: çevirme {conv:?}, çevirme+kodlama+kare üretme {:?}/kare", t.elapsed() / 20);
     }
 }
+
+#[test]
+fn shrink_averages_crops_and_accepts_bands() {
+    use rustsync_capture::convert::Shrink;
+    // 8x4 kaynak, solunda 2 piksellik çöp kenar; sol yarı kırmızı, sağ yarı mavi. Satır aralığı 12 piksel.
+    let (sw, sh, stride) = (8usize, 4usize, 12 * 4);
+    let mut img = vec![0u8; stride * sh];
+    for y in 0..sh {
+        for x in 0..10 {
+            let p = &mut img[y * stride + x * 4..y * stride + x * 4 + 4];
+            if x < 2 {
+                p.copy_from_slice(&[0, 255, 0, 255]); // atlanacak yeşil kenar
+            } else if x < 6 {
+                p.copy_from_slice(&[0, 0, 200, 255]); // BGRA kırmızı
+            } else {
+                p.copy_from_slice(&[100, 0, 0, 255]); // BGRA mavi
+            }
+        }
+    }
+    // Bir seferde ve iki şerit halinde aynı sonucu vermeli.
+    let mut a = Shrink::new(sw, sh, 2, 1);
+    a.feed(&img, stride, 2, 0, sh);
+    let mut b = Shrink::new(sw, sh, 2, 1);
+    b.feed(&img[..stride * 2], stride, 2, 0, 2);
+    b.feed(&img[stride * 2..], stride, 2, 2, 2);
+    let (tw, th, ra, blank) = a.finish();
+    let (_, _, rb, _) = b.finish();
+    assert_eq!((tw, th), (2, 1));
+    assert!(!blank);
+    assert_eq!(ra, rb);
+    assert_eq!(&ra[0..4], &[200, 0, 0, 255]); // RGBA kırmızı, yeşil kenar karışmamış
+    assert_eq!(&ra[4..8], &[0, 0, 100, 255]);
+
+    let mut dark = Shrink::new(64, 64, 8, 8);
+    dark.feed(&vec![0u8; 64 * 64 * 4], 64 * 4, 0, 0, 64);
+    assert!(dark.finish().3, "kapkara görüntü boş sayılmalı");
+}
+
+#[test]
+fn shrink_is_fast_on_big_windows() {
+    use rustsync_capture::convert::Shrink;
+    let (w, h) = (2560usize, 1440usize);
+    let img = frame(w, h, 3);
+    let t = Instant::now();
+    let mut s = Shrink::new(w, h, 600, 338);
+    s.feed(&img, w * 4, 0, 0, h);
+    let (tw, th, px, _) = s.finish();
+    let took = t.elapsed();
+    println!("2560x1440 → {tw}x{th}: {took:?}");
+    assert_eq!(px.len(), tw * th * 4);
+    assert!(took < Duration::from_millis(250), "küçültme çok yavaş: {took:?}");
+}

@@ -128,7 +128,8 @@ function mockThumb(id: string, mw: number, mh: number): ArrayBuffer {
     ig.fillStyle = ICON_COL[id] ?? "#5b8cff"; ig.beginPath(); (ig as any).roundRect(2, 2, 28, 28, 7); ig.fill();
     ig.fillStyle = "#fff"; ig.font = "bold 16px sans-serif"; ig.textAlign = "center"; ig.textBaseline = "middle"; ig.fillText(s.app[0] ?? "?", 16, 17);
   }
-  const blank = s.minimized;
+  // Gerçek uygulama gibi: kendi penceremiz ve simge durumundakiler boş gelir, sadece simgesiyle.
+  const blank = s.minimized || s.own;
   const out = new Uint8Array(6 + (blank ? 4 : rgba.length) + (hasIcon ? 4096 : 0));
   const dv = new DataView(out.buffer);
   if (blank) { dv.setUint16(0, 1, true); dv.setUint16(2, 1, true); } else { dv.setUint16(0, w, true); dv.setUint16(2, h, true); out.set(rgba, 6); }
@@ -263,9 +264,9 @@ mockIPC((cmd, args: any) => {
     case "get_repo_size": return 3_480_000;
     case "get_folder_size": return { files: 1284, files_bytes: 48_200_000, history_bytes: 13_480_000 };
     case "plugin:autostart|is_enabled": return true;
-    case "plugin:app|version": return "0.8.1";
+    case "plugin:app|version": return "0.8.2";
     case "plugin:updater|check":
-      return scene === "update" ? { rid: 1, currentVersion: "0.8.1", version: "0.8.2", date: null, body: "", rawJson: {} } : null;
+      return scene === "update" ? { rid: 1, currentVersion: "0.8.2", version: "0.8.3", date: null, body: "", rawJson: {} } : null;
     case "plugin:event|listen": return 1;
     default: return null;
   }
@@ -334,7 +335,11 @@ setTimeout(() => {
         tp.screen = { width: 1920, height: 1080, fps: 30, codec: "avc1.42E02A" };
         await app.reload();
         voice.speaking = { ...voice.speaking, [TOPRAK]: true };
-      } else if (scene === "paylas") screenShare.openPicker();
+      } else if (scene === "paylas") {
+        // `&konusan` eklenirse arkada biri konuşuyor: seçicinin arkadaki animasyonla nasıl çalıştığını ölçmek için.
+        if (new URLSearchParams(location.search).has("konusan")) voice.speaking = { ...voice.speaking, [TOPRAK]: true };
+        screenShare.openPicker();
+      }
       else {
         // Kenar çubuğu sığsın diye paylaşılan klasör kartını gizliyoruz.
         team.folders = team.folders.filter((f: any) => f.id === F);
