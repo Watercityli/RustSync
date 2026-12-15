@@ -14,7 +14,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Watercityli/rustsync/releases/latest"><img src="https://img.shields.io/badge/version-0.9.2-5b8cff" alt="Version 0.9.2" /></a>
+  <a href="https://github.com/Watercityli/rustsync/releases/latest"><img src="https://img.shields.io/badge/version-0.9.3-5b8cff" alt="Version 0.9.3" /></a>
   <img src="https://img.shields.io/badge/platform-Windows%2010%20%2F%2011%20%C2%B7%20Android-5b8cff" alt="Platform: Windows 10 / 11 · Android" />
   <img src="https://img.shields.io/badge/core-Rust-dea584" alt="Core: Rust" />
   <img src="https://img.shields.io/badge/UI-Tauri%202%20%2B%20Svelte%205-24c8db" alt="UI: Tauri 2 + Svelte 5" />
@@ -48,6 +48,10 @@ Ask OneDrive to share a single project folder and it starts backing up your Desk
 - **Only the folders you pick.** It touches nothing else on your computer.
 - **No change is ever lost.** Every sync is a version; if two people touched the same line, you see both side by side and choose.
 - **The team in one place.** Who's online, who's working on which file, chat and voice, all in the same window.
+
+## What's new (0.9.3)
+
+- ⏸️ **Pause sync:** From **Pause** in the status bar, the tray menu or the command palette you can stop syncing for 30 minutes, 1 hour, 3 hours, until tomorrow morning (08:00) or until you resume it. It resumes by itself when the time is up, and the pause survives closing and reopening the app. Everything you save meanwhile is still kept as versions and team chat keeps working; click **Resume** and pending changes are sent.
 
 ## What's new (0.9.2)
 
@@ -353,6 +357,10 @@ For the whole folder:
 2. Click a file to see the diff.
 3. **Restore this version** for one file, or **Revert to this version** for the whole folder. The restored state is itself a new version, so you can undo it.
 
+### Pausing sync
+
+On a slow connection, or when you don't want files going out for a while, click **Pause** in the status bar (or right-click the tray icon and pick **Pause sync**). Pick how long: 30 minutes, 1 hour, 3 hours, until tomorrow morning or until you resume. While paused no folder sends or receives, but everything you save is kept as versions; team chat isn't affected. **Sync now** on a folder still syncs it once if you need to. When the time is up, or you click **Resume**, pending changes go out.
+
 ### Updates
 
 The app checks for a new version at startup; you can also check from **Settings → Check for updates**. When one is available, the version badge in the title bar turns into **Update**; click it and the app's own update screen shows the download progress and release notes, installs quietly in the background and reopens by itself. Your files, history and settings stay as they are.
@@ -492,7 +500,7 @@ rustsync/
 
 ## Status
 
-Version **0.9.2**. More than 200 automated tests run on Linux and Windows for every push, and the Android app is built on every push too. What they verify:
+Version **0.9.3**. More than 200 automated tests run on Linux and Windows for every push, and the Android app is built on every push too. What they verify:
 
 - **Data integrity:** Every kind of file (binary, empty, large, Unicode-named, paths over 260 characters) arrives bit for bit. A transfer cut off midway completes intact after the app reopens. Simultaneous edits are never lost; an update to a locked file on Windows is written once the lock is released.
 - **Sync:** Merging, conflicts, interrupted and concurrent syncs, syncing after old versions are cleaned up, randomized stress tests on 2 and 3 devices (everyone converges, no version is lost) and end-to-end team sync between three engines over a real network. The stress tests can run with more scenarios on demand (`FUZZ_SEEDS=1000 cargo test --release -p rustsync-core --test fuzz`).

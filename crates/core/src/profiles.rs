@@ -63,7 +63,7 @@ fn write_profile_settings(dir: &Path, d: &Device) -> Result<()> {
     if dir.join("settings.json").exists() {
         return Ok(());
     }
-    let s = Settings { device_name: d.device_name.clone(), secret_key: d.secret_key, peer: None, folders: vec![], team: None };
+    let s = Settings { device_name: d.device_name.clone(), secret_key: d.secret_key, peer: None, folders: vec![], team: None, paused_until: None };
     s.save(dir)
 }
 

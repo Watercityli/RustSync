@@ -38,6 +38,15 @@
       ...(voice.joined ? [{ id: "mute", group: t("Ekip"), label: voice.muted ? t("Mikrofonu aç") : t("Mikrofonu kapat"), hint: "Ctrl+Shift+M", run: () => voice.toggleMute() }] : []),
       ...app.profiles.filter((p) => !p.active && p.team_name).map((p) => ({ id: `team:${p.id}`, group: t("Ekipler"), label: t("Ekibe geç: {team}", { team: p.team_name ?? "" }), run: () => app.switchTeam(p.id) })),
       { id: "addteam", group: t("Ekipler"), label: t("Ekip ekle"), run: () => app.addTeam() },
+      ...(app.pause.paused
+        ? [{ id: "resume", group: t("Senkron"), label: t("Senkronu sürdür"), run: () => app.resumeSync() }]
+        : [
+            { id: "p30", group: t("Senkron"), label: t("Senkronu 30 dakika duraklat"), run: () => app.pauseSync(1800) },
+            { id: "p60", group: t("Senkron"), label: t("Senkronu 1 saat duraklat"), run: () => app.pauseSync(3600) },
+            { id: "p180", group: t("Senkron"), label: t("Senkronu 3 saat duraklat"), run: () => app.pauseSync(10800) },
+            { id: "pam", group: t("Senkron"), label: t("Senkronu yarın sabaha kadar duraklat"), run: () => app.pauseSync("morning") },
+            { id: "pinf", group: t("Senkron"), label: t("Senkronu ben sürdürene kadar duraklat"), run: () => app.pauseSync(0) },
+          ]),
       { id: "set", group: t("Uygulama"), label: t("Ayarlar"), hint: "Ctrl+,", run: () => app.openSettings("genel") },
       { id: "sound", group: t("Uygulama"), label: t("Ses ve mikrofon ayarları"), run: () => app.openSettings("ses") },
       { id: "upd", group: t("Uygulama"), label: t("Güncellemeleri denetle"), run: () => app.checkUpdate(false) },

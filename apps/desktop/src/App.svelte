@@ -56,6 +56,7 @@
   import TeamSwitcher from "./lib/TeamSwitcher.svelte";
   import Etkinlik from "./routes/Etkinlik.svelte";
   import ErrorLog from "./lib/ErrorLog.svelte";
+  import PauseMenu from "./lib/PauseMenu.svelte";
   import SurumGecmisi from "./lib/SurumGecmisi.svelte";
   import { listen } from "@tauri-apps/api/event";
 
@@ -127,6 +128,7 @@
       case "PeerConflict": return t("Üye çakışma çözüyor");
       case "PeerOffline": return t("Çevrim içi üye yok");
       case "Manual": return s.pending ? t("Elle, gönderilmedi") : t("Elle senkron");
+      case "Paused": return s.pending ? t("Duraklatıldı, gönderilmedi") : t("Duraklatıldı");
       case "Pending": return t("{n} dosya kilitli", { n: s.paths.length });
       case "Error": return t("Hata");
       case "Idle": return t("Hazır");
@@ -247,7 +249,7 @@
       case "Synced": case "Idle": return "ok";
       case "Waiting": case "Syncing": case "Pending": return "busy";
       case "Conflict": case "PeerConflict": case "Error": return "bad";
-      case "Manual": return s.pending ? "busy" : "manual";
+      case "Manual": case "Paused": return s.pending ? "busy" : "manual";
       default: return "off";
     }
   }
@@ -421,6 +423,7 @@
         {#if activeTransfer}<span class="sb-item busy">{activeTransfer}</span>{/if}
         <span class="sb-grow"></span>
         {#if voice.joined}<span class="sb-item voice">{voice.muted ? t("Ses kanalında, mikrofon kapalı") : t("Ses kanalında")}</span>{/if}
+        <PauseMenu />
         <span class="sb-item faint">{t("Uçtan uca şifreli")}</span>
         <button class="sb-item sb-btn" onclick={() => (palette = true)} title={t("Komut paleti")}>Ctrl K</button>
         <button

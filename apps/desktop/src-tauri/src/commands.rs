@@ -418,6 +418,33 @@ pub fn get_chat(engine: CurEngine, limit: usize) -> Vec<ChatDto> {
     engine.chat(limit)
 }
 
+#[derive(Serialize)]
+pub struct PauseDto {
+    pub paused: bool,
+    /// Bitiş (Unix saniye); süresiz duraklatmada yok.
+    pub until: Option<i64>,
+}
+
+/// Bütün klasörlerin senkronunu duraklatır (`secs` = 0: sürdürülene kadar).
+#[tauri::command]
+pub fn pause_sync(engine: CurEngine, secs: u64) -> CmdResult<PauseDto> {
+    let until = engine.pause_sync(secs).map_err(err)?;
+    Ok(PauseDto { paused: true, until })
+}
+
+#[tauri::command]
+pub fn resume_sync(engine: CurEngine) -> CmdResult<()> {
+    engine.resume_sync().map_err(err)
+}
+
+#[tauri::command]
+pub fn get_pause(engine: CurEngine) -> PauseDto {
+    match engine.pause_state() {
+        Some(until) => PauseDto { paused: true, until },
+        None => PauseDto { paused: false, until: None },
+    }
+}
+
 #[tauri::command]
 pub async fn set_auto_sync(engine: CurEngine, folder_id: String, on: bool) -> CmdResult<()> {
     engine.set_auto_sync(uuid(&folder_id)?, on).await.map_err(err)

@@ -10,6 +10,7 @@ export type FolderState =
   | { type: "PeerOffline" }
   | { type: "PeerConflict" }
   | { type: "Manual"; pending: boolean }
+  | { type: "Paused"; until: number | null; pending: boolean }
   | { type: "Pending"; paths: string[] }
   | { type: "Error"; message: string };
 
@@ -54,6 +55,7 @@ export type Profiles = { profiles: ProfileInfo[]; returning_to: string | null };
 export type Attachment = { name: string; path: string; size: number; mime: string; kind: "image" | "audio" | "file"; duration_ms?: number };
 export type ChatMsg = { id: string; from: string; name: string; mine: boolean; at: number; text: string; attachment?: Attachment | null };
 export type Role = "member" | "admin" | "owner";
+export type PauseInfo = { paused: boolean; until: number | null };
 export type TeamSettings = { keep_versions: number | null; members_can_invite: boolean };
 
 export type EngineEvent =
@@ -70,6 +72,7 @@ export type EngineEvent =
   | { type: "InviteAccepted"; name: string }
   | { type: "InviteClosed"; reason: string }
   | { type: "FolderOffered"; folder: string; name: string }
+  | { type: "PauseChanged"; paused: boolean; until: number | null }
   | { type: "Pruned"; folder: string; removed: number; freed_bytes: number }
   | { type: "Error"; message: string };
 
@@ -166,6 +169,10 @@ export const api = {
   restore: (folderId: string, commitId: string, path?: string) => invoke<void>("restore", { folderId, commitId, path }),
   setDebounce: (folderId: string, secs: number) => invoke<void>("set_debounce", { folderId, secs }),
   setAutoSync: (folderId: string, on: boolean) => invoke<void>("set_auto_sync", { folderId, on }),
+  /** Bütün klasörlerin senkronunu duraklatır; `secs` = 0 sürdürülene kadar. */
+  pauseSync: (secs: number) => invoke<PauseInfo>("pause_sync", { secs }),
+  resumeSync: () => invoke<void>("resume_sync"),
+  getPause: () => invoke<PauseInfo>("get_pause"),
   getIgnore: (folderId: string) => invoke<string>("get_ignore", { folderId }),
   setIgnore: (folderId: string, text: string) => invoke<void>("set_ignore", { folderId, text }),
   repoSize: (folderId: string) => invoke<number>("get_repo_size", { folderId }),

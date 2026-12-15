@@ -11,7 +11,7 @@ use std::sync::Mutex;
 
 use rustsync_core::engine::{EngineEvent, FolderState};
 use tauri::image::Image;
-use tauri::menu::{Menu, MenuItem};
+use tauri::menu::{Menu, MenuItem, PredefinedMenuItem, Submenu};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIcon, TrayIconBuilder, TrayIconEvent};
 use tauri::{AppHandle, Manager, RunEvent, WebviewUrl, WebviewWindowBuilder};
 
@@ -23,6 +23,7 @@ const TRAY_OFFLINE: &[u8] = include_bytes!("../icons/tray-offline.png");
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 enum TrayLevel {
     Synced,
+    Paused,
     Offline,
     Busy,
     Conflict,
@@ -130,6 +131,7 @@ fn level_of(s: &FolderState) -> Option<TrayLevel> {
         FolderState::Waiting { .. } | FolderState::Syncing | FolderState::Pending { .. } => TrayLevel::Busy,
         FolderState::Conflict { .. } | FolderState::PeerConflict | FolderState::Error { .. } => TrayLevel::Conflict,
         FolderState::Manual { .. } => TrayLevel::Synced,
+        FolderState::Paused { .. } => TrayLevel::Paused,
         FolderState::PeerOffline => TrayLevel::Offline,
     })
 }
@@ -153,6 +155,7 @@ pub(crate) fn update_tray(app: &AppHandle, ev: &EngineEvent) {
     };
     let (bytes, tip) = match worst {
         TrayLevel::Synced => (TRAY_SYNCED, "RustSync — senkron"),
+        TrayLevel::Paused => (TRAY_OFFLINE, "RustSync — senkron duraklatıldı"),
         TrayLevel::Busy => (TRAY_BUSY, "RustSync — senkronlanıyor"),
         TrayLevel::Conflict => (TRAY_CONFLICT, "RustSync — dikkat gerekiyor"),
         TrayLevel::Offline => (TRAY_OFFLINE, "RustSync — arkadaşın çevrim dışı"),
@@ -203,8 +206,21 @@ fn main() {
 
             let open = MenuItem::with_id(app, "open", "Aç", true, None::<&str>)?;
             let sync = MenuItem::with_id(app, "sync", "Şimdi senkronla", true, None::<&str>)?;
+            let pause = Submenu::with_items(
+                app,
+                "Senkronu duraklat",
+                true,
+                &[
+                    &MenuItem::with_id(app, "pause:1800", "30 dakika", true, None::<&str>)?,
+                    &MenuItem::with_id(app, "pause:3600", "1 saat", true, None::<&str>)?,
+                    &MenuItem::with_id(app, "pause:10800", "3 saat", true, None::<&str>)?,
+                    &MenuItem::with_id(app, "pause:0", "Ben sürdürene kadar", true, None::<&str>)?,
+                    &PredefinedMenuItem::separator(app)?,
+                    &MenuItem::with_id(app, "resume", "Senkronu sürdür", true, None::<&str>)?,
+                ],
+            )?;
             let quit = MenuItem::with_id(app, "quit", "Çıkış", true, None::<&str>)?;
-            let menu = Menu::with_items(app, &[&open, &sync, &quit])?;
+            let menu = Menu::with_items(app, &[&open, &sync, &pause, &quit])?;
             let icon = TrayIconBuilder::with_id("tray")
                 .icon(Image::from_bytes(TRAY_OFFLINE)?)
                 .tooltip("RustSync")
@@ -219,6 +235,17 @@ fn main() {
                                 eng.sync_now(f.id).await;
                             }
                         });
+                    }
+                    "resume" => {
+                        if let Some(eng) = app.state::<profile::EngineSlot>().engine() {
+                            let _ = eng.resume_sync();
+                        }
+                    }
+                    id if id.starts_with("pause:") => {
+                        let secs = id["pause:".len()..].parse::<u64>().unwrap_or(0);
+                        if let Some(eng) = app.state::<profile::EngineSlot>().engine() {
+                            let _ = eng.pause_sync(secs);
+                        }
                     }
                     "quit" => {
                         // Çıkmadan önce motoru düzgün kapat (süren senkron yarım kalmasın).
@@ -332,6 +359,9 @@ fn main() {
             commands::set_role,
             commands::set_team_settings,
             commands::set_auto_sync,
+            commands::pause_sync,
+            commands::resume_sync,
+            commands::get_pause,
             commands::voice_join,
             commands::voice_leave,
             commands::voice_send,

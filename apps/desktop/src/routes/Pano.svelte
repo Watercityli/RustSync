@@ -1,6 +1,6 @@
 <script lang="ts">
   import { api, ago, bytes, transferProgress, type Commit, type FolderSize } from "../lib/api";
-  import { app } from "../lib/state.svelte";
+  import { app, pauseClock } from "../lib/state.svelte";
   import Icon from "../lib/Icon.svelte";
   import Avatar from "../lib/Avatar.svelte";
   import Orb from "./Orb.svelte";
@@ -58,6 +58,7 @@
       case "PeerConflict": return t("Bir üye çakışma çözüyor");
       case "PeerOffline": return others.length ? t("Ekipte çevrim içi kimse yok") : t("Bu klasörde henüz başka üye yok");
       case "Manual": return st.pending ? t("Gönderilmeyi bekleyen değişiklik var") : t("Otomatik senkron kapalı");
+      case "Paused": return t("Senkron duraklatıldı");
       case "Pending": return t("{n} dosya kilitli", { n: st.paths.length });
       case "Error": return t("Senkron yapılamadı");
       default: return t("Durum alınıyor");
@@ -79,6 +80,7 @@
       case "PeerConflict": return t("O çözünce senkron kendiliğinden devam edecek.");
       case "Conflict": return t("Aynı satırlar değiştirildi. Hangisinin kalacağını sen seç.");
       case "Manual": return t("Hiçbir şey kendiliğinden gidip gelmez. Hazır olduğunda Senkronla'ya bas.");
+      case "Paused": return (st.until == null ? t("Sen sürdürene kadar") : t("Bitiş: {time}", { time: pauseClock(st.until) })) + ". " + (st.pending ? t("Değişikliklerin burada sürüm olarak saklanıyor, süre dolunca gidecek.") : t("Değişiklikler burada sürüm olarak saklanır, süre dolunca gider."));
       case "Pending": return t("Bir program bu dosyaları açık tutuyor: {paths}", { paths: st.paths.join(", ") });
       case "Error": return st.message;
       default: return "";
@@ -117,6 +119,7 @@
   <section class="status">
     <h2>{headline}</h2>
     {#if detail}<p class="muted">{detail}</p>{/if}
+    {#if st?.type === "Paused"}<button class="outline resume" onclick={() => app.resumeSync()}>{t("Senkronu sürdür")}</button>{/if}
     {#if xfer !== null}
       <div class="xfer" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow={Math.floor(xfer * 100)} aria-label={t("Aktarım")}>
         <span class="xfer-track"><i style="width: {xfer * 100}%"></i></span>
@@ -264,4 +267,5 @@
   .xfer-track { flex: 1; height: 6px; border-radius: 999px; background: rgba(255, 255, 255, 0.07); overflow: hidden; }
   .xfer-track i { display: block; height: 100%; border-radius: 999px; background: linear-gradient(90deg, var(--accent), var(--signal)); transition: width 300ms ease; }
   .xfer .num { font-size: 12px; font-weight: 650; color: var(--signal); min-width: 38px; text-align: right; }
+  .resume { margin-top: 10px; }
 </style>

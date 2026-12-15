@@ -1,7 +1,7 @@
 import { listen } from "@tauri-apps/api/event";
-import { api, bytes, type ProfileInfo, type ChatMsg, type EngineEvent, type FolderState, type Invite, type Settings, type Skipped, type Team, type Transfer } from "./api";
+import { api, bytes, type ProfileInfo, type ChatMsg, type EngineEvent, type FolderState, type Invite, type Settings, type Skipped, type Team, type Transfer, type PauseInfo } from "./api";
 import { checkForUpdate, installUpdate, currentVersion, type UpdateState } from "./update";
-import { t } from "./i18n.svelte";
+import { t, i18n } from "./i18n.svelte";
 
 export type Notice = { id: number; key?: string; text: string; tone: "info" | "warn" | "error" | "ok" | "sync"; action?: { label: string; run: () => void } };
 /** Aynı anda en fazla bu kadar bildirim görünür. */
@@ -82,6 +82,8 @@ class AppState {
   errorsOpen = $state(false);
   /** Geçiş sürüyorsa hedef ekibin adı. */
   switching = $state<string | null>(null);
+  /** Senkron duraklatıldı mı, ne zamana kadar (Unix saniye; null = sürdürülene kadar). */
+  pause = $state<PauseInfo>({ paused: false, until: null });
   private seq = Math.max(0, ...this.errors.map((e) => e.id));
   private noticeTimers = new Map<number, ReturnType<typeof setTimeout>>();
   private chatCounts = new Map<string, number>();
@@ -104,6 +106,7 @@ class AppState {
   async reload() {
     this.settings = await api.settings();
     this.team = await api.team();
+    this.pause = await api.getPause().catch(() => ({ paused: false, until: null }));
     if (!this.selected || !this.settings.folders.some((f) => f.id === this.selected)) {
       this.selected = this.settings.folders[0]?.id ?? null;
     }
@@ -416,6 +419,38 @@ class AppState {
     }
   }
 
+  /** Bütün klasörlerin senkronunu duraklatır. `secs` = 0: sürdürülene kadar; "morning": yarın 08.00'e kadar. */
+  async pauseSync(secs: number | "morning") {
+    let s = secs;
+    if (s === "morning") {
+      const d = new Date();
+      d.setDate(d.getDate() + 1);
+      d.setHours(8, 0, 0, 0);
+      s = Math.max(60, Math.round((d.getTime() - Date.now()) / 1000));
+    }
+    try {
+      this.pause = await api.pauseSync(s);
+      this.notify(this.pauseText(), "info", { label: t("Sürdür"), run: () => this.resumeSync() }, "pause");
+    } catch (e) {
+      this.notify(String(e), "error");
+    }
+  }
+
+  async resumeSync() {
+    try {
+      await api.resumeSync();
+      this.pause = { paused: false, until: null };
+    } catch (e) {
+      this.notify(String(e), "error");
+    }
+  }
+
+  /** "Senkron duraklatıldı (bitiş: yarın 08:00)" gibi kısa açıklama. */
+  pauseText(until: number | null = this.pause.until): string {
+    if (until == null) return t("Senkron sen sürdürene kadar duraklatıldı.");
+    return t("Senkron duraklatıldı. Bitiş: {time}", { time: pauseClock(until) });
+  }
+
   async toggleAuto(id: string) {
     const f = this.settings?.folders.find((x) => x.id === id);
     if (!f) return;
@@ -553,6 +588,10 @@ class AppState {
           this.invite = { kind: "closed", reason, message: e.reason.replace(/^failed: ?/, "") };
         }
         break;
+      case "PauseChanged":
+        this.pause = { paused: e.paused, until: e.until };
+        if (!e.paused) this.notify(t("Senkron sürüyor; bekleyen değişiklikler gönderiliyor."), "sync", undefined, "pause");
+        break;
       case "FolderOffered":
         if (!this.offers.some((o) => o.folder === e.folder)) this.offers = [...this.offers, { folder: e.folder, name: e.name }];
         break;
@@ -586,6 +625,18 @@ class AppState {
 }
 
 /** Yolların ortak üst klasörü ("a/b/c.txt", "a/b/d/e" → "a/b"). */
+/** Duraklatma bitişini saat olarak verir; bugün değilse "yarın" ya da tarih eklenir. */
+export function pauseClock(until: number): string {
+  const d = new Date(until * 1000);
+  const now = new Date();
+  const time = d.toLocaleTimeString(i18n.locale, { hour: "2-digit", minute: "2-digit" });
+  const tomorrow = new Date(now);
+  tomorrow.setDate(now.getDate() + 1);
+  if (d.toDateString() === now.toDateString()) return time;
+  if (d.toDateString() === tomorrow.toDateString()) return t("yarın {time}", { time });
+  return `${d.toLocaleDateString(i18n.locale, { day: "numeric", month: "short" })} ${time}`;
+}
+
 export function commonDir(paths: string[]): string {
   if (!paths.length) return "";
   const parts = paths.map((p) => p.split("/").slice(0, -1));

@@ -211,6 +211,10 @@ mockIPC((cmd, args: any) => {
       return { device_name: "Masaüstü", peer_name: null, folders: scene === "bos" ? [] : [{ id: F, path: "C:\\Projeler\\ornek-proje", name: "ornek-proje", debounce_secs: 20, auto_sync: scene !== "manual" }] };
     case "get_team":
       return scene === "welcome" ? null : team;
+    case "get_pause":
+      return scene === "duraklat" ? { paused: true, until: now + 5400 } : { paused: false, until: null };
+    case "pause_sync":
+      return { paused: true, until: (args as { secs: number }).secs ? now + (args as { secs: number }).secs : null };
     case "read_attachment": {
       const c = document.createElement("canvas");
       c.width = 480; c.height = 300;
@@ -280,6 +284,7 @@ setTimeout(() => {
   if (scene === "gecmis") app.tab = "gecmis";
   if (scene === "surum") { ev({ type: "State", folder: F, state: { type: "Synced", at: now - 40 } }); app.fileHistory = { folder: F, path: "src/motor/pid.rs" }; }
   if (scene === "cakisma") { app.tab = "cakisma"; ev({ type: "State", folder: F, state: { type: "Conflict", conflicts } }); }
+  if (scene === "duraklat") ev({ type: "State", folder: F, state: { type: "Paused", until: now + 5400, pending: true } });
   if (scene === "sohbet") app.view = "sohbet";
   if (scene === "ayarlar") app.view = "ayarlar";
   if (scene === "etkinlik") app.view = "etkinlik";

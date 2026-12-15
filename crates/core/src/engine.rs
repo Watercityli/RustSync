@@ -65,6 +65,8 @@ pub enum FolderState {
     PeerConflict,
     /// Otomatik senkron kapalı; bekleyen değişiklik var mı.
     Manual { pending: bool },
+    /// Senkron süreli duraklatıldı (`until` Unix saniye, `None` = elle sürdürülene kadar).
+    Paused { until: Option<i64>, pending: bool },
     Pending { paths: Vec<PathBuf> },
     Error { message: String },
 }
@@ -216,6 +218,8 @@ pub enum EngineEvent {
     InviteClosed { reason: String },
     /// Eski sürümle eşleşmiş cihaz bu bilgisayarda olmayan bir klasörü paylaşmak istiyor.
     FolderOffered { folder: Uuid, name: String },
+    /// Senkron duraklatıldı ya da sürdürüldü (`paused` false ise sürüyor).
+    PauseChanged { paused: bool, until: Option<i64> },
     Error { message: String },
 }
 
@@ -295,6 +299,10 @@ struct Inner {
     coedit: Arc<crate::coedit::CoEdit>,
     /// Tek seferlik dosya bağlantıları.
     links: Arc<crate::link::Links>,
+    /// Senkron duraklatma: 0 = sürüyor, `i64::MAX` = elle sürdürülene kadar, diğerleri bitiş (Unix saniye).
+    pause_until: std::sync::atomic::AtomicI64,
+    /// Her duraklatma değişikliğinde artar; eski zamanlayıcı yeni duraklatmayı bitirmesin.
+    pause_gen: std::sync::atomic::AtomicU64,
 }
 
 /// Ses kanalı durumu. Sadece kanaldayken bağlantı ve iş var; boşta hiçbir şey çalışmaz.
@@ -399,6 +407,35 @@ impl Inner {
     fn set_state(&self, f: &Folder, state: FolderState) {
         if !f.internal {
             self.emit(EngineEvent::State { folder: f.id, state });
+        }
+    }
+
+    /// Senkron şu an duraklatılmış mı (süresi dolmuşsa değil).
+    fn paused(&self) -> bool {
+        let until = self.pause_until.load(Ordering::SeqCst);
+        until != 0 && now_secs() < until
+    }
+
+    /// Bu klasörde otomatik senkron şu an çalışıyor mu: klasör ayarı açık ve duraklatma yok.
+    /// Ekip alanı (sohbet, üyeler) duraklatmadan etkilenmez.
+    fn auto_on(&self, f: &Folder, st: &FState) -> bool {
+        st.cfg.auto_sync && (f.internal || !self.paused())
+    }
+
+    /// Duraklatma bitişi arayüz için (`None` = elle sürdürülene kadar).
+    fn pause_info(&self) -> Option<Option<i64>> {
+        if !self.paused() {
+            return None;
+        }
+        let until = self.pause_until.load(Ordering::SeqCst);
+        Some((until != i64::MAX).then_some(until))
+    }
+
+    /// Otomatik senkron çalışmıyorken gösterilecek durum: duraklatıldıysa "duraklatıldı", değilse "elle".
+    fn idle_state(&self, f: &Folder, pending: bool) -> FolderState {
+        match self.pause_info() {
+            Some(until) if !f.internal => FolderState::Paused { until, pending },
+            _ => FolderState::Manual { pending },
         }
     }
 
@@ -540,7 +577,7 @@ impl Inner {
                 self.folders.lock().unwrap().values().filter(|f| newly.contains(&f.id)).cloned().collect();
             for f in local {
                 let mut st = f.st.lock().unwrap();
-                if st.cfg.auto_sync {
+                if self.auto_on(&f, &st) {
                     st.manual = true;
                     drop(st);
                     f.wake.notify_one();
@@ -586,7 +623,7 @@ impl Inner {
     fn on_came_online(&self) {
         for f in self.all_folders() {
             let mut st = f.st.lock().unwrap();
-            if st.cfg.auto_sync {
+            if self.auto_on(&f, &st) {
                 st.manual = true;
                 drop(st);
                 f.wake.notify_one();
@@ -639,10 +676,25 @@ impl Engine {
             voice: Voice::default(),
             coedit,
             links,
+            pause_until: std::sync::atomic::AtomicI64::new(0),
+            pause_gen: std::sync::atomic::AtomicU64::new(0),
         });
         inner.voice.screen.set_runtime(tokio::runtime::Handle::current());
         let engine = Engine { inner: inner.clone() };
         engine.migrate_legacy()?;
+        // Uygulama kapanmadan önce duraklatıldıysa ve süresi dolmadıysa duraklatma sürer.
+        let saved = inner.settings.lock().unwrap().paused_until;
+        match saved {
+            Some(until) if until > now_secs() => {
+                inner.pause_until.store(until, Ordering::SeqCst);
+                spawn_pause_timer(&inner);
+            }
+            Some(_) => {
+                inner.settings.lock().unwrap().paused_until = None;
+                let _ = inner.save_settings();
+            }
+            None => {}
+        }
         let team_cfg = inner.settings.lock().unwrap().team.clone();
         if let Some(t) = team_cfg {
             engine.open_team(t.id)?;
@@ -790,7 +842,8 @@ impl Engine {
         self.inner.folders.lock().unwrap().insert(id, f.clone());
         tokio::spawn(watch_loop(self.inner.clone(), f.clone(), wrx));
         tokio::spawn(folder_loop(self.inner.clone(), f.clone()));
-        self.inner.set_state(&f, if cfg.auto_sync { FolderState::Idle } else { FolderState::Manual { pending: false } });
+        let auto = self.inner.auto_on(&f, &f.st.lock().unwrap());
+        self.inner.set_state(&f, if auto { FolderState::Idle } else { self.inner.idle_state(&f, false) });
         Ok(id)
     }
 
@@ -985,6 +1038,43 @@ impl Engine {
         }
     }
 
+    /// Bütün klasörlerin senkronunu duraklatır. `secs` = 0 ise elle sürdürülene kadar.
+    /// Duraklatmada dosyalar yine sürüm olarak kaydedilir, sadece ekiple gidip gelmez;
+    /// "Senkronla" yine tek seferlik senkron yapar. Ekip sohbeti ve üyeler etkilenmez.
+    /// Bitiş zamanı (Unix saniye, `None` = süresiz) döner.
+    pub fn pause_sync(&self, secs: u64) -> Result<Option<i64>> {
+        let until = if secs == 0 { i64::MAX } else { now_secs().saturating_add(secs.min(366 * 24 * 3600) as i64) };
+        self.inner.pause_until.store(until, Ordering::SeqCst);
+        self.inner.settings.lock().unwrap().paused_until = Some(until);
+        self.inner.save_settings()?;
+        spawn_pause_timer(&self.inner);
+        let shown = (until != i64::MAX).then_some(until);
+        for f in self.inner.all_folders() {
+            if f.internal {
+                continue;
+            }
+            let pending = {
+                let mut st = f.st.lock().unwrap();
+                // Sayaç işliyorsa durdurulmaz: değişiklik yine yerel sürüm olur; sadece gönderilmez.
+                st.retry_at = None;
+                st.dirty || !st.pending.is_empty()
+            };
+            self.inner.set_state(&f, FolderState::Paused { until: shown, pending });
+        }
+        self.inner.emit(EngineEvent::PauseChanged { paused: true, until: shown });
+        Ok(shown)
+    }
+
+    /// Duraklatmayı bitirir; bekleyen değişiklikler hemen gönderilir.
+    pub fn resume_sync(&self) -> Result<()> {
+        resume_now(&self.inner)
+    }
+
+    /// Senkron duraklatılmışsa bitiş zamanı (`Some(None)` = süresiz), değilse `None`.
+    pub fn pause_state(&self) -> Option<Option<i64>> {
+        self.inner.pause_info()
+    }
+
     pub async fn set_debounce(&self, id: Uuid, quiet_secs: u64, max_wait_secs: u64) -> Result<()> {
         let f = self.inner.folder(id)?;
         {
@@ -1005,7 +1095,7 @@ impl Engine {
         let pending = {
             let mut st = f.st.lock().unwrap();
             st.cfg.auto_sync = on;
-            if on {
+            if on && !self.inner.paused() {
                 st.manual = true;
             }
             st.dirty || !st.pending.is_empty()
@@ -2313,6 +2403,64 @@ fn report_skipped(inner: &Inner, f: &Folder, now: Vec<crate::store::Skipped>, co
     });
 }
 
+/// Duraklatmayı bitirir ve klasörleri uyandırır (çevrim içi üyelerle hemen senkronlansın).
+fn resume_now(inner: &Inner) -> Result<()> {
+    inner.pause_gen.fetch_add(1, Ordering::SeqCst);
+    let was = inner.pause_until.swap(0, Ordering::SeqCst) != 0;
+    {
+        let mut s = inner.settings.lock().unwrap();
+        if s.paused_until.is_some() {
+            s.paused_until = None;
+            drop(s);
+            inner.save_settings()?;
+        }
+    }
+    if !was {
+        return Ok(());
+    }
+    for f in inner.all_folders() {
+        if f.internal {
+            continue;
+        }
+        let mut st = f.st.lock().unwrap();
+        if st.cfg.auto_sync {
+            st.manual = true;
+        }
+        drop(st);
+        f.wake.notify_one();
+    }
+    inner.emit(EngineEvent::PauseChanged { paused: false, until: None });
+    Ok(())
+}
+
+/// Süreli duraklatma dolunca senkronu kendiliğinden sürdürür. Duraklatma değişirse eski zamanlayıcı biter.
+fn spawn_pause_timer(inner: &Arc<Inner>) {
+    let gen = inner.pause_gen.fetch_add(1, Ordering::SeqCst) + 1;
+    let until = inner.pause_until.load(Ordering::SeqCst);
+    if until == 0 || until == i64::MAX {
+        return;
+    }
+    let weak = Arc::downgrade(inner);
+    tokio::spawn(async move {
+        loop {
+            let left = until - now_secs();
+            if left <= 0 {
+                break;
+            }
+            // Bilgisayar uykudan dönünce saat ileri atlamış olabilir: uzun uyku yerine dakikada bir bakılır.
+            tokio::time::sleep(Duration::from_secs(left.clamp(1, 60) as u64)).await;
+            let Some(inner) = weak.upgrade() else { return };
+            if inner.pause_gen.load(Ordering::SeqCst) != gen || inner.closed.load(Ordering::SeqCst) {
+                return;
+            }
+        }
+        let Some(inner) = weak.upgrade() else { return };
+        if inner.pause_gen.load(Ordering::SeqCst) == gen && !inner.closed.load(Ordering::SeqCst) {
+            let _ = resume_now(&inner);
+        }
+    });
+}
+
 async fn folder_loop(inner: Arc<Inner>, f: Arc<Folder>) {
     loop {
         if !f.alive.load(Ordering::SeqCst) {
@@ -2322,7 +2470,7 @@ async fn folder_loop(inner: Arc<Inner>, f: Arc<Folder>) {
         // Boştayken (bekleyen değişiklik yok) hiçbir zamanlayıcı kurulmaz: sadece olay ya da uyandırma beklenir.
         let wake_at = {
             let st = f.st.lock().unwrap();
-            let auto = st.cfg.auto_sync;
+            let auto = inner.auto_on(&f, &st);
             // Elle senkron penceresi açıkken de yeniden denenir: iki taraf aynı anda "Senkronla"ya basınca
             // bağlantılar çakışıp ikisi de düşebilir; tekrar denenmezse dosyalar hiç geçmez.
             let window = st.manual_window.is_some_and(|t| now < t);
@@ -2350,7 +2498,7 @@ async fn folder_loop(inner: Arc<Inner>, f: Arc<Folder>) {
             if retry_due {
                 st.retry_at = None;
             }
-            (fire, manual, periodic_due, retry_due, st.debounce.remaining(now), st.cfg.auto_sync, window)
+            (fire, manual, periodic_due, retry_due, st.debounce.remaining(now), inner.auto_on(&f, &st), window)
         };
         if fire || manual {
             commit_pending(&inner, &f).await;
@@ -2358,11 +2506,11 @@ async fn folder_loop(inner: Arc<Inner>, f: Arc<Folder>) {
         let dirty = f.st.lock().unwrap().dirty;
         if manual || (auto && (periodic_due || (dirty && (fire || retry_due)))) || (!auto && window && dirty && retry_due) {
             sync_out(&inner, &f, dirty || manual).await;
-        } else if let Some(r) = remaining {
+        } else if let Some(r) = remaining.filter(|_| f.internal || !inner.paused()) {
             inner.set_state(&f, FolderState::Waiting { remaining_secs: r.as_secs() });
         } else if !auto {
             let pending = dirty || !f.st.lock().unwrap().pending.is_empty();
-            inner.set_state(&f, FolderState::Manual { pending });
+            inner.set_state(&f, inner.idle_state(&f, pending));
         }
         maybe_maintain(&inner, &f).await;
     }
@@ -2459,7 +2607,7 @@ fn rank(s: &FolderState) -> u8 {
         FolderState::Error { .. } => 7,
         FolderState::Waiting { .. } => 6,
         FolderState::PeerConflict => 5,
-        FolderState::Manual { .. } => 4,
+        FolderState::Manual { .. } | FolderState::Paused { .. } => 4,
         FolderState::Synced { .. } => 3,
         FolderState::Syncing => 2,
         FolderState::PeerOffline => 1,
@@ -2510,10 +2658,10 @@ async fn sync_out(inner: &Arc<Inner>, f: &Arc<Folder>, wants: bool) {
     }
     let (no_conflict, auto) = {
         let st = f.st.lock().unwrap();
-        (st.conflict.is_none(), st.cfg.auto_sync)
+        (st.conflict.is_none(), inner.auto_on(f, &st))
     };
     let state = match best {
-        Some(FolderState::Synced { .. }) if !auto => FolderState::Manual { pending: false },
+        Some(FolderState::Synced { .. }) if !auto => inner.idle_state(f, false),
         Some(s) => s,
         None if no_conflict => FolderState::PeerOffline,
         None => return,
@@ -2534,7 +2682,7 @@ async fn run_and_handle(
     let (paused, auto) = {
         let st = f.st.lock().unwrap();
         let window = st.manual_window.is_some_and(|t| Instant::now() < t);
-        (st.conflict.is_some(), st.cfg.auto_sync || window)
+        (st.conflict.is_some(), inner.auto_on(f, &st) || window)
     };
     if !paused {
         inner.set_state(f, FolderState::Syncing);
@@ -2791,17 +2939,17 @@ async fn accept_loop(inner: Arc<Inner>) {
                 } else if ok && advanced && others {
                     // Gelen değişikliği diğer üyelere de ilet (o üyeyle doğrudan bağlantısı olmayanlar için).
                     st.dirty = true;
-                    if st.cfg.auto_sync {
+                    if inner.auto_on(&f, &st) {
                         st.manual = true;
                     }
                 }
-                st.cfg.auto_sync
+                inner.auto_on(&f, &st)
             };
             if ok && advanced && others {
                 f.wake.notify_one();
             }
             let state = match state {
-                FolderState::Synced { .. } if !auto => FolderState::Manual { pending: false },
+                FolderState::Synced { .. } if !auto => inner.idle_state(&f, false),
                 s => s,
             };
             inner.set_state(&f, state);

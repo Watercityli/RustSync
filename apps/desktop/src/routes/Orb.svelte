@@ -10,7 +10,7 @@
   const TICKS = Array.from({ length: 60 }, (_, i) => i);
   const tone = $derived.by(() => {
     switch (state?.type) {
-      case "Synced": case "Idle": case "Manual": return "ok";
+      case "Synced": case "Idle": case "Manual": case "Paused": return "ok";
       case "Conflict": case "PeerConflict": case "Error": return "bad";
       case "PeerOffline": case undefined: return "off";
       default: return "busy";
@@ -24,6 +24,7 @@
       case "Waiting": return t("{n} sn", { n: secs ?? state.remaining_secs });
       case "Synced": case "Idle": return t("güncel");
       case "Manual": return state.pending ? t("bekleyen var") : t("elle");
+      case "Paused": return t("duraklatıldı");
       case "Conflict": return t("çakışma");
       case "PeerOffline": return t("kimse yok");
       case "Error": return t("hata");

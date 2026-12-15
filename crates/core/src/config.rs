@@ -59,6 +59,9 @@ pub struct Settings {
     pub folders: Vec<FolderConfig>,
     #[serde(default)]
     pub team: Option<TeamConfig>,
+    /// Senkron şu ana kadar duraklatıldı (Unix saniye; `i64::MAX` = elle sürdürülene kadar).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub paused_until: Option<i64>,
 }
 
 impl Settings {
@@ -80,7 +83,7 @@ impl Settings {
         let device_name = std::env::var("COMPUTERNAME")
             .or_else(|_| std::env::var("HOSTNAME"))
             .unwrap_or_else(|_| "bilgisayar".into());
-        let s = Settings { device_name, secret_key, peer: None, folders: vec![], team: None };
+        let s = Settings { device_name, secret_key, peer: None, folders: vec![], team: None, paused_until: None };
         s.save(dir)?;
         Ok(s)
     }
