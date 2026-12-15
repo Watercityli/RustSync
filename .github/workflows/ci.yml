@@ -55,7 +55,7 @@ jobs:
         with:
           node-version: 22
       - name: Motor testleri
-        run: cargo test -p rustsync-core
+        run: cargo test --no-fail-fast -p rustsync-core
       - run: cargo test -p rustsync-capture
       - name: Arayüz kontrolü
         working-directory: apps/desktop

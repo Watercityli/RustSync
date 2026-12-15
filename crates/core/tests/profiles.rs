@@ -108,3 +108,14 @@ fn folder_owner_finds_other_profile() {
     assert_eq!(profiles::folder_owner(root, &d, &shared, first), None);
     assert_eq!(profiles::folder_owner(root, &d, &root.join("baska"), second), None);
 }
+
+#[cfg(unix)]
+#[test]
+fn settings_file_is_private_on_unix() {
+    use std::os::unix::fs::PermissionsExt;
+    let d = tempfile::tempdir().unwrap();
+    let s = rustsync_core::config::Settings::load_or_create(d.path()).unwrap();
+    s.save(d.path()).unwrap();
+    let mode = std::fs::metadata(d.path().join("settings.json")).unwrap().permissions().mode() & 0o777;
+    assert_eq!(mode, 0o600, "cihaz anahtarı başkası tarafından okunmasın");
+}

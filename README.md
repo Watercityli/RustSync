@@ -15,7 +15,7 @@
 
 <p align="center">
   <a href="https://github.com/Watercityli/rustsync/releases/latest"><img src="https://img.shields.io/badge/s%C3%BCr%C3%BCm-0.9.7-5b8cff" alt="Sürüm 0.9.7" /></a>
-  <img src="https://img.shields.io/badge/platform-Windows%2010%20%2F%2011%20%C2%B7%20Android-5b8cff" alt="Platform: Windows 10 / 11 · Android" />
+  <img src="https://img.shields.io/badge/platform-Windows%20%C2%B7%20Linux%20%C2%B7%20macOS%20%C2%B7%20Android-5b8cff" alt="Platform: Windows · Linux · macOS · Android" />
   <img src="https://img.shields.io/badge/%C3%A7ekirdek-Rust-dea584" alt="Çekirdek: Rust" />
   <img src="https://img.shields.io/badge/aray%C3%BCz-Tauri%202%20%2B%20Svelte%205-24c8db" alt="Arayüz: Tauri 2 + Svelte 5" />
   <img src="https://img.shields.io/badge/test-200%2B%20ge%C3%A7iyor-3ddc97" alt="200+ test geçiyor" />
@@ -46,6 +46,10 @@ OneDrive'a tek bir proje klasörünü paylaştırmak isterken o Masaüstü'nü, 
 - **Sadece senin seçtiğin klasörler.** Bilgisayarındaki başka hiçbir şeye dokunmaz.
 - **Hiçbir değişiklik kaybolmaz.** Her senkron bir sürümdür; aynı satıra iki kişi dokunduysa ikisini yan yana görüp sen seçersin.
 - **Ekip tek yerde.** Kim çevrim içi, kim hangi dosyada çalışıyor, sohbet ve ses kanalı aynı pencerede.
+
+## Yenilikler (0.9.8)
+
+- 🐧🍎 **Linux ve macOS:** RustSync artık Linux (`.AppImage` ve `.deb`) ve macOS (Apple Silicon, `.dmg`) için de her sürümde paketleniyor. Senkron, sürüm geçmişi, ekip, sohbet, ses kanalı ve telefon bağlantısı aynı. Motorun bütün testleri artık her gönderimde macOS'ta da çalışıyor. Ekran paylaşımı, bas-konuş tuşu, Dosya Gezgini sağ tık menüsü ve cihaz anahtarının şifrelenmesi şimdilik sadece Windows'ta; Linux ve macOS'ta cihaz anahtarı sadece senin okuyabildiğin bir dosyada durur. **Bu paketler gerçek bir Linux ya da Mac bilgisayarda henüz denenmedi**, sorun görürsen bildir.
 
 ## Yenilikler (0.9.7)
 
@@ -239,7 +243,7 @@ Ekip modu (sınırsız üye, sohbet, "kim hangi dosyada" göstergesi), süreli v
 | **Sürüm geçmişi** | Her senkron bir sürüm. Dosya Gezgini'nde sağ tık → **RustSync: Sürüm geçmişi** ile bir dosyanın bütün sürümlerini gör, tek tıkla geri dön. Tüm klasörü de eski hâline döndürebilirsin. Geri yükleme geçmişi silmez. Ekip isterse her dosyanın sadece son N sürümü saklanır, geçmiş şişmez. |
 | **Akıllı birleştirme** | Farklı satırlardaki değişiklikler kendiliğinden birleşir. Aynı satırdaysa iki sürüm yan yana gelir: **Benimki**, **Onunki**, **İkisi de** ya da **Düzenle**. |
 | **Sıfır veri kaybı** | Kaydettiğin dosya senkron sırasında asla ezilmez. Dosyalar bayt bayt aynen aktarılır. 2 ve 3 cihazlı rastgele stres testleriyle doğrulanır. |
-| **Doğrudan ve şifreli** | Bilgisayarlar [iroh](https://iroh.computer) (QUIC) ile birbirine bağlanır. Port açmak gerekmez, aynı ağda olmanız gerekmez, trafik uçtan uca şifreli. Cihaz anahtarın Windows'un kendi şifrelemesiyle (DPAPI) korunur. |
+| **Doğrudan ve şifreli** | Bilgisayarlar [iroh](https://iroh.computer) (QUIC) ile birbirine bağlanır. Port açmak gerekmez, aynı ağda olmanız gerekmez, trafik uçtan uca şifreli. Cihaz anahtarın Windows'ta Windows'un kendi şifrelemesiyle (DPAPI) korunur. |
 | **Tek seferlik bağlantı** | Ekip dışındaki birine dosyayı süreli, tek kullanımlık ve şifreli bir bağlantıyla doğrudan kendi bilgisayarından gönder. Sunucuya hiçbir şey yüklenmez. |
 | **Büyük dosyalar** | Gigabaytlık dosyalar parça parça gider; bağlantı koparsa kaldığı yerden devam eder, her parça doğrulanır. İlerleme çubuğu ve "yükleniyor / yüklendi / senkron tamamlandı" bildirimleri. Okunamayan dosya senkronu durdurmaz, atlanır ve yeniden denenir. |
 | **Projene karışmaz** | Klasöre `.git` ya da gizli dosya koymaz. Geçmiş `%APPDATA%\RustSync` altında durur, kendi Git deponuz varsa ona dokunulmaz. |
@@ -273,6 +277,12 @@ Rust çekirdek. Boştayken **~17 MB RAM**, açık ağ oturumu ya da sürekli ça
 3. Lisansı onayla, **Masaüstü kısayolu oluştur** işaretli kalsın, **Bitir**.
 
 Gereksinim: Windows 10 ya da 11. WebView2 Windows 11'de hazır gelir; Windows 10'da eksikse kurulum kendisi indirir.
+
+**Linux:** Aynı sayfadaki `RustSync_x.y.z_amd64.AppImage` dosyasını indir, çalıştırılabilir yap (`chmod +x RustSync_*.AppImage`) ve aç. Kendini güncelleyebilen sürüm budur. Ubuntu/Debian'da istersen `.deb` paketini de kurabilirsin (`sudo apt install ./RustSync_*.deb`), ama `.deb` kendini güncelleyemez; yeni sürümü elle kurarsın. Tepsi simgesi için masaüstünün AppIndicator desteği olmalı (GNOME'da "AppIndicator" eklentisi).
+
+**macOS (Apple Silicon, M1 ve sonrası):** `RustSync_x.y.z_aarch64.dmg` dosyasını aç, RustSync'i **Uygulamalar** klasörüne sürükle. Uygulama Apple'ın ücretli geliştirici imzasını taşımadığı için ilk açılışta "doğrulanamadı" uyarısı çıkar: **Sistem Ayarları → Gizlilik ve Güvenlik → Yine de Aç**. "Hasar görmüş" derse Terminal'de bir kez `xattr -dr com.apple.quarantine /Applications/RustSync.app` çalıştır. Intel Mac'ler için paket yok.
+
+Linux ve macOS paketleri her sürümde otomatik derleniyor ama henüz gerçek bilgisayarlarda denenmedi.
 
 Bir kez kurman yeterli: sonraki sürümleri uygulama kendisi bulur ve **Şimdi güncelle** der.
 
@@ -534,7 +544,7 @@ Yeni sürümü kurmanız yeterli; klasörler, geçmiş ve ekip aynen kalır. 0.1
 
 ## Geliştirme
 
-Gereksinimler: [Rust](https://rustup.rs) (stable), Node.js 20+, Windows'ta WebView2.
+Gereksinimler: [Rust](https://rustup.rs) (stable), Node.js 20+, Windows'ta WebView2. Linux'ta ayrıca: `sudo apt install libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev librsvg2-dev libxdo-dev libssl-dev`.
 
 ```bash
 # senkron motorunun testleri (stres testleri dahil)
@@ -560,7 +570,7 @@ Tauri olmadan, sahte verilerle sadece arayüzü görmek için `apps/desktop` iç
 1. Sürüm numarasını `apps/desktop/src-tauri/tauri.conf.json`, `apps/desktop/package.json` (ve `package-lock.json`), üç `Cargo.toml` (`crates/core`, `crates/capture`, `apps/desktop/src-tauri`) ve `Cargo.lock` içinde artır, commit'le ve gönder. Telefon uygulamasının sürümü `apps/mobile/package.json` ve `apps/mobile/src-tauri` altındaki `Cargo.toml` ile `tauri.conf.json` içinde.
 2. GitHub'da **Actions → Release → Run workflow**, etikete sürümü yaz (ör. `v0.5.0`). Ya da terminalden `git tag v0.5.0 && git push origin v0.5.0`.
 
-İş akışı Windows'ta testleri çalıştırır, kurulum dosyasını üretir, güncelleme için imzalar ve `latest.json` ile birlikte Releases'e yükler. İmzalama için depo ayarlarında `TAURI_SIGNING_PRIVATE_KEY` gizli değeri tanımlı olmalı.
+İş akışı Windows'ta testleri çalıştırır, kurulum dosyasını üretir (ardından Linux, macOS ve Android paketlerini de ekler), güncelleme için imzalar ve `latest.json` ile birlikte Releases'e yükler. İmzalama için depo ayarlarında `TAURI_SIGNING_PRIVATE_KEY` gizli değeri tanımlı olmalı.
 
 Aynı iş akışı Android APK'sını da derleyip sürüme ekler. APK'nın her sürümde aynı anahtarla imzalanması için depo ayarlarında (**Settings → Secrets and variables → Actions**) iki gizli değer tanımla:
 
@@ -593,7 +603,7 @@ rustsync/
 
 ## Durum
 
-Sürüm **0.9.7**. 200'den fazla otomatik test her gönderimde Linux'ta ve Windows'ta çalışır; Android uygulaması da her gönderimde derlenir. Neleri doğruladıkları:
+Sürüm **0.9.7**. 200'den fazla otomatik test her gönderimde Linux'ta, Windows'ta ve macOS'ta çalışır; Windows, Linux, macOS ve Android uygulamaları da her gönderimde derlenir. Neleri doğruladıkları:
 
 - **Veri bütünlüğü:** Her türden dosya (ikili, boş, büyük, Unicode adlı, 260 karakteri aşan yollu) bit bit aynı gider. Yarıda kopan aktarım, uygulama yeniden açılınca kaldığı yerden bozulmadan tamamlanır. Aynı anda yapılan değişikliklerin hiçbiri kaybolmaz; Windows'ta kilitli dosyaya gelen sürüm kilit kalkınca yazılır.
 - **Senkron:** Birleştirme, çakışma, yarıda kesilen ve eşzamanlı senkron, eski sürümler temizlendikten sonra senkron, 2 ve 3 cihazlı rastgele stres testleri (herkes aynı sonuca varır, hiçbir sürüm kaybolmaz) ve üç motorun gerçek ağ üzerinden uçtan uca ekip senkronu. Stres testleri istenirse daha çok senaryoyla çalıştırılabilir (`FUZZ_SEEDS=1000 cargo test --release -p rustsync-core --test fuzz`).
@@ -603,7 +613,7 @@ Sürüm **0.9.7**. 200'den fazla otomatik test her gönderimde Linux'ta ve Windo
 - **Özellikler:** Dosya kilitleri, bilgisayara özel seçici senkron, dosya bazında senkron bildirimleri, sadece izleyenlere giden ekran paylaşımı ve ekran kodlayıcısı (kimse izlemiyorken kodlamaması, kaynak değişince ve istek gelince anahtar kare üretmesi, renk dönüşümü).
 
 Bilinen sınırlar:
-- Windows için tasarlandı; macOS ve Linux derlenir ama test edilmedi.
+- Windows için tasarlandı. Linux ve macOS paketleri derleniyor ve motor testleri orada da geçiyor, ama uygulama gerçek bir Linux ya da Mac bilgisayarda henüz denenmedi. Ekran paylaşımı, bas-konuş ve sağ tık menüsü sadece Windows'ta.
 - Android uygulaması otomatik olarak derleniyor, ama henüz gerçek telefonlarda geniş çaplı denenmedi. Sorun görürsen bildir.
 - Kurulum dosyası kod imzalama sertifikası taşımadığı için ilk kurulumda SmartScreen uyarısı çıkar. Güncellemeler ise ayrı bir anahtarla imzalanır ve doğrulanır.
 
