@@ -14,7 +14,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Watercityli/rustsync/releases/latest"><img src="https://img.shields.io/badge/version-0.9.3-5b8cff" alt="Version 0.9.3" /></a>
+  <a href="https://github.com/Watercityli/rustsync/releases/latest"><img src="https://img.shields.io/badge/version-0.9.4-5b8cff" alt="Version 0.9.4" /></a>
   <img src="https://img.shields.io/badge/platform-Windows%2010%20%2F%2011%20%C2%B7%20Android-5b8cff" alt="Platform: Windows 10 / 11 · Android" />
   <img src="https://img.shields.io/badge/core-Rust-dea584" alt="Core: Rust" />
   <img src="https://img.shields.io/badge/UI-Tauri%202%20%2B%20Svelte%205-24c8db" alt="UI: Tauri 2 + Svelte 5" />
@@ -48,6 +48,11 @@ Ask OneDrive to share a single project folder and it starts backing up your Desk
 - **Only the folders you pick.** It touches nothing else on your computer.
 - **No change is ever lost.** Every sync is a version; if two people touched the same line, you see both side by side and choose.
 - **The team in one place.** Who's online, who's working on which file, chat and voice, all in the same window.
+
+## What's new (0.9.4)
+
+- 🔎 **Search chat:** Use the magnifier at the top of the chat or **Ctrl+F** to search the whole chat history; attachments are found by name too. Case and Turkish letters don't matter ("subat" finds "Şubat"). Click a result to jump to that message.
+- @ **Mentions:** Type `@` in a message and team members are suggested; `@herkes` or `@everyone` calls the whole team. When someone mentions you, you get a notice, the taskbar button flashes if RustSync is in the background, an `@` shows next to the chat tab's count and the message is marked with an orange line.
 
 ## What's new (0.9.3)
 
@@ -258,6 +263,8 @@ Closing the window doesn't quit the app; it keeps running in the tray. To quit c
 ### Chat
 
 Type a message and press Enter. To attach, use the paperclip, drag files onto the chat, or paste an image. Press the microphone button once to start a voice message, then **Send** or **Cancel**. Attachments up to 25 MB; for bigger files use a shared folder.
+
+To find an old message, use the magnifier at the top of the chat or **Ctrl+F**. To call someone, type `@` and pick their name; `@everyone` notifies the whole team. When you're mentioned you get a notice, and the taskbar button flashes if the window is in the background.
 
 ### Voice channel
 
@@ -500,7 +507,7 @@ rustsync/
 
 ## Status
 
-Version **0.9.3**. More than 200 automated tests run on Linux and Windows for every push, and the Android app is built on every push too. What they verify:
+Version **0.9.4**. More than 200 automated tests run on Linux and Windows for every push, and the Android app is built on every push too. What they verify:
 
 - **Data integrity:** Every kind of file (binary, empty, large, Unicode-named, paths over 260 characters) arrives bit for bit. A transfer cut off midway completes intact after the app reopens. Simultaneous edits are never lost; an update to a locked file on Windows is written once the lock is released.
 - **Sync:** Merging, conflicts, interrupted and concurrent syncs, syncing after old versions are cleaned up, randomized stress tests on 2 and 3 devices (everyone converges, no version is lost) and end-to-end team sync between three engines over a real network. The stress tests can run with more scenarios on demand (`FUZZ_SEEDS=1000 cargo test --release -p rustsync-core --test fuzz`).

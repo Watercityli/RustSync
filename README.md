@@ -14,7 +14,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Watercityli/rustsync/releases/latest"><img src="https://img.shields.io/badge/s%C3%BCr%C3%BCm-0.9.3-5b8cff" alt="Sürüm 0.9.3" /></a>
+  <a href="https://github.com/Watercityli/rustsync/releases/latest"><img src="https://img.shields.io/badge/s%C3%BCr%C3%BCm-0.9.4-5b8cff" alt="Sürüm 0.9.4" /></a>
   <img src="https://img.shields.io/badge/platform-Windows%2010%20%2F%2011%20%C2%B7%20Android-5b8cff" alt="Platform: Windows 10 / 11 · Android" />
   <img src="https://img.shields.io/badge/%C3%A7ekirdek-Rust-dea584" alt="Çekirdek: Rust" />
   <img src="https://img.shields.io/badge/aray%C3%BCz-Tauri%202%20%2B%20Svelte%205-24c8db" alt="Arayüz: Tauri 2 + Svelte 5" />
@@ -46,6 +46,11 @@ OneDrive'a tek bir proje klasörünü paylaştırmak isterken o Masaüstü'nü, 
 - **Sadece senin seçtiğin klasörler.** Bilgisayarındaki başka hiçbir şeye dokunmaz.
 - **Hiçbir değişiklik kaybolmaz.** Her senkron bir sürümdür; aynı satıra iki kişi dokunduysa ikisini yan yana görüp sen seçersin.
 - **Ekip tek yerde.** Kim çevrim içi, kim hangi dosyada çalışıyor, sohbet ve ses kanalı aynı pencerede.
+
+## Yenilikler (0.9.4)
+
+- 🔎 **Sohbette arama:** Sohbetin üstündeki büyüteç ya da **Ctrl+F** ile bütün sohbet geçmişinde arayabilirsin; dosya ekleri de adlarıyla bulunur. Büyük/küçük harf ve Türkçe harf farkı yok ("subat" yazınca "Şubat" da çıkar). Bir sonuca tıklayınca sohbette o mesaja gidilir.
+- @ **Bahsetme:** Mesajda `@` yazınca ekipteki kişiler önerilir; `@herkes` bütün ekibi çağırır. Senden bahsedilince bildirim gelir, RustSync arkadaysa görev çubuğunda yanıp söner, sohbet sekmesindeki sayının yanında `@` görünür ve mesaj sohbette turuncu çizgiyle işaretlenir.
 
 ## Yenilikler (0.9.3)
 
@@ -317,6 +322,8 @@ Pencereyi kapatmak uygulamayı kapatmaz, tepside çalışmaya devam eder. Tamame
 
 Yaz, Enter'a bas. Ek göndermek için ataş düğmesini kullan, dosyaları sohbete sürükle ya da fotoğrafı yapıştır. Mikrofon düğmesine bir kez basınca sesli mesaj kaydı başlar; **Gönder** ya da **Vazgeç**. Ekler en fazla 25 MB; daha büyük dosyalar için paylaşılan bir klasör kullan.
 
+Eski bir mesajı bulmak için sohbetin üstündeki büyüteci ya da **Ctrl+F**'yi kullan. Birine seslenmek için `@` yazıp adını seç; `@herkes` ekipteki herkese haber verir. Senden bahsedilince bildirim gelir ve pencere arkadaysa görev çubuğunda yanıp söner.
+
 ### Ses kanalı
 
 1. Sol alttaki **Ses kanalı** → **Katıl**. İlk seferde Windows mikrofon izni isteyebilir.
@@ -568,7 +575,7 @@ rustsync/
 
 ## Durum
 
-Sürüm **0.9.3**. 200'den fazla otomatik test her gönderimde Linux'ta ve Windows'ta çalışır; Android uygulaması da her gönderimde derlenir. Neleri doğruladıkları:
+Sürüm **0.9.4**. 200'den fazla otomatik test her gönderimde Linux'ta ve Windows'ta çalışır; Android uygulaması da her gönderimde derlenir. Neleri doğruladıkları:
 
 - **Veri bütünlüğü:** Her türden dosya (ikili, boş, büyük, Unicode adlı, 260 karakteri aşan yollu) bit bit aynı gider. Yarıda kopan aktarım, uygulama yeniden açılınca kaldığı yerden bozulmadan tamamlanır. Aynı anda yapılan değişikliklerin hiçbiri kaybolmaz; Windows'ta kilitli dosyaya gelen sürüm kilit kalkınca yazılır.
 - **Senkron:** Birleştirme, çakışma, yarıda kesilen ve eşzamanlı senkron, eski sürümler temizlendikten sonra senkron, 2 ve 3 cihazlı rastgele stres testleri (herkes aynı sonuca varır, hiçbir sürüm kaybolmaz) ve üç motorun gerçek ağ üzerinden uçtan uca ekip senkronu. Stres testleri istenirse daha çok senaryoyla çalıştırılabilir (`FUZZ_SEEDS=1000 cargo test --release -p rustsync-core --test fuzz`).

@@ -61,6 +61,10 @@ class AppState {
   selected = $state<string | null>(null);
   chat = $state<ChatMsg[]>([]);
   unread = $state(0);
+  /** Okunmamış mesajlardan kaçı beni anıyor. */
+  mentions = $state(0);
+  /** Biri benden bahsedince çağrılır (pencere görev çubuğunda yanıp söner). */
+  onMention?: () => void;
   invite = $state<InviteState>({ kind: "none" });
   inviteOpen = $state(false);
   update = $state<UpdateState>({ kind: "idle" });
@@ -177,6 +181,7 @@ class AppState {
     this.offers = [];
     this.chat = [];
     this.unread = 0;
+    this.mentions = 0;
     this.chatCounts.clear();
     this.invite = { kind: "none" };
     this.inviteOpen = false;
@@ -490,6 +495,7 @@ class AppState {
     this.view = view;
     if (view === "sohbet") {
       this.unread = 0;
+      this.mentions = 0;
       for (const n of this.notices) if (n.key?.startsWith("chat:")) this.dismiss(n.id);
     }
   }
@@ -565,6 +571,15 @@ class AppState {
         const { type: _, ...m } = e;
         // Uzun açık kalan pencerede liste sınırsız büyümesin (eskiler geçmişte durur).
         if (!this.chat.some((x) => x.id === m.id)) this.chat = [...this.chat, m].sort((a, b) => a.at - b.at).slice(-1000);
+        // Beni ya da herkesi anan mesaj: sohbet açıkken bile pencere arkadaysa haber ver, görev çubuğunda yanıp sönsün.
+        if (m.mentions_me && !m.mine && (this.view !== "sohbet" || !document.hasFocus())) {
+          if (this.view !== "sohbet") this.unread += 1;
+          this.mentions += this.view !== "sohbet" ? 1 : 0;
+          const text = m.text.length > 90 ? m.text.slice(0, 90) + "…" : m.text;
+          this.notify(t("{name} senden bahsetti: {text}", { name: m.name, text }), "warn", { label: t("Aç"), run: () => this.open("sohbet") }, `chat:mention:${m.id}`);
+          this.onMention?.();
+          break;
+        }
         if (this.view !== "sohbet" && !m.mine) {
           this.unread += 1;
           // Aynı kişinin mesajları tek bildirimde toplanır.

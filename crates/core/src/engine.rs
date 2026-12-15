@@ -186,6 +186,8 @@ pub struct ChatDto {
     pub at: i64,
     pub text: String,
     pub attachment: Option<team::Attachment>,
+    /// Mesaj beni (`@adım`) ya da herkesi (`@herkes`) anıyor.
+    pub mentions_me: bool,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -1828,6 +1830,13 @@ impl Engine {
         team::read_chat(&t.root, limit).into_iter().map(|m| chat_dto(&self.inner, &view, m)).collect()
     }
 
+    /// Bütün sohbet geçmişinde arar (yazı ve ek adları); en yeni önce, en çok `limit` mesaj.
+    pub fn search_chat(&self, query: &str, limit: usize) -> Vec<ChatDto> {
+        let Some(t) = self.inner.team_folder() else { return vec![] };
+        let view = team::read_view(&t.root);
+        team::search_chat(&t.root, query, limit).into_iter().map(|m| chat_dto(&self.inner, &view, m)).collect()
+    }
+
     // ---------------- Ses kanalı ----------------
 
     /// Ses kanalına katılır; diğer üyelerden gelen ses paketleri dönen kanaldan okunur.
@@ -2135,7 +2144,10 @@ impl Engine {
 
 fn chat_dto(inner: &Inner, view: &team::TeamView, m: ChatMessage) -> ChatDto {
     let name = view.member(&m.from).map(|x| x.name.clone()).unwrap_or_else(|| "Bir üye".into());
-    ChatDto { id: m.id, from: team::hex(&m.from), name, mine: m.from == inner.me(), at: m.at, text: m.text, attachment: m.attachment }
+    let mine = m.from == inner.me();
+    let my_name = view.member(&inner.me()).map(|x| x.name.as_str()).unwrap_or("");
+    let mentions_me = !mine && team::mentions(&m.text, my_name);
+    ChatDto { id: m.id, from: team::hex(&m.from), name, mine, at: m.at, text: m.text, attachment: m.attachment, mentions_me }
 }
 
 fn new_folder(cfg: FolderConfig, store: Store, ign: IgnoreMatcher, internal: bool, name: String) -> Folder {

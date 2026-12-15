@@ -352,6 +352,7 @@ fn main() {
             commands::leave_team,
             commands::send_chat,
             commands::get_chat,
+            commands::search_chat,
             commands::send_chat_attachment,
             commands::send_chat_file,
             commands::read_attachment,

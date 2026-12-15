@@ -42,7 +42,7 @@ const team = {
 };
 const chat = [
   { id: "1", from: TOPRAK, name: "Atölye-PC", mine: false, at: now - 3600 * 3, text: "PID katsayılarını güncelledim, test eder misiniz?" },
-  { id: "2", from: TOPRAK, name: "Atölye-PC", mine: false, at: now - 3600 * 3 + 40, text: "src/motor/pid.rs içinde." },
+  { id: "2", from: TOPRAK, name: "Atölye-PC", mine: false, at: now - 3600 * 3 + 40, text: "@Masaüstü src/motor/pid.rs içinde.", mentions_me: true },
   { id: "3", from: ME, name: "Masaüstü", mine: true, at: now - 3600 * 2, text: "Bakıyorum, planlayıcıda da hız sınırını değiştiriyorum." },
   { id: "4", from: CAN, name: "Dizüstü", mine: false, at: now - 600, text: "Yeni logo taslaklarını tasarimlar klasörüne koydum 🎨" },
   { id: "5", from: CAN, name: "Dizüstü", mine: false, at: now - 580, text: "İlki bu:", attachment: { name: "logo-taslak-1.png", path: "attachments/c/a1-logo.png", size: 284_113, mime: "image/png", kind: "image" } },
@@ -237,6 +237,10 @@ mockIPC((cmd, args: any) => {
       };
     case "get_chat":
       return chat;
+    case "search_chat": {
+      const q = String(args?.query ?? "").toLocaleLowerCase("tr");
+      return [...chat].reverse().filter((m) => m.text.toLocaleLowerCase("tr").includes(q) || (m.attachment?.name ?? "").toLocaleLowerCase("tr").includes(q));
+    }
     case "get_history":
       return [
         { id: "c4", author: "Atölye-PC", time: now - 120, merge: false, changed: [

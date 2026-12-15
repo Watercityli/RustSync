@@ -45,6 +45,11 @@
       win.requestUserAttention(UserAttentionType.Informational).catch(() => {});
     }
   };
+  // Biri sohbette benden bahsedince RustSync arkadaysa görev çubuğunda yanıp sönsün.
+  app.onMention = () => {
+    voice.chime("peer-join");
+    win.requestUserAttention(UserAttentionType.Informational).catch(() => {});
+  };
   // Paylaşılan pencere kapanınca ya da yakalama bozulunca haber verelim.
   screenShare.onEnded = (why) =>
     app.notify(why === "closed" ? t("Paylaştığın pencere kapandı, yayın bitti.") : why === "failed" ? t("Ekran yakalanamadı, yayın durdu.") : why, why === "closed" ? "info" : "error");
@@ -286,7 +291,7 @@
           <button class="nav-row" class:active={app.view === n.id} onclick={() => app.open(n.id)} aria-current={app.view === n.id ? "page" : undefined}>
             <Icon name={n.icon} size={18} />
             <span>{t(n.label)}</span>
-            {#if n.id === "sohbet" && app.unread > 0}<span class="badge num">{app.unread}</span>{/if}
+            {#if n.id === "sohbet" && app.unread > 0}<span class="badge num" title={app.mentions ? t("Senden bahseden mesaj var") : undefined}>{app.mentions ? "@ " : ""}{app.unread}</span>{/if}
           </button>
         {/each}
       </nav>

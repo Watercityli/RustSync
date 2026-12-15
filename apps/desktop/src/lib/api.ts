@@ -53,7 +53,7 @@ export type FolderSize = { files: number; files_bytes: number; history_bytes: nu
 export type ProfileInfo = { id: string; team_name: string | null; last_opened: number; active: boolean };
 export type Profiles = { profiles: ProfileInfo[]; returning_to: string | null };
 export type Attachment = { name: string; path: string; size: number; mime: string; kind: "image" | "audio" | "file"; duration_ms?: number };
-export type ChatMsg = { id: string; from: string; name: string; mine: boolean; at: number; text: string; attachment?: Attachment | null };
+export type ChatMsg = { id: string; from: string; name: string; mine: boolean; at: number; text: string; attachment?: Attachment | null; mentions_me?: boolean };
 export type Role = "member" | "admin" | "owner";
 export type PauseInfo = { paused: boolean; until: number | null };
 export type TeamSettings = { keep_versions: number | null; members_can_invite: boolean };
@@ -192,6 +192,7 @@ export const api = {
   leaveTeam: () => invoke<void>("leave_team"),
   sendChat: (text: string) => invoke<ChatMsg>("send_chat", { text }),
   chat: (limit = 300) => invoke<ChatMsg[]>("get_chat", { limit }),
+  searchChat: (query: string, limit = 200) => invoke<ChatMsg[]>("search_chat", { query, limit }),
   sendAttachment: (data: Uint8Array, meta: { text?: string; name: string; mime: string; kind: Attachment["kind"]; duration_ms?: number }) =>
     invoke<ChatMsg>("send_chat_attachment", packAttachment(data, meta)),
   sendChatFile: (path: string, text?: string) => invoke<ChatMsg>("send_chat_file", { path, text: text || null }),

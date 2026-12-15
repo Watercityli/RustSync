@@ -418,6 +418,12 @@ pub fn get_chat(engine: CurEngine, limit: usize) -> Vec<ChatDto> {
     engine.chat(limit)
 }
 
+/// Bütün sohbet geçmişinde arar; diskten okuduğu için ana iş parçacığında çalışmasın.
+#[tauri::command(async)]
+pub fn search_chat(engine: CurEngine, query: String, limit: usize) -> Vec<ChatDto> {
+    engine.search_chat(&query, limit.min(500))
+}
+
 #[derive(Serialize)]
 pub struct PauseDto {
     pub paused: bool,

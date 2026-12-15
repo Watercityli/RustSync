@@ -6,6 +6,7 @@
   import ChatAttachment from "../lib/ChatAttachment.svelte";
   import { t, i18n } from "../lib/i18n.svelte";
   import { voice } from "../lib/voice.svelte";
+  import { segments, typingMention, fold, EVERYONE } from "../lib/mention";
 
   const MAX = 25 * 1024 * 1024;
   let text = $state("");
@@ -13,6 +14,142 @@
   let list: HTMLElement | undefined = $state();
   let picker: HTMLInputElement | undefined = $state();
   let textarea: HTMLTextAreaElement | undefined = $state();
+
+  // Anılabilecek adlar: ekip üyeleri (ben hariç) ve "herkes".
+  const others = $derived((app.team?.members ?? []).filter((m) => !m.me));
+  const names = $derived((app.team?.members ?? []).map((m) => m.name));
+  const myName = $derived(app.team?.members.find((m) => m.me)?.name ?? "");
+
+  // ---- Arama ----
+  let searchOpen = $state(false);
+  let query = $state("");
+  let results = $state<typeof app.chat>([]);
+  let searching = $state(false);
+  let searchBox: HTMLInputElement | undefined = $state();
+  let flash = $state("");
+  let searchSeq = 0;
+  $effect(() => {
+    const q = query.trim();
+    const seq = ++searchSeq;
+    if (!q) {
+      results = [];
+      searching = false;
+      return;
+    }
+    searching = true;
+    // Her tuşta diske gitmesin; yazmayı bırakınca arasın.
+    const tm = setTimeout(async () => {
+      try {
+        const r = await api.searchChat(q, 200);
+        if (seq === searchSeq) results = r;
+      } catch (e) {
+        app.notify(String(e), "error");
+      } finally {
+        if (seq === searchSeq) searching = false;
+      }
+    }, 220);
+    return () => clearTimeout(tm);
+  });
+  async function openSearch() {
+    searchOpen = true;
+    await tick();
+    searchBox?.focus();
+    searchBox?.select();
+  }
+  function closeSearch() {
+    searchOpen = false;
+    query = "";
+  }
+  /** Arama sonucuna tıklanınca sohbette o mesaja gider; eskiyse önce daha fazla geçmiş yükler. */
+  async function jump(id: string) {
+    closeSearch();
+    if (!app.chat.some((m) => m.id === id)) {
+      try {
+        const more = await api.chat(1000);
+        const have = new Set(more.map((m) => m.id));
+        app.chat = [...more, ...app.chat.filter((m) => !have.has(m.id))].sort((a, b) => a.at - b.at);
+      } catch {}
+    }
+    await tick();
+    const el = document.getElementById(`msg-${id}`);
+    if (!el) {
+      app.notify(t("Bu mesaj çok eski, sohbette gösterilemiyor; yukarıdaki arama sonucunda tamamı var."), "info");
+      return;
+    }
+    el.scrollIntoView({ block: "center" });
+    flash = id;
+    setTimeout(() => flash === id && (flash = ""), 1800);
+  }
+  function onWinKey(e: KeyboardEvent) {
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "f") {
+      e.preventDefault();
+      openSearch();
+    } else if (e.key === "Escape" && searchOpen) {
+      closeSearch();
+    }
+  }
+  function fullDate(ts: number) {
+    return new Date(ts * 1000).toLocaleString(i18n.locale, { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
+  }
+
+  // ---- @anma önerileri ----
+  let mention = $state<{ start: number; q: string } | null>(null);
+  let pick = $state(0);
+  const suggestions = $derived.by(() => {
+    if (!mention) return [];
+    const q = fold(mention.q);
+    const list = [
+      ...others.map((m) => ({ id: m.id, name: m.name, everyone: false })),
+      { id: "*", name: i18n.locale.startsWith("tr") ? EVERYONE[0] : EVERYONE[1], everyone: true },
+    ];
+    return list.filter((x) => fold(x.name).startsWith(q) || fold(x.name).includes(" " + q)).slice(0, 6);
+  });
+  function caretCheck() {
+    if (!textarea) return;
+    const pos = textarea.selectionStart ?? text.length;
+    if (pos !== textarea.selectionEnd) {
+      mention = null;
+      return;
+    }
+    const m = typingMention(text.slice(0, pos));
+    if (m?.q !== mention?.q || m?.start !== mention?.start) pick = 0;
+    mention = m;
+  }
+  async function choose(name: string) {
+    if (!mention || !textarea) return;
+    const end = textarea.selectionStart ?? text.length;
+    const ins = `@${name} `;
+    text = text.slice(0, mention.start) + ins + text.slice(end);
+    const caret = mention.start + ins.length;
+    mention = null;
+    await tick();
+    textarea.focus();
+    textarea.setSelectionRange(caret, caret);
+  }
+  function onComposerKey(e: KeyboardEvent) {
+    if (mention && suggestions.length) {
+      if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+        e.preventDefault();
+        pick = (pick + (e.key === "ArrowDown" ? 1 : suggestions.length - 1)) % suggestions.length;
+        return;
+      }
+      if (e.key === "Enter" || e.key === "Tab") {
+        e.preventDefault();
+        choose(suggestions[Math.min(pick, suggestions.length - 1)].name);
+        return;
+      }
+      if (e.key === "Escape") {
+        e.preventDefault();
+        e.stopPropagation();
+        mention = null;
+        return;
+      }
+    }
+    if (e.key === "Enter" && !e.shiftKey) {
+      e.preventDefault();
+      send();
+    }
+  }
 
   // Göndermeden önce bekleyen ekler.
   /** Bekleyen ek: seçilen/yapıştırılan dosyalar `file` ile, sürüklenip bırakılanlar diskteki `path` ile gelir. */
@@ -196,15 +333,48 @@
     if (await sendNow(items, body)) {
       text = "";
       staged = [];
+      mention = null;
     }
   }
 </script>
 
+<svelte:window onkeydown={onWinKey} />
+
 <section class="chat">
   <header>
-    <h1>{t("Sohbet")}</h1>
+    <div class="head-row">
+      <h1>{t("Sohbet")}</h1>
+      {#if searchOpen}
+        <div class="search">
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" /></svg>
+          <input bind:this={searchBox} bind:value={query} placeholder={t("Sohbette ara")} aria-label={t("Sohbette ara")} />
+          <button type="button" class="st-x" aria-label={t("Aramayı kapat")} onclick={closeSearch}>×</button>
+        </div>
+      {:else}
+        <button type="button" class="icon" title={t("Sohbette ara (Ctrl+F)")} aria-label={t("Sohbette ara")} onclick={openSearch}>
+          <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" /></svg>
+        </button>
+      {/if}
+    </div>
     <p class="muted">{app.team?.name} · {t("Mesajlar çevrim dışı üyelere açıldıklarında ulaşır.")}</p>
   </header>
+  {#if searchOpen && query.trim()}
+    <div class="list results" aria-live="polite">
+      <p class="faint count">
+        {#if searching && !results.length}{t("Aranıyor…")}{:else if !results.length}{t("\"{q}\" geçen mesaj yok.", { q: query.trim() })}{:else}{t("{n} sonuç, en yeni üstte", { n: results.length })}{/if}
+      </p>
+      {#each results as r (r.id)}
+        <button type="button" class="hit" onclick={() => jump(r.id)}>
+          <Avatar id={r.from} name={r.name} size={26} />
+          <div class="hit-b">
+            <div class="who"><strong>{r.mine ? t("Sen") : r.name}</strong> <span class="faint num">{fullDate(r.at)}</span></div>
+            {#if r.text}<p class="msg">{#each segments(r.text, names, myName, query) as sg}{#if sg.hit}<mark>{sg.text}</mark>{:else if sg.mention}<span class="mention" class:me={sg.me}>{sg.text}</span>{:else}{sg.text}{/if}{/each}</p>{/if}
+            {#if r.attachment}<p class="faint att-name">📎 {#each segments(r.attachment.name, [], "", query) as sg}{#if sg.hit}<mark>{sg.text}</mark>{:else}{sg.text}{/if}{/each}</p>{/if}
+          </div>
+        </button>
+      {/each}
+    </div>
+  {:else}
   <div class="list" bind:this={list} onloadcapture={() => list && list.scrollHeight - list.scrollTop - list.clientHeight < 400 && list.scrollTo({ top: list.scrollHeight })}>
     {#if app.chat.length === 0}
       <div class="empty">
@@ -219,14 +389,17 @@
         <div class="body">
           <div class="who"><strong>{b.mine ? t("Sen") : b.name}</strong> <span class="faint num">{clock(b.at)}</span></div>
           {#each b.items as m (m.id)}
-            {#if m.text}<p class="msg">{m.text}</p>{/if}
-            {#if m.attachment}<div class="att"><ChatAttachment a={m.attachment} mine={m.mine} /></div>{/if}
+            <div class="m" id="msg-{m.id}" class:me-mention={m.mentions_me} class:flash={flash === m.id}>
+              {#if m.text}<p class="msg">{#each segments(m.text, names, myName) as sg}{#if sg.mention}<span class="mention" class:me={sg.me}>{sg.text}</span>{:else}{sg.text}{/if}{/each}</p>{/if}
+              {#if m.attachment}<div class="att"><ChatAttachment a={m.attachment} mine={m.mine} /></div>{/if}
+            </div>
           {/each}
         </div>
       </div>
       {#if i === blocks.length - 1}<span></span>{/if}
     {/each}
   </div>
+  {/if}
   <form class="composer" onsubmit={(e) => { e.preventDefault(); send(); }}>
     {#if staged.length}
       <div class="tray">
@@ -248,6 +421,17 @@
         <button type="button" class="primary" onclick={() => stopRec()}>{t("Gönder")}</button>
       </div>
     {:else}
+      {#if mention && suggestions.length}
+        <div class="suggest" role="listbox" aria-label={t("Kimden bahsedeceksin?")}>
+          {#each suggestions as s, i (s.id)}
+            <button type="button" role="option" aria-selected={i === pick} class:on={i === pick} onmousedown={(e) => { e.preventDefault(); choose(s.name); }}>
+              {#if s.everyone}<span class="ev">@</span>{:else}<Avatar id={s.id} name={s.name} size={20} />{/if}
+              <span>{s.name}</span>
+              {#if s.everyone}<small class="faint">{t("ekipteki herkese haber verir")}</small>{/if}
+            </button>
+          {/each}
+        </div>
+      {/if}
       <div class="box">
         <button type="button" class="icon" title={t("Dosya ya da fotoğraf ekle")} aria-label={t("Dosya ekle")} onclick={() => picker?.click()}>
           <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21.4 11.1l-9.2 9.2a6 6 0 0 1-8.5-8.5l9.2-9.2a4 4 0 0 1 5.7 5.7l-9.2 9.2a2 2 0 0 1-2.8-2.8l8.5-8.5" /></svg>
@@ -260,7 +444,11 @@
           bind:value={text}
           placeholder={staged.length ? t("Bir açıklama ekle (isteğe bağlı)") : t("Ekibe bir mesaj yaz")}
           onpaste={pasted}
-          onkeydown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(); } }}
+          oninput={caretCheck}
+          onclick={caretCheck}
+          onkeyup={(e) => { if (e.key === "ArrowLeft" || e.key === "ArrowRight" || e.key === "Home" || e.key === "End") caretCheck(); }}
+          onblur={() => (mention = null)}
+          onkeydown={onComposerKey}
         ></textarea>
         {#if text.trim() || staged.length}
           <button class="send" disabled={sending} aria-label={t("Gönder")}>
@@ -311,4 +499,26 @@
   .lvl { flex: 1; height: 4px; border-radius: 2px; background: var(--line); overflow: hidden; }
   .lvl span { display: block; height: 100%; background: var(--bad); transition: width 0.08s; }
   .ghost { border-color: transparent; background: transparent; color: var(--muted); }
+  .head-row { display: flex; align-items: center; gap: 10px; }
+  .head-row h1 { flex: 1; }
+  .search { display: flex; align-items: center; gap: 6px; padding: 0 4px 0 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--ink-2); color: var(--muted); width: min(320px, 50%); }
+  .search:focus-within { border-color: rgba(91, 140, 255, 0.55); }
+  .search input { flex: 1; min-width: 0; border: none; background: transparent; outline: none; padding: 7px 0; font-size: 13.5px; }
+  .results { gap: 4px; }
+  .count { margin: 0 0 6px; font-size: 12.5px; }
+  .hit { display: flex; gap: 10px; align-items: flex-start; text-align: left; padding: 8px 10px; border: 1px solid transparent; border-radius: 10px; background: transparent; color: var(--text); font: inherit; }
+  .hit:hover { background: var(--ink-2); border-color: var(--line); }
+  .hit-b { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+  .att-name { margin: 0; font-size: 12.5px; }
+  mark { background: rgba(91, 140, 255, 0.28); color: inherit; border-radius: 3px; padding: 0 1px; }
+  .mention { color: var(--accent-hi); font-weight: 600; }
+  .mention.me { background: rgba(251, 146, 60, 0.16); color: var(--warn); border-radius: 4px; padding: 0 3px; }
+  .m { border-radius: 8px; transition: background-color 0.6s; }
+  .m.me-mention { border-left: 3px solid var(--warn); padding-left: 8px; margin-left: -11px; }
+  .m.flash { background: rgba(91, 140, 255, 0.16); }
+  .suggest { display: flex; flex-direction: column; padding: 4px; border: 1px solid var(--line); border-radius: 12px; background: var(--ink-3); max-width: 340px; }
+  .suggest button { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border: none; border-radius: 8px; background: transparent; color: var(--text); font: inherit; font-size: 13.5px; text-align: left; }
+  .suggest button.on, .suggest button:hover { background: var(--accent-soft); }
+  .suggest small { margin-left: auto; font-size: 11.5px; }
+  .ev { width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; background: var(--accent-soft); color: var(--accent-hi); font-weight: 700; font-size: 12px; }
 </style>

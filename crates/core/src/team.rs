@@ -471,6 +471,69 @@ pub fn read_view(root: &Path) -> TeamView {
     TeamView { name, members, removed, folders, roles, settings, locks }
 }
 
+/// Aramada büyük/küçük harf ve Türkçe harf farkı olmasın: "İlk", "ilk", "Ilk" ve "şart" ile "sart" aynı sayılır.
+pub fn fold(s: &str) -> String {
+    let mut out = String::with_capacity(s.len());
+    for c in s.chars() {
+        match c {
+            'İ' | 'I' | 'ı' | 'i' => out.push('i'),
+            // "İ" bazı yerlerde i + üst nokta diye gelir; noktayı atalım.
+            '\u{307}' => {}
+            'Ş' | 'ş' => out.push('s'),
+            'Ğ' | 'ğ' => out.push('g'),
+            'Ü' | 'ü' => out.push('u'),
+            'Ö' | 'ö' => out.push('o'),
+            'Ç' | 'ç' => out.push('c'),
+            c => out.extend(c.to_lowercase()),
+        }
+    }
+    out
+}
+
+/// Herkesi çağıran sözcükler: "@herkes" ya da "@everyone".
+const EVERYONE: [&str; 2] = ["herkes", "everyone"];
+
+/// Mesaj bu adı (`@Ad`) ya da herkesi (`@herkes`) anıyor mu? Ad boşluklu olabilir;
+/// "@Ali" yazısı "@Alican"ı anmış sayılmaz.
+pub fn mentions(text: &str, name: &str) -> bool {
+    let t = fold(text);
+    let name = fold(name.trim());
+    let mut names: Vec<&str> = EVERYONE.to_vec();
+    if !name.is_empty() {
+        names.push(&name);
+    }
+    for (i, _) in t.match_indices('@') {
+        // "eren@ornek.com" gibi e-postalar anma değil.
+        if t[..i].chars().next_back().is_some_and(|c| c.is_alphanumeric()) {
+            continue;
+        }
+        let rest = &t[i + 1..];
+        for n in &names {
+            if let Some(after) = rest.strip_prefix(n) {
+                if !after.chars().next().is_some_and(|c| c.is_alphanumeric() || c == '_') {
+                    return true;
+                }
+            }
+        }
+    }
+    false
+}
+
+/// Sohbet geçmişinin tamamında yazıda ya da ek adında `query` geçen mesajlar, en yeni önce.
+pub fn search_chat(root: &Path, query: &str, limit: usize) -> Vec<ChatMessage> {
+    let q = fold(query.trim());
+    if q.is_empty() {
+        return vec![];
+    }
+    let mut hits: Vec<ChatMessage> = read_chat(root, usize::MAX)
+        .into_iter()
+        .filter(|m| fold(&m.text).contains(&q) || m.attachment.as_ref().is_some_and(|a| fold(&a.name).contains(&q)))
+        .collect();
+    hits.reverse();
+    hits.truncate(limit);
+    hits
+}
+
 /// Son `limit` mesaj, zamana göre sıralı.
 pub fn read_chat(root: &Path, limit: usize) -> Vec<ChatMessage> {
     let mut all = Vec::new();
