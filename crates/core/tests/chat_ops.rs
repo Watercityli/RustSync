@@ -146,6 +146,21 @@ fn merged_duplicate_and_broken_op_lines_are_tolerated() {
     assert_eq!(find(&team::read_chat(r.path(), 10), &m.id).text, "y");
 }
 
+#[test]
+fn ops_in_same_second_keep_their_order() {
+    let r = root();
+    let (_, m) = team::append_chat(r.path(), A, "x", 100).unwrap();
+    // Aynı saniyede koy, kaldır, koy, kaldır: son söz geçer (rastgele kimliğe göre değil).
+    for i in 0..20 {
+        team::append_chat_op(r.path(), A, &m.id, ChatOpKind::React { emoji: "❤️".into(), on: i % 2 == 0 }, 110).unwrap();
+    }
+    assert!(find(&team::read_chat(r.path(), 10), &m.id).reactions.is_empty());
+    for i in 0..9 {
+        team::append_chat_op(r.path(), A, &m.id, ChatOpKind::Edit { text: format!("v{i}") }, 120).unwrap();
+    }
+    assert_eq!(find(&team::read_chat(r.path(), 10), &m.id).text, "v8");
+}
+
 // ---------------- İki motorla uçtan uca ----------------
 
 struct E {

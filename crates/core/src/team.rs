@@ -628,7 +628,7 @@ pub fn append_chat_op(root: &Path, me: [u8; 32], target: &str, kind: ChatOpKind,
     Ok((PathBuf::from(rel), op))
 }
 
-/// Bütün üyelerin sohbet işlemleri, (zaman, kimlik) sırasında. Bozuk satırlar ve tekrarlar atlanır.
+/// Bütün üyelerin sohbet işlemleri, zaman sırasında. Bozuk satırlar ve tekrarlar atlanır.
 pub fn read_chat_ops(root: &Path) -> Vec<([u8; 32], ChatOp)> {
     let mut all = Vec::new();
     for (n, p) in list(&root.join("chatops")) {
@@ -638,13 +638,14 @@ pub fn read_chat_ops(root: &Path) -> Vec<([u8; 32], ChatOp)> {
         for line in s.lines() {
             if let Ok(op) = serde_json::from_str::<ChatOp>(line) {
                 if seen.insert(op.id.clone()) {
-                    all.push((from, op));
+                    all.push((from, all.len(), op));
                 }
             }
         }
     }
-    all.sort_by(|a, b| (a.1.at, &a.1.id, a.0).cmp(&(b.1.at, &b.1.id, b.0)));
-    all
+    // Aynı saniyedeki işlemler: aynı kişininkiler dosyadaki sırayla (kalp koy, hemen geri al → geri al kazanır).
+    all.sort_by(|a, b| (a.2.at, a.0, a.1).cmp(&(b.2.at, b.0, b.1)));
+    all.into_iter().map(|(f, _, op)| (f, op)).collect()
 }
 
 /// İşlemleri mesajlara uygular. Kurallar: düzenlemeyi sadece sahibi yapar; silmeyi sahibi ya da
