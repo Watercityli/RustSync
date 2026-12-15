@@ -22,10 +22,14 @@ fn uuid(s: &str) -> CmdResult<Uuid> {
 struct App {
     engine: Engine,
     cache: PathBuf,
+    /// Önizleme kapatılınca süren indirme bırakılır (yarım parça kalır, sonra kaldığı yerden devam eder).
+    fetch_gen: std::sync::atomic::AtomicU64,
 }
 
-/// Önizleme için arayüze gönderilecek en büyük dosya.
-const MAX_PREVIEW: u64 = 200 * 1024 * 1024;
+/// Telefona indirilip açılabilecek en büyük dosya.
+const MAX_PREVIEW: u64 = 2 * 1024 * 1024 * 1024;
+/// İçeriği arayüze bellekte gönderilen en büyük dosya (metin ve yedek önizleme).
+const MAX_INLINE: u64 = 64 * 1024 * 1024;
 
 #[derive(serde::Serialize)]
 struct Status {
@@ -78,32 +82,113 @@ async fn remote_list(app: State<'_, App>, folder_id: String, dir: String) -> Cmd
     app.engine.remote_list(uuid(&folder_id)?, &dir).await.map_err(err)
 }
 
-/// Dosyayı telefona indirir (önbelleğe) ve içeriğini ham olarak verir. İlerleme `[alınan, toplam]`.
+/// Önbellek bu boyutu aşınca en eski açılan dosyalar silinir (telefonun yeri dolmasın).
+const CACHE_LIMIT: u64 = 1024 * 1024 * 1024;
+
+/// Dosyayı telefona (önbelleğe) indirir ve yolunu verir. İlerleme `[alınan, toplam]`.
+async fn fetch_cached(app: &App, folder_id: &str, path: &str, size: u64, on_progress: &Channel<(u64, u64)>) -> CmdResult<PathBuf> {
+    if size > MAX_PREVIEW {
+        return Err("Bu dosya telefonda açmak için çok büyük (2 GB üstü).".into());
+    }
+    let folder = uuid(folder_id)?;
+    // Önbellekte klasör + yol karması ile tutulur; aynı dosya ikinci açılışta tekrar inmez. Uzantı korunur
+    // ki oynatıcı türü tanısın.
+    let key = blake3::hash(format!("{folder}/{path}").as_bytes()).to_hex();
+    let ext: String = std::path::Path::new(path)
+        .extension()
+        .and_then(|e| e.to_str())
+        .filter(|e| e.len() <= 8 && e.chars().all(|c| c.is_ascii_alphanumeric()))
+        .map(|e| format!(".{}", e.to_ascii_lowercase()))
+        .unwrap_or_default();
+    let dir = app.cache.join("dosyalar");
+    let dest = dir.join(format!("{}{ext}", &key[..32]));
+    let cached = std::fs::metadata(&dest).map(|m| m.len() == size).unwrap_or(false);
+    if cached {
+        // Son kullanılan en sona silinsin.
+        let _ = std::fs::File::options().append(true).open(&dest).and_then(|f| f.set_modified(std::time::SystemTime::now()));
+    } else {
+        // Önce yer aç: yeni dosya sığsın.
+        trim_cache(&dir, CACHE_LIMIT.saturating_sub(size), None).await;
+        let last = std::sync::Mutex::new(std::time::Instant::now() - std::time::Duration::from_secs(1));
+        let gen = app.fetch_gen.load(std::sync::atomic::Ordering::SeqCst);
+        let fetch = app.engine.remote_fetch(folder, path, &dest, |d, t| {
+            let mut l = last.lock().unwrap();
+            if d == t || l.elapsed() >= std::time::Duration::from_millis(150) {
+                *l = std::time::Instant::now();
+                let _ = on_progress.send((d, t));
+            }
+        });
+        let cancelled = async {
+            while app.fetch_gen.load(std::sync::atomic::Ordering::SeqCst) == gen {
+                tokio::time::sleep(std::time::Duration::from_millis(200)).await;
+            }
+        };
+        tokio::select! {
+            r = fetch => r.map_err(err)?,
+            _ = cancelled => return Err("İptal edildi.".into()),
+        }
+    }
+    trim_cache(&dir, CACHE_LIMIT, Some(&dest)).await;
+    Ok(dest)
+}
+
+/// Önbelleği `limit` altına indirir; en eski dokunulan dosyadan başlar, `keep` silinmez.
+async fn trim_cache(dir: &std::path::Path, limit: u64, keep: Option<&std::path::Path>) {
+    let mut files = vec![];
+    if let Ok(mut rd) = tokio::fs::read_dir(dir).await {
+        while let Ok(Some(e)) = rd.next_entry().await {
+            if let Ok(m) = e.metadata().await {
+                if m.is_file() {
+                    files.push((m.modified().unwrap_or(std::time::UNIX_EPOCH), m.len(), e.path()));
+                }
+            }
+        }
+    }
+    let mut total: u64 = files.iter().map(|f| f.1).sum();
+    files.sort();
+    for (_, len, p) in files {
+        if total <= limit {
+            break;
+        }
+        if Some(p.as_path()) == keep {
+            continue;
+        }
+        if tokio::fs::remove_file(&p).await.is_ok() {
+            total -= len;
+        }
+    }
+}
+
+/// Metin önizlemesi için küçük dosyanın içeriği.
 #[tauri::command]
 async fn remote_open(app: State<'_, App>, folder_id: String, path: String, size: u64, on_progress: Channel<(u64, u64)>) -> CmdResult<Response> {
-    if size > MAX_PREVIEW {
-        return Err("Bu dosya telefonda açmak için çok büyük (200 MB üstü).".into());
+    if size > MAX_INLINE {
+        return Err("Dosya önizleme için çok büyük.".into());
     }
-    let folder = uuid(&folder_id)?;
-    // Önbellekte klasör + yol karması ile tutulur; aynı dosya ikinci açılışta tekrar inmez.
-    let key = blake3::hash(format!("{folder}/{path}").as_bytes()).to_hex();
-    let dest = app.cache.join("dosyalar").join(&key[..32]);
-    let cached = std::fs::metadata(&dest).map(|m| m.len() == size).unwrap_or(false);
-    if !cached {
-        let last = std::sync::Mutex::new(std::time::Instant::now() - std::time::Duration::from_secs(1));
-        app.engine
-            .remote_fetch(folder, &path, &dest, |d, t| {
-                let mut l = last.lock().unwrap();
-                if d == t || l.elapsed() >= std::time::Duration::from_millis(150) {
-                    *l = std::time::Instant::now();
-                    let _ = on_progress.send((d, t));
-                }
-            })
-            .await
-            .map_err(err)?;
-    }
+    let dest = fetch_cached(&app, &folder_id, &path, size, &on_progress).await?;
     let b = tokio::fs::read(&dest).await.map_err(err)?;
     Ok(Response::new(b))
+}
+
+/// Resim, video ve ses için önbellekteki yol: arayüz dosyayı belleğe kopyalamadan doğrudan oynatır
+/// (büyük videoda telefonun belleği dolup uygulama kapanmasın).
+#[tauri::command]
+async fn remote_path(app: State<'_, App>, folder_id: String, path: String, size: u64, on_progress: Channel<(u64, u64)>) -> CmdResult<String> {
+    let dest = fetch_cached(&app, &folder_id, &path, size, &on_progress).await?;
+    Ok(dest.to_string_lossy().into_owned())
+}
+
+/// Açık önizleme kapatıldı: süren indirmeyi bırak.
+#[tauri::command]
+fn remote_cancel(app: State<'_, App>) {
+    app.fetch_gen.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+}
+
+/// Uygulama öne geldi ya da ağ değişti.
+#[tauri::command]
+async fn m_resume(app: State<'_, App>) -> CmdResult<()> {
+    app.engine.resume().await;
+    Ok(())
 }
 
 /// Önbelleği temizler (telefonda yer açmak için).
@@ -192,7 +277,7 @@ pub fn run() {
                     let _ = handle.emit("engine-event", &ev);
                 }
             });
-            app.manage(App { engine, cache });
+            app.manage(App { engine, cache, fetch_gen: Default::default() });
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -205,6 +290,9 @@ pub fn run() {
             read_attachment,
             remote_list,
             remote_open,
+            remote_path,
+            remote_cancel,
+            m_resume,
             m_clear_cache,
             voice_join,
             voice_leave,

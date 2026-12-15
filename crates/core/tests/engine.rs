@@ -884,3 +884,26 @@ async fn camera_reaches_only_watchers() {
     a.engine.camera_stop();
     until(20, "kamera kapandı", || bb.team().is_some_and(|t| t.members.iter().all(|m| m.camera.is_none()))).await;
 }
+
+/// Telefon uykudan dönünce çağrılan `resume`: bağlantılar tazelenir, senkron bozulmadan sürer.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn resume_keeps_sync_working() {
+    let mut a = engine().await;
+    let mut b = engine().await;
+    pair(&mut a, &mut b).await;
+    let (_ta, da) = folder_dir();
+    std::fs::write(da.join("ilk.txt"), "merhaba").unwrap();
+    let id = a.engine.add_folder(da.clone(), true, None).await.unwrap();
+    a.engine.set_debounce(id, 1, 3).await.unwrap();
+    let bb = b.engine.clone();
+    until(20, "klasör takım listesinde", || bb.team().is_some_and(|t| t.folders.iter().any(|f| f.id == id))).await;
+    let (_tb, db) = folder_dir();
+    b.engine.add_folder(db.clone(), false, Some(id)).await.unwrap();
+    until(20, "ilk dosya B'ye", || db.join("ilk.txt").exists()).await;
+    tokio::time::timeout(Duration::from_secs(10), a.engine.resume()).await.expect("resume takıldı");
+    tokio::time::timeout(Duration::from_secs(10), b.engine.resume()).await.expect("resume takıldı");
+    std::fs::write(da.join("sonra.txt"), "selam").unwrap();
+    until(20, "resume sonrası dosya B'ye", || std::fs::read_to_string(db.join("sonra.txt")).ok().as_deref() == Some("selam")).await;
+    let aa = a.engine.clone();
+    until(20, "A'da üye çevrimiçi", || aa.team().is_some_and(|t| t.members.iter().any(|m| !m.me && m.online == Some(true)))).await;
+}

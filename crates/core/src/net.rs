@@ -715,6 +715,11 @@ impl Net {
         Ok(tokio::time::timeout(CONNECT_TIMEOUT, self.ep.connect(addr, alpn)).await??)
     }
 
+    /// Ağ değişti (telefon uykudan döndü, Wi-Fi/mobil veri geçişi): yollar hemen yeniden aransın.
+    pub async fn network_changed(&self) {
+        let _ = tokio::time::timeout(Duration::from_secs(5), self.ep.network_change()).await;
+    }
+
     /// İlk izinli cihaz şu an ulaşılabilir mi (testler için).
     pub async fn ping(&self, timeout: Duration) -> bool {
         match self.peer() {

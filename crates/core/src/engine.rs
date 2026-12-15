@@ -732,6 +732,14 @@ impl Engine {
         )?))
     }
 
+    /// Uygulama arka plandan döndü ya da ağ değişti: bağlantıları tazele, üyelere hemen haber ver ve
+    /// otomatik senkronlu klasörlerde kaçırılanı al.
+    pub async fn resume(&self) {
+        self.inner.net.network_changed().await;
+        self.inner.presence_wake.notify_one();
+        self.inner.on_came_online();
+    }
+
     pub fn node_id(&self) -> [u8; 32] {
         self.inner.net.node_id()
     }

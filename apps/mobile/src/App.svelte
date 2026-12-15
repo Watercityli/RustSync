@@ -11,14 +11,30 @@
 
   onMount(() => {
     m.start();
-    // Android geri tuşu: sayfa içinde geri gidilsin, uygulama hemen kapanmasın.
+    // Android geri tuşu: önce açık sayfa/önizleme kapanır, sonra Dosyalar sekmesine dönülür. Ana sayfada
+    // bir kez basınca uyarı çıkar, iki saniye içinde tekrar basınca uygulama kapanır.
     history.pushState(null, "");
+    let rearm: ReturnType<typeof setTimeout> | undefined;
     const onPop = () => {
-      history.pushState(null, "");
-      window.dispatchEvent(new Event("rustsync-back"));
+      const ev = new Event("rustsync-back", { cancelable: true });
+      window.dispatchEvent(ev);
+      if (ev.defaultPrevented) {
+        history.pushState(null, "");
+      } else if (m.team && m.tab !== "dosyalar") {
+        m.tab = "dosyalar";
+        history.pushState(null, "");
+      } else {
+        // Geçmiş boş kaldı: bir sonraki geri tuşu uygulamayı kapatır.
+        m.notify(t("Çıkmak için tekrar geri tuşuna bas"));
+        clearTimeout(rearm);
+        rearm = setTimeout(() => history.pushState(null, ""), 2000);
+      }
     };
     window.addEventListener("popstate", onPop);
-    return () => window.removeEventListener("popstate", onPop);
+    return () => {
+      clearTimeout(rearm);
+      window.removeEventListener("popstate", onPop);
+    };
   });
 
   const TABS: { id: Tab; label: string; icon: string }[] = [

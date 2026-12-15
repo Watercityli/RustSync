@@ -13,14 +13,32 @@
   const time = (at: number) => new Date(at * 1000).toLocaleTimeString(i18n.locale, { hour: "2-digit", minute: "2-digit" });
   const day = (at: number) => new Date(at * 1000).toLocaleDateString(i18n.locale, { day: "numeric", month: "long" });
 
-  async function toBottom() {
+  // Kullanıcı eski mesajları okurken yeni mesaj gelince sayfa aşağı zıplamasın.
+  let atBottom = true;
+  const onScroll = () => {
+    if (list) atBottom = list.scrollHeight - list.scrollTop - list.clientHeight < 80;
+  };
+  async function toBottom(force = false) {
+    if (!force && !atBottom) return;
     await tick();
     list?.scrollTo({ top: list.scrollHeight });
+    atBottom = true;
   }
   $effect(() => {
-    void m.chat.length;
+    const last = m.chat[m.chat.length - 1];
     m.unread = 0;
-    toBottom();
+    toBottom(!!last?.mine);
+  });
+  // Klavye açılınca liste kısalır: son mesaj klavyenin altında kalmasın.
+  $effect(() => {
+    const vv = window.visualViewport;
+    const keep = () => atBottom && list?.scrollTo({ top: list.scrollHeight });
+    vv?.addEventListener("resize", keep);
+    window.addEventListener("resize", keep);
+    return () => {
+      vv?.removeEventListener("resize", keep);
+      window.removeEventListener("resize", keep);
+    };
   });
   async function send() {
     const v = text.trim();
@@ -49,7 +67,7 @@
 </script>
 
 <section class="chat">
-  <div class="msgs" bind:this={list}>
+  <div class="msgs" bind:this={list} onscroll={onScroll}>
     {#if !m.chat.length}
       <p class="muted empty">{t("Henüz mesaj yok. İlk mesajı sen yaz.")}</p>
     {/if}

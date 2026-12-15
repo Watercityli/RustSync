@@ -14,7 +14,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Watercityli/rustsync/releases/latest"><img src="https://img.shields.io/badge/version-0.9.0-5b8cff" alt="Version 0.9.0" /></a>
+  <a href="https://github.com/Watercityli/rustsync/releases/latest"><img src="https://img.shields.io/badge/version-0.9.1-5b8cff" alt="Version 0.9.1" /></a>
   <img src="https://img.shields.io/badge/platform-Windows%2010%20%2F%2011%20%C2%B7%20Android-5b8cff" alt="Platform: Windows 10 / 11 · Android" />
   <img src="https://img.shields.io/badge/core-Rust-dea584" alt="Core: Rust" />
   <img src="https://img.shields.io/badge/UI-Tauri%202%20%2B%20Svelte%205-24c8db" alt="UI: Tauri 2 + Svelte 5" />
@@ -48,6 +48,17 @@ Ask OneDrive to share a single project folder and it starts backing up your Desk
 - **Only the folders you pick.** It touches nothing else on your computer.
 - **No change is ever lost.** Every sync is a version; if two people touched the same line, you see both side by side and choose.
 - **The team in one place.** Who's online, who's working on which file, chat and voice, all in the same window.
+
+## What's new (0.9.1)
+
+A fix release for the phone app:
+
+- 📱 **Fits the screen:** The top bar no longer sits under the clock and the bottom tabs no longer sit under the navigation bar; status bar icons are readable on light-themed phones too.
+- ⌨️ **Keyboard:** The message box no longer hides behind the keyboard and the chat stays on the latest message. Reading older messages, the page no longer jumps down when a new one arrives.
+- 🎬 **Big videos don't crash it:** Photos, videos and audio play straight from where they were downloaded on the phone, without being copied into memory; before, a big video could close the app. Files up to 2 GB open now. Closing the preview stops the download, and opening the same file again resumes it.
+- 🧹 **Cache limit:** Opened files take at most 1 GB; when it fills up, the oldest ones are removed by themselves.
+- 🔄 **Back from sleep:** When the app returns from the background or switches between Wi-Fi and mobile data, connections refresh at once and the chat updates.
+- ◀️ **Back button:** It first closes the open file and folder, then goes back to the Files tab; on the main page, pressing it twice closes the app.
 
 ## What's new (0.9.0)
 
@@ -302,7 +313,7 @@ To send a file to someone who isn't on the team:
 2. In RustSync on your computer click **Invite**; on the phone type your name and enter the code that starts with RS into the 5 boxes.
 3. Tabs at the bottom: **Files**, **Chat**, **Voice**, **Team**.
 
-- **Files:** Browse the shared folders. Files aren't downloaded to the phone; the one you open comes, verified, from a team computer that holds that folder and is online. Photos, videos, audio and text files up to 2 MB open inside the app. Opened files sit in a small cache that **Team → Clear the cache of opened files** removes. If every computer holding the folder is off, it tells you.
+- **Files:** Browse the shared folders. Files aren't downloaded to the phone; the one you open comes, verified, from a team computer that holds that folder and is online. Photos, videos, audio and text files up to 2 MB open inside the app. Files up to 2 GB open. Opened files sit in a cache of at most 1 GB (the oldest go when it fills), and **Team → Clear the cache of opened files** removes them all. If every computer holding the folder is off, it tells you.
 - **Chat:** Read and write in the team chat; open photo attachments.
 - **Voice:** Join the voice channel; it asks for microphone permission the first time. Android may cut audio when the app goes to the background.
 
@@ -471,7 +482,7 @@ rustsync/
 
 ## Status
 
-Version **0.9.0**. More than 200 automated tests run on Linux and Windows for every push, and the Android app is built on every push too. What they verify:
+Version **0.9.1**. More than 200 automated tests run on Linux and Windows for every push, and the Android app is built on every push too. What they verify:
 
 - **Data integrity:** Every kind of file (binary, empty, large, Unicode-named, paths over 260 characters) arrives bit for bit. A transfer cut off midway completes intact after the app reopens. Simultaneous edits are never lost; an update to a locked file on Windows is written once the lock is released.
 - **Sync:** Merging, conflicts, interrupted and concurrent syncs, syncing after old versions are cleaned up, randomized stress tests on 2 and 3 devices (everyone converges, no version is lost) and end-to-end team sync between three engines over a real network. The stress tests can run with more scenarios on demand (`FUZZ_SEEDS=1000 cargo test --release -p rustsync-core --test fuzz`).

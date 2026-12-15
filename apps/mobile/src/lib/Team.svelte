@@ -2,6 +2,10 @@
   import { t, i18n } from "../../../desktop/src/lib/i18n.svelte";
   import { api, bytes, hue } from "./api";
   import { m } from "./state.svelte";
+  import { getVersion } from "@tauri-apps/api/app";
+
+  let version = $state("");
+  getVersion().then((v) => (version = v)).catch(() => {});
 
   let confirmLeave = $state(false);
   async function leave() {
@@ -52,7 +56,7 @@
   {:else}
     <button class="danger" onclick={() => (confirmLeave = true)}>{t("Ekipten ayrıl")}</button>
   {/if}
-  <p class="faint small">RustSync 0.9.0</p>
+  <p class="faint small">RustSync {version}</p>
 </section>
 
 <style>

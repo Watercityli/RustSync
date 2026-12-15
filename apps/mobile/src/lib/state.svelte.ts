@@ -34,10 +34,17 @@ class MobileState {
         }
       }
     });
-    // Uygulama arka plandan dönünce durumu tazele (ağ değişmiş olabilir).
+    // Uygulama arka plandan dönünce ya da ağ geri gelince bağlantıları tazele (telefon uykudayken
+    // bağlantılar kopmuş, Wi-Fi/mobil veri değişmiş olabilir), sonra ekranı güncelle.
+    const wake = () => {
+      api.resume().catch(() => {});
+      this.refresh();
+      if (this.team) api.chat().then((c) => (this.chat = c)).catch(() => {});
+    };
     document.addEventListener("visibilitychange", () => {
-      if (document.visibilityState === "visible") this.refresh();
+      if (document.visibilityState === "visible") wake();
     });
+    window.addEventListener("online", wake);
   }
 
   /** Aynı anda tek tazeleme; üst üste gelen olaylar birleşir. */

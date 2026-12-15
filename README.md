@@ -14,7 +14,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Watercityli/rustsync/releases/latest"><img src="https://img.shields.io/badge/s%C3%BCr%C3%BCm-0.9.0-5b8cff" alt="Sürüm 0.9.0" /></a>
+  <a href="https://github.com/Watercityli/rustsync/releases/latest"><img src="https://img.shields.io/badge/s%C3%BCr%C3%BCm-0.9.1-5b8cff" alt="Sürüm 0.9.1" /></a>
   <img src="https://img.shields.io/badge/platform-Windows%2010%20%2F%2011%20%C2%B7%20Android-5b8cff" alt="Platform: Windows 10 / 11 · Android" />
   <img src="https://img.shields.io/badge/%C3%A7ekirdek-Rust-dea584" alt="Çekirdek: Rust" />
   <img src="https://img.shields.io/badge/aray%C3%BCz-Tauri%202%20%2B%20Svelte%205-24c8db" alt="Arayüz: Tauri 2 + Svelte 5" />
@@ -46,6 +46,17 @@ OneDrive'a tek bir proje klasörünü paylaştırmak isterken o Masaüstü'nü, 
 - **Sadece senin seçtiğin klasörler.** Bilgisayarındaki başka hiçbir şeye dokunmaz.
 - **Hiçbir değişiklik kaybolmaz.** Her senkron bir sürümdür; aynı satıra iki kişi dokunduysa ikisini yan yana görüp sen seçersin.
 - **Ekip tek yerde.** Kim çevrim içi, kim hangi dosyada çalışıyor, sohbet ve ses kanalı aynı pencerede.
+
+## Yenilikler (0.9.1)
+
+Telefon uygulaması için düzeltme sürümü:
+
+- 📱 **Ekrana tam oturuyor:** Üst çubuk artık saatin, alt sekmeler gezinme çubuğunun altında kalmıyor; durum çubuğundaki simgeler açık temalı telefonlarda da okunuyor.
+- ⌨️ **Klavye:** Klavye açılınca mesaj kutusu klavyenin altında kalmıyor ve sohbet son mesajda duruyor. Eski mesajları okurken yeni mesaj gelince sayfa aşağı zıplamıyor.
+- 🎬 **Büyük videolar çökertmiyor:** Fotoğraf, video ve ses dosyaları belleğe kopyalanmadan, telefona indiği yerden oynatılıyor; eskiden büyük bir video uygulamayı kapatabiliyordu. Artık 2 GB'a kadar dosya açılıyor. Önizlemeyi kapatınca indirme duruyor, aynı dosyayı tekrar açınca kaldığı yerden devam ediyor.
+- 🧹 **Önbellek sınırı:** Açılan dosyalar en fazla 1 GB yer kaplıyor; dolunca en eski açılanlar kendiliğinden siliniyor.
+- 🔄 **Uykudan dönüş:** Uygulama arka plandan dönünce ya da Wi-Fi ile mobil veri arasında geçiş olunca bağlantılar hemen tazeleniyor, sohbet güncelleniyor.
+- ◀️ **Geri tuşu:** Önce açık dosya ve klasör kapanıyor, sonra Dosyalar sekmesine dönülüyor; ana sayfada iki kez basınca uygulama kapanıyor.
 
 ## Yenilikler (0.9.0)
 
@@ -360,7 +371,7 @@ Ekipte olmayan birine bir dosya göndermek için:
 2. Bilgisayardaki RustSync'te **Davet et**'e bas, telefonda adını yaz ve RS ile başlayan kodu 5 kutuya gir.
 3. Alttaki sekmeler: **Dosyalar**, **Sohbet**, **Ses**, **Ekip**.
 
-- **Dosyalar:** Paylaşılan klasörleri gezersin. Dosyalar telefona inmez; açtığın dosya ekipteki, o klasörü tutan ve açık olan bir bilgisayardan doğrulanarak gelir. Fotoğraf, video, ses ve 2 MB'a kadar metin dosyaları uygulamanın içinde açılır. Açılanlar küçük bir önbellekte durur, **Ekip → Açılan dosyaların önbelleğini temizle** ile silinir. Klasörü tutan bilgisayarların hepsi kapalıysa bunu söyler.
+- **Dosyalar:** Paylaşılan klasörleri gezersin. Dosyalar telefona inmez; açtığın dosya ekipteki, o klasörü tutan ve açık olan bir bilgisayardan doğrulanarak gelir. Fotoğraf, video, ses ve 2 MB'a kadar metin dosyaları uygulamanın içinde açılır. 2 GB'a kadar dosya açılır. Açılanlar en fazla 1 GB'lık bir önbellekte durur (dolunca en eskiler silinir), **Ekip → Açılan dosyaların önbelleğini temizle** ile hepsi silinir. Klasörü tutan bilgisayarların hepsi kapalıysa bunu söyler.
 - **Sohbet:** Ekip sohbetini okur ve yazarsın; fotoğraf eklerini açarsın.
 - **Ses:** Ses kanalına katılırsın; mikrofon izni ilk seferde sorulur. Uygulama arka plana alınınca Android sesi kesebilir.
 
@@ -539,7 +550,7 @@ rustsync/
 
 ## Durum
 
-Sürüm **0.9.0**. 200'den fazla otomatik test her gönderimde Linux'ta ve Windows'ta çalışır; Android uygulaması da her gönderimde derlenir. Neleri doğruladıkları:
+Sürüm **0.9.1**. 200'den fazla otomatik test her gönderimde Linux'ta ve Windows'ta çalışır; Android uygulaması da her gönderimde derlenir. Neleri doğruladıkları:
 
 - **Veri bütünlüğü:** Her türden dosya (ikili, boş, büyük, Unicode adlı, 260 karakteri aşan yollu) bit bit aynı gider. Yarıda kopan aktarım, uygulama yeniden açılınca kaldığı yerden bozulmadan tamamlanır. Aynı anda yapılan değişikliklerin hiçbiri kaybolmaz; Windows'ta kilitli dosyaya gelen sürüm kilit kalkınca yazılır.
 - **Senkron:** Birleştirme, çakışma, yarıda kesilen ve eşzamanlı senkron, eski sürümler temizlendikten sonra senkron, 2 ve 3 cihazlı rastgele stres testleri (herkes aynı sonuca varır, hiçbir sürüm kaybolmaz) ve üç motorun gerçek ağ üzerinden uçtan uca ekip senkronu. Stres testleri istenirse daha çok senaryoyla çalıştırılabilir (`FUZZ_SEEDS=1000 cargo test --release -p rustsync-core --test fuzz`).

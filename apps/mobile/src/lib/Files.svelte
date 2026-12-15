@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Channel } from "@tauri-apps/api/core";
+  import { Channel, convertFileSrc } from "@tauri-apps/api/core";
   import { t } from "../../../desktop/src/lib/i18n.svelte";
   import { api, bytes, isText, mime, type RemoteEntry, type TeamFolder } from "./api";
   import { m } from "./state.svelte";
@@ -53,8 +53,8 @@
   async function view(e: RemoteEntry) {
     if (!folder) return;
     closeView();
-    const type = mime(e.name);
-    const kind = type.split("/")[0] || (isText(e.name) && e.size <= 2 * 1024 * 1024 ? "text" : "other");
+    const media = mime(e.name).split("/")[0];
+    const kind = ["image", "video", "audio"].includes(media) ? media : isText(e.name) && e.size <= 2 * 1024 * 1024 ? "text" : "other";
     open = { e, got: 0, total: e.size, url: null, text: null, kind, err: null };
     const ch = new Channel<[number, number]>();
     ch.onmessage = ([g, tt]) => {
@@ -64,24 +64,49 @@
       }
     };
     try {
-      const buf = await api.open(folder.id, e.path, e.size, ch);
-      if (!open || open.e !== e) return;
-      if (kind === "text") open.text = new TextDecoder().decode(buf);
-      else if (kind !== "other" || type) open.url = URL.createObjectURL(new Blob([buf], { type: type || "application/octet-stream" }));
+      if (kind === "text") {
+        const buf = await api.open(folder.id, e.path, e.size, ch);
+        if (!open || open.e !== e) return;
+        open.text = new TextDecoder().decode(buf);
+      } else {
+        // Resim, video, ses: dosya telefona iner ve oradan oynatılır; büyük video belleği doldurmaz.
+        const p = await api.path(folder.id, e.path, e.size, ch);
+        if (!open || open.e !== e) return;
+        if (kind === "image" || kind === "video" || kind === "audio") open.url = convertFileSrc(p);
+      }
       open.got = open.total;
     } catch (err) {
       if (open && open.e === e) open.err = String(err);
     }
   }
+  /** Oynatıcı dosyayı doğrudan açamazsa (eski WebView vb.) küçük dosyada belleğe alıp göster. */
+  async function fallback() {
+    if (!open || !folder || open.url?.startsWith("blob:")) return;
+    const o = open;
+    if (o.e.size > 64 * 1024 * 1024) {
+      o.err = t("Bu dosya telefonda oynatılamadı.");
+      return;
+    }
+    try {
+      const buf = await api.open(folder.id, o.e.path, o.e.size, new Channel<[number, number]>());
+      if (open !== o) return;
+      o.url = URL.createObjectURL(new Blob([buf], { type: mime(o.e.name) || "application/octet-stream" }));
+    } catch (err) {
+      if (open === o) o.err = String(err);
+    }
+  }
   function closeView() {
-    if (open?.url) URL.revokeObjectURL(open.url);
+    if (open && open.got < open.total && !open.err) api.cancel().catch(() => {});
+    if (open?.url?.startsWith("blob:")) URL.revokeObjectURL(open.url);
     open = null;
   }
   // Android geri tuşu: önce önizleme, sonra üst klasör.
   $effect(() => {
-    const onPop = () => {
+    const onPop = (ev: Event) => {
       if (open) closeView();
       else if (folder) up();
+      else return;
+      ev.preventDefault();
     };
     window.addEventListener("rustsync-back", onPop);
     return () => window.removeEventListener("rustsync-back", onPop);
@@ -165,12 +190,12 @@
           <p class="muted">{bytes(open.got)} / {bytes(open.total)} · {pct}%</p>
         </div>
       {:else if open.kind === "image" && open.url}
-        <img src={open.url} alt={open.e.name} />
+        <img src={open.url} alt={open.e.name} onerror={fallback} />
       {:else if open.kind === "video" && open.url}
         <!-- svelte-ignore a11y_media_has_caption -->
-        <video src={open.url} controls playsinline></video>
+        <video src={open.url} controls playsinline onerror={fallback}></video>
       {:else if open.kind === "audio" && open.url}
-        <audio src={open.url} controls></audio>
+        <audio src={open.url} controls onerror={fallback}></audio>
       {:else if open.text !== null}
         <pre>{open.text}</pre>
       {:else}

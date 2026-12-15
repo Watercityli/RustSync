@@ -19,6 +19,11 @@ export const api = {
   list: (folderId: string, dir: string) => invoke<RemoteEntry[]>("remote_list", { folderId, dir }),
   open: (folderId: string, path: string, size: number, onProgress: Channel<[number, number]>) =>
     invoke<ArrayBuffer>("remote_open", { folderId, path, size, onProgress }),
+  /** Dosyayı önbelleğe indirir; dönen yol `convertFileSrc` ile doğrudan açılır (belleğe kopyalanmaz). */
+  path: (folderId: string, path: string, size: number, onProgress: Channel<[number, number]>) =>
+    invoke<string>("remote_path", { folderId, path, size, onProgress }),
+  cancel: () => invoke<void>("remote_cancel"),
+  resume: () => invoke<void>("m_resume"),
   clearCache: () => invoke<number>("m_clear_cache"),
 };
 
