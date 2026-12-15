@@ -320,15 +320,22 @@ impl Links {
             s.finish()?;
             return Ok(());
         };
-        let taken = {
-            let mut b = self.busy.lock().unwrap();
-            if b.contains_key(&id) {
-                false
-            } else {
-                b.insert(id, offset.min(rec.size));
-                true
+        // Az önce kopan bir indirme burada hâlâ "sürüyor" görünebilir (karşı tarafın kopuşu bize birkaç an sonra
+        // ulaşır). Hemen tekrar deneyen alıcı reddedilmesin: biraz bekle, eskisi bitince bu başlasın.
+        let mut taken = false;
+        for _ in 0..150 {
+            {
+                let mut b = self.busy.lock().unwrap();
+                if let std::collections::hash_map::Entry::Vacant(e) = b.entry(id) {
+                    e.insert(offset.min(rec.size));
+                    taken = true;
+                }
             }
-        };
+            if taken {
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(100)).await;
+        }
         if !taken {
             write_frame(&mut s, &postcard::to_allocvec(&Resp::No("Bu dosya şu an zaten indiriliyor.".into()))?).await?;
             s.finish()?;
