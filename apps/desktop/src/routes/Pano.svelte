@@ -1,7 +1,6 @@
 <script lang="ts">
   import { api, ago, bytes, transferProgress, type Commit, type FolderSize } from "../lib/api";
   import { app, pauseClock } from "../lib/state.svelte";
-  import Icon from "../lib/Icon.svelte";
   import Avatar from "../lib/Avatar.svelte";
   import Orb from "./Orb.svelte";
   import { t, i18n } from "../lib/i18n.svelte";
@@ -96,36 +95,30 @@
 </script>
 
 {#if folder}
-  <section class="stage">
-    <div class="device">
-      <span class="dev-ico"><Icon name="pc" size={20} /></span>
-      <strong>{app.settings?.device_name}</strong>
-      <span class="label">{t("Bu bilgisayar")}</span>
+  <!-- Özet: solda durum halkası (tıklayınca senkronlar), ortada durum, sağda bu klasördeki üyeler. -->
+  <section class="hero panel">
+    <Orb state={st} progress={xfer ?? progress} secs={folder ? app.secsLeft(folder.id) : null} onsync={sync} size={84} compact />
+    <div class="hero-txt">
+      <h2>{headline}</h2>
+      {#if detail}<p class="muted">{detail}</p>{/if}
+      {#if xfer !== null}
+        <div class="xfer" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow={Math.floor(xfer * 100)} aria-label={t("Aktarım")}>
+          <span class="xfer-track"><i style="width: {xfer * 100}%"></i></span>
+          <span class="num">%{Math.floor(xfer * 100)}</span>
+        </div>
+      {/if}
+      {#if st?.type === "Paused"}<button class="outline resume" onclick={() => app.resumeSync()}>{t("Senkronu sürdür")}</button>{/if}
     </div>
-    <div class="wire left {link}"><span class="pulse"></span></div>
-    <Orb state={st} progress={xfer ?? progress} secs={folder ? app.secsLeft(folder.id) : null} onsync={sync} size={228} />
-    <div class="wire right {link}"><span class="pulse"></span></div>
-    <div class="device" class:dim={link === "down"}>
+    <div class="peers" class:dim={link === "down"}>
       <span class="stack">
         <!-- Üst üste binen avatarlarda nokta komşuyu kesiyordu; çevrim dışı olan soluk (gri) görünsün yeter. -->
-        {#each others.slice(0, 4) as m (m.id)}<span class="si" class:off={m.online !== true} title={m.name}><Avatar id={m.id} name={m.name} size={30} /></span>{/each}
-        {#if others.length === 0}<span class="dev-ico"><Icon name="pc" size={20} /></span>{/if}
+        {#each others.slice(0, 4) as m (m.id)}<span class="si" class:off={m.online !== true} title={m.name}><Avatar id={m.id} name={m.name} size={26} /></span>{/each}
       </span>
-      <strong>{others.length ? (others.length === 1 ? others[0].name : t("{n} üye", { n: others.length })) : t("Ekip")}</strong>
-      <span class="label">{others.length ? t("{n} çevrim içi", { n: onlineCount }) : t("Henüz kimse yok")}</span>
+      <span class="peer-txt">
+        <strong>{others.length ? (others.length === 1 ? others[0].name : t("{n} üye", { n: others.length })) : t("Sadece sen")}</strong>
+        <span class="faint small">{others.length ? t("{n} çevrim içi", { n: onlineCount }) : t("Henüz kimse yok")}</span>
+      </span>
     </div>
-  </section>
-
-  <section class="status">
-    <h2>{headline}</h2>
-    {#if detail}<p class="muted">{detail}</p>{/if}
-    {#if st?.type === "Paused"}<button class="outline resume" onclick={() => app.resumeSync()}>{t("Senkronu sürdür")}</button>{/if}
-    {#if xfer !== null}
-      <div class="xfer" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow={Math.floor(xfer * 100)} aria-label={t("Aktarım")}>
-        <span class="xfer-track"><i style="width: {xfer * 100}%"></i></span>
-        <span class="num">%{Math.floor(xfer * 100)}</span>
-      </div>
-    {/if}
   </section>
 
   <section class="grid">
@@ -202,26 +195,18 @@
 {/if}
 
 <style>
-  .stage { padding: 18px 8px 6px; display: flex; align-items: center; justify-content: center; }
-  .device { display: flex; flex-direction: column; align-items: center; gap: 4px; width: 150px; text-align: center; transition: opacity 300ms; }
-  .device strong { font-family: var(--display); font-weight: 600; font-size: 15px; max-width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .device.dim { opacity: 0.45; }
-  .dev-ico { width: 46px; height: 46px; border-radius: 50%; display: grid; place-items: center; background: var(--ink-2); border: 1px solid var(--line-strong); color: var(--muted); margin-bottom: 6px; }
-  .stack { display: flex; margin-bottom: 6px; height: 46px; align-items: center; }
-  .si { margin-left: -7px; border-radius: 50%; box-shadow: 0 0 0 2px var(--ink); }
+  .hero { display: flex; align-items: center; gap: 22px; padding: 20px 24px; margin-bottom: 16px; }
+  .hero-txt { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+  .hero-txt h2 { font-size: 21px; letter-spacing: -0.015em; font-weight: 600; font-variation-settings: "opsz" 36, "wdth" 96; }
+  .hero-txt p { font-size: 13.5px; }
+  .peers { display: flex; align-items: center; gap: 12px; padding-left: 22px; border-left: 1px solid var(--line); transition: opacity 300ms; }
+  .peers.dim { opacity: 0.5; }
+  .peer-txt { display: flex; flex-direction: column; gap: 2px; }
+  .peer-txt strong { font-family: var(--display); font-weight: 600; font-size: 14px; white-space: nowrap; }
+  .stack { display: flex; align-items: center; }
+  .si { margin-left: -7px; border-radius: 50%; box-shadow: 0 0 0 2px var(--ink-2); }
   .si:first-child { margin-left: 0; }
   .si.off :global(.av) { filter: saturate(0.25) brightness(0.6); }
-  .wire { position: relative; flex: 1; min-width: 24px; max-width: 160px; height: 1px; background: linear-gradient(90deg, rgba(91, 140, 255, 0.08), rgba(91, 140, 255, 0.45)); overflow: visible; }
-  .wire.right { background: linear-gradient(90deg, rgba(91, 140, 255, 0.45), rgba(91, 140, 255, 0.08)); }
-  .wire.down { background: repeating-linear-gradient(90deg, var(--faint) 0 4px, transparent 4px 10px); opacity: 0.5; }
-  .pulse { position: absolute; top: -2px; left: 0; transform: translateX(-100%); width: 20%; height: 5px; border-radius: 3px; background: radial-gradient(closest-side, var(--accent-hi), transparent); opacity: 0; }
-  .flow .pulse { opacity: 1; animation: travel 1.2s linear infinite; }
-  .right.flow .pulse { animation-delay: 0.6s; }
-  /* left yerine transform: her karede yerleşim yeniden hesaplanmasın. */
-  @keyframes travel { to { transform: translateX(500%); } }
-  .status { margin: 14px 0 30px; display: flex; flex-direction: column; gap: 6px; align-items: center; text-align: center; }
-  .status h2 { font-size: 26px; letter-spacing: -0.02em; font-weight: 600; font-variation-settings: "opsz" 48, "wdth" 94; }
-  .status p { max-width: 520px; }
   .grid { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(250px, 1fr); gap: 16px; }
   .block { padding: 18px 20px; display: flex; flex-direction: column; gap: 14px; min-width: 0; }
   .block-head { display: flex; justify-content: space-between; align-items: baseline; }
@@ -262,10 +247,11 @@
   dt:first-of-type, dd:first-of-type { border-top: 0; padding-top: 2px; }
   dt { color: var(--muted); white-space: nowrap; }
   dd { margin: 0; text-align: right; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; font-weight: 500; }
-  @media (max-width: 1100px) { .grid { grid-template-columns: 1fr; } .device { width: 110px; } }
-  .xfer { display: flex; align-items: center; gap: 10px; width: min(420px, 100%); margin: 10px auto 0; }
+  @media (max-width: 1100px) { .grid { grid-template-columns: 1fr; } }
+  @media (max-width: 820px) { .peers { display: none; } }
+  .xfer { display: flex; align-items: center; gap: 10px; width: min(420px, 100%); margin-top: 8px; }
   .xfer-track { flex: 1; height: 6px; border-radius: 999px; background: rgba(255, 255, 255, 0.07); overflow: hidden; }
   .xfer-track i { display: block; height: 100%; border-radius: 999px; background: linear-gradient(90deg, var(--accent), var(--signal)); transition: width 300ms ease; }
   .xfer .num { font-size: 12px; font-weight: 650; color: var(--signal); min-width: 38px; text-align: right; }
-  .resume { margin-top: 10px; }
+  .resume { margin-top: 8px; align-self: flex-start; }
 </style>

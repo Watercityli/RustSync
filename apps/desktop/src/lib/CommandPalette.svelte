@@ -3,6 +3,7 @@
   import { app } from "./state.svelte";
   import { voice } from "./voice.svelte";
   import { t } from "./i18n.svelte";
+  import { osText } from "./os";
 
   let { onclose, onshare }: { onclose: () => void; onshare: () => void } = $props();
   let q = $state("");
@@ -23,7 +24,7 @@
         { id: "hist", group: cur.name, label: t("Geçmişi göster"), run: () => { app.tab = "gecmis"; app.open("klasor"); } },
         { id: "conf", group: cur.name, label: t("Çakışmalar"), run: () => { app.tab = "cakisma"; app.open("klasor"); } },
         { id: "ign", group: cur.name, label: t("Hariç tutulanlar"), run: () => { app.tab = "haric"; app.open("klasor"); } },
-        { id: "exp", group: cur.name, label: t("Dosya Gezgini'nde aç"), run: () => app.openFolder(cur.id) },
+        { id: "exp", group: cur.name, label: osText.openIn(), run: () => app.openFolder(cur.id) },
         { id: "auto", group: cur.name, label: cur.auto_sync ? t("Otomatik senkronu kapat") : t("Otomatik senkronu aç"), run: () => app.toggleAuto(cur.id) },
       );
     }

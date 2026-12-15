@@ -3,6 +3,7 @@
   import { lineDiff } from "../lib/linediff";
   import { app } from "../lib/state.svelte";
   import { t, i18n } from "../lib/i18n.svelte";
+  import { osText } from "../lib/os";
 
   const folderId = $derived(app.selected);
   let commits = $state<Commit[]>([]);
@@ -170,7 +171,7 @@
         </div>
         <div class="dacts">
           <button class="ghost" onclick={() => (app.fileHistory = { folder: folderId!, path: sel!.change.path })} title={t("Bu dosyanın bütün sürümleri")}>{t("Sürüm geçmişi")}</button>
-          {#if sel.change.kind !== "deleted"}<button class="ghost" onclick={() => app.reveal(app.selected!, sel!.change.path)} title={t("Dosya Gezgini'nde göster")}>{t("Klasörde göster")}</button>{/if}
+          {#if sel.change.kind !== "deleted"}<button class="ghost" onclick={() => app.reveal(app.selected!, sel!.change.path)} title={osText.showIn()}>{t("Klasörde göster")}</button>{/if}
           {#if sel.change.kind !== "deleted" && app.team}
             {@const lk = app.lockOf(app.selected!, sel.change.path)}
             {#if !lk}

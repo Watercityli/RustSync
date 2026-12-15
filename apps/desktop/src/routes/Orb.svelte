@@ -2,7 +2,7 @@
   import type { FolderState } from "../lib/api";
   import { t } from "../lib/i18n.svelte";
 
-  let { state, progress, secs = null, onsync, size = 224 }: { state: FolderState | undefined; progress: number | null; secs?: number | null; onsync: () => void; size?: number } = $props();
+  let { state, progress, secs = null, onsync, size = 224, compact = false }: { state: FolderState | undefined; progress: number | null; secs?: number | null; onsync: () => void; size?: number; compact?: boolean } = $props();
 
   // Kronograf kadranı: 60 çentik, içte ilerleme halkası, ortada senkron düğmesi.
   const R = 80;
@@ -33,9 +33,9 @@
   });
 </script>
 
-<button class="orb {tone}" class:syncing style="--s:{size}px" onclick={onsync} aria-label={t("Şimdi senkronla")}>
+<button class="orb {tone}" class:syncing class:compact style="--s:{size}px" onclick={onsync} aria-label={t("Şimdi senkronla")}>
   <svg class="dial" viewBox="0 0 200 200" aria-hidden="true">
-    <g class="ticks">
+    {#if !compact}<g class="ticks">
       {#each TICKS as i}
         <line
           x1="100" y1={i % 5 === 0 ? 4 : 6} x2="100" y2={i % 5 === 0 ? 13 : 10}
@@ -44,7 +44,7 @@
           class:lit={!syncing && i < lit}
         />
       {/each}
-    </g>
+    </g>{/if}
     <circle cx="100" cy="100" r={R} class="track" />
     <circle cx="100" cy="100" r={R} class="ring" stroke-dasharray="{C * frac} {C}" transform="rotate(-90 100 100)" />
     {#if syncing}
@@ -58,8 +58,10 @@
       <path d="M19 8a8 8 0 0 0-14.3 1.5M5 16a8 8 0 0 0 14.3-1.5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" />
       <path d="M19 3.5V8h-4.5M5 20.5V16h4.5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" />
     </svg>
-    <span class="txt">{syncing ? t("Aktarılıyor") : t("Senkronla")}</span>
-    {#if sub && !syncing}<span class="sub num">{sub}</span>{/if}
+    {#if !compact}
+      <span class="txt">{syncing ? t("Aktarılıyor") : t("Senkronla")}</span>
+      {#if sub && !syncing}<span class="sub num">{sub}</span>{/if}
+    {/if}
   </span>
 </button>
 
@@ -102,5 +104,9 @@
   .sub { font-size: 12px; color: var(--muted); margin-top: -3px; }
   .ok .sub { color: var(--ok); }
   .bad .sub { color: var(--bad); }
+  /* Küçük hâli: çentik ve yazı yok, sadece halka ve simge. Gölgesi de sade. */
+  .compact .face { width: 78%; height: 78%; box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 0 0 1px rgba(91, 140, 255, 0.14); }
+  .compact:hover .face { box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 0 0 1px rgba(91, 140, 255, 0.4); }
+  .compact .comet { filter: none; }
   @keyframes spin { to { transform: rotate(360deg); } }
 </style>

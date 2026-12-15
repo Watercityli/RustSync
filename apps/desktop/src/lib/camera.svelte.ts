@@ -4,6 +4,7 @@
 
 import { invoke } from "@tauri-apps/api/core";
 import { t } from "./i18n.svelte";
+import { osText } from "./os";
 import { screenShare } from "./screen.svelte";
 
 const W = 640;
@@ -94,7 +95,7 @@ class Camera {
       stream?.getTracks().forEach((tr) => tr.stop());
       this.closeEncoder();
       const msg = e instanceof Error ? e.message : String(e);
-      this.error = /NotAllowed|Permission/i.test(msg) ? t("Kameraya erişilemedi. Windows ayarlarında kamera iznini kontrol et.") : /NotFound|bulunamadı/i.test(msg) ? t("Kamera bulunamadı.") : msg;
+      this.error = /NotAllowed|Permission/i.test(msg) ? osText.camDenied() : /NotFound|bulunamadı/i.test(msg) ? t("Kamera bulunamadı.") : msg;
     } finally {
       this.starting = false;
     }

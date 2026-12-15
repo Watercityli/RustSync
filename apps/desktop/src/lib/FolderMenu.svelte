@@ -2,6 +2,7 @@
   import { api, type Folder } from "./api";
   import { app } from "./state.svelte";
   import { t } from "./i18n.svelte";
+  import { osText } from "./os";
 
   let { folder, x, y, onclose }: { folder: Folder; x: number; y: number; onclose: () => void } = $props();
   let confirmRemove = $state(false);
@@ -57,7 +58,7 @@
   </button>
   <button role="menuitem" onclick={() => run(() => app.openFolder(folder.id))}>
     <svg width="15" height="15" viewBox="0 0 16 16"><path d="M1.5 4.5v8h13v-6.5H8L6.5 4.5z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" /></svg>
-    {t("Dosya Gezgini'nde aç")}
+    {osText.openIn()}
   </button>
   <button role="menuitem" onclick={() => run(() => app.toggleAuto(folder.id))}>
     <span class="sw" class:on={folder.auto_sync}><span></span></span>

@@ -5,6 +5,7 @@
   import VoiceSettings from "../lib/VoiceSettings.svelte";
   import TeamSettings from "../lib/TeamSettings.svelte";
   import { i18n, t, type Lang } from "../lib/i18n.svelte";
+  import { osText } from "../lib/os";
 
   import type { SettingsTab } from "../lib/state.svelte";
 
@@ -140,7 +141,7 @@
       </div>
     </div>
     <div class="row between">
-      <span>{t("Windows açılınca başlat")}</span>
+      <span>{osText.autostart()}</span>
       <button class="toggle" class:on={autostart} onclick={toggleAutostart} role="switch" aria-checked={autostart}><span class="knob"></span>{autostart ? t("Açık") : t("Kapalı")}</button>
     </div>
     <div class="row between">
@@ -193,7 +194,7 @@
             {#each app.settings?.folders ?? [] as f (f.id)}<option value={f.id}>{f.name}</option>{/each}
           </select>
         </label>
-        <button onclick={() => app.openFolder(folder.id)}>{t("Dosya Gezgini'nde aç")}</button>
+        <button onclick={() => app.openFolder(folder.id)}>{osText.openIn()}</button>
       </div>
       <p class="faint path">{folder.path}</p>
       <div class="row between">

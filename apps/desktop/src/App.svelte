@@ -347,12 +347,11 @@
       {/if}
       <div class="controls">
         {#if app.team && app.view !== "ayarlar"}
-          <button class="tb-toggle" class:on={app.membersOpen} onclick={() => (app.membersOpen = !app.membersOpen)} title={app.membersOpen ? t("Üye panelini gizle") : t("Üye panelini göster")} aria-pressed={app.membersOpen}>
+          <button class="tb-toggle" class:on={app.membersOpen} onclick={() => (app.membersOpen = !app.membersOpen)} title={app.membersOpen ? t("Üye panelini gizle") : t("Üye panelini göster")} aria-pressed={app.membersOpen} aria-label={t("Üyeler")}>
             <svg width="16" height="16" viewBox="0 0 16 16"><circle cx="6" cy="5.5" r="2.4" fill="none" stroke="currentColor" stroke-width="1.3" /><path d="M1.8 13c.6-2.4 2.3-3.6 4.2-3.6s3.6 1.2 4.2 3.6" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" /><path d="M10.5 3.4a2.3 2.3 0 0 1 0 4.3M12 9.6c1.2.4 2 1.5 2.3 3.2" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" /></svg>
-            {t("Üyeler")}
           </button>
         {/if}
-        {#if app.version}
+        {#if app.version && app.update.kind !== "idle" && app.update.kind !== "none"}
           <button
             class="ver {app.update.kind}"
             onclick={versionClick}
@@ -381,9 +380,6 @@
             {:else}
               <span class="ver-dot" aria-hidden="true"></span>
               <span class="num">v{app.version}</span>
-              {#if app.update.kind === "none"}
-                <svg class="ver-ok" width="10" height="10" viewBox="0 0 12 12" aria-hidden="true"><path d="m2.5 6.2 2.3 2.3 4.7-5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" /></svg>
-              {/if}
             {/if}
           </button>
         {/if}
@@ -421,25 +417,20 @@
         {#if app.view !== "ayarlar" && app.membersOpen}<Members />{/if}
       </div>
       <footer class="statusbar">
-        <span class="sb-item" title={t("Ekipte çevrim içi üyeler")}>
-          <span class="sb-dot" class:on={onlineOthers > 0}></span>
-          {totalOthers === 0 ? t("Ekipte başka üye yok") : onlineOthers ? t("{online} / {total} üye çevrim içi", { online: onlineOthers, total: totalOthers }) : t("Çevrim içi üye yok")}
-        </span>
         {#if activeTransfer}<span class="sb-item busy">{activeTransfer}</span>{/if}
         <span class="sb-grow"></span>
         {#if voice.joined}<span class="sb-item voice">{voice.muted ? t("Ses kanalında, mikrofon kapalı") : t("Ses kanalında")}</span>{/if}
         <PauseMenu />
-        <span class="sb-item faint">{t("Uçtan uca şifreli")}</span>
-        <button class="sb-item sb-btn" onclick={() => (palette = true)} title={t("Komut paleti")}>Ctrl K</button>
         <button
           class="sb-item sb-btn errs"
           class:has={app.unseenErrors > 0}
           aria-expanded={app.errorsOpen}
           title={t("Hata izleme")}
+          aria-label={t("Hata izleme")}
           onclick={(e) => { e.stopPropagation(); if (app.errorsOpen) app.errorsOpen = false; else app.openErrors(); }}
         >
           <svg width="13" height="13" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.8 14.6 13.5H1.4z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" /><path d="M8 6v3.4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" /><circle cx="8" cy="11.4" r=".85" fill="currentColor" /></svg>
-          {#if app.unseenErrors > 0}{t("{n} yeni hata", { n: app.unseenErrors })}{:else}{t("Hatalar")}{/if}
+          {#if app.unseenErrors > 0}{t("{n} yeni hata", { n: app.unseenErrors })}{/if}
         </button>
       </footer>
     {/if}
@@ -501,7 +492,7 @@
   /* Sürüm hapı */
   .ver { position: relative; overflow: hidden; display: inline-flex; align-items: center; gap: 7px; height: 24px; padding: 0 10px; border-radius: 999px; border: 1px solid var(--line); background: rgba(255, 255, 255, 0.025); color: var(--faint); font-size: 11.5px; font-weight: 550; letter-spacing: 0.01em; white-space: nowrap; transition: color 160ms, border-color 160ms, background 160ms, box-shadow 160ms; }
   .ver:hover:not(:disabled) { color: var(--text); border-color: var(--line-strong); background: rgba(255, 255, 255, 0.05); }
-  .ver > span, .ver > svg { position: relative; }
+  .ver > span { position: relative; }
   .ver-dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; opacity: 0.55; }
   .ver.none .ver-dot { background: var(--ok); opacity: 1; }
   .ver.error .ver-dot { background: var(--bad); opacity: 1; }

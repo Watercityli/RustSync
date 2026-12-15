@@ -1,6 +1,7 @@
 import { Channel, invoke } from "@tauri-apps/api/core";
 import { screenShare } from "./screen.svelte";
 import { t } from "./i18n.svelte";
+import { osText } from "./os";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import { isClick } from "./voicefx";
 
@@ -97,7 +98,7 @@ const toDb = (r: number) => (r > 0 ? Math.max(-100, 20 * Math.log10(r)) : -100);
 function micError(e: unknown): string {
   const name = (e as { name?: string })?.name ?? "";
   if (name === "NotAllowedError" || String(e).includes("NotAllowed"))
-    return t("Mikrofon izni verilmedi. Windows Ayarlar → Gizlilik ve güvenlik → Mikrofon'da masaüstü uygulamalarına izin ver.");
+    return osText.micDenied();
   if (name === "NotFoundError") return t("Mikrofon bulunamadı. Bir mikrofon tak ya da ses ayarlarından başka bir giriş seç.");
   if (name === "NotReadableError") return t("Mikrofon açılamadı: başka bir uygulama kullanıyor olabilir.");
   return t("Mikrofon açılamadı: {error}", { error: String(e) });

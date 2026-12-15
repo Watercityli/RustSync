@@ -12,6 +12,7 @@
   import FolderMenu from "../lib/FolderMenu.svelte";
   import SharedFolders from "../lib/SharedFolders.svelte";
   import { t } from "../lib/i18n.svelte";
+  import { osText } from "../lib/os";
 
   let { onshare }: { onshare: () => void } = $props();
   const folder = $derived(app.settings?.folders.find((f) => f.id === app.selected) ?? null);
@@ -61,7 +62,7 @@
   <header class="fhead">
     <div class="titles">
       <h1>{folder.name}</h1>
-      <button class="path" onclick={() => app.openFolder(folder.id)} title={t("Dosya Gezgini'nde aç")}>
+      <button class="path" onclick={() => app.openFolder(folder.id)} title={osText.openIn()}>
         {folder.path}
         <svg width="12" height="12" viewBox="0 0 16 16"><path d="M9 2.5h4.5V7M13.5 2.5 7.5 8.5M11.5 9.5v4h-9v-9h4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" /></svg>
       </button>
