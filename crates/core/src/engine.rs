@@ -2315,8 +2315,11 @@ async fn folder_loop(inner: Arc<Inner>, f: Arc<Folder>) {
         let wake_at = {
             let st = f.st.lock().unwrap();
             let auto = st.cfg.auto_sync;
+            // Elle senkron penceresi açıkken de yeniden denenir: iki taraf aynı anda "Senkronla"ya basınca
+            // bağlantılar çakışıp ikisi de düşebilir; tekrar denenmezse dosyalar hiç geçmez.
+            let window = st.manual_window.is_some_and(|t| now < t);
             let periodic = (st.dirty && auto).then(|| st.last_attempt.map(|t| t + PERIODIC).unwrap_or(now));
-            [st.debounce.deadline(), st.retry_at.filter(|_| auto), periodic].into_iter().flatten().min()
+            [st.debounce.deadline(), st.retry_at.filter(|_| auto || window), periodic].into_iter().flatten().min()
         };
         match wake_at {
             Some(at) => tokio::select! {
@@ -2329,8 +2332,9 @@ async fn folder_loop(inner: Arc<Inner>, f: Arc<Folder>) {
             return;
         }
         let now = Instant::now();
-        let (fire, manual, periodic_due, retry_due, remaining, auto) = {
+        let (fire, manual, periodic_due, retry_due, remaining, auto, window) = {
             let mut st = f.st.lock().unwrap();
+            let window = st.manual_window.is_some_and(|t| now < t);
             let fire = st.debounce.poll(now);
             let manual = std::mem::take(&mut st.manual);
             let periodic_due = st.dirty && st.last_attempt.map(|t| now >= t + PERIODIC).unwrap_or(true);
@@ -2338,13 +2342,13 @@ async fn folder_loop(inner: Arc<Inner>, f: Arc<Folder>) {
             if retry_due {
                 st.retry_at = None;
             }
-            (fire, manual, periodic_due, retry_due, st.debounce.remaining(now), st.cfg.auto_sync)
+            (fire, manual, periodic_due, retry_due, st.debounce.remaining(now), st.cfg.auto_sync, window)
         };
         if fire || manual {
             commit_pending(&inner, &f).await;
         }
         let dirty = f.st.lock().unwrap().dirty;
-        if manual || (auto && (periodic_due || (dirty && (fire || retry_due)))) {
+        if manual || (auto && (periodic_due || (dirty && (fire || retry_due)))) || (!auto && window && dirty && retry_due) {
             sync_out(&inner, &f, dirty || manual).await;
         } else if let Some(r) = remaining {
             inner.set_state(&f, FolderState::Waiting { remaining_secs: r.as_secs() });
