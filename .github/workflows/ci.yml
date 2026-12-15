@@ -14,6 +14,62 @@ jobs:
       - run: cargo test -p rustsync-core
       - run: cargo test -p rustsync-capture
 
+  # Linux masaüstü uygulaması: derlenir, paketlenir (.deb ve .AppImage). Gerçek bir Linux masaüstünde
+  # elle denenmedi; burada sadece derlendiğini ve motor testlerinin geçtiğini görüyoruz.
+  linux-app:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Sistem paketleri (WebView ve tepsi simgesi)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev librsvg2-dev libxdo-dev libssl-dev patchelf
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Arayüz kontrolü
+        working-directory: apps/desktop
+        run: |
+          npm ci
+          npm run check
+      - name: Paketler (imzasız deneme derlemesi)
+        working-directory: apps/desktop
+        run: npx tauri build --bundles deb,appimage -c '{"bundle":{"createUpdaterArtifacts":false}}'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: RustSync-Linux
+          path: |
+            target/release/bundle/deb/*.deb
+            target/release/bundle/appimage/*.AppImage
+
+  # macOS (Apple Silicon): motor testleri macOS'ta da çalışır, uygulama .dmg olarak paketlenir.
+  macos:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Motor testleri
+        run: cargo test -p rustsync-core
+      - run: cargo test -p rustsync-capture
+      - name: Arayüz kontrolü
+        working-directory: apps/desktop
+        run: |
+          npm ci
+          npm run check
+      - name: Paket (imzasız deneme derlemesi)
+        working-directory: apps/desktop
+        run: npx tauri build --bundles app,dmg -c '{"bundle":{"createUpdaterArtifacts":false}}'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: RustSync-macOS
+          path: target/release/bundle/dmg/*.dmg
+
   windows:
     runs-on: windows-latest
     steps:
