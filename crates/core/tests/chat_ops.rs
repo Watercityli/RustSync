@@ -224,10 +224,17 @@ async fn edit_delete_reply_react_across_team() {
     assert_eq!(ed.text, "yarın kaçta buluşuyoruz?");
     assert!(ed.edited_at.is_some());
     until(25, "A düzenlemeyi görür", || aa.chat(20).iter().any(|m| m.id == q.id && m.text == "yarın kaçta buluşuyoruz?")).await;
-    let mut changed = false;
-    while let Ok(ev) = a.rx.try_recv() {
-        changed |= matches!(ev, EngineEvent::ChatChanged);
-    }
+    // Olay, diske yazılan düzenlemeden birkaç an sonra gelebilir: biraz bekle.
+    let changed = tokio::time::timeout(Duration::from_secs(15), async {
+        while let Some(ev) = a.rx.recv().await {
+            if matches!(ev, EngineEvent::ChatChanged) {
+                return true;
+            }
+        }
+        false
+    })
+    .await
+    .unwrap_or(false);
     assert!(changed, "A'ya ChatChanged gelmedi");
     // Alıntı da yeni yazıyı gösterir.
     assert_eq!(aa.chat(20).into_iter().find(|m| m.id == ans.id).unwrap().reply.unwrap().text, "yarın kaçta buluşuyoruz?");

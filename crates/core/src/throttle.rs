@@ -131,7 +131,8 @@ mod tests {
         let got = l.allowance(1 << 20).unwrap();
         // 60 ms'de ~6 KB dolar ama kova en fazla 12.8 KB tutar.
         assert!(got > 3000 && got <= 100 * 1024 / 8, "{got}");
-        l.spend(got);
+        // Biraz fazlasını harca (borç): arada geçen birkaç mikrosaniyelik dolum testi bozmasın.
+        l.spend(got + 4096);
         assert!(l.allowance(1).is_err());
     }
 
