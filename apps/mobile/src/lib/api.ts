@@ -33,6 +33,11 @@ export const api = {
   path: (folderId: string, path: string, size: number, onProgress: Channel<[number, number]>) =>
     invoke<string>("remote_path", { folderId, path, size, onProgress }),
   cancel: () => invoke<void>("remote_cancel"),
+  upBegin: (size: number) => invoke<void>("up_begin", { size }),
+  upPart: (b: Uint8Array) => invoke<number>("up_part", b),
+  upSend: (folderId: string, dir: string, name: string, onProgress: Channel<[number, number]>) =>
+    invoke<string>("up_send", { folderId, dir, name, onProgress }),
+  upCancel: () => invoke<void>("up_cancel"),
   resume: () => invoke<void>("m_resume"),
   clearCache: () => invoke<number>("m_clear_cache"),
 };

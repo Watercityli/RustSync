@@ -2100,6 +2100,11 @@ impl Engine {
         crate::remote::fetch(self, folder, path, dest, progress).await
     }
 
+    /// Telefondaki bir dosyayı ekip klasörüne yükler (klasörü tutan bir üyeye); kaydedilen yolu verir.
+    pub async fn remote_put(&self, folder: Uuid, dir: &str, src: &Path, name: &str, progress: impl Fn(u64, u64)) -> Result<String> {
+        crate::remote::put(self, folder, dir, src, name, progress).await
+    }
+
     /// Klasördeki bir dosya için tek seferlik bağlantı (ttl saniye).
     pub async fn link_create(&self, folder: Uuid, path: &str, ttl: u64) -> Result<crate::link::LinkInfo> {
         crate::writer::validate_path(Path::new(path))?;
