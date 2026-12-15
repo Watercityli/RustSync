@@ -121,6 +121,89 @@
     return () => window.removeEventListener("rustsync-back", onPop);
   });
   const pct = $derived(open && open.total ? Math.floor((open.got / open.total) * 100) : 0);
+
+  // --- Yükleme: telefondan bu klasöre dosya/fotoğraf ---
+  // Sıra halinde, tek tek gider. Önce dosya telefonda hazırlanır (parça parça okunur), sonra bilgisayara gönderilir.
+  type Up = { key: number; file: File; folder: TeamFolder; dir: string; phase: "wait" | "prep" | "send" | "done" | "err" | "cancel"; got: number; saved: string | null; err: string | null };
+  let ups = $state<Up[]>([]);
+  let upKey = 0;
+  let running = false;
+  let picker: HTMLInputElement | undefined = $state();
+  const PART = 1024 * 1024;
+  const MAX_UP = 4 * 1024 * 1024 * 1024;
+
+  function pick(ev: Event) {
+    const input = ev.currentTarget as HTMLInputElement;
+    const files = Array.from(input.files ?? []);
+    input.value = "";
+    if (!folder || !files.length) return;
+    // Önceki bitmiş satırlar temizlensin, liste uzamasın.
+    ups = ups.filter((u) => u.phase === "wait" || u.phase === "prep" || u.phase === "send");
+    for (const file of files) {
+      ups.push({ key: ++upKey, file, folder, dir, phase: "wait", got: 0, saved: null, err: null });
+    }
+    runQueue();
+  }
+
+  async function runQueue() {
+    if (running) return;
+    running = true;
+    try {
+      for (;;) {
+        const u = ups.find((x) => x.phase === "wait");
+        if (!u) break;
+        await uploadOne(u);
+        // Bitince, hâlâ aynı klasördeysek listeyi yenile.
+        if (u.phase === "done" && folder?.id === u.folder.id && dir === u.dir) load();
+      }
+    } finally {
+      running = false;
+    }
+  }
+
+  async function uploadOne(u: Up) {
+    if (u.file.size > MAX_UP) {
+      u.phase = "err";
+      u.err = t("Dosya çok büyük (4 GB üstü).");
+      return;
+    }
+    try {
+      u.phase = "prep";
+      u.got = 0;
+      await api.upBegin(u.file.size);
+      for (let off = 0; off < u.file.size; off += PART) {
+        if (u.phase !== "prep") return;
+        const b = new Uint8Array(await u.file.slice(off, off + PART).arrayBuffer());
+        u.got = await api.upPart(b);
+      }
+      if (u.phase !== "prep") return;
+      u.phase = "send";
+      u.got = 0;
+      const ch = new Channel<[number, number]>();
+      ch.onmessage = ([g]) => {
+        if (u.phase === "send") u.got = g;
+      };
+      u.saved = await api.upSend(u.folder.id, u.dir, u.file.name || "dosya", ch);
+      u.phase = "done";
+    } catch (e) {
+      if (u.phase === "cancel") return;
+      u.phase = "err";
+      u.err = String(e);
+    }
+  }
+
+  function cancelUp(u: Up) {
+    if (u.phase === "prep" || u.phase === "send") api.upCancel().catch(() => {});
+    if (u.phase === "wait" || u.phase === "prep" || u.phase === "send") u.phase = "cancel";
+  }
+  function retryUp(u: Up) {
+    u.phase = "wait";
+    u.err = null;
+    runQueue();
+  }
+  const upPct = (u: Up) => (u.file.size ? Math.floor((u.got / u.file.size) * 100) : 100);
+  const shownUps = $derived(ups.filter((u) => u.phase !== "cancel"));
+  const busy = $derived(ups.some((u) => u.phase === "wait" || u.phase === "prep" || u.phase === "send"));
 </script>
 
 {#if !folder}
@@ -154,8 +237,41 @@
         <span class="nm">{crumbs.length ? crumbs[crumbs.length - 1] : folder.name}</span>
         <span class="sub">{crumbs.length ? `${folder.name}/${crumbs.slice(0, -1).join("/")}` : t("Klasör")}</span>
       </div>
+      <button class="back" onclick={() => picker?.click()} aria-label={t("Bu klasöre yükle")} title={t("Bu klasöre yükle")}>
+        <svg width="22" height="22" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 11V2.5M4.5 6 8 2.5 11.5 6M2.5 10.5v3h11v-3" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" /></svg>
+      </button>
       <button class="back" onclick={load} aria-label={t("Yenile")} disabled={loading}>↻</button>
+      <input bind:this={picker} class="hidden" type="file" multiple onchange={pick} />
     </div>
+    {#if shownUps.length}
+      <ul class="ups">
+        {#each shownUps as u (u.key)}
+          <li class:err={u.phase === "err"}>
+            <span class="txt">
+              <span class="nm">{u.saved ? u.saved.split("/").pop() : u.file.name}</span>
+              <span class="sub">
+                {#if u.phase === "wait"}{t("Sırada")}
+                {:else if u.phase === "prep"}{t("Telefonda hazırlanıyor · {p}%", { p: String(upPct(u)) })}
+                {:else if u.phase === "send"}{t("Gönderiliyor · {p}%", { p: String(upPct(u)) })}
+                {:else if u.phase === "done"}{t("Yüklendi · {to}", { to: u.folder.name })}
+                {:else}{u.err}{/if}
+              </span>
+              {#if u.phase === "prep" || u.phase === "send"}<span class="bar small"><span style="width:{upPct(u)}%"></span></span>{/if}
+            </span>
+            {#if u.phase === "err"}
+              <button class="mini" onclick={() => retryUp(u)}>{t("Tekrar dene")}</button>
+            {:else if u.phase !== "done"}
+              <button class="mini" onclick={() => cancelUp(u)} aria-label={t("Vazgeç")}>✕</button>
+            {:else}
+              <span class="ok" aria-hidden="true">✓</span>
+            {/if}
+          </li>
+        {/each}
+        {#if !busy}
+          <li class="clear"><button class="mini" onclick={() => (ups = [])}>{t("Listeyi temizle")}</button></li>
+        {/if}
+      </ul>
+    {/if}
     {#if entries.length > 12}<input class="search" placeholder={t("Bu klasörde ara")} bind:value={filter} />{/if}
     {#if error}
       <div class="pad"><p class="err">{error}</p><button onclick={load}>{t("Tekrar dene")}</button></div>
@@ -248,4 +364,13 @@
   .bar { width: 100%; height: 8px; border-radius: 999px; background: var(--ink-3); overflow: hidden; }
   .bar span { display: block; height: 100%; background: var(--accent); transition: width 0.2s linear; }
   .center { text-align: center; max-width: 30ch; }
+  .hidden { display: none; }
+  .ups { list-style: none; margin: 0; padding: 4px 12px; border-bottom: 1px solid var(--line); max-height: 32vh; overflow: auto; }
+  .ups li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 8px 4px; }
+  .ups li + li { border-top: 1px solid var(--line); }
+  .ups li.err .sub { color: var(--bad); white-space: normal; }
+  .ups li.clear { display: flex; justify-content: flex-end; }
+  .bar.small { height: 4px; margin-top: 6px; }
+  .mini { min-height: 36px; padding: 0 12px; font-size: 13px; }
+  .ok { color: var(--good, var(--accent)); font-size: 18px; padding: 0 8px; }
 </style>

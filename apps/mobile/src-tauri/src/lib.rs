@@ -24,6 +24,16 @@ struct App {
     cache: PathBuf,
     /// Önizleme kapatılınca süren indirme bırakılır (yarım parça kalır, sonra kaldığı yerden devam eder).
     fetch_gen: std::sync::atomic::AtomicU64,
+    /// Yükleme: arayüz seçilen dosyayı parça parça buraya yazar, sonra bilgisayara gönderilir. Aynı anda bir tane.
+    upload: std::sync::Mutex<Option<Upload>>,
+    up_gen: std::sync::atomic::AtomicU64,
+}
+
+struct Upload {
+    path: PathBuf,
+    file: std::fs::File,
+    size: u64,
+    written: u64,
 }
 
 /// Telefona indirilip açılabilecek en büyük dosya.
@@ -199,6 +209,105 @@ fn remote_cancel(app: State<'_, App>) {
     app.fetch_gen.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
 }
 
+// --- Telefondan klasöre yükleme ---
+//
+// Telefonda seçilen dosya (galeri, dosyalar...) arayüzde `File` olarak gelir; content:// yolunu Rust doğrudan
+// açamadığı için arayüz onu 1 MB'lık parçalarla önbellekteki geçici dosyaya yazar, sonra motor bilgisayara yollar.
+
+fn up_dir(app: &App) -> PathBuf {
+    app.cache.join("yukle")
+}
+
+/// Yeni yükleme başlar (öncekinin yarım kalanı silinir).
+#[tauri::command]
+fn up_begin(app: State<'_, App>, size: u64) -> CmdResult<()> {
+    if size > rustsync_core::remote::MAX_UPLOAD {
+        return Err("Dosya çok büyük (4 GB üstü).".into());
+    }
+    let mut cur = app.upload.lock().unwrap();
+    if let Some(old) = cur.take() {
+        let _ = std::fs::remove_file(&old.path);
+    }
+    let dir = up_dir(&app);
+    std::fs::create_dir_all(&dir).map_err(err)?;
+    let path = dir.join(format!("{:016x}.part", rand_u64()));
+    let file = std::fs::File::create(&path).map_err(|_| "Telefonda geçici dosya açılamadı (yer dolmuş olabilir).".to_string())?;
+    *cur = Some(Upload { path, file, size, written: 0 });
+    Ok(())
+}
+
+fn rand_u64() -> u64 {
+    let t = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap_or_default();
+    u64::from(t.subsec_nanos()) ^ t.as_secs().rotate_left(32) ^ u64::from(std::process::id())
+}
+
+/// Bir parça (ham bayt).
+#[tauri::command]
+fn up_part(app: State<'_, App>, request: Request<'_>) -> CmdResult<u64> {
+    use std::io::Write;
+    let owned;
+    let b: &[u8] = match request.body() {
+        InvokeBody::Raw(b) => b,
+        InvokeBody::Json(v) => {
+            owned = rustsync_core::ipc::json_bytes(v).ok_or("parça okunamadı")?;
+            &owned
+        }
+    };
+    let mut cur = app.upload.lock().unwrap();
+    let up = cur.as_mut().ok_or("yükleme başlamamış")?;
+    if up.written + b.len() as u64 > up.size {
+        return Err("dosya beklenenden büyük geldi".into());
+    }
+    up.file.write_all(b).map_err(|_| "Telefonda yer kalmadı.".to_string())?;
+    up.written += b.len() as u64;
+    Ok(up.written)
+}
+
+/// Hazırlanan dosyayı bilgisayara gönderir; kaydedilen yolu verir. İlerleme `[gönderilen, toplam]`.
+#[tauri::command]
+async fn up_send(app: State<'_, App>, folder_id: String, dir: String, name: String, on_progress: Channel<(u64, u64)>) -> CmdResult<String> {
+    let folder = uuid(&folder_id)?;
+    let path = {
+        let mut cur = app.upload.lock().unwrap();
+        let up = cur.take().ok_or("yükleme başlamamış")?;
+        if up.written != up.size {
+            let _ = std::fs::remove_file(&up.path);
+            return Err("dosya telefonda tam okunamadı".into());
+        }
+        up.file.sync_all().map_err(err)?;
+        up.path
+    };
+    let last = std::sync::Mutex::new(std::time::Instant::now() - std::time::Duration::from_secs(1));
+    let gen = app.up_gen.load(std::sync::atomic::Ordering::SeqCst);
+    let send = app.engine.remote_put(folder, &dir, &path, &name, |d, t| {
+        let mut l = last.lock().unwrap();
+        if d == t || l.elapsed() >= std::time::Duration::from_millis(150) {
+            *l = std::time::Instant::now();
+            let _ = on_progress.send((d, t));
+        }
+    });
+    let cancelled = async {
+        while app.up_gen.load(std::sync::atomic::Ordering::SeqCst) == gen {
+            tokio::time::sleep(std::time::Duration::from_millis(200)).await;
+        }
+    };
+    let res = tokio::select! {
+        r = send => r.map_err(err),
+        _ = cancelled => Err("İptal edildi.".into()),
+    };
+    let _ = tokio::fs::remove_file(&path).await;
+    res
+}
+
+/// Yüklemeyi bırak (hazırlanırken ya da gönderilirken).
+#[tauri::command]
+fn up_cancel(app: State<'_, App>) {
+    app.up_gen.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+    if let Some(old) = app.upload.lock().unwrap().take() {
+        let _ = std::fs::remove_file(&old.path);
+    }
+}
+
 /// Uygulama öne geldi ya da ağ değişti.
 #[tauri::command]
 async fn m_resume(app: State<'_, App>) -> CmdResult<()> {
@@ -292,7 +401,9 @@ pub fn run() {
                     let _ = handle.emit("engine-event", &ev);
                 }
             });
-            app.manage(App { engine, cache, fetch_gen: Default::default() });
+            // Önceki açılıştan yarım kalan yükleme parçaları gitsin.
+            let _ = std::fs::remove_dir_all(cache.join("yukle"));
+            app.manage(App { engine, cache, fetch_gen: Default::default(), upload: Default::default(), up_gen: Default::default() });
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -310,6 +421,10 @@ pub fn run() {
             remote_open,
             remote_path,
             remote_cancel,
+            up_begin,
+            up_part,
+            up_send,
+            up_cancel,
             m_resume,
             m_clear_cache,
             voice_join,

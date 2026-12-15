@@ -14,7 +14,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Watercityli/rustsync/releases/latest"><img src="https://img.shields.io/badge/s%C3%BCr%C3%BCm-0.9.6-5b8cff" alt="Sürüm 0.9.6" /></a>
+  <a href="https://github.com/Watercityli/rustsync/releases/latest"><img src="https://img.shields.io/badge/s%C3%BCr%C3%BCm-0.9.7-5b8cff" alt="Sürüm 0.9.7" /></a>
   <img src="https://img.shields.io/badge/platform-Windows%2010%20%2F%2011%20%C2%B7%20Android-5b8cff" alt="Platform: Windows 10 / 11 · Android" />
   <img src="https://img.shields.io/badge/%C3%A7ekirdek-Rust-dea584" alt="Çekirdek: Rust" />
   <img src="https://img.shields.io/badge/aray%C3%BCz-Tauri%202%20%2B%20Svelte%205-24c8db" alt="Arayüz: Tauri 2 + Svelte 5" />
@@ -46,6 +46,10 @@ OneDrive'a tek bir proje klasörünü paylaştırmak isterken o Masaüstü'nü, 
 - **Sadece senin seçtiğin klasörler.** Bilgisayarındaki başka hiçbir şeye dokunmaz.
 - **Hiçbir değişiklik kaybolmaz.** Her senkron bir sürümdür; aynı satıra iki kişi dokunduysa ikisini yan yana görüp sen seçersin.
 - **Ekip tek yerde.** Kim çevrim içi, kim hangi dosyada çalışıyor, sohbet ve ses kanalı aynı pencerede.
+
+## Yenilikler (0.9.7)
+
+- 📤 **Telefondan klasöre yükle:** Telefonda **Dosyalar** sekmesinde bir klasörü açıp üstteki yukarı ok simgesine bas; telefonundaki fotoğrafları, videoları ya da herhangi bir dosyayı (birden fazla seçebilirsin) o klasöre gönder. Dosya, klasörü tutan ve açık olan bir bilgisayara doğrulanarak iner, oradan normal senkronla ekipteki herkese gider. Var olan bir dosyanın üstüne asla yazılmaz; aynı ad varsa "ad (2).jpg" olur. Dosya başına en fazla 4 GB. Bunun için klasörü tutan bilgisayarda da RustSync 0.9.7 ya da yenisi olmalı.
 
 ## Yenilikler (0.9.6)
 
@@ -404,10 +408,11 @@ Ekipte olmayan birine bir dosya göndermek için:
 3. Alttaki sekmeler: **Dosyalar**, **Sohbet**, **Ses**, **Ekip**.
 
 - **Dosyalar:** Paylaşılan klasörleri gezersin. Dosyalar telefona inmez; açtığın dosya ekipteki, o klasörü tutan ve açık olan bir bilgisayardan doğrulanarak gelir. Fotoğraf, video, ses ve 2 MB'a kadar metin dosyaları uygulamanın içinde açılır. 2 GB'a kadar dosya açılır. Açılanlar en fazla 1 GB'lık bir önbellekte durur (dolunca en eskiler silinir), **Ekip → Açılan dosyaların önbelleğini temizle** ile hepsi silinir. Klasörü tutan bilgisayarların hepsi kapalıysa bunu söyler.
+- **Yükleme:** Bir klasörün içindeyken üstteki yukarı ok simgesine bas ve telefondan dosya seç. Seçilenler sırayla gider: önce telefonda hazırlanır, sonra bilgisayara gönderilir; her birinin ilerlemesi listede görünür, istersen ✕ ile vazgeçersin. Dosya klasörü tutan açık bir bilgisayara iner (özeti tutmazsa atılır), aynı ad varsa yeni bir ad alır, sonra senkronla herkese gider. Geçmişte o dosyayı ekleyen olarak o bilgisayar görünür. En fazla 4 GB.
 - **Sohbet:** Ekip sohbetini okur ve yazarsın; fotoğraf eklerini açarsın.
 - **Ses:** Ses kanalına katılırsın; mikrofon izni ilk seferde sorulur. Uygulama arka plana alınınca Android sesi kesebilir.
 
-Telefon klasörleri senkronlamaz, dosya değiştirmez; sadece bakar. Ekran paylaşımı, kamera, uzaktan kontrol ve birlikte düzenleme şimdilik sadece bilgisayarda.
+Telefon klasörleri senkronlamaz ve var olan dosyaları değiştirmez; bakar ve yeni dosya yükler. Ekran paylaşımı, kamera, uzaktan kontrol ve birlikte düzenleme şimdilik sadece bilgisayarda.
 
 ### Dosya kilidi
 
@@ -588,12 +593,13 @@ rustsync/
 
 ## Durum
 
-Sürüm **0.9.6**. 200'den fazla otomatik test her gönderimde Linux'ta ve Windows'ta çalışır; Android uygulaması da her gönderimde derlenir. Neleri doğruladıkları:
+Sürüm **0.9.7**. 200'den fazla otomatik test her gönderimde Linux'ta ve Windows'ta çalışır; Android uygulaması da her gönderimde derlenir. Neleri doğruladıkları:
 
 - **Veri bütünlüğü:** Her türden dosya (ikili, boş, büyük, Unicode adlı, 260 karakteri aşan yollu) bit bit aynı gider. Yarıda kopan aktarım, uygulama yeniden açılınca kaldığı yerden bozulmadan tamamlanır. Aynı anda yapılan değişikliklerin hiçbiri kaybolmaz; Windows'ta kilitli dosyaya gelen sürüm kilit kalkınca yazılır.
 - **Senkron:** Birleştirme, çakışma, yarıda kesilen ve eşzamanlı senkron, eski sürümler temizlendikten sonra senkron, 2 ve 3 cihazlı rastgele stres testleri (herkes aynı sonuca varır, hiçbir sürüm kaybolmaz) ve üç motorun gerçek ağ üzerinden uçtan uca ekip senkronu. Stres testleri istenirse daha çok senaryoyla çalıştırılabilir (`FUZZ_SEEDS=1000 cargo test --release -p rustsync-core --test fuzz`).
 - **Ekip ve güvenlik:** Roller ve yetkiler, yeni üye katılımı, davet saldırıları, güvensiz dosya yolları, cihaz anahtarının Windows şifrelemesine kayıpsız geçişi, ekip profillerine taşıma ve ekip değiştirirken motorun güvenle kapanması.
 - **0.9.0'ın yenileri:** Birlikte düzenlemede iki kişinin yazdıklarının hiçbirinin kaybolmaması ve dosyanın tek yerden yazılması; tek seferlik bağlantıyla 24 MB'lık ve 0 bayttan 3 MB'a 40 farklı boyutta dosyanın bayt bayt aynı inmesi, yarıda kalan indirmenin devam etmesi, yanlış anahtarın reddedilip bağlantının kilitlenmesi, süresi dolan ya da değişen dosyanın gönderilmemesi, var olan dosyanın üstüne yazılmaması; telefonun dosyaları doğrulayarak açması, ekip dışındakilerin dosyalara bakamaması; yeni davet kodunun tek kullanımı, 2 dakikalık süresi ve yanlış denemelerde kapanması; uzaktan kontrolün izin olmadan çalışmaması ve geri alınabilmesi.
+- **0.9.5–0.9.7'nin yenileri:** Hız sınırında yükleme ve indirmenin sınırı aşmaması, çalışan aktarımın yeni hıza geçmesi ve sınır altında senkronlanan dosyaların bozulmaması; sohbette düzenleme, silme, yanıt ve tepkilerin iki bilgisayar arasında doğru görünmesi, sadece yetkilinin düzenleyip silebilmesi, aynı saniyedeki işlemlerin sırasını koruması; telefondan yüklenen 6 MB'lık dosyanın iki bilgisayara da bayt bayt aynı gitmesi, var olan dosyanın üstüne yazılmaması, klasörün dışına yazılamaması ve geride geçici dosya kalmaması.
 - **Özellikler:** Dosya kilitleri, bilgisayara özel seçici senkron, dosya bazında senkron bildirimleri, sadece izleyenlere giden ekran paylaşımı ve ekran kodlayıcısı (kimse izlemiyorken kodlamaması, kaynak değişince ve istek gelince anahtar kare üretmesi, renk dönüşümü).
 
 Bilinen sınırlar:
