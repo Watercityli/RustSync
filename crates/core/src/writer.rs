@@ -218,11 +218,12 @@ pub fn apply_tree(
     for p in deletes.iter().chain(writes.iter().map(|(p, _)| p)) {
         validate_path(p)?;
     }
-    // Windows'ta sadece harf değişen yeniden adlandırmada silme, yazılacak yolu da "yok" yapar; bu yolların
-    // durumu silmeden sonra kendi yaptığımız değişikliktir, kullanıcı değişikliği sayılmaz.
+    // Windows'ta ve macOS'ta (dosya adında büyük/küçük harf farkı yok) sadece harf değişen yeniden adlandırmada
+    // silme, yazılacak yolu da "yok" yapar; bu yolların durumu silmeden sonra kendi yaptığımız değişikliktir,
+    // kullanıcı değişikliği sayılmaz.
     let deleted_lower: std::collections::HashSet<String> =
         deletes.iter().map(|p| p.to_string_lossy().to_lowercase()).collect();
-    let case_twin = |p: &Path| cfg!(windows) && deleted_lower.contains(&p.to_string_lossy().to_lowercase());
+    let case_twin = |p: &Path| cfg!(any(windows, target_os = "macos")) && deleted_lower.contains(&p.to_string_lossy().to_lowercase());
 
     // Ön kontrol: hiçbir şeye dokunmadan önce tüm yolları doğrula.
     for p in deletes.iter().chain(writes.iter().map(|(p, _)| p)) {
