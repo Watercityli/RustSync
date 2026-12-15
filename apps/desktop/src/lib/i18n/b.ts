@@ -126,7 +126,7 @@ const en: Record<string, string> = {
   "Bu hâline geri yükle": "Restore this version",
   "Dosya çok büyük (2 MB üstü); farkı burada gösterilmiyor. Geri yükleyebilirsin.": "File is too large (over 2 MB) to show the diff here. You can still restore it.",
   "İkili dosya; içerik farkı gösterilemiyor.": "Binary file; content diff can't be shown.",
-  "\"{name}\" 25 MB'tan büyük; büyük dosyaları paylaşılan bir klasörle gönder.": "\"{name}\" is larger than 25 MB; send large files through a shared folder.",
+  "\"{name}\" 100 MB'tan büyük; büyük dosyaları paylaşılan bir klasörle gönder.": "\"{name}\" is larger than 100 MB; send large files through a shared folder.",
   "Mikrofona erişilemedi. Ses ayarlarından mikrofon iznini kontrol et.": "Couldn't access the microphone. Check the microphone permission in your sound settings.",
   "Sohbet": "Chat",
   "Mesajlar çevrim dışı üyelere açıldıklarında ulaşır.": "Messages reach offline members when they come back online.",

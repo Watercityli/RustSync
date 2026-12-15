@@ -299,6 +299,23 @@ async fn up_send(app: State<'_, App>, folder_id: String, dir: String, name: Stri
     res
 }
 
+/// Telefonda hazırlanan dosyayı sohbete ek olarak gönderir (her tür dosya; en fazla 100 MB).
+#[tauri::command]
+async fn up_chat(app: State<'_, App>, name: String, text: Option<String>) -> CmdResult<ChatDto> {
+    let path = {
+        let mut cur = app.upload.lock().unwrap();
+        let up = cur.take().ok_or("yükleme başlamamış")?;
+        if up.written != up.size {
+            let _ = std::fs::remove_file(&up.path);
+            return Err("dosya telefonda tam okunamadı".into());
+        }
+        up.path
+    };
+    let res = app.engine.send_chat_path(text.as_deref().unwrap_or(""), &path, Some(&name)).await.map_err(err);
+    let _ = tokio::fs::remove_file(&path).await;
+    res
+}
+
 /// Yüklemeyi bırak (hazırlanırken ya da gönderilirken).
 #[tauri::command]
 fn up_cancel(app: State<'_, App>) {
@@ -424,6 +441,7 @@ pub fn run() {
             up_begin,
             up_part,
             up_send,
+            up_chat,
             up_cancel,
             m_resume,
             m_clear_cache,

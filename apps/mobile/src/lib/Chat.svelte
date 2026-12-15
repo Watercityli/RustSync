@@ -1,7 +1,7 @@
 <script lang="ts">
   import { tick } from "svelte";
   import { t, i18n } from "../../../desktop/src/lib/i18n.svelte";
-  import { api, bytes, hue, type Chat } from "./api";
+  import { api, bytes, hue, upLocked, type Chat } from "./api";
   import { m } from "./state.svelte";
 
   let text = $state("");
@@ -103,6 +103,51 @@
     pressTimer = null;
   }
 
+  // Sohbete dosya/fotoğraf: her tür dosya gider, en fazla 100 MB. Yazılan metin ilk dosyanın açıklaması olur.
+  const MAX_ATT = 100 * 1024 * 1024;
+  const PART = 1024 * 1024;
+  let picker = $state<HTMLInputElement | null>(null);
+  let att = $state<{ name: string; got: number; size: number } | null>(null);
+  let attStop = false;
+  async function picked() {
+    const files = [...(picker?.files ?? [])];
+    if (picker) picker.value = "";
+    let caption = text.trim();
+    for (const f of files) {
+      const name = f.name || "dosya";
+      if (f.size > MAX_ATT) {
+        m.notify(t("\"{name}\" 100 MB'tan büyük; büyük dosyaları paylaşılan bir klasörle gönder.", { name }), "error");
+        continue;
+      }
+      attStop = false;
+      att = { name, got: 0, size: f.size };
+      try {
+        const c = await upLocked(async () => {
+          await api.upBegin(f.size);
+          for (let off = 0; off < f.size; off += PART) {
+            if (attStop) throw new Error(t("İptal edildi."));
+            const got = await api.upPart(new Uint8Array(await f.slice(off, off + PART).arrayBuffer()));
+            if (att) att.got = got;
+          }
+          if (attStop) throw new Error(t("İptal edildi."));
+          return api.upChat(name, caption);
+        });
+        if (caption) {
+          caption = "";
+          text = "";
+        }
+        if (!m.chat.some((x) => x.id === c.id)) m.chat = [...m.chat, c];
+        toBottom(true);
+      } catch (e) {
+        api.upCancel().catch(() => {});
+        if (!attStop) m.notify(String(e), "error");
+        if (attStop) break;
+      } finally {
+        att = null;
+      }
+    }
+  }
+
   async function send() {
     const v = text.trim();
     if (sending) return;
@@ -189,7 +234,19 @@
       <button type="button" class="x" aria-label={t("Vazgeç")} onclick={cancelExtra}>×</button>
     </div>
   {/if}
+  {#if att}
+    <div class="bar">
+      <span class="grow">📎 {att.name} · {att.size ? Math.floor((att.got / att.size) * 100) : 100}%</span>
+      <button type="button" class="x" aria-label={t("Vazgeç")} onclick={() => (attStop = true)}>×</button>
+    </div>
+  {/if}
   <form class="compose" onsubmit={(e) => (e.preventDefault(), send())}>
+    {#if !editing}
+      <button type="button" class="clip" aria-label={t("Dosya ya da fotoğraf ekle")} disabled={!!att} onclick={() => picker?.click()}>
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5l-8.6 8.6a5.5 5.5 0 0 1-7.8-7.8l9.2-9.2a3.7 3.7 0 0 1 5.2 5.2l-9.2 9.2a1.8 1.8 0 0 1-2.6-2.6l8.5-8.5" /></svg>
+      </button>
+      <input bind:this={picker} type="file" multiple hidden onchange={picked} />
+    {/if}
     <input bind:this={input} bind:value={text} placeholder={t("Mesaj yaz…")} maxlength="2000" enterkeyhint="send" autocomplete="off" />
     <button class="primary" type="submit" disabled={(!text.trim() && !editing?.attachment) || sending} aria-label={editing ? t("Kaydet") : t("Gönder")}>
       <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
@@ -246,5 +303,6 @@
   .emojis button { width: 42px; height: 42px; padding: 0; border: none; border-radius: 50%; background: var(--ink-3); font-size: 22px; }
   .compose { display: flex; gap: 8px; padding: 8px 10px; border-top: 1px solid var(--line); background: var(--ink-2); }
   .compose input { flex: 1; height: 46px; font-size: 16px; border-radius: 23px; padding: 0 16px; }
+  .compose .clip { background: transparent; border-color: transparent; color: var(--muted); }
   .compose button { width: 46px; height: 46px; padding: 0; border-radius: 50%; display: grid; place-items: center; }
 </style>

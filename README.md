@@ -14,7 +14,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Watercityli/rustsync/releases/latest"><img src="https://img.shields.io/badge/s%C3%BCr%C3%BCm-0.9.8-5b8cff" alt="Sürüm 0.9.8" /></a>
+  <a href="https://github.com/Watercityli/rustsync/releases/latest"><img src="https://img.shields.io/badge/s%C3%BCr%C3%BCm-0.9.9-5b8cff" alt="Sürüm 0.9.9" /></a>
   <img src="https://img.shields.io/badge/platform-Windows%20%C2%B7%20Linux%20%C2%B7%20macOS%20%C2%B7%20Android-5b8cff" alt="Platform: Windows · Linux · macOS · Android" />
   <img src="https://img.shields.io/badge/%C3%A7ekirdek-Rust-dea584" alt="Çekirdek: Rust" />
   <img src="https://img.shields.io/badge/aray%C3%BCz-Tauri%202%20%2B%20Svelte%205-24c8db" alt="Arayüz: Tauri 2 + Svelte 5" />
@@ -46,6 +46,12 @@ OneDrive'a tek bir proje klasörünü paylaştırmak isterken o Masaüstü'nü, 
 - **Sadece senin seçtiğin klasörler.** Bilgisayarındaki başka hiçbir şeye dokunmaz.
 - **Hiçbir değişiklik kaybolmaz.** Her senkron bir sürümdür; aynı satıra iki kişi dokunduysa ikisini yan yana görüp sen seçersin.
 - **Ekip tek yerde.** Kim çevrim içi, kim hangi dosyada çalışıyor, sohbet ve ses kanalı aynı pencerede.
+
+## Yenilikler (0.9.9)
+
+- 📎 **Sohbete her şey gider:** Sohbete bir klasör sürükleyince artık "sadece dosya gönderebilirsin" uyarısı çıkmıyor; klasör alt klasörleriyle birlikte `.zip` yapılıp gönderilir. Türü ne olursa olsun her dosya gider. Ek sınırı 25 MB'tan **100 MB**'a çıktı (ekler ekibin ortak alanında herkese gider ve geçmişte kalır; daha büyükleri için paylaşılan bir klasör kullan).
+- 🐞 16 MB'tan büyük ekler karşı tarafa hiç ulaşmayabiliyordu (mesaj gidiyor, dosya gitmiyordu). Düzeldi.
+- 📱 **Telefondan sohbete dosya:** Telefonda sohbetteki ataş düğmesiyle fotoğraf, video ya da herhangi bir dosyayı sohbete gönder. Kutuya yazdığın metin ilk dosyanın açıklaması olur; gönderirken ilerleme görünür ve **×** ile vazgeçilir.
 
 ## Yenilikler (0.9.8)
 
@@ -152,7 +158,7 @@ Telefon uygulaması için düzeltme sürümü:
 <summary>0.5'te gelenler</summary>
 
 
-- 📎 **Sohbette dosya, fotoğraf ve sesli mesaj:** Ataş düğmesiyle ya da sohbet ekranına sürükleyerek 25 MB'a kadar dosya gönder, panodan fotoğraf yapıştır. Mikrofon düğmesine basıp sesli mesaj kaydet. Fotoğraflar büyütülerek açılır, sesli mesajlar dalga çubuğuyla oynatılır, dosyalar tek tıkla kaydedilir.
+- 📎 **Sohbette dosya, fotoğraf ve sesli mesaj:** Ataş düğmesiyle ya da sohbet ekranına sürükleyerek 100 MB'a kadar dosya ya da klasör (`.zip` olarak) gönder, panodan fotoğraf yapıştır. Mikrofon düğmesine basıp sesli mesaj kaydet. Fotoğraflar büyütülerek açılır, sesli mesajlar dalga çubuğuyla oynatılır, dosyalar tek tıkla kaydedilir.
 - 🛡️ **Ekip rolleri ve yetkiler:** Ekibi kuran **Sahip**, istediğini **Yönetici** yapabilir. Üye çıkarmak, ekip adını ve kurallarını değiştirmek yöneticilere ait; üyelerin davet edip edemeyeceğini ekip belirler. Ayarlar → **Ekip** sekmesi baştan tasarlandı.
 - 🗜️ **Geçmiş artık şişmiyor:** Ekip, her dosyanın son kaç sürümünün saklanacağını seçer (3, 5, 10, 25, 50, 100 ya da hepsi). Eski sürümler uygulama boştayken temizlenir; dosyaların şu anki hâli ve son 48 saat her zaman korunur, senkron bozulmaz.
 - 🔑 **Yeni davet kodu:** `OS1-` ile başlayan, 5'li gruplara ayrılmış kod. Her yeni kod baştan sona farklıdır, bilgisayarının adresi kodun içinde şifreli durur ve eksik kopyalanırsa katılmadan önce fark edilir.
@@ -343,7 +349,7 @@ Pencereyi kapatmak uygulamayı kapatmaz, tepside çalışmaya devam eder. Tamame
 
 ### Sohbet
 
-Yaz, Enter'a bas. Ek göndermek için ataş düğmesini kullan, dosyaları sohbete sürükle ya da fotoğrafı yapıştır. Mikrofon düğmesine bir kez basınca sesli mesaj kaydı başlar; **Gönder** ya da **Vazgeç**. Ekler en fazla 25 MB; daha büyük dosyalar için paylaşılan bir klasör kullan.
+Yaz, Enter'a bas. Ek göndermek için ataş düğmesini kullan, dosyaları sohbete sürükle ya da fotoğrafı yapıştır. Mikrofon düğmesine bir kez basınca sesli mesaj kaydı başlar; **Gönder** ya da **Vazgeç**. Klasör sürüklersen `.zip` olarak gider. Ekler en fazla 100 MB; daha büyük dosyalar için paylaşılan bir klasör kullan.
 
 Bir mesaja cevap vermek, onu düzenlemek, silmek ya da emojiyle tepki vermek için üstüne gel; sağda çıkan araç çubuğunu kullan (telefonda mesaja uzun bas). Silinen mesajın yerinde "Bu mesaj silindi" yazar; ama sohbet de RustSync'in sürüm geçmişinde tutulduğu için silinen yazı ekibin bilgisayarlarındaki geçmişten tamamen kazınmaz, bunu bilerek paylaş. Eski sürümü kullanan üyeler yanıtları düz mesaj olarak görür, düzenleme ve tepkileri görmez.
 
@@ -603,13 +609,14 @@ rustsync/
 
 ## Durum
 
-Sürüm **0.9.8**. 200'den fazla otomatik test her gönderimde Linux'ta, Windows'ta ve macOS'ta çalışır; Windows, Linux, macOS ve Android uygulamaları da her gönderimde derlenir. Neleri doğruladıkları:
+Sürüm **0.9.9**. 200'den fazla otomatik test her gönderimde Linux'ta, Windows'ta ve macOS'ta çalışır; Windows, Linux, macOS ve Android uygulamaları da her gönderimde derlenir. Neleri doğruladıkları:
 
 - **Veri bütünlüğü:** Her türden dosya (ikili, boş, büyük, Unicode adlı, 260 karakteri aşan yollu) bit bit aynı gider. Yarıda kopan aktarım, uygulama yeniden açılınca kaldığı yerden bozulmadan tamamlanır. Aynı anda yapılan değişikliklerin hiçbiri kaybolmaz; Windows'ta kilitli dosyaya gelen sürüm kilit kalkınca yazılır.
 - **Senkron:** Birleştirme, çakışma, yarıda kesilen ve eşzamanlı senkron, eski sürümler temizlendikten sonra senkron, 2 ve 3 cihazlı rastgele stres testleri (herkes aynı sonuca varır, hiçbir sürüm kaybolmaz) ve üç motorun gerçek ağ üzerinden uçtan uca ekip senkronu. Stres testleri istenirse daha çok senaryoyla çalıştırılabilir (`FUZZ_SEEDS=1000 cargo test --release -p rustsync-core --test fuzz`).
 - **Ekip ve güvenlik:** Roller ve yetkiler, yeni üye katılımı, davet saldırıları, güvensiz dosya yolları, cihaz anahtarının Windows şifrelemesine kayıpsız geçişi, ekip profillerine taşıma ve ekip değiştirirken motorun güvenle kapanması.
 - **0.9.0'ın yenileri:** Birlikte düzenlemede iki kişinin yazdıklarının hiçbirinin kaybolmaması ve dosyanın tek yerden yazılması; tek seferlik bağlantıyla 24 MB'lık ve 0 bayttan 3 MB'a 40 farklı boyutta dosyanın bayt bayt aynı inmesi, yarıda kalan indirmenin devam etmesi, yanlış anahtarın reddedilip bağlantının kilitlenmesi, süresi dolan ya da değişen dosyanın gönderilmemesi, var olan dosyanın üstüne yazılmaması; telefonun dosyaları doğrulayarak açması, ekip dışındakilerin dosyalara bakamaması; yeni davet kodunun tek kullanımı, 2 dakikalık süresi ve yanlış denemelerde kapanması; uzaktan kontrolün izin olmadan çalışmaması ve geri alınabilmesi.
 - **0.9.5–0.9.7'nin yenileri:** Hız sınırında yükleme ve indirmenin sınırı aşmaması, çalışan aktarımın yeni hıza geçmesi ve sınır altında senkronlanan dosyaların bozulmaması; sohbette düzenleme, silme, yanıt ve tepkilerin iki bilgisayar arasında doğru görünmesi, sadece yetkilinin düzenleyip silebilmesi, aynı saniyedeki işlemlerin sırasını koruması; telefondan yüklenen 6 MB'lık dosyanın iki bilgisayara da bayt bayt aynı gitmesi, var olan dosyanın üstüne yazılmaması, klasörün dışına yazılamaması ve geride geçici dosya kalmaması.
+- **0.9.9'un yenileri:** Sohbete gönderilen klasörün alt klasörleri ve boş klasörleriyle zip'e içeriği bayt bayt aynı girmesi, `.git` ve kısayolların alınmaması, her türden dosyanın gitmesi, 100 MB sınırının ve boş klasörün açık uyarı vermesi; 30 MB'lık sıkışmayan, türü bilinmeyen ekin ve zip'lenmiş klasörün karşı bilgisayara bayt bayt aynı ulaşması.
 - **Özellikler:** Dosya kilitleri, bilgisayara özel seçici senkron, dosya bazında senkron bildirimleri, sadece izleyenlere giden ekran paylaşımı ve ekran kodlayıcısı (kimse izlemiyorken kodlamaması, kaynak değişince ve istek gelince anahtar kare üretmesi, renk dönüşümü).
 
 Bilinen sınırlar:

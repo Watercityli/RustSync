@@ -1,7 +1,7 @@
 <script lang="ts">
   import { Channel, convertFileSrc } from "@tauri-apps/api/core";
   import { t } from "../../../desktop/src/lib/i18n.svelte";
-  import { api, bytes, isText, mime, type RemoteEntry, type TeamFolder } from "./api";
+  import { api, bytes, isText, mime, upLocked, type RemoteEntry, type TeamFolder } from "./api";
   import { m } from "./state.svelte";
 
   let folder = $state<TeamFolder | null>(null);
@@ -152,7 +152,7 @@
       for (;;) {
         const u = ups.find((x) => x.phase === "wait");
         if (!u) break;
-        await uploadOne(u);
+        await upLocked(() => uploadOne(u));
         // Bitince, hâlâ aynı klasördeysek listeyi yenile.
         if (u.phase === "done" && folder?.id === u.folder.id && dir === u.dir) load();
       }

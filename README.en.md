@@ -14,7 +14,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Watercityli/rustsync/releases/latest"><img src="https://img.shields.io/badge/version-0.9.8-5b8cff" alt="Version 0.9.8" /></a>
+  <a href="https://github.com/Watercityli/rustsync/releases/latest"><img src="https://img.shields.io/badge/version-0.9.9-5b8cff" alt="Version 0.9.9" /></a>
   <img src="https://img.shields.io/badge/platform-Windows%20%C2%B7%20Linux%20%C2%B7%20macOS%20%C2%B7%20Android-5b8cff" alt="Platform: Windows · Linux · macOS · Android" />
   <img src="https://img.shields.io/badge/core-Rust-dea584" alt="Core: Rust" />
   <img src="https://img.shields.io/badge/UI-Tauri%202%20%2B%20Svelte%205-24c8db" alt="UI: Tauri 2 + Svelte 5" />
@@ -48,6 +48,12 @@ Ask OneDrive to share a single project folder and it starts backing up your Desk
 - **Only the folders you pick.** It touches nothing else on your computer.
 - **No change is ever lost.** Every sync is a version; if two people touched the same line, you see both side by side and choose.
 - **The team in one place.** Who's online, who's working on which file, chat and voice, all in the same window.
+
+## What's new (0.9.9)
+
+- 📎 **Anything goes in chat:** Dropping a folder on the chat no longer shows "you can only send files"; the folder is zipped with its subfolders and sent as a `.zip`. Any file type goes. The attachment limit is now **100 MB** instead of 25 MB (attachments go to everyone through the team's shared area and stay in history; use a shared folder for bigger files).
+- 🐞 Attachments over 16 MB could fail to reach the others (the message arrived, the file didn't). Fixed.
+- 📱 **Files from the phone into chat:** Use the paperclip in the phone's chat to send photos, videos or any file. Text in the box becomes the first file's caption; progress shows while sending and **×** cancels.
 
 ## What's new (0.9.8)
 
@@ -154,7 +160,7 @@ A fix release for the phone app:
 <summary>New in 0.5</summary>
 
 
-- 📎 **Files, photos and voice messages in chat:** Send files up to 25 MB with the paperclip button or by dragging them onto the chat, paste photos from the clipboard, and press the microphone button to record a voice message. Photos open full size, voice messages play with a waveform, and files save in one click.
+- 📎 **Files, photos and voice messages in chat:** Send files or folders (as a `.zip`) up to 100 MB with the paperclip button or by dragging them onto the chat, paste photos from the clipboard, and press the microphone button to record a voice message. Photos open full size, voice messages play with a waveform, and files save in one click.
 - 🛡️ **Team roles and permissions:** Whoever creates the team is the **Owner** and can make anyone an **Admin**. Removing members and changing the team name and rules belong to admins; the team decides whether members can invite. Settings → **Team** has been redesigned.
 - 🗜️ **History no longer bloats:** The team chooses how many past versions of each file to keep (3, 5, 10, 25, 50, 100 or all). Old versions are cleaned up while the app is idle; the current state of every file and the last 48 hours are always kept, and sync keeps working.
 - 🔑 **New invite code:** A code starting with `OS1-`, split into groups of five. Every new code is completely different, your computer's address is encrypted inside it, and a partly copied code is caught before joining.
@@ -285,7 +291,7 @@ Closing the window doesn't quit the app; it keeps running in the tray. To quit c
 
 ### Chat
 
-Type a message and press Enter. To attach, use the paperclip, drag files onto the chat, or paste an image. Press the microphone button once to start a voice message, then **Send** or **Cancel**. Attachments up to 25 MB; for bigger files use a shared folder.
+Type a message and press Enter. To attach, use the paperclip, drag files onto the chat, or paste an image. Press the microphone button once to start a voice message, then **Send** or **Cancel**. Dropped folders go as a `.zip`. Attachments up to 100 MB; for bigger files use a shared folder.
 
 To reply to a message, edit it, delete it or react with an emoji, hover over it and use the toolbar on the right (long-press on the phone). A deleted message shows "This message was deleted", but since chat is also kept in RustSync's version history, the deleted text isn't wiped from the history on your team's computers, so share with that in mind. Members on an older version see replies as plain messages and don't see edits or reactions.
 
@@ -535,12 +541,13 @@ rustsync/
 
 ## Status
 
-Version **0.9.8**. More than 200 automated tests run on Linux, Windows and macOS for every push, and the Windows, Linux, macOS and Android apps are built on every push too. What they verify:
+Version **0.9.9**. More than 200 automated tests run on Linux, Windows and macOS for every push, and the Windows, Linux, macOS and Android apps are built on every push too. What they verify:
 
 - **Data integrity:** Every kind of file (binary, empty, large, Unicode-named, paths over 260 characters) arrives bit for bit. A transfer cut off midway completes intact after the app reopens. Simultaneous edits are never lost; an update to a locked file on Windows is written once the lock is released.
 - **Sync:** Merging, conflicts, interrupted and concurrent syncs, syncing after old versions are cleaned up, randomized stress tests on 2 and 3 devices (everyone converges, no version is lost) and end-to-end team sync between three engines over a real network. The stress tests can run with more scenarios on demand (`FUZZ_SEEDS=1000 cargo test --release -p rustsync-core --test fuzz`).
 - **Team and security:** Roles and permissions, new members joining, invite attacks, unsafe file paths, lossless migration of the device key to Windows encryption, migrating to team profiles and shutting the engine down safely when switching teams.
 - **New in 0.9.5–0.9.7:** The speed limit keeps upload and download under the limit, a running transfer switches to the new speed and files synced under the limit stay intact; chat edits, deletes, replies and reactions show the same on two computers, only the right people can edit or delete, and actions in the same second keep their order; a 6 MB file uploaded from the phone reaches both computers byte for byte, never overwrites an existing file, can't be written outside the folder and leaves no temp file behind.
+- **New in 0.9.9:** A folder sent to chat goes into the zip byte for byte with its subfolders and empty folders, without `.git` or shortcuts; any file type goes; the 100 MB limit and an empty folder give a clear message; a 30 MB incompressible attachment of unknown type and a zipped folder reach the other computer byte for byte.
 - **New in 0.9.0:** When editing together, nothing either person types is lost and the file is written from one place only; over a one-time link, a 24 MB file and 40 files from 0 bytes to 3 MB arrive byte for byte, an interrupted download resumes, a wrong key is refused and locks the link, an expired or changed file isn't sent, and an existing file is never overwritten; the phone verifies every file it opens and people outside the team can't browse files; the new invite code is single use, lasts 2 minutes and closes after wrong tries; remote control doesn't work without permission and can be taken back.
 - **Features:** File locks, per-computer selective sync, per-file sync notifications, screen frames reaching only viewers, and the screen encoder (no encoding while nobody watches, key frames on source change and on request, color conversion).
 

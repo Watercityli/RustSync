@@ -376,33 +376,8 @@ pub async fn send_chat_attachment(engine: CurEngine, request: tauri::ipc::Reques
 /// Sürükle-bırakılan bir dosyayı doğrudan diskten okuyup ek olarak gönderir.
 #[tauri::command]
 pub async fn send_chat_file(engine: CurEngine, path: PathBuf, text: Option<String>) -> CmdResult<ChatDto> {
-    let meta = std::fs::metadata(&path).map_err(|e| e.to_string())?;
-    if !meta.is_file() {
-        return Err("Sohbete sadece dosya gönderebilirsin.".into());
-    }
-    if meta.len() > rustsync_core::team::MAX_ATTACHMENT_BYTES {
-        return Err("Dosya 25 MB'tan büyük; büyük dosyaları paylaşılan bir klasörle gönder.".into());
-    }
-    let data = std::fs::read(&path).map_err(|e| e.to_string())?;
-    let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_else(|| "dosya".into());
-    let ext = path.extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default();
-    let (kind, mime) = match ext.as_str() {
-        "png" => ("image", "image/png"),
-        "jpg" | "jpeg" => ("image", "image/jpeg"),
-        "gif" => ("image", "image/gif"),
-        "webp" => ("image", "image/webp"),
-        "bmp" => ("image", "image/bmp"),
-        "mp3" => ("audio", "audio/mpeg"),
-        "ogg" | "opus" => ("audio", "audio/ogg"),
-        "wav" => ("audio", "audio/wav"),
-        "m4a" => ("audio", "audio/mp4"),
-        "webm" => ("audio", "audio/webm"),
-        "pdf" => ("file", "application/pdf"),
-        "zip" => ("file", "application/zip"),
-        "txt" | "md" => ("file", "text/plain"),
-        _ => ("file", "application/octet-stream"),
-    };
-    engine.send_chat_attachment(text.as_deref().unwrap_or(""), &name, mime, kind, None, &data).await.map_err(err)
+    // Dosya olduğu gibi, klasör .zip olarak gider; tür uzantıdan tahmin edilir, bilinmeyen tür de gönderilir.
+    engine.send_chat_path(text.as_deref().unwrap_or(""), &path, None).await.map_err(err)
 }
 
 /// Ekin baytlarını döndürür (önizleme ve oynatma için).

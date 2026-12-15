@@ -8,7 +8,7 @@
   import { voice } from "../lib/voice.svelte";
   import { segments, typingMention, fold, EVERYONE } from "../lib/mention";
 
-  const MAX = 25 * 1024 * 1024;
+  const MAX = 100 * 1024 * 1024;
   let text = $state("");
   let sending = $state(false);
   let list: HTMLElement | undefined = $state();
@@ -236,7 +236,7 @@
   }
   function stage(file: Blob, name: string, extra: Partial<Staged> = {}) {
     if (file.size > MAX) {
-      app.notify(t("\"{name}\" 25 MB'tan büyük; büyük dosyaları paylaşılan bir klasörle gönder.", { name }), "error");
+      app.notify(t("\"{name}\" 100 MB'tan büyük; büyük dosyaları paylaşılan bir klasörle gönder.", { name }), "error");
       return;
     }
     const mime = file.type || "application/octet-stream";

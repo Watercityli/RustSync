@@ -20,5 +20,6 @@ pub mod writer;
 pub mod store;
 pub mod throttle;
 pub mod team;
+pub mod attach;
 
 pub type Result<T> = anyhow::Result<T>;

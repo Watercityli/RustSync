@@ -45,7 +45,7 @@ pub struct SharedFolder {
     pub at: i64,
 }
 
-pub const MAX_ATTACHMENT_BYTES: u64 = 25 * 1024 * 1024;
+pub const MAX_ATTACHMENT_BYTES: u64 = 100 * 1024 * 1024;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Attachment {
@@ -349,7 +349,7 @@ pub fn write_settings(root: &Path, writer: [u8; 32], settings: &TeamSettings, at
 /// Ek dosyasını takım alanına koyar; göreli yolunu döner.
 pub fn write_attachment(root: &Path, me: [u8; 32], name: &str, data: &[u8]) -> Result<PathBuf> {
     if data.len() as u64 > MAX_ATTACHMENT_BYTES {
-        anyhow::bail!("dosya çok büyük (en fazla 25 MB)");
+        anyhow::bail!("dosya çok büyük (en fazla {} MB)", MAX_ATTACHMENT_BYTES / (1024 * 1024));
     }
     let safe: String = name
         .chars()

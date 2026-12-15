@@ -38,6 +38,7 @@ export const api = {
   upSend: (folderId: string, dir: string, name: string, onProgress: Channel<[number, number]>) =>
     invoke<string>("up_send", { folderId, dir, name, onProgress }),
   upCancel: () => invoke<void>("up_cancel"),
+  upChat: (name: string, text?: string) => invoke<Chat>("up_chat", { name, text: text || null }),
   resume: () => invoke<void>("m_resume"),
   clearCache: () => invoke<number>("m_clear_cache"),
 };
@@ -73,3 +74,11 @@ export function mime(name: string): string {
 
 const TEXT = /\.(txt|md|markdown|json|jsonc|ya?ml|toml|ini|cfg|conf|csv|tsv|log|xml|html?|css|scss|js|mjs|cjs|ts|tsx|jsx|svelte|vue|rs|go|py|rb|php|java|kt|kts|swift|c|h|cpp|hpp|cc|cs|sh|bat|ps1|sql|lua|gd|tex|srt|env|gitignore|dockerfile)$/i;
 export const isText = (name: string) => TEXT.test(name) || !name.includes(".");
+
+// Telefonda tek bir hazırlık alanı var: klasöre yükleme ile sohbet eki sırayla kullanır, birbirini bozmaz.
+let upTail: Promise<unknown> = Promise.resolve();
+export function upLocked<T>(fn: () => Promise<T>): Promise<T> {
+  const run = upTail.then(fn, fn);
+  upTail = run.catch(() => {});
+  return run;
+}

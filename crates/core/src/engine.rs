@@ -797,7 +797,7 @@ impl Engine {
         {
             let mut store = t.store.lock().await;
             let ign = t.ign.lock().unwrap();
-            store.commit_paths(&paths, &ign, &self.inner.author())?;
+            store.commit_written(&paths, &ign, &self.inner.author())?;
         }
         {
             let mut st = t.st.lock().unwrap();
@@ -1837,7 +1837,14 @@ impl Engine {
         Ok(())
     }
 
-    /// Ekli sohbet mesajı gönderir (fotoğraf, ses kaydı, dosya; en fazla 25 MB).
+    /// Diskteki bir dosyayı ya da klasörü (zip'lenerek) sohbete gönderir. `name`: gösterilecek ad (yoksa yolun adı).
+    pub async fn send_chat_path(&self, text: &str, path: &Path, name: Option<&str>) -> Result<ChatDto> {
+        let (path, name) = (path.to_path_buf(), name.map(str::to_string));
+        let p = tokio::task::spawn_blocking(move || crate::attach::prepare(&path, name.as_deref())).await??;
+        self.send_chat_attachment(text, &p.name, p.mime, p.kind, None, &p.data).await
+    }
+
+    /// Ekli sohbet mesajı gönderir (fotoğraf, ses kaydı, dosya; en fazla 100 MB).
     pub async fn send_chat_attachment(&self, text: &str, name: &str, mime: &str, kind: &str, duration_ms: Option<u64>, data: &[u8]) -> Result<ChatDto> {
         let t = self.inner.team_folder().ok_or_else(|| anyhow::anyhow!("bir ekipte değilsin"))?;
         let me = self.inner.me();

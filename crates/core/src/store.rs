@@ -96,6 +96,8 @@ pub struct Store {
     skipped: std::cell::RefCell<Vec<Skipped>>,
     /// Seçici senkron: bu bilgisayara yazılmayacak (ve buradan silinmeyecek) yollar.
     local_exclude: std::cell::RefCell<Vec<String>>,
+    /// Dosyaları biz yazdık ve kapattık (sohbet eki gibi): "hâlâ yazılıyor olabilir" beklemesi gereksiz.
+    written_by_us: std::cell::Cell<bool>,
 }
 
 /// Tek bir dosyanın okunamamasının nedeni; `None` ise hata dosyaya özgü değildir (commit durmalı).
@@ -202,7 +204,7 @@ impl Store {
             cfg.set_i64("pack.deltaCacheSize", 16 * 1024 * 1024)?;
             cfg.set_i64("pack.windowMemory", 256 * 1024 * 1024)?;
         }
-        Ok(Store { repo, root: work_tree.to_path_buf(), skipped: Default::default(), local_exclude: Default::default() })
+        Ok(Store { repo, root: work_tree.to_path_buf(), skipped: Default::default(), local_exclude: Default::default(), written_by_us: Default::default() })
     }
 
     pub fn root(&self) -> &Path {
@@ -253,7 +255,7 @@ impl Store {
     fn add_or_skip(&self, index: &mut git2::Index, rel: &Path, meta: &std::fs::Metadata) -> Result<()> {
         // Büyük dosya şu an kopyalanıyor/yazılıyor olabilir: yarım hâlini kaydetme, biraz sonra yeniden dene.
         let fresh = meta.modified().ok().and_then(|t| t.elapsed().ok()).is_some_and(|d| d < STILL_WRITING);
-        if meta.len() > 16 * 1024 * 1024 && fresh {
+        if meta.len() > 16 * 1024 * 1024 && fresh && !self.written_by_us.get() {
             self.skipped.borrow_mut().push(Skipped { path: rel.to_path_buf(), reason: WRITING_REASON.into() });
             return Ok(());
         }
@@ -424,6 +426,19 @@ impl Store {
     }
 
     /// Sadece verilen göreli yolları index'e işler. Ağaç değişmediyse commit atmaz.
+    /// `commit_paths` gibi, ama dosyaları kendimiz yazıp kapattık: yeni ve büyük olsalar da hemen kaydedilir.
+    /// Atlanan olursa (okunamadı) hata döner; yoksa sohbet mesajı gider ama eki hiç gitmezdi.
+    pub fn commit_written(&mut self, paths: &[PathBuf], ign: &IgnoreMatcher, author: &str) -> Result<Option<Oid>> {
+        self.written_by_us.set(true);
+        let r = self.commit_paths(paths, ign, author);
+        self.written_by_us.set(false);
+        let r = r?;
+        if let Some(s) = self.skipped.borrow().first() {
+            anyhow::bail!("{} kaydedilemedi: {}", s.path.display(), s.reason);
+        }
+        Ok(r)
+    }
+
     pub fn commit_paths(&mut self, paths: &[PathBuf], ign: &IgnoreMatcher, author: &str) -> Result<Option<Oid>> {
         self.skipped.borrow_mut().clear();
         let mut index = self.repo.index()?;

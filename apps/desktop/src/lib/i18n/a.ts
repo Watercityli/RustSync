@@ -63,7 +63,7 @@ const en: Record<string, string> = {
   "Uçtan uca şifreli": "End-to-end encrypted",
   "Komut paleti": "Command palette",
   "Bırak, sohbete gönderelim": "Drop to send to chat",
-  "Dosyalar 25 MB'a kadar ek olarak gider.": "Files up to 25 MB are sent as attachments.",
+  "Dosyalar ve klasörler 100 MB'a kadar ek olarak gider.": "Files and folders up to 100 MB are sent as attachments.",
   "Bırak, ekiple paylaşalım": "Drop to share with the team",
   "Klasör {team} üyeleriyle senkron olur.": "The folder will sync with members of {team}.",
 

@@ -7,5 +7,6 @@ const en: Record<string, string> = {
   "Yüklendi · {to}": "Uploaded · {to}",
   "Listeyi temizle": "Clear list",
   "Dosya çok büyük (4 GB üstü).": "File is too big (over 4 GB).",
+  "İptal edildi.": "Cancelled.",
 };
 export default en;

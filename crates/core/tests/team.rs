@@ -145,7 +145,7 @@ fn chat_attachment_roundtrip() {
     let msgs = team::read_chat(&r, 10);
     assert_eq!(msgs[0].attachment.as_ref(), Some(&a));
     assert_eq!(std::fs::read(r.join(&a.path)).unwrap(), b"\x89PNG..");
-    assert!(team::write_attachment(&r, [1; 32], "buyuk.bin", &vec![0u8; 26 * 1024 * 1024]).is_err());
+    assert!(team::write_attachment(&r, [1; 32], "buyuk.bin", &vec![0u8; (team::MAX_ATTACHMENT_BYTES + 1) as usize]).is_err());
     assert!(team::append_chat_with(&r, [1; 32], "  ", None, 6).is_err());
 }
 

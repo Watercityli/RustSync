@@ -907,3 +907,44 @@ async fn resume_keeps_sync_working() {
     let aa = a.engine.clone();
     until(20, "A'da üye çevrimiçi", || aa.team().is_some_and(|t| t.members.iter().any(|m| !m.me && m.online == Some(true)))).await;
 }
+
+/// Sohbete klasör (zip olarak) ve 25 MB'tan büyük, türü bilinmeyen dosya gider; karşı taraf baytı baytına alır.
+#[tokio::test]
+async fn chat_takes_folders_and_big_files() {
+    use std::io::Read;
+    let mut a = engine().await;
+    let mut b = engine().await;
+    pair(&mut a, &mut b).await;
+    let t = tempfile::tempdir().unwrap();
+    let d = t.path().join("Tasarım");
+    std::fs::create_dir_all(d.join("çizimler")).unwrap();
+    std::fs::write(d.join("çizimler/logo.svg"), "<svg/>").unwrap();
+    std::fs::write(d.join("oku.md"), "# selam").unwrap();
+    let sent = b.engine.send_chat_path("klasör", &d, None).await.unwrap();
+    let att = sent.attachment.clone().unwrap();
+    assert_eq!((att.name.as_str(), att.kind.as_str()), ("Tasarım.zip", "file"));
+    let aa = a.engine.clone();
+    let p = att.path.clone();
+    until(30, "A zip'i alır", || aa.read_attachment(&p).is_ok()).await;
+    let mut z = zip::ZipArchive::new(std::io::Cursor::new(a.engine.read_attachment(&p).unwrap())).unwrap();
+    let mut s = String::new();
+    z.by_name("çizimler/logo.svg").unwrap().read_to_string(&mut s).unwrap();
+    assert_eq!(s, "<svg/>");
+
+    // 30 MB, sıkışmayan, uzantısı tuhaf bir dosya.
+    let mut x = 0x2545_F491_4F6C_DD1Du64;
+    let big: Vec<u8> = (0..30 * 1024 * 1024)
+        .map(|_| {
+            x ^= x << 13;
+            x ^= x >> 7;
+            x ^= x << 17;
+            (x >> 32) as u8
+        })
+        .collect();
+    let f = t.path().join("kayıt.qqq");
+    std::fs::write(&f, &big).unwrap();
+    let sent = b.engine.send_chat_path("", &f, None).await.unwrap();
+    let p = sent.attachment.unwrap().path;
+    until(90, "A büyük eki alır", || aa.read_attachment(&p).is_ok_and(|d| d.len() == big.len())).await;
+    assert!(a.engine.read_attachment(&p).unwrap() == big, "büyük ek bozuk geldi");
+}
