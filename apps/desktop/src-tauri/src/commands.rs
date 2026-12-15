@@ -451,6 +451,26 @@ pub fn get_pause(engine: CurEngine) -> PauseDto {
     }
 }
 
+#[derive(Serialize)]
+pub struct SpeedLimitsDto {
+    /// KB/sn; 0 = sınırsız.
+    pub up_kbps: u32,
+    pub down_kbps: u32,
+}
+
+#[tauri::command]
+pub fn get_speed_limits(engine: CurEngine) -> SpeedLimitsDto {
+    let (up_kbps, down_kbps) = engine.speed_limits();
+    SpeedLimitsDto { up_kbps, down_kbps }
+}
+
+/// Yükleme/indirme hız sınırı (KB/sn, 0 = sınırsız); bütün klasörlerin toplamına uygulanır.
+#[tauri::command]
+pub fn set_speed_limits(engine: CurEngine, up_kbps: u32, down_kbps: u32) -> CmdResult<SpeedLimitsDto> {
+    engine.set_speed_limits(up_kbps, down_kbps).map_err(err)?;
+    Ok(get_speed_limits(engine))
+}
+
 #[tauri::command]
 pub async fn set_auto_sync(engine: CurEngine, folder_id: String, on: bool) -> CmdResult<()> {
     engine.set_auto_sync(uuid(&folder_id)?, on).await.map_err(err)

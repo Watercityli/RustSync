@@ -33,6 +33,34 @@
   });
   isEnabled().then((v) => (autostart = v)).catch(() => {});
 
+  // Hız sınırı: KB/sn, boş ya da 0 = sınırsız. Kaydedince o an süren aktarımlar da yeni hıza geçiyor.
+  let upKb = $state(0);
+  let downKb = $state(0);
+  let savedUp = $state(0);
+  let savedDown = $state(0);
+  api.getSpeedLimits().then((l) => { upKb = savedUp = l.up_kbps; downKb = savedDown = l.down_kbps; }).catch(() => {});
+  const clampKb = (v: unknown) => Math.max(0, Math.min(1048576, Math.round(Number(v) || 0)));
+  const speedDirty = $derived(clampKb(upKb) !== savedUp || clampKb(downKb) !== savedDown);
+  function speedText(kb: number) {
+    if (!kb) return t("sınırsız");
+    return kb >= 1024 ? t("{n} MB/sn", { n: (kb / 1024).toFixed(kb % 1024 ? 1 : 0) }) : t("{n} KB/sn", { n: kb });
+  }
+  async function saveSpeed() {
+    try {
+      const l = await api.setSpeedLimits(clampKb(upKb), clampKb(downKb));
+      upKb = savedUp = l.up_kbps;
+      downKb = savedDown = l.down_kbps;
+      app.notify(t("Hız sınırı: yükleme {u}, indirme {d}.", { u: speedText(l.up_kbps), d: speedText(l.down_kbps) }));
+    } catch (e) {
+      app.notify(String(e), "error");
+    }
+  }
+  function clearSpeed() {
+    upKb = 0;
+    downKb = 0;
+    saveSpeed();
+  }
+
   async function saveDebounce() {
     await api.setDebounce(folder!.id, debounce);
     await app.reload();
@@ -121,6 +149,33 @@
     </div>
   </div>
 
+  <div class="group panel">
+    <h2>{t("Hız sınırı")}</h2>
+    <small class="faint">{t("Senkron internetini tamamen kaplamasın diye. Bütün klasörlerin toplamına uygulanır; 0 yazarsan sınır yok.")}</small>
+    <div class="speed">
+      <label class="field">
+        <span class="label">{t("Yükleme (gönderme)")}</span>
+        <div class="row">
+          <input type="number" min="0" max="1048576" step="64" bind:value={upKb} class="mid num" aria-label={t("Yükleme sınırı, KB/sn")} />
+          <span class="muted">{t("KB/sn")}</span>
+        </div>
+        <small class="faint">{t("Şu an: {v}", { v: speedText(savedUp) })}</small>
+      </label>
+      <label class="field">
+        <span class="label">{t("İndirme (alma)")}</span>
+        <div class="row">
+          <input type="number" min="0" max="1048576" step="64" bind:value={downKb} class="mid num" aria-label={t("İndirme sınırı, KB/sn")} />
+          <span class="muted">{t("KB/sn")}</span>
+        </div>
+        <small class="faint">{t("Şu an: {v}", { v: speedText(savedDown) })}</small>
+      </label>
+    </div>
+    <div class="row">
+      <button class="primary" disabled={!speedDirty} onclick={saveSpeed}>{t("Kaydet")}</button>
+      {#if savedUp || savedDown}<button onclick={clearSpeed}>{t("Sınırı kaldır")}</button>{/if}
+    </div>
+  </div>
+
   {:else if app.settingsTab === "ses"}
     <VoiceSettings />
   {:else if app.settingsTab === "ekip" && app.team}
@@ -196,6 +251,8 @@
   .between { justify-content: space-between; }
   .grow { flex: 1; min-width: 0; }
   .short { width: 90px; }
+  .mid { width: 120px; }
+  .speed { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px; }
   .small { font-size: 12px; }
   button.small { padding: 4px 10px; font-size: 12.5px; }
   .seg { display: flex; padding: 3px; border-radius: 10px; background: var(--ink); border: 1px solid var(--line); }

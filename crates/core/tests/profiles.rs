@@ -11,6 +11,8 @@ fn legacy(root: &Path, key: [u8; 32], folder: &Path) {
         folders: vec![FolderConfig { id: Uuid::new_v4(), path: folder.to_path_buf(), debounce_secs: 20, max_wait_secs: 120, auto_sync: true, local_exclude: vec![] }],
         team: Some(TeamConfig { id: Uuid::new_v4() }),
         paused_until: None,
+        up_limit_kbps: 0,
+        down_limit_kbps: 0,
     };
     s.save(root).unwrap();
     std::fs::create_dir_all(root.join("repos/x.git/objects")).unwrap();

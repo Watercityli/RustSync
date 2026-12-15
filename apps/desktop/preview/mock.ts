@@ -213,6 +213,10 @@ mockIPC((cmd, args: any) => {
       return scene === "welcome" ? null : team;
     case "get_pause":
       return scene === "duraklat" ? { paused: true, until: now + 5400 } : { paused: false, until: null };
+    case "get_speed_limits":
+      return scene === "hiz" ? { up_kbps: 512, down_kbps: 2048 } : { up_kbps: 0, down_kbps: 0 };
+    case "set_speed_limits":
+      return { up_kbps: (args as { upKbps: number }).upKbps, down_kbps: (args as { downKbps: number }).downKbps };
     case "pause_sync":
       return { paused: true, until: (args as { secs: number }).secs ? now + (args as { secs: number }).secs : null };
     case "read_attachment": {

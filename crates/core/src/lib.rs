@@ -18,6 +18,7 @@ pub mod resume;
 pub mod watcher;
 pub mod writer;
 pub mod store;
+pub mod throttle;
 pub mod team;
 
 pub type Result<T> = anyhow::Result<T>;

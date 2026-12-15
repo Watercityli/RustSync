@@ -62,6 +62,16 @@ pub struct Settings {
     /// Senkron şu ana kadar duraklatıldı (Unix saniye; `i64::MAX` = elle sürdürülene kadar).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub paused_until: Option<i64>,
+    /// Yükleme hız sınırı, KB/sn (0 = sınırsız).
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub up_limit_kbps: u32,
+    /// İndirme hız sınırı, KB/sn (0 = sınırsız).
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub down_limit_kbps: u32,
+}
+
+fn is_zero(v: &u32) -> bool {
+    *v == 0
 }
 
 impl Settings {
@@ -83,7 +93,7 @@ impl Settings {
         let device_name = std::env::var("COMPUTERNAME")
             .or_else(|_| std::env::var("HOSTNAME"))
             .unwrap_or_else(|_| "bilgisayar".into());
-        let s = Settings { device_name, secret_key, peer: None, folders: vec![], team: None, paused_until: None };
+        let s = Settings { device_name, secret_key, peer: None, folders: vec![], team: None, paused_until: None, up_limit_kbps: 0, down_limit_kbps: 0 };
         s.save(dir)?;
         Ok(s)
     }

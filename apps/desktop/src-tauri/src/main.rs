@@ -361,6 +361,8 @@ fn main() {
             commands::set_team_settings,
             commands::set_auto_sync,
             commands::pause_sync,
+            commands::get_speed_limits,
+            commands::set_speed_limits,
             commands::resume_sync,
             commands::get_pause,
             commands::voice_join,

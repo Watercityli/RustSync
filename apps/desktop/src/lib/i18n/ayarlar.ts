@@ -42,5 +42,18 @@ const en: Record<string, string> = {
   "Dosyaların ve geçmişi bu bilgisayarda kalır; hiçbir şey silinmez.": "Your files and their history stay on this computer; nothing is deleted.",
   "Değişiklikten {n} sn sonra senkronlanacak.": "Will sync {n} s after a change.",
   "Hariç tutma listesi kaydedildi.": "Exclusion list saved.",
+  "Hız sınırı": "Speed limit",
+  "Senkron internetini tamamen kaplamasın diye. Bütün klasörlerin toplamına uygulanır; 0 yazarsan sınır yok.": "So syncing doesn't eat your whole connection. Applies to all folders combined; 0 means no limit.",
+  "Yükleme (gönderme)": "Upload (sending)",
+  "İndirme (alma)": "Download (receiving)",
+  "Yükleme sınırı, KB/sn": "Upload limit, KB/s",
+  "İndirme sınırı, KB/sn": "Download limit, KB/s",
+  "Şu an: {v}": "Now: {v}",
+  "sınırsız": "unlimited",
+  "KB/sn": "KB/s",
+  "{n} KB/sn": "{n} KB/s",
+  "{n} MB/sn": "{n} MB/s",
+  "Sınırı kaldır": "Remove limit",
+  "Hız sınırı: yükleme {u}, indirme {d}.": "Speed limit: upload {u}, download {d}.",
 };
 export default en;

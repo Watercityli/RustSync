@@ -1,6 +1,9 @@
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
+use std::future::Future;
+use std::pin::Pin;
+use std::task::{Context, Poll};
 use std::time::Duration;
 
 pub use iroh::endpoint::Connection;
@@ -14,6 +17,7 @@ use uuid::Uuid;
 
 use crate::config::PeerInfo;
 use crate::protocol::ALPN;
+use crate::throttle::{Limiter, Limits};
 use crate::Result;
 
 // Ağ kimlikleri OtonomSync döneminden kalma; değişirse eski sürümdeki üyelerle bağlantı kopar.
@@ -40,37 +44,79 @@ pub enum NetMode {
 }
 
 /// Bir senkron oturumu için çift yönlü akış.
+/// Okuma ve yazma, ayarlardaki hız sınırına (varsa) takılır; bkz. `throttle`.
 pub struct NetStream {
     conn: Connection,
     io: tokio::io::Join<RecvStream, SendStream>,
+    limits: Arc<Limits>,
+    rd_wait: Option<Pin<Box<tokio::time::Sleep>>>,
+    wr_wait: Option<Pin<Box<tokio::time::Sleep>>>,
+}
+
+/// Kova boşsa bekleme saatini kurar ve `Pending` döner; doluysa kaç bayt geçebileceğini verir.
+fn gate(lim: &Limiter, slot: &mut Option<Pin<Box<tokio::time::Sleep>>>, want: usize, cx: &mut Context<'_>) -> Poll<usize> {
+    loop {
+        if let Some(sl) = slot.as_mut() {
+            if sl.as_mut().poll(cx).is_pending() {
+                return Poll::Pending;
+            }
+            *slot = None;
+        }
+        match lim.allowance(want) {
+            Ok(n) => return Poll::Ready(n),
+            // Bekleme saatini kurup bir kez yokluyoruz ki uyandırıcı kaydolsun.
+            Err(wait) => *slot = Some(Box::pin(tokio::time::sleep(wait))),
+        }
+    }
 }
 
 impl tokio::io::AsyncRead for NetStream {
     fn poll_read(
-        mut self: std::pin::Pin<&mut Self>,
-        cx: &mut std::task::Context<'_>,
+        mut self: Pin<&mut Self>,
+        cx: &mut Context<'_>,
         buf: &mut tokio::io::ReadBuf<'_>,
-    ) -> std::task::Poll<std::io::Result<()>> {
-        std::pin::Pin::new(&mut self.io).poll_read(cx, buf)
+    ) -> Poll<std::io::Result<()>> {
+        let this = &mut *self;
+        if this.limits.down.rate() == 0 {
+            return Pin::new(&mut this.io).poll_read(cx, buf);
+        }
+        let want = buf.remaining();
+        let n = std::task::ready!(gate(&this.limits.down, &mut this.rd_wait, want, cx));
+        // Sadece izin verilen kadarlık bir pencereye okuyoruz, sonra asıl tampona işliyoruz.
+        let mut part = buf.take(n);
+        std::task::ready!(Pin::new(&mut this.io).poll_read(cx, &mut part))?;
+        let got = part.filled().len();
+        // SAFETY: `take` asıl tamponun boş kısmını verdi; ilk `got` baytı az önce dolduruldu.
+        unsafe { buf.assume_init(got) };
+        buf.advance(got);
+        this.limits.down.spend(got);
+        Poll::Ready(Ok(()))
     }
 }
 
 impl tokio::io::AsyncWrite for NetStream {
     fn poll_write(
-        mut self: std::pin::Pin<&mut Self>,
-        cx: &mut std::task::Context<'_>,
+        mut self: Pin<&mut Self>,
+        cx: &mut Context<'_>,
         buf: &[u8],
-    ) -> std::task::Poll<std::io::Result<usize>> {
-        std::pin::Pin::new(&mut self.io).poll_write(cx, buf)
+    ) -> Poll<std::io::Result<usize>> {
+        let this = &mut *self;
+        if this.limits.up.rate() == 0 {
+            return Pin::new(&mut this.io).poll_write(cx, buf);
+        }
+        let n = std::task::ready!(gate(&this.limits.up, &mut this.wr_wait, buf.len(), cx));
+        let wrote = std::task::ready!(Pin::new(&mut this.io).poll_write(cx, &buf[..n]))?;
+        this.limits.up.spend(wrote);
+        Poll::Ready(Ok(wrote))
     }
-    fn poll_flush(mut self: std::pin::Pin<&mut Self>, cx: &mut std::task::Context<'_>) -> std::task::Poll<std::io::Result<()>> {
-        std::pin::Pin::new(&mut self.io).poll_flush(cx)
+    fn poll_flush(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<std::io::Result<()>> {
+        Pin::new(&mut self.io).poll_flush(cx)
     }
     fn poll_shutdown(
-        mut self: std::pin::Pin<&mut Self>,
-        cx: &mut std::task::Context<'_>,
-    ) -> std::task::Poll<std::io::Result<()>> {
-        std::pin::Pin::new(&mut self.io).poll_shutdown(cx)
+        mut self: Pin<&mut Self>,
+        cx: &mut Context<'_>,
+    ) -> Poll<std::io::Result<()>> {
+        Pin::new(&mut self.io).poll_shutdown(cx)
     }
 }
 
@@ -277,6 +323,8 @@ pub struct Net {
     remote_rx: Arc<AsyncMutex<mpsc::Receiver<([u8; 32], Connection)>>>,
     link_rx: Arc<AsyncMutex<mpsc::Receiver<Connection>>>,
     link_conns: Arc<std::sync::atomic::AtomicUsize>,
+    /// Senkron akışlarının yükleme/indirme hız sınırı (bütün akışlar paylaşır).
+    limits: Arc<Limits>,
 }
 
 type NetStreamParts = (Connection, SendStream, RecvStream);
@@ -315,6 +363,7 @@ impl Net {
             remote_rx: Arc::new(AsyncMutex::new(remote_rx)),
             link_rx: Arc::new(AsyncMutex::new(link_rx)),
             link_conns: link_conns.clone(),
+            limits: Arc::new(Limits::default()),
         };
         let peers = net.peers.clone();
         let pairing_open = net.pairing_open.clone();
@@ -627,6 +676,20 @@ impl Net {
         }
     }
 
+    fn stream(&self, conn: Connection, r: RecvStream, s: SendStream) -> NetStream {
+        NetStream { conn, io: tokio::io::join(r, s), limits: self.limits.clone(), rd_wait: None, wr_wait: None }
+    }
+
+    /// Hız sınırı (KB/sn, 0 = sınırsız). Açık akışlar da hemen yeni hıza geçer.
+    pub fn set_speed_limits(&self, up_kbps: u32, down_kbps: u32) {
+        self.limits.set_kbps(up_kbps, down_kbps);
+    }
+
+    /// (yükleme, indirme) KB/sn; 0 = sınırsız.
+    pub fn speed_limits(&self) -> (u32, u32) {
+        self.limits.kbps()
+    }
+
     /// İlk izinli cihaza bağlanır (tek eşli kullanım ve testler).
     pub async fn connect(&self, folder: Uuid, name: &str) -> Result<NetStream> {
         let peer = self.peer().ok_or_else(|| anyhow::anyhow!("eşleşmiş cihaz yok"))?;
@@ -648,14 +711,14 @@ impl Net {
         head.push(name.len() as u8);
         head.extend_from_slice(name.as_bytes());
         s.write_all(&head).await?;
-        Ok(NetStream { conn, io: tokio::io::join(r, s) })
+        Ok(self.stream(conn, r, s))
     }
 
     /// Bir takım üyesinden gelen bir sonraki akış (varlık alışverişleri dahil).
     pub async fn accept_from(&self) -> Result<([u8; 32], Uuid, String, NetStream)> {
         let (peer, folder, name, (conn, s, r)) =
             self.sync_rx.lock().await.recv().await.ok_or_else(|| anyhow::anyhow!("ağ kapandı"))?;
-        Ok((peer, folder, name, NetStream { conn, io: tokio::io::join(r, s) }))
+        Ok((peer, folder, name, self.stream(conn, r, s)))
     }
 
     /// Bir sonraki klasör senkron akışı (varlık alışverişleri atlanır; testler için).

@@ -655,6 +655,7 @@ impl Engine {
         std::fs::create_dir_all(&data_dir)?;
         let settings = Settings::load_or_create(&data_dir)?;
         let net = Net::start(settings.secret_key, mode).await?;
+        net.set_speed_limits(settings.up_limit_kbps, settings.down_limit_kbps);
         let (tx, rx) = mpsc::channel(1024);
         let folders_cfg = settings.folders.clone();
         let ro_applied = std::fs::read(data_dir.join(LOCKS_APPLIED)).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default();
@@ -1070,6 +1071,25 @@ impl Engine {
     /// Duraklatmayı bitirir; bekleyen değişiklikler hemen gönderilir.
     pub fn resume_sync(&self) -> Result<()> {
         resume_now(&self.inner)
+    }
+
+    /// Senkron hız sınırı, KB/sn (0 = sınırsız). Bütün klasörlerin toplamı için geçerli;
+    /// o an süren aktarımlar da hemen yeni hıza geçer. Ayar kaydedilir, uygulama açılınca geri gelir.
+    pub fn set_speed_limits(&self, up_kbps: u32, down_kbps: u32) -> Result<()> {
+        // Saçma büyük değerleri kırpıyoruz (1 GB/sn üstü zaten sınırsız demek).
+        let (up, down) = (up_kbps.min(1_048_576), down_kbps.min(1_048_576));
+        self.inner.net.set_speed_limits(up, down);
+        {
+            let mut s = self.inner.settings.lock().unwrap();
+            s.up_limit_kbps = up;
+            s.down_limit_kbps = down;
+        }
+        self.inner.save_settings()
+    }
+
+    /// (yükleme, indirme) KB/sn; 0 = sınırsız.
+    pub fn speed_limits(&self) -> (u32, u32) {
+        self.inner.net.speed_limits()
     }
 
     /// Senkron duraklatılmışsa bitiş zamanı (`Some(None)` = süresiz), değilse `None`.

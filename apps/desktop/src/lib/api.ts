@@ -56,6 +56,8 @@ export type Attachment = { name: string; path: string; size: number; mime: strin
 export type ChatMsg = { id: string; from: string; name: string; mine: boolean; at: number; text: string; attachment?: Attachment | null; mentions_me?: boolean };
 export type Role = "member" | "admin" | "owner";
 export type PauseInfo = { paused: boolean; until: number | null };
+/** KB/sn; 0 = sınırsız. */
+export type SpeedLimits = { up_kbps: number; down_kbps: number };
 export type TeamSettings = { keep_versions: number | null; members_can_invite: boolean };
 
 export type EngineEvent =
@@ -173,6 +175,8 @@ export const api = {
   pauseSync: (secs: number) => invoke<PauseInfo>("pause_sync", { secs }),
   resumeSync: () => invoke<void>("resume_sync"),
   getPause: () => invoke<PauseInfo>("get_pause"),
+  getSpeedLimits: () => invoke<SpeedLimits>("get_speed_limits"),
+  setSpeedLimits: (upKbps: number, downKbps: number) => invoke<SpeedLimits>("set_speed_limits", { upKbps, downKbps }),
   getIgnore: (folderId: string) => invoke<string>("get_ignore", { folderId }),
   setIgnore: (folderId: string, text: string) => invoke<void>("set_ignore", { folderId, text }),
   repoSize: (folderId: string) => invoke<number>("get_repo_size", { folderId }),

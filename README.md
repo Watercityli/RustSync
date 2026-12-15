@@ -14,7 +14,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Watercityli/rustsync/releases/latest"><img src="https://img.shields.io/badge/s%C3%BCr%C3%BCm-0.9.4-5b8cff" alt="Sürüm 0.9.4" /></a>
+  <a href="https://github.com/Watercityli/rustsync/releases/latest"><img src="https://img.shields.io/badge/s%C3%BCr%C3%BCm-0.9.5-5b8cff" alt="Sürüm 0.9.5" /></a>
   <img src="https://img.shields.io/badge/platform-Windows%2010%20%2F%2011%20%C2%B7%20Android-5b8cff" alt="Platform: Windows 10 / 11 · Android" />
   <img src="https://img.shields.io/badge/%C3%A7ekirdek-Rust-dea584" alt="Çekirdek: Rust" />
   <img src="https://img.shields.io/badge/aray%C3%BCz-Tauri%202%20%2B%20Svelte%205-24c8db" alt="Arayüz: Tauri 2 + Svelte 5" />
@@ -46,6 +46,10 @@ OneDrive'a tek bir proje klasörünü paylaştırmak isterken o Masaüstü'nü, 
 - **Sadece senin seçtiğin klasörler.** Bilgisayarındaki başka hiçbir şeye dokunmaz.
 - **Hiçbir değişiklik kaybolmaz.** Her senkron bir sürümdür; aynı satıra iki kişi dokunduysa ikisini yan yana görüp sen seçersin.
 - **Ekip tek yerde.** Kim çevrim içi, kim hangi dosyada çalışıyor, sohbet ve ses kanalı aynı pencerede.
+
+## Yenilikler (0.9.5)
+
+- 🚦 **Hız sınırı:** **Ayarlar → Genel → Hız sınırı** ile yükleme ve indirme için ayrı ayrı KB/sn sınırı koyabilirsin; senkron internetini tamamen kaplamaz, aynı bağlantıda oyun ya da görüntülü görüşme rahat çalışır. Sınır bütün klasörlerin toplamına uygulanır, kaydettiğin an o sırada giden aktarım da yeni hıza geçer. 0 = sınırsız (varsayılan). Sınır klasör senkronuna uygulanır; ses kanalı, ekran paylaşımı ve sohbet etkilenmez.
 
 ## Yenilikler (0.9.4)
 
@@ -426,6 +430,8 @@ Tüm klasör için:
 
 Yavaş bir bağlantıdaysan ya da bir süre dosyaların gitmesini istemiyorsan durum çubuğundaki **Duraklat**'a bas (ya da tepsi simgesine sağ tıklayıp **Senkronu duraklat**). Süreyi seç: 30 dakika, 1 saat, 3 saat, yarın sabaha kadar ya da sen sürdürene kadar. Duraklatılmışken hiçbir klasör gönderip almaz ama kaydettiğin her şey sürüm olarak tutulur; ekip sohbeti etkilenmez. Tek bir klasörü yine de şimdi senkronlamak istersen klasördeki **Şimdi senkronla** çalışır. Süre dolunca ya da **Sürdür**'e basınca bekleyenler gönderilir.
 
+Tamamen durdurmak yerine sadece yavaşlatmak istersen **Ayarlar → Genel → Hız sınırı**'na yükleme ve indirme için KB/sn yaz (ör. 512 KB/sn ≈ 4 Mbit). Sınır bütün klasörlerin toplamı içindir, kaydedince hemen uygulanır ve uygulama kapanıp açılınca da kalır; 0 sınırı kaldırır.
+
 ### Güncelleme
 
 Uygulama açılışta yeni sürüm olup olmadığına bakar; **Ayarlar → Güncellemeleri denetle** ile elle de bakabilirsin. Yeni sürüm varsa başlık çubuğundaki sürüm rozeti **Güncelle**'ye dönüşür; basınca uygulamanın kendi güncelleme ekranı açılır, indirme ilerlemesini ve sürüm notlarını gösterir, kurulumu arkada sessizce yapıp kendiliğinden yeniden açılır. Dosyaların, geçmişin ve ayarların olduğu gibi kalır.
@@ -575,7 +581,7 @@ rustsync/
 
 ## Durum
 
-Sürüm **0.9.4**. 200'den fazla otomatik test her gönderimde Linux'ta ve Windows'ta çalışır; Android uygulaması da her gönderimde derlenir. Neleri doğruladıkları:
+Sürüm **0.9.5**. 200'den fazla otomatik test her gönderimde Linux'ta ve Windows'ta çalışır; Android uygulaması da her gönderimde derlenir. Neleri doğruladıkları:
 
 - **Veri bütünlüğü:** Her türden dosya (ikili, boş, büyük, Unicode adlı, 260 karakteri aşan yollu) bit bit aynı gider. Yarıda kopan aktarım, uygulama yeniden açılınca kaldığı yerden bozulmadan tamamlanır. Aynı anda yapılan değişikliklerin hiçbiri kaybolmaz; Windows'ta kilitli dosyaya gelen sürüm kilit kalkınca yazılır.
 - **Senkron:** Birleştirme, çakışma, yarıda kesilen ve eşzamanlı senkron, eski sürümler temizlendikten sonra senkron, 2 ve 3 cihazlı rastgele stres testleri (herkes aynı sonuca varır, hiçbir sürüm kaybolmaz) ve üç motorun gerçek ağ üzerinden uçtan uca ekip senkronu. Stres testleri istenirse daha çok senaryoyla çalıştırılabilir (`FUZZ_SEEDS=1000 cargo test --release -p rustsync-core --test fuzz`).
