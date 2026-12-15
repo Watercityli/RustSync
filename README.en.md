@@ -15,7 +15,7 @@
 
 <p align="center">
   <a href="https://github.com/Watercityli/rustsync/releases/latest"><img src="https://img.shields.io/badge/version-0.9.7-5b8cff" alt="Version 0.9.7" /></a>
-  <img src="https://img.shields.io/badge/platform-Windows%2010%20%2F%2011%20%C2%B7%20Android-5b8cff" alt="Platform: Windows 10 / 11 · Android" />
+  <img src="https://img.shields.io/badge/platform-Windows%20%C2%B7%20Linux%20%C2%B7%20macOS%20%C2%B7%20Android-5b8cff" alt="Platform: Windows · Linux · macOS · Android" />
   <img src="https://img.shields.io/badge/core-Rust-dea584" alt="Core: Rust" />
   <img src="https://img.shields.io/badge/UI-Tauri%202%20%2B%20Svelte%205-24c8db" alt="UI: Tauri 2 + Svelte 5" />
   <img src="https://img.shields.io/badge/tests-200%2B%20passing-3ddc97" alt="200+ tests passing" />
@@ -48,6 +48,10 @@ Ask OneDrive to share a single project folder and it starts backing up your Desk
 - **Only the folders you pick.** It touches nothing else on your computer.
 - **No change is ever lost.** Every sync is a version; if two people touched the same line, you see both side by side and choose.
 - **The team in one place.** Who's online, who's working on which file, chat and voice, all in the same window.
+
+## What's new (0.9.8)
+
+- 🐧🍎 **Linux and macOS:** RustSync is now packaged for Linux (`.AppImage` and `.deb`) and macOS (Apple Silicon, `.dmg`) in every release. Sync, version history, teams, chat, voice and the phone link work the same. All engine tests now also run on macOS for every push. Screen sharing, the push-to-talk key, the File Explorer right-click menu and encryption of the device key are Windows only for now; on Linux and macOS the device key sits in a file only you can read. **These packages haven't been tried on a real Linux or Mac computer yet**, so please report any problem.
 
 ## What's new (0.9.7)
 
@@ -185,7 +189,7 @@ A fix release for the phone app:
 | **Version history** | Every sync is a version. Right-click in File Explorer → **RustSync: Version history** to see every version of a file and go back in one click. You can also revert the whole folder. Restoring never deletes history. If the team wants, only the last N versions of each file are kept so history doesn't bloat. |
 | **Smart merging** | Changes on different lines merge automatically. If they're on the same line, both versions appear side by side: **Mine**, **Theirs**, **Both** or **Edit**. |
 | **Zero data loss** | A file you're saving is never overwritten during sync. Files are transferred byte for byte. Verified with randomized stress tests on 2 and 3 devices. |
-| **Direct and encrypted** | Computers connect to each other with [iroh](https://iroh.computer) (QUIC). No ports to open, no need to be on the same network, and traffic is end-to-end encrypted. Your device key is protected by Windows' own encryption (DPAPI). |
+| **Direct and encrypted** | Computers connect to each other with [iroh](https://iroh.computer) (QUIC). No ports to open, no need to be on the same network, and traffic is end-to-end encrypted. On Windows your device key is protected by Windows' own encryption (DPAPI). |
 | **One-time links** | Send a file to someone outside the team with a timed, single-use, encrypted link, straight from your own computer. Nothing is uploaded to a server. |
 | **Large files** | Gigabyte files travel in pieces; if the connection drops they resume where they left off, and every piece is verified. Progress bar and "uploading / uploaded / sync complete" notifications. An unreadable file doesn't stop sync; it's skipped and retried. |
 | **Stays out of your project** | No `.git` or hidden files inside your folder. History lives under `%APPDATA%\RustSync`, and your own Git repo, if you have one, is left alone. |
@@ -219,6 +223,12 @@ Rust core. **~17 MB RAM** when idle, no open network session or constantly runni
 3. Accept the license, leave **Create desktop shortcut** checked, and click **Finish**.
 
 Requirements: Windows 10 or 11. WebView2 ships with Windows 11; on Windows 10 the installer downloads it if missing.
+
+**Linux:** Download `RustSync_x.y.z_amd64.AppImage` from the same page, make it executable (`chmod +x RustSync_*.AppImage`) and open it. This is the version that can update itself. On Ubuntu/Debian you can also install the `.deb` (`sudo apt install ./RustSync_*.deb`), but the `.deb` can't update itself; you install new versions by hand. The tray icon needs AppIndicator support in your desktop (the "AppIndicator" extension on GNOME).
+
+**macOS (Apple Silicon, M1 and later):** Open `RustSync_x.y.z_aarch64.dmg` and drag RustSync into **Applications**. The app doesn't carry Apple's paid developer signature, so the first launch says it can't be verified: **System Settings → Privacy & Security → Open Anyway**. If it says the app is "damaged", run `xattr -dr com.apple.quarantine /Applications/RustSync.app` once in Terminal. There's no package for Intel Macs.
+
+The Linux and macOS packages are built automatically for every release but haven't been tried on real computers yet.
 
 You only install once: the app finds later versions itself and offers **Update now**.
 
@@ -464,7 +474,7 @@ Codes are valid for 2 minutes and single use, and close after 5 wrong tries. The
 
 ## Development
 
-Requirements: [Rust](https://rustup.rs) (stable), Node.js 20+, WebView2 on Windows.
+Requirements: [Rust](https://rustup.rs) (stable), Node.js 20+, WebView2 on Windows. On Linux also: `sudo apt install libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev librsvg2-dev libxdo-dev libssl-dev`.
 
 ```bash
 # sync engine tests (including stress tests)
@@ -492,7 +502,7 @@ Interface text is written in Turkish and translated with `t("…")`; English str
 1. Bump the version in `apps/desktop/src-tauri/tauri.conf.json`, `apps/desktop/package.json` (and `package-lock.json`), the three `Cargo.toml` files (`crates/core`, `crates/capture`, `apps/desktop/src-tauri`) and `Cargo.lock`, then commit and push. The phone app's version lives in `apps/mobile/package.json` and in `Cargo.toml` and `tauri.conf.json` under `apps/mobile/src-tauri`.
 2. On GitHub: **Actions → Release → Run workflow** with the tag (e.g. `v0.5.0`).
 
-The workflow runs the tests on Windows, builds the installer, signs it for the updater and uploads it with `latest.json` to Releases. The `TAURI_SIGNING_PRIVATE_KEY` secret must be set in the repository settings.
+The workflow runs the tests on Windows, builds the installer (then adds the Linux, macOS and Android packages), signs it for the updater and uploads it with `latest.json` to Releases. The `TAURI_SIGNING_PRIVATE_KEY` secret must be set in the repository settings.
 
 The same workflow also builds the Android APK and adds it to the release. To sign the APK with the same key every time, add two secrets in the repository settings (**Settings → Secrets and variables → Actions**):
 
@@ -525,7 +535,7 @@ rustsync/
 
 ## Status
 
-Version **0.9.7**. More than 200 automated tests run on Linux and Windows for every push, and the Android app is built on every push too. What they verify:
+Version **0.9.7**. More than 200 automated tests run on Linux, Windows and macOS for every push, and the Windows, Linux, macOS and Android apps are built on every push too. What they verify:
 
 - **Data integrity:** Every kind of file (binary, empty, large, Unicode-named, paths over 260 characters) arrives bit for bit. A transfer cut off midway completes intact after the app reopens. Simultaneous edits are never lost; an update to a locked file on Windows is written once the lock is released.
 - **Sync:** Merging, conflicts, interrupted and concurrent syncs, syncing after old versions are cleaned up, randomized stress tests on 2 and 3 devices (everyone converges, no version is lost) and end-to-end team sync between three engines over a real network. The stress tests can run with more scenarios on demand (`FUZZ_SEEDS=1000 cargo test --release -p rustsync-core --test fuzz`).
@@ -535,7 +545,7 @@ Version **0.9.7**. More than 200 automated tests run on Linux and Windows for ev
 - **Features:** File locks, per-computer selective sync, per-file sync notifications, screen frames reaching only viewers, and the screen encoder (no encoding while nobody watches, key frames on source change and on request, color conversion).
 
 Known limits:
-- Designed for Windows; macOS and Linux compile but are untested.
+- Designed for Windows. The Linux and macOS packages build and the engine tests pass there too, but the app hasn't been tried on a real Linux or Mac computer yet. Screen sharing, push-to-talk and the right-click menu are Windows only.
 - The Android app is built automatically but hasn't been widely tried on real phones yet. Please report problems.
 - The installer has no code-signing certificate, so SmartScreen warns on first install. Updates are signed with a separate key and verified.
 - Some messages coming from the sync engine (mostly errors) are still in Turkish.

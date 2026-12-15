@@ -2,7 +2,7 @@ name: Release
 
 # v ile başlayan bir etiket gönderildiğinde (git tag v0.2.0 && git push origin v0.2.0) ya da
 # Actions sekmesinden elle çalıştırıldığında Windows kurulum dosyasını Windows üzerinde üretip
-# GitHub Releases'e yükler.
+# GitHub Releases'e yükler. 0.9.8'den beri Linux (.deb, .AppImage), macOS (.dmg) ve Android (.apk) da eklenir.
 on:
   push:
     tags: ["v*"]
@@ -40,9 +40,68 @@ jobs:
           projectPath: apps/desktop
           tagName: ${{ inputs.tag || github.ref_name }}
           releaseName: RustSync ${{ inputs.tag || github.ref_name }}
-          releaseBody: Windows kurulum dosyası aşağıda. İmzasız olduğu için ilk çalıştırmada SmartScreen uyarısı çıkarsa "Ek bilgi" → "Yine de çalıştır".
+          releaseBody: |
+            Windows: `RustSync_..._x64-setup.exe`. İmzasız olduğu için ilk çalıştırmada SmartScreen uyarısı çıkarsa "Ek bilgi" → "Yine de çalıştır".
+            Linux: `.AppImage` (kendini güncelleyebilir) ya da `.deb`. macOS (Apple Silicon): `.dmg`. Android: `RustSync-Android.apk`.
+            Linux ve macOS paketleri otomatik derleniyor ama henüz gerçek bilgisayarlarda denenmedi.
           releaseDraft: false
           args: --bundles nsis
+          includeUpdaterJson: true
+
+  # Linux ve macOS paketleri aynı sürüme eklenir; latest.json'a kendi satırlarını ekler (sırayla, üst üste yazmasınlar).
+  linux:
+    needs: windows
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev librsvg2-dev libxdo-dev libssl-dev patchelf
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: cargo test -p rustsync-core
+      - working-directory: apps/desktop
+        run: npm ci
+      - uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ""
+        with:
+          projectPath: apps/desktop
+          tagName: ${{ inputs.tag || github.ref_name }}
+          releaseName: RustSync ${{ inputs.tag || github.ref_name }}
+          releaseDraft: false
+          args: --bundles deb,appimage
+          includeUpdaterJson: true
+
+  macos:
+    needs: linux
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: cargo test -p rustsync-core
+      - working-directory: apps/desktop
+        run: npm ci
+      - uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ""
+        with:
+          projectPath: apps/desktop
+          tagName: ${{ inputs.tag || github.ref_name }}
+          releaseName: RustSync ${{ inputs.tag || github.ref_name }}
+          releaseDraft: false
+          args: --bundles app,dmg
           includeUpdaterJson: true
 
   android:

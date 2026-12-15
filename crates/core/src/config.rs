@@ -102,6 +102,12 @@ impl Settings {
         std::fs::create_dir_all(dir)?;
         let tmp = dir.join("settings.json.tmp");
         std::fs::write(&tmp, serde_json::to_vec_pretty(self)?)?;
+        // Linux ve macOS'ta cihaz anahtarı şifresiz duruyor (DPAPI yok): dosyayı sadece kullanıcının kendisi okuyabilsin.
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            std::fs::set_permissions(&tmp, std::fs::Permissions::from_mode(0o600))?;
+        }
         std::fs::rename(&tmp, dir.join("settings.json"))?;
         Ok(())
     }
