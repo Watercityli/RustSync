@@ -14,7 +14,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Watercityli/rustsync/releases/latest"><img src="https://img.shields.io/badge/version-0.9.10-5b8cff" alt="Version 0.9.10" /></a>
+  <a href="https://github.com/Watercityli/rustsync/releases/latest"><img src="https://img.shields.io/badge/version-0.9.11-5b8cff" alt="Version 0.9.11" /></a>
   <img src="https://img.shields.io/badge/platform-Windows%20%C2%B7%20Linux%20%C2%B7%20macOS%20%C2%B7%20Android-5b8cff" alt="Platform: Windows · Linux · macOS · Android" />
   <img src="https://img.shields.io/badge/core-Rust-dea584" alt="Core: Rust" />
   <img src="https://img.shields.io/badge/UI-Tauri%202%20%2B%20Svelte%205-24c8db" alt="UI: Tauri 2 + Svelte 5" />
@@ -48,6 +48,13 @@ Ask OneDrive to share a single project folder and it starts backing up your Desk
 - **Only the folders you pick.** It touches nothing else on your computer.
 - **No change is ever lost.** Every sync is a version; if two people touched the same line, you see both side by side and choose.
 - **The team in one place.** Who's online, who's working on which file, chat and voice, all in the same window.
+
+## What's new (0.9.11)
+
+- ✨ **Calmer look (step 2):** On the Files tab, row buttons only show on hover and sizes stay aligned. The "Shared in the team" card in the sidebar is now a single row. On the phone, the Team screen is one tidy list; avatars, colours and "Today / Yesterday" headers match the desktop.
+- 🐞 File sizes shifted from row to row in the file list. Fixed.
+- 🐞 Activity and the folder overview showed "+0 −0" when only binary files (images, audio) changed, and a single-file change showed its total twice. Zeros are no longer shown.
+- 🐞 The folder overview said "2 members" in one card and "3" in the other. Both now count you too.
 
 ## What's new (0.9.10)
 
@@ -546,7 +553,7 @@ rustsync/
 
 ## Status
 
-Version **0.9.10**. More than 200 automated tests run on Linux, Windows and macOS for every push, and the Windows, Linux, macOS and Android apps are built on every push too. What they verify:
+Version **0.9.11**. More than 200 automated tests run on Linux, Windows and macOS for every push, and the Windows, Linux, macOS and Android apps are built on every push too. What they verify:
 
 - **Data integrity:** Every kind of file (binary, empty, large, Unicode-named, paths over 260 characters) arrives bit for bit. A transfer cut off midway completes intact after the app reopens. Simultaneous edits are never lost; an update to a locked file on Windows is written once the lock is released.
 - **Sync:** Merging, conflicts, interrupted and concurrent syncs, syncing after old versions are cleaned up, randomized stress tests on 2 and 3 devices (everyone converges, no version is lost) and end-to-end team sync between three engines over a real network. The stress tests can run with more scenarios on demand (`FUZZ_SEEDS=1000 cargo test --release -p rustsync-core --test fuzz`).

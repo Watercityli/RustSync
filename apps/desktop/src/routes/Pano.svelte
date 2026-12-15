@@ -115,8 +115,9 @@
         {#each others.slice(0, 4) as m (m.id)}<span class="si" class:off={m.online !== true} title={m.name}><Avatar id={m.id} name={m.name} size={26} /></span>{/each}
       </span>
       <span class="peer-txt">
-        <strong>{others.length ? (others.length === 1 ? others[0].name : t("{n} üye", { n: others.length })) : t("Sadece sen")}</strong>
-        <span class="faint small">{others.length ? t("{n} çevrim içi", { n: onlineCount }) : t("Henüz kimse yok")}</span>
+        <!-- sayı sen dahil; yandaki Klasör kartıyla aynı olsun diye (önce biri 2 biri 3 diyordu) -->
+        <strong>{others.length ? (others.length === 1 ? others[0].name : t("{n} üye", { n: others.length + 1 })) : t("Sadece sen")}</strong>
+        <span class="faint small">{others.length === 1 ? t(others[0].online ? "Çevrim içi" : "Çevrim dışı") : others.length ? t("{n} çevrim içi", { n: onlineCount + 1 }) : t("Henüz kimse yok")}</span>
       </span>
     </div>
   </section>
@@ -136,7 +137,7 @@
               <span class="chip {f.kind}">{ext(f.path) || "·"}</span>
               <span class="fname" title={f.path}>{f.path}</span>
               <span class="stats num">
-                {#if f.additions !== null}<span class="add">+{f.additions}</span> <span class="del">−{f.deletions}</span>{/if}
+                {#if f.additions !== null}{#if f.additions}<span class="add">+{f.additions}</span>{/if} {#if f.deletions}<span class="del">−{f.deletions}</span>{/if}{/if}
               </span>
               <span class="faint small meta">{t(kindLabel[f.kind], { who: f.author })}, {ago(f.time)}</span>
             </li>

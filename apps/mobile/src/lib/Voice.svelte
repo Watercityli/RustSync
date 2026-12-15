@@ -1,7 +1,8 @@
 <script lang="ts">
   import { t } from "../../../desktop/src/lib/i18n.svelte";
   import { voice } from "../../../desktop/src/lib/voice.svelte";
-  import { hue } from "./api";
+  // Masaüstüyle aynı avatar: aynı renk, aynı baş harfler.
+  import Avatar from "../../../desktop/src/lib/Avatar.svelte";
   import { m } from "./state.svelte";
 
   const me = $derived(m.team?.members.find((x) => x.me));
@@ -27,7 +28,7 @@
   <ul class="people">
     {#each inside as p (p.id)}
       <li class:talk={!!voice.speaking[p.id]}>
-        <span class="av" style="--h:{hue(p.id)}">{p.name.slice(0, 1).toLocaleUpperCase("tr")}</span>
+        <Avatar id={p.id} name={p.name} size={36} speaking={!!voice.speaking[p.id]} />
         <span class="nm">{p.name}{p.me ? ` (${t("sen")})` : ""}</span>
         {#if p.me && voice.deafened}<span class="tag">{t("sağır")}</span>
         {:else if p.me && voice.muted}<span class="tag">{t("sessiz")}</span>
@@ -66,7 +67,6 @@
   .people { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; flex: 1; }
   .people li { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 12px; background: var(--ink-2); border: 1px solid var(--line); }
   .people li.talk { border-color: var(--ok); box-shadow: 0 0 0 1px var(--ok) inset; }
-  .av { width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; font-weight: 700; background: hsl(var(--h) 55% 32%); color: hsl(var(--h) 80% 88%); flex: none; }
   .nm { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 15px; }
   .tag { font-size: 11.5px; padding: 2px 8px; border-radius: 999px; background: rgba(248, 113, 113, 0.14); color: var(--bad); }
   .tag.dim { background: var(--accent-soft); color: var(--signal); }

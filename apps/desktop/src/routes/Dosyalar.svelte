@@ -187,19 +187,22 @@
   .sub { margin: 8px 0 0; font-size: 13px; color: var(--muted); font-weight: 600; }
   .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--faint); justify-self: center; }
   .dot.live { background: var(--accent); }
-  .lead { margin: 0; font-size: 13px; }
+  .lead { margin: 0; font-size: 12.5px; color: var(--faint); }
   .err { color: var(--bad); }
   .list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: var(--r-md, 12px); overflow: hidden; }
   .list li + li { border-top: 1px solid var(--line); }
-  .row { all: unset; box-sizing: border-box; width: 100%; display: grid; grid-template-columns: 20px minmax(0, 1fr) auto auto; gap: 10px; align-items: center; padding: 9px 14px; cursor: pointer; }
-  .row.file { cursor: default; }
+  .row { all: unset; box-sizing: border-box; width: 100%; display: grid; grid-template-columns: 20px minmax(0, 1fr) auto minmax(64px, auto); gap: 10px; align-items: center; padding: 9px 14px; cursor: pointer; }
+  /* dosya satırında gizli butonlar satırı uzatıyordu; klasör satırlarıyla aynı boy olsun */
+  .row.file { cursor: default; padding-block: 5.5px; }
   .row.more { display: block; text-align: center; color: var(--accent-hi); font-size: 13px; }
   button.row:hover, button.row:focus-visible { background: rgba(91, 140, 255, 0.08); }
   .row.up { grid-template-columns: 20px 1fr; color: var(--muted); }
   .ic { color: var(--accent); }
   .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .size { font-size: 12px; }
-  .acts { display: flex; gap: 6px; opacity: 0.55; transition: opacity 120ms; }
+  /* boyut hep en sağda dursun, butonlar solunda açılsın; yoksa satırdan satıra kayıyordu */
+  .size { font-size: 12px; order: 2; text-align: right; }
+  /* Düğmeler satırın üstüne gelince çıkar; liste sakin dursun. Klavyeyle gezerken de görünür. */
+  .acts { order: 1; display: flex; gap: 6px; opacity: 0; transition: opacity 120ms; }
   .row:hover .acts, .row:focus-within .acts { opacity: 1; }
   button.small { padding: 4px 10px; font-size: 12.5px; }
 </style>

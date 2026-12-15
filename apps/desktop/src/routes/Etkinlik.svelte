@@ -111,7 +111,9 @@
                     <time class="num">{clock(e.time)}</time>
                     <span class="folder">{e.folderName}</span>
                     <span class="grow"></span>
-                    <span class="num sum"><span class="add">+{tot.add}</span> <span class="del">−{tot.del}</span></span>
+                    <!-- Sadece ikili dosyalar değiştiyse satır sayısı yok; "+0 −0" yazmasın. -->
+                    <!-- tek dosyalık değişiklikte toplam satırı aynı sayıyı iki kez gösteriyordu, o yüzden sadece birden çok dosyada -->
+                    {#if e.changed.length > 1 && e.changed.some((ch) => ch.additions !== null)}<span class="num sum">{#if tot.add}<span class="add">+{tot.add}</span>{/if} {#if tot.del}<span class="del">−{tot.del}</span>{/if}</span>{/if}
                   </div>
                   <ul class="files">
                     {#each e.changed.slice(0, 12) as ch (ch.path)}
@@ -120,7 +122,7 @@
                           <span class="k k-{ch.kind}" title={t(KIND[ch.kind])}></span>
                           <span class="path">{ch.path}</span>
                           {#if app.lockOf(e.folderId, ch.path)}<svg class="lock" width="12" height="12" viewBox="0 0 16 16"><title>{t("{name} kilitledi", { name: app.lockOf(e.folderId, ch.path)?.owner_name ?? "" })}</title><rect x="3" y="7" width="10" height="7" rx="1.6" fill="currentColor" /><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2" fill="none" stroke="currentColor" stroke-width="1.5" /></svg>{/if}
-                          {#if ch.additions !== null}<span class="num st"><span class="add">+{ch.additions}</span> <span class="del">−{ch.deletions}</span></span>{/if}
+                          {#if ch.additions !== null}<span class="num st">{#if ch.additions}<span class="add">+{ch.additions}</span>{/if} {#if ch.deletions}<span class="del">−{ch.deletions}</span>{/if}</span>{/if}
                         </button>
                       </li>
                     {/each}

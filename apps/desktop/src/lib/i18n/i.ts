@@ -8,6 +8,7 @@ const en: Record<string, string> = {
   "Listeyi temizle": "Clear list",
   "Dosya çok büyük (4 GB üstü).": "File is too big (over 4 GB).",
   "İptal edildi.": "Cancelled.",
+  "Bu telefon": "This phone",
   "Finder'da aç": "Open in Finder",
   "Dosya yöneticisinde aç": "Open in file manager",
   "Finder'da göster": "Show in Finder",

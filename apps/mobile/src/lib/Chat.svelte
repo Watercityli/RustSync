@@ -1,8 +1,10 @@
 <script lang="ts">
   import { tick } from "svelte";
   import { t, i18n } from "../../../desktop/src/lib/i18n.svelte";
-  import { api, bytes, hue, upLocked, type Chat } from "./api";
+  import { api, bytes, upLocked, type Chat } from "./api";
   import { m } from "./state.svelte";
+  // Gün başlığı ve isim rengi masaüstüyle aynı olsun (orada "Bugün" yazarken burada "15 Aralık" yazıyordu).
+  import { dayLabel, hue as tone } from "../../../desktop/src/lib/api";
 
   let text = $state("");
   let sending = $state(false);
@@ -11,7 +13,7 @@
   let images = $state<Record<string, string>>({});
 
   const time = (at: number) => new Date(at * 1000).toLocaleTimeString(i18n.locale, { hour: "2-digit", minute: "2-digit" });
-  const day = (at: number) => new Date(at * 1000).toLocaleDateString(i18n.locale, { day: "numeric", month: "long" });
+  const day = (at: number) => new Date(at * 1000).toDateString();
 
   // Kullanıcı eski mesajları okurken yeni mesaj gelince sayfa aşağı zıplamasın.
   let atBottom = true;
@@ -197,9 +199,9 @@
       <p class="muted empty">{t("Henüz mesaj yok. İlk mesajı sen yaz.")}</p>
     {/if}
     {#each m.chat as c, i (c.id)}
-      {#if i === 0 || day(c.at) !== day(m.chat[i - 1].at)}<p class="day">{day(c.at)}</p>{/if}
+      {#if i === 0 || day(c.at) !== day(m.chat[i - 1].at)}<p class="day">{dayLabel(c.at)}</p>{/if}
       <div class="msg" class:mine={c.mine} id="m-{c.id}">
-        {#if !c.mine && (i === 0 || m.chat[i - 1].from !== c.from)}<span class="who" style="color:hsl({hue(c.from)} 70% 72%)">{c.name}</span>{/if}
+        {#if !c.mine && (i === 0 || m.chat[i - 1].from !== c.from)}<span class="who" style="color:{tone(c.from)}">{c.name}</span>{/if}
         <!-- svelte-ignore a11y_no_static_element_interactions -->
         <div class="bubble" class:gone={c.deleted} oncontextmenu={(e) => { e.preventDefault(); openMenu(c); }} ontouchstart={() => pressStart(c)} ontouchend={pressEnd} ontouchmove={pressEnd}>
           {#if c.reply}
