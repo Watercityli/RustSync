@@ -14,7 +14,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Watercityli/rustsync/releases/latest"><img src="https://img.shields.io/badge/version-0.9.6-5b8cff" alt="Version 0.9.6" /></a>
+  <a href="https://github.com/Watercityli/rustsync/releases/latest"><img src="https://img.shields.io/badge/version-0.9.7-5b8cff" alt="Version 0.9.7" /></a>
   <img src="https://img.shields.io/badge/platform-Windows%2010%20%2F%2011%20%C2%B7%20Android-5b8cff" alt="Platform: Windows 10 / 11 · Android" />
   <img src="https://img.shields.io/badge/core-Rust-dea584" alt="Core: Rust" />
   <img src="https://img.shields.io/badge/UI-Tauri%202%20%2B%20Svelte%205-24c8db" alt="UI: Tauri 2 + Svelte 5" />
@@ -48,6 +48,10 @@ Ask OneDrive to share a single project folder and it starts backing up your Desk
 - **Only the folders you pick.** It touches nothing else on your computer.
 - **No change is ever lost.** Every sync is a version; if two people touched the same line, you see both side by side and choose.
 - **The team in one place.** Who's online, who's working on which file, chat and voice, all in the same window.
+
+## What's new (0.9.7)
+
+- 📤 **Upload from the phone:** In the phone's **Files** tab, open a folder and tap the up-arrow icon at the top to send photos, videos or any file from your phone (you can pick several) into that folder. The file lands, verified, on a computer that holds the folder and is online, and normal sync takes it to everyone in the team. An existing file is never overwritten; if the name is taken it becomes "name (2).jpg". Up to 4 GB per file. The computer holding the folder needs RustSync 0.9.7 or newer too.
 
 ## What's new (0.9.6)
 
@@ -346,10 +350,11 @@ To send a file to someone who isn't on the team:
 3. Tabs at the bottom: **Files**, **Chat**, **Voice**, **Team**.
 
 - **Files:** Browse the shared folders. Files aren't downloaded to the phone; the one you open comes, verified, from a team computer that holds that folder and is online. Photos, videos, audio and text files up to 2 MB open inside the app. Files up to 2 GB open. Opened files sit in a cache of at most 1 GB (the oldest go when it fills), and **Team → Clear the cache of opened files** removes them all. If every computer holding the folder is off, it tells you.
+- **Upload:** Inside a folder, tap the up-arrow icon at the top and pick files on the phone. They go one by one: first prepared on the phone, then sent to the computer; each shows its progress in the list and ✕ cancels it. The file lands on an online computer that holds the folder (it's dropped if the checksum doesn't match), gets a new name if the name is taken, and then sync takes it to everyone. In history, that computer shows as the one that added it. Up to 4 GB.
 - **Chat:** Read and write in the team chat; open photo attachments.
 - **Voice:** Join the voice channel; it asks for microphone permission the first time. Android may cut audio when the app goes to the background.
 
-The phone doesn't sync folders or change files; it only looks. Screen sharing, camera, remote control and editing together are on the computer only for now.
+The phone doesn't sync folders or change existing files; it looks and uploads new files. Screen sharing, camera, remote control and editing together are on the computer only for now.
 
 ### File locks
 
@@ -520,11 +525,12 @@ rustsync/
 
 ## Status
 
-Version **0.9.6**. More than 200 automated tests run on Linux and Windows for every push, and the Android app is built on every push too. What they verify:
+Version **0.9.7**. More than 200 automated tests run on Linux and Windows for every push, and the Android app is built on every push too. What they verify:
 
 - **Data integrity:** Every kind of file (binary, empty, large, Unicode-named, paths over 260 characters) arrives bit for bit. A transfer cut off midway completes intact after the app reopens. Simultaneous edits are never lost; an update to a locked file on Windows is written once the lock is released.
 - **Sync:** Merging, conflicts, interrupted and concurrent syncs, syncing after old versions are cleaned up, randomized stress tests on 2 and 3 devices (everyone converges, no version is lost) and end-to-end team sync between three engines over a real network. The stress tests can run with more scenarios on demand (`FUZZ_SEEDS=1000 cargo test --release -p rustsync-core --test fuzz`).
 - **Team and security:** Roles and permissions, new members joining, invite attacks, unsafe file paths, lossless migration of the device key to Windows encryption, migrating to team profiles and shutting the engine down safely when switching teams.
+- **New in 0.9.5–0.9.7:** The speed limit keeps upload and download under the limit, a running transfer switches to the new speed and files synced under the limit stay intact; chat edits, deletes, replies and reactions show the same on two computers, only the right people can edit or delete, and actions in the same second keep their order; a 6 MB file uploaded from the phone reaches both computers byte for byte, never overwrites an existing file, can't be written outside the folder and leaves no temp file behind.
 - **New in 0.9.0:** When editing together, nothing either person types is lost and the file is written from one place only; over a one-time link, a 24 MB file and 40 files from 0 bytes to 3 MB arrive byte for byte, an interrupted download resumes, a wrong key is refused and locks the link, an expired or changed file isn't sent, and an existing file is never overwritten; the phone verifies every file it opens and people outside the team can't browse files; the new invite code is single use, lasts 2 minutes and closes after wrong tries; remote control doesn't work without permission and can be taken back.
 - **Features:** File locks, per-computer selective sync, per-file sync notifications, screen frames reaching only viewers, and the screen encoder (no encoding while nobody watches, key frames on source change and on request, color conversion).
 
