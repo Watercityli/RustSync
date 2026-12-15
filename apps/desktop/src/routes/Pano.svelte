@@ -211,10 +211,11 @@
   .wire { position: relative; flex: 1; min-width: 24px; max-width: 160px; height: 1px; background: linear-gradient(90deg, rgba(91, 140, 255, 0.08), rgba(91, 140, 255, 0.45)); overflow: visible; }
   .wire.right { background: linear-gradient(90deg, rgba(91, 140, 255, 0.45), rgba(91, 140, 255, 0.08)); }
   .wire.down { background: repeating-linear-gradient(90deg, var(--faint) 0 4px, transparent 4px 10px); opacity: 0.5; }
-  .pulse { position: absolute; top: -2px; left: -20%; width: 20%; height: 5px; border-radius: 3px; background: radial-gradient(closest-side, var(--accent-hi), transparent); opacity: 0; }
+  .pulse { position: absolute; top: -2px; left: 0; transform: translateX(-100%); width: 20%; height: 5px; border-radius: 3px; background: radial-gradient(closest-side, var(--accent-hi), transparent); opacity: 0; }
   .flow .pulse { opacity: 1; animation: travel 1.2s linear infinite; }
   .right.flow .pulse { animation-delay: 0.6s; }
-  @keyframes travel { to { left: 100%; } }
+  /* left yerine transform: her karede yerleşim yeniden hesaplanmasın. */
+  @keyframes travel { to { transform: translateX(500%); } }
   .status { margin: 14px 0 30px; display: flex; flex-direction: column; gap: 6px; align-items: center; text-align: center; }
   .status h2 { font-size: 26px; letter-spacing: -0.02em; font-weight: 600; font-variation-settings: "opsz" 48, "wdth" 94; }
   .status p { max-width: 520px; }

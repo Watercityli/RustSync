@@ -18,6 +18,14 @@
 
   const rules = $derived(rulesText.split(/\r?\n/).map((l) => l.trim()).filter((l) => l && !l.startsWith("#")));
   const shown = $derived(entries.filter((e) => (filter === "all" ? true : filter === "ignored" ? e.ignored : !e.ignored)));
+  // Binlerce öğeli klasörde hepsi birden çizilmesin (pencere donmasın): parça parça.
+  const STEP = 300;
+  let limit = $state(STEP);
+  $effect(() => {
+    void dir;
+    void filter;
+    limit = STEP;
+  });
   const sel = $derived(shown.filter((e) => picked[e.path]));
   const crumbs = $derived(dir ? dir.split("/") : []);
   const allPicked = $derived(shown.length > 0 && shown.every((e) => picked[e.path]));
@@ -214,7 +222,7 @@
               </button>
             </li>
           {/if}
-          {#each shown as e (e.path)}
+          {#each shown.slice(0, limit) as e (e.path)}
             <li class="row" class:off={e.ignored} class:on={picked[e.path]}>
               {@render check(!!picked[e.path], false, t("{name} seç", { name: e.name }), () => togglePick(e.path))}
               {#if e.is_dir}
@@ -254,6 +262,9 @@
               <span>{filter === "ignored" ? t("Bu klasörde hariç tutulan bir şey yok.") : filter === "synced" ? t("Burada senkronlanan dosya yok.") : t("Bu klasör boş.")}</span>
             </li>
           {/each}
+          {#if shown.length > limit}
+            <li class="more-row"><button class="more-btn" onclick={() => (limit += STEP * 3)}>{t("{n} dosya daha göster", { n: String(shown.length - limit) })}</button></li>
+          {/if}
         </ul>
       {/if}
 
@@ -362,6 +373,8 @@
   .c-stat { padding-left: 4px; }
   .rows { list-style: none; margin: 0; padding: 6px; max-height: 58vh; overflow: auto; transition: opacity 150ms; }
   .rows.dim { opacity: 0.6; }
+  .more-row { list-style: none; display: flex; justify-content: center; padding: 6px; }
+  .more-btn { font-size: 13px; color: var(--accent-hi); }
   .row { padding: 6px 10px; border-radius: 9px; border: 1px solid transparent; min-height: 40px; }
   .row:hover { background: rgba(255, 255, 255, 0.03); }
   .row.on { background: rgba(91, 140, 255, 0.09); border-color: rgba(91, 140, 255, 0.22); }
@@ -406,7 +419,7 @@
   @keyframes spin { to { transform: rotate(360deg); } }
 
   /* Toplu işlem çubuğu */
-  .bulk { position: sticky; bottom: 10px; z-index: 2; margin: 4px 10px 10px; display: flex; align-items: center; gap: 8px; padding: 7px 8px 7px 14px; border-radius: 12px; background: rgba(22, 29, 46, 0.96); border: 1px solid rgba(91, 140, 255, 0.35); box-shadow: 0 18px 40px -16px rgba(0, 0, 0, 0.9), 0 0 0 1px rgba(0, 0, 0, 0.4); backdrop-filter: blur(12px); }
+  .bulk { position: sticky; bottom: 10px; z-index: 2; margin: 4px 10px 10px; display: flex; align-items: center; gap: 8px; padding: 7px 8px 7px 14px; border-radius: 12px; background: rgba(22, 29, 46, 0.96); border: 1px solid rgba(91, 140, 255, 0.35); box-shadow: 0 18px 40px -16px rgba(0, 0, 0, 0.9), 0 0 0 1px rgba(0, 0, 0, 0.4); }
   .bcount { font-size: 13px; font-weight: 600; color: var(--text); white-space: nowrap; }
   .bcount .num { color: var(--signal); }
   .bdiv { width: 1px; height: 18px; background: var(--line-strong); margin: 0 4px; }

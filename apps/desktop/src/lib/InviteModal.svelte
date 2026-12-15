@@ -107,7 +107,7 @@
 </div>
 
 <style>
-  .backdrop { position: fixed; inset: 0; background: rgba(5, 7, 12, 0.62); backdrop-filter: blur(6px); display: grid; place-items: center; z-index: 20; }
+  .backdrop { position: fixed; inset: 0; background: rgba(5, 7, 12, 0.8); display: grid; place-items: center; z-index: 20; }
   .modal { width: min(520px, 92vw); padding: 22px; display: flex; flex-direction: column; gap: 16px; background: var(--ink-2); border: 1px solid var(--line-strong); border-radius: 16px; box-shadow: 0 30px 80px rgba(0, 0, 0, 0.5); }
   header { display: grid; grid-template-columns: auto 1fr auto; gap: 14px; align-items: start; }
   header h2 { margin: 0 0 4px; font-family: var(--display); font-size: 19px; }

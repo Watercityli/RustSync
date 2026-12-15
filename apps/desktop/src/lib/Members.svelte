@@ -69,7 +69,7 @@
   .vic { color: var(--ok); margin-left: 6px; vertical-align: -1px; }
   .working { display: flex; align-items: center; gap: 6px; font-size: 12px; color: #b9e6d2; min-width: 0; }
   .file { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .pulse { width: 6px; height: 6px; border-radius: 50%; background: var(--ok); flex: none; animation: pulse 1.6s ease-in-out infinite; }
+  .pulse { width: 6px; height: 6px; border-radius: 50%; background: var(--ok); flex: none; animation: pulse 1.6s ease-in-out 3; }
   @keyframes pulse { 50% { opacity: 0.35; } }
   .hint { line-height: 1.45; }
   .live { margin-left: 6px; vertical-align: 1px; font-size: 9px; font-weight: 700; letter-spacing: 0.06em; padding: 2px 5px; border-radius: 4px; color: #fff; background: var(--accent); }

@@ -101,6 +101,8 @@ const en: Record<string, string> = {
   "Ayrıl": "Leave",
   "Açılan dosyaların önbelleğini temizle": "Clear the cache of opened files",
   "Bilgisayardaki RustSync'te «Ekibe davet et»e bas, çıkan RS ile başlayan kodu buraya yaz. Telefon klasörleri indirmez; dosyalara ekipteki bilgisayardan bakar, sohbete ve sese katılır.": "In RustSync on your computer, press «Invite to team» and type the code starting with RS here. The phone doesn't download folders; it looks at files on a team computer and joins chat and voice.",
+  "İlk {n} satır gösteriliyor.": "Showing the first {n} lines.",
+  "{n} dosya daha göster": "Show {n} more files",
   "Çıkmak için tekrar geri tuşuna bas": "Press back again to exit",
   "Bu dosya telefonda oynatılamadı.": "This file couldn't be played on the phone.",
   "Bu dosya türü telefonda önizlenemiyor. Dosya doğrulanarak indirildi; bilgisayarda açabilirsin.": "This file type can't be previewed on the phone. It was downloaded and verified; you can open it on a computer.",

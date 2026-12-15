@@ -93,6 +93,8 @@
     const i = p.lastIndexOf("/");
     return i < 0 ? { dir: "", base: p } : { dir: p.slice(0, i + 1), base: p.slice(i + 1) };
   }
+  // Çok uzun farkın hepsini çizmek pencereyi donduruyordu.
+  const MAX_LINES = 5000;
   const lines = $derived(diff && !diff.binary ? lineDiff(diff.before ?? "", diff.after ?? "") : []);
 </script>
 
@@ -191,7 +193,8 @@
       {:else if diff.binary}
         <p class="muted">{t("İkili dosya; içerik farkı gösterilemiyor.")}</p>
       {:else}
-        <pre>{#each lines as l}<div class="l {l.kind}"><span class="m">{l.kind === "add" ? "+" : l.kind === "del" ? "−" : " "}</span>{l.text}</div>{/each}</pre>
+        <pre>{#each lines.slice(0, MAX_LINES) as l}<div class="l {l.kind}"><span class="m">{l.kind === "add" ? "+" : l.kind === "del" ? "−" : " "}</span>{l.text}</div>{/each}</pre>
+        {#if lines.length > MAX_LINES}<p class="faint">{t("İlk {n} satır gösteriliyor.", { n: String(MAX_LINES) })}</p>{/if}
       {/if}
     </aside>
   {/if}

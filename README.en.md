@@ -14,7 +14,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Watercityli/rustsync/releases/latest"><img src="https://img.shields.io/badge/version-0.9.1-5b8cff" alt="Version 0.9.1" /></a>
+  <a href="https://github.com/Watercityli/rustsync/releases/latest"><img src="https://img.shields.io/badge/version-0.9.2-5b8cff" alt="Version 0.9.2" /></a>
   <img src="https://img.shields.io/badge/platform-Windows%2010%20%2F%2011%20%C2%B7%20Android-5b8cff" alt="Platform: Windows 10 / 11 · Android" />
   <img src="https://img.shields.io/badge/core-Rust-dea584" alt="Core: Rust" />
   <img src="https://img.shields.io/badge/UI-Tauri%202%20%2B%20Svelte%205-24c8db" alt="UI: Tauri 2 + Svelte 5" />
@@ -48,6 +48,16 @@ Ask OneDrive to share a single project folder and it starts backing up your Desk
 - **Only the folders you pick.** It touches nothing else on your computer.
 - **No change is ever lost.** Every sync is a version; if two people touched the same line, you see both side by side and choose.
 - **The team in one place.** Who's online, who's working on which file, chat and voice, all in the same window.
+
+## What's new (0.9.2)
+
+Fixes for stutters and freezes:
+
+- ⚡ **Smoother window:** The blur behind cards and popups is gone. RustSync doesn't use the graphics card to save memory, so the blur was computed on the processor every frame and made the window stutter. Small animations that used to loop forever (the dot next to a file someone is working on, the update badge) now blink a few times and stop. If you turned animations off in Windows, they're off in RustSync too.
+- 🧊 **No more freezes:** Opening and saving chat attachments, listing a folder's contents and loading chat history no longer run on the window's main thread, so a slow disk or a big file doesn't freeze the window.
+- 📂 **Folders with thousands of files:** The **Files** and **Excluded** lists (and the phone's file list) show the first few hundred items first, and the rest come with **show more**; before, drawing them all at once could freeze the window.
+- 📜 **Big file diffs:** Opening the diff of a very large file in History no longer freezes or fills memory; unchanged lines at the start and end are set aside first, and at most 5000 lines are shown.
+- 💬 The chat list no longer grows without limit when the window stays open for a long time.
 
 ## What's new (0.9.1)
 
@@ -482,7 +492,7 @@ rustsync/
 
 ## Status
 
-Version **0.9.1**. More than 200 automated tests run on Linux and Windows for every push, and the Android app is built on every push too. What they verify:
+Version **0.9.2**. More than 200 automated tests run on Linux and Windows for every push, and the Android app is built on every push too. What they verify:
 
 - **Data integrity:** Every kind of file (binary, empty, large, Unicode-named, paths over 260 characters) arrives bit for bit. A transfer cut off midway completes intact after the app reopens. Simultaneous edits are never lost; an update to a locked file on Windows is written once the lock is released.
 - **Sync:** Merging, conflicts, interrupted and concurrent syncs, syncing after old versions are cleaned up, randomized stress tests on 2 and 3 devices (everyone converges, no version is lost) and end-to-end team sync between three engines over a real network. The stress tests can run with more scenarios on demand (`FUZZ_SEEDS=1000 cargo test --release -p rustsync-core --test fuzz`).

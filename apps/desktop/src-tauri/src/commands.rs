@@ -7,6 +7,10 @@ use rustsync_core::store::ChangeKind;
 use serde::Serialize;
 use uuid::Uuid;
 
+// Not: `async` yazılmayan komutlar pencerenin ana iş parçacığında çalışır; diske dokunan komut (ek okuma,
+// klasör listeleme, sohbet geçmişi) orada uzun sürerse pencere donar. Bu yüzden onlar `command(async)`.
+// Ses ve ekran paketleri gibi sırası önemli, çok sık gelen ve hemen biten komutlar ana iş parçacığında kalır.
+
 type CmdResult<T> = Result<T, String>;
 
 fn err<E: std::fmt::Display>(e: E) -> String {
@@ -161,7 +165,7 @@ pub struct Located {
 }
 
 /// Gezgin'den gelen tam yol hangi paylaşılan klasörde (yoksa null).
-#[tauri::command]
+#[tauri::command(async)]
 pub fn locate_path(engine: CurEngine, path: String) -> Option<Located> {
     engine.locate(std::path::Path::new(&path)).map(|(id, rel)| Located { folder: id.to_string(), path: rel })
 }
@@ -185,7 +189,7 @@ pub async fn get_file_diff(
     Ok(DiffDto { before: txt(b), after: txt(a), binary, too_large: false })
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn get_conflicts(engine: CurEngine, folder_id: String) -> CmdResult<Vec<Conflict>> {
     engine.conflicts(uuid(&folder_id)?).map_err(err)
 }
@@ -226,13 +230,13 @@ pub async fn set_debounce(engine: CurEngine, folder_id: String, secs: u64) -> Cm
     engine.set_debounce(uuid(&folder_id)?, secs, secs.max(120)).await.map_err(err)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn get_ignore(engine: CurEngine, folder_id: String) -> CmdResult<String> {
     let root = engine.folder_root(uuid(&folder_id)?).map_err(err)?;
     Ok(std::fs::read_to_string(rustsync_core::ignore::ignore_file_for(&root)).unwrap_or_default())
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn set_ignore(engine: CurEngine, folder_id: String, text: String) -> CmdResult<()> {
     let root = engine.folder_root(uuid(&folder_id)?).map_err(err)?;
     std::fs::write(rustsync_core::ignore::ignore_file_for(&root), text).map_err(err)
@@ -387,13 +391,13 @@ pub async fn send_chat_file(engine: CurEngine, path: PathBuf, text: Option<Strin
 }
 
 /// Ekin baytlarını döndürür (önizleme ve oynatma için).
-#[tauri::command]
+#[tauri::command(async)]
 pub fn read_attachment(engine: CurEngine, path: String) -> CmdResult<tauri::ipc::Response> {
     engine.read_attachment(&path).map(tauri::ipc::Response::new).map_err(err)
 }
 
 /// Eki kullanıcının seçtiği yere kaydeder.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn save_attachment(engine: CurEngine, path: String, dest: PathBuf) -> CmdResult<()> {
     let data = engine.read_attachment(&path).map_err(err)?;
     std::fs::write(&dest, data).map_err(|e| e.to_string())
@@ -409,7 +413,7 @@ pub async fn set_team_settings(engine: CurEngine, settings: rustsync_core::team:
     engine.set_team_settings(settings).await.map_err(err)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn get_chat(engine: CurEngine, limit: usize) -> Vec<ChatDto> {
     engine.chat(limit)
 }
@@ -677,14 +681,14 @@ pub fn voice_ipc_stats() -> serde_json::Value {
 }
 
 /// Klasörü Dosya Gezgini'nde açar.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn open_folder(engine: CurEngine, folder_id: String) -> CmdResult<()> {
     let root = engine.folder_root(uuid(&folder_id)?).map_err(err)?;
     open_in_explorer(&root, false)
 }
 
 /// Dosyayı Dosya Gezgini'nde seçili gösterir (silinmişse bulunduğu klasörü açar).
-#[tauri::command]
+#[tauri::command(async)]
 pub fn reveal_file(engine: CurEngine, folder_id: String, path: String) -> CmdResult<()> {
     let rel = PathBuf::from(&path);
     if rel.components().any(|c| !matches!(c, std::path::Component::Normal(_))) {
@@ -707,7 +711,7 @@ pub fn reveal_file(engine: CurEngine, folder_id: String, path: String) -> CmdRes
 pub const SUPPORT_URL: &str = "https://www.patreon.com/cw/ErenGun/membership";
 
 /// Destek sayfasını varsayılan tarayıcıda açar (uygulamanın içinde değil).
-#[tauri::command]
+#[tauri::command(async)]
 pub fn open_support() -> CmdResult<()> {
     #[cfg(windows)]
     let res = {
@@ -755,7 +759,7 @@ pub async fn join_shared(engine: CurEngine, slot: tauri::State<'_, crate::profil
 }
 
 /// Klasördeki bir dizinin içeriği (hariç tutma bilgisiyle).
-#[tauri::command]
+#[tauri::command(async)]
 pub fn browse(engine: CurEngine, folder_id: String, path: String) -> CmdResult<Vec<rustsync_core::engine::BrowseEntry>> {
     engine.browse(uuid(&folder_id)?, &PathBuf::from(path)).map_err(err)
 }
@@ -894,7 +898,7 @@ pub async fn link_create(engine: CurEngine, folder_id: String, path: String, ttl
     engine.link_create(uuid(&folder_id)?, &path, ttl).await.map_err(err)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn link_list(engine: CurEngine) -> Vec<rustsync_core::link::LinkInfo> {
     engine.link_list()
 }
@@ -951,7 +955,7 @@ pub async fn link_receive(
 }
 
 /// Bağlantıyla indirilen dosyayı Dosya Gezgini'nde seçili gösterir.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn link_reveal(path: String) -> CmdResult<()> {
     let p = PathBuf::from(path);
     if !RECEIVED.lock().unwrap().contains(&p) {

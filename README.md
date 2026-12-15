@@ -14,7 +14,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Watercityli/rustsync/releases/latest"><img src="https://img.shields.io/badge/s%C3%BCr%C3%BCm-0.9.1-5b8cff" alt="Sürüm 0.9.1" /></a>
+  <a href="https://github.com/Watercityli/rustsync/releases/latest"><img src="https://img.shields.io/badge/s%C3%BCr%C3%BCm-0.9.2-5b8cff" alt="Sürüm 0.9.2" /></a>
   <img src="https://img.shields.io/badge/platform-Windows%2010%20%2F%2011%20%C2%B7%20Android-5b8cff" alt="Platform: Windows 10 / 11 · Android" />
   <img src="https://img.shields.io/badge/%C3%A7ekirdek-Rust-dea584" alt="Çekirdek: Rust" />
   <img src="https://img.shields.io/badge/aray%C3%BCz-Tauri%202%20%2B%20Svelte%205-24c8db" alt="Arayüz: Tauri 2 + Svelte 5" />
@@ -46,6 +46,16 @@ OneDrive'a tek bir proje klasörünü paylaştırmak isterken o Masaüstü'nü, 
 - **Sadece senin seçtiğin klasörler.** Bilgisayarındaki başka hiçbir şeye dokunmaz.
 - **Hiçbir değişiklik kaybolmaz.** Her senkron bir sürümdür; aynı satıra iki kişi dokunduysa ikisini yan yana görüp sen seçersin.
 - **Ekip tek yerde.** Kim çevrim içi, kim hangi dosyada çalışıyor, sohbet ve ses kanalı aynı pencerede.
+
+## Yenilikler (0.9.2)
+
+Kasma ve donma düzeltmeleri:
+
+- ⚡ **Daha akıcı pencere:** Kartların ve açılan pencerelerin arkasındaki bulanıklık kaldırıldı. RustSync az bellek için ekran kartını kullanmıyor; bulanıklık her karede işlemciyle hesaplanıp pencereyi kasıyordu. Hep dönen küçük animasyonlar (çalışılan dosyanın yanındaki nokta, güncelleme işareti) birkaç kez yanıp sönüp duruyor. Windows'ta animasyonları kapattıysan RustSync'te de kapalı.
+- 🧊 **Donma yok:** Sohbetteki ekleri açma ve kaydetme, klasör içeriğini listeleme ve sohbet geçmişini yükleme artık pencerenin ana iş parçacığında çalışmıyor; yavaş bir diskte ya da büyük dosyada pencere donmuyor.
+- 📂 **Binlerce dosyalı klasörler:** **Dosyalar** ve **Hariç tutulanlar** listeleri (telefonda da dosya listesi) önce ilk birkaç yüz öğeyi gösteriyor, gerisi **daha göster** ile geliyor; eskiden hepsi birden çizilirken pencere donabiliyordu.
+- 📜 **Büyük dosya farkları:** Geçmişte çok büyük bir dosyanın farkını açmak artık donmuyor ve belleği doldurmuyor; değişmeyen baş ve son kısım önce ayrılıyor, ekranda en fazla 5000 satır gösteriliyor.
+- 💬 Uzun süre açık kalan pencerede sohbet listesi sınırsız büyümüyor.
 
 ## Yenilikler (0.9.1)
 
@@ -550,7 +560,7 @@ rustsync/
 
 ## Durum
 
-Sürüm **0.9.1**. 200'den fazla otomatik test her gönderimde Linux'ta ve Windows'ta çalışır; Android uygulaması da her gönderimde derlenir. Neleri doğruladıkları:
+Sürüm **0.9.2**. 200'den fazla otomatik test her gönderimde Linux'ta ve Windows'ta çalışır; Android uygulaması da her gönderimde derlenir. Neleri doğruladıkları:
 
 - **Veri bütünlüğü:** Her türden dosya (ikili, boş, büyük, Unicode adlı, 260 karakteri aşan yollu) bit bit aynı gider. Yarıda kopan aktarım, uygulama yeniden açılınca kaldığı yerden bozulmadan tamamlanır. Aynı anda yapılan değişikliklerin hiçbiri kaybolmaz; Windows'ta kilitli dosyaya gelen sürüm kilit kalkınca yazılır.
 - **Senkron:** Birleştirme, çakışma, yarıda kesilen ve eşzamanlı senkron, eski sürümler temizlendikten sonra senkron, 2 ve 3 cihazlı rastgele stres testleri (herkes aynı sonuca varır, hiçbir sürüm kaybolmaz) ve üç motorun gerçek ağ üzerinden uçtan uca ekip senkronu. Stres testleri istenirse daha çok senaryoyla çalıştırılabilir (`FUZZ_SEEDS=1000 cargo test --release -p rustsync-core --test fuzz`).

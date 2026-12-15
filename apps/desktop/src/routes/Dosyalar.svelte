@@ -46,6 +46,14 @@
       .filter((e) => !filter || e.name.toLocaleLowerCase("tr").includes(filter.toLocaleLowerCase("tr")))
       .sort((a, b) => Number(b.is_dir) - Number(a.is_dir) || a.name.localeCompare(b.name, "tr")),
   );
+  // Binlerce dosyalı klasörde hepsini birden çizmek pencereyi donduruyordu: parça parça gösterilir.
+  const STEP = 300;
+  let limit = $state(STEP);
+  $effect(() => {
+    void dir;
+    void filter;
+    limit = STEP;
+  });
   // Başkası şu an bu dosyalardan birini birlikte düzenliyorsa üye listesinden görünür.
   const editable = (e: SelectEntry) => !e.is_dir && looksText(e.name) && (e.size ?? 0) <= MAX_EDIT;
 
@@ -112,7 +120,7 @@
         {#if dir}
           <li><button class="row up" onclick={() => (dir = crumbs.slice(0, -1).join("/"))}><span class="ic">↰</span><span>{t("Üst klasör")}</span></button></li>
         {/if}
-        {#each shown as e (e.path)}
+        {#each shown.slice(0, limit) as e (e.path)}
           <li>
             {#if e.is_dir}
               <button class="row" onclick={() => ((dir = e.path), (filter = ""))}>
@@ -132,6 +140,9 @@
             {/if}
           </li>
         {/each}
+        {#if shown.length > limit}
+          <li><button class="row more" onclick={() => (limit += STEP * 3)}>{t("{n} dosya daha göster", { n: String(shown.length - limit) })}</button></li>
+        {/if}
       </ul>
     {/if}
     {#if links.length}
@@ -182,6 +193,7 @@
   .list li + li { border-top: 1px solid var(--line); }
   .row { all: unset; box-sizing: border-box; width: 100%; display: grid; grid-template-columns: 20px minmax(0, 1fr) auto auto; gap: 10px; align-items: center; padding: 9px 14px; cursor: pointer; }
   .row.file { cursor: default; }
+  .row.more { display: block; text-align: center; color: var(--accent-hi); font-size: 13px; }
   button.row:hover, button.row:focus-visible { background: rgba(91, 140, 255, 0.08); }
   .row.up { grid-template-columns: 20px 1fr; color: var(--muted); }
   .ic { color: var(--accent); }

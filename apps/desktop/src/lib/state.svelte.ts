@@ -528,7 +528,8 @@ class AppState {
         break;
       case "Chat": {
         const { type: _, ...m } = e;
-        if (!this.chat.some((x) => x.id === m.id)) this.chat = [...this.chat, m].sort((a, b) => a.at - b.at);
+        // Uzun açık kalan pencerede liste sınırsız büyümesin (eskiler geçmişte durur).
+        if (!this.chat.some((x) => x.id === m.id)) this.chat = [...this.chat, m].sort((a, b) => a.at - b.at).slice(-1000);
         if (this.view !== "sohbet" && !m.mine) {
           this.unread += 1;
           // Aynı kişinin mesajları tek bildirimde toplanır.

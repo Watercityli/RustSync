@@ -16,6 +16,15 @@
 
   const folders = $derived(m.team?.folders ?? []);
   const crumbs = $derived(dir ? dir.split("/") : []);
+  // Çok dosyalı klasörde hepsi birden çizilmesin (telefon donmasın): parça parça.
+  const STEP = 200;
+  let limit = $state(STEP);
+  $effect(() => {
+    void dir;
+    void filter;
+    void folder;
+    limit = STEP;
+  });
   const shown = $derived(entries.filter((e) => !filter || e.name.toLocaleLowerCase("tr").includes(filter.toLocaleLowerCase("tr"))));
   // Klasörü tutan çevrimiçi üye sayısı.
   const holders = (f: TeamFolder) => m.team?.members.filter((x) => !x.me && x.folders.includes(f.id) && x.online) ?? [];
@@ -156,7 +165,7 @@
       <p class="pad muted">{filter ? t("Eşleşen dosya yok.") : t("Bu klasör boş.")}</p>
     {:else}
       <ul class="list scroll">
-        {#each shown as e (e.path)}
+        {#each shown.slice(0, limit) as e (e.path)}
           <li>
             <button class="item" onclick={() => (e.is_dir ? ((dir = e.path), (filter = ""), load()) : view(e))}>
               {#if e.is_dir}
@@ -169,6 +178,9 @@
             </button>
           </li>
         {/each}
+        {#if shown.length > limit}
+          <li><button class="item more" onclick={() => (limit += STEP * 3)}>{t("{n} dosya daha göster", { n: String(shown.length - limit) })}</button></li>
+        {/if}
       </ul>
     {/if}
   </section>
@@ -224,6 +236,7 @@
   .sub { font-size: 12.5px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .sub.off { color: var(--faint); }
   .chev { color: var(--faint); font-size: 22px; }
+  .item.more { display: block; text-align: center; color: var(--accent-hi); font-size: 14px; }
   .err { color: var(--bad); }
   .viewer { position: fixed; inset: 0; z-index: 30; background: var(--ink); display: flex; flex-direction: column; padding-top: env(safe-area-inset-top); padding-bottom: env(safe-area-inset-bottom); }
   .vtop .nm { flex: 1; }

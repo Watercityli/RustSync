@@ -93,7 +93,7 @@
 </div>
 
 <style>
-  .scrim { position: fixed; inset: 0; z-index: 60; background: rgba(5, 7, 12, 0.55); backdrop-filter: blur(2px); display: flex; justify-content: center; align-items: flex-start; padding-top: 14vh; }
+  .scrim { position: fixed; inset: 0; z-index: 60; background: rgba(5, 7, 12, 0.7); display: flex; justify-content: center; align-items: flex-start; padding-top: 14vh; }
   .pal { width: min(560px, calc(100vw - 40px)); border-radius: 14px; background: #121722; border: 1px solid var(--line-strong); box-shadow: 0 30px 80px -20px rgba(0, 0, 0, 0.9); overflow: hidden; }
   .search { display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-bottom: 1px solid var(--line); color: var(--muted); }
   .search input { border: 0; background: transparent; padding: 4px 0; font-size: 15px; outline: none; }
