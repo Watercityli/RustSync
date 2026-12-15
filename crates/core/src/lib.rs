@@ -1,6 +1,9 @@
 pub mod ipc;
 pub mod keyguard;
 pub mod profiles;
+pub mod coedit;
+pub mod link;
+pub mod remote;
 pub mod config;
 pub mod debounce;
 pub mod engine;

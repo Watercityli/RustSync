@@ -177,7 +177,21 @@ async fn transfer_survives_disconnect_and_restart() {
     // B bir şeyler almaya başlayınca kapat. Hızlı makinede aktarım bu arada bitmiş olabilir;
     // yarıdan devam etme kısmını adım adım tests/resume.rs sınıyor, burada uygulama kapanıp
     // açılınca hiçbir şeyin bozulmadığına ve eksik kalmadığına bakıyoruz.
-    wait_for(&mut b.rx, 120, |ev| matches!(ev, EngineEvent::Progress { transfer, .. } if transfer.received > 0)).await;
+    // Hızlı derlemede (release) aktarım ilk ilerleme bildirimi gelmeden bitebiliyor: dosya tam geldiyse de geç.
+    let arrived = || std::fs::read(db.join("arsiv.bin")).map(|d| d == big).unwrap_or(false);
+    let start = std::time::Instant::now();
+    loop {
+        match b.rx.try_recv() {
+            Ok(EngineEvent::Progress { transfer, .. }) if transfer.received > 0 => break,
+            Ok(_) => continue,
+            Err(_) => {}
+        }
+        if arrived() {
+            break;
+        }
+        assert!(start.elapsed() < Duration::from_secs(120), "aktarım hiç başlamadı");
+        tokio::time::sleep(Duration::from_millis(20)).await;
+    }
     b.engine.shutdown().await;
     let E { data, engine: old, rx: _old_rx } = b;
     drop(old);

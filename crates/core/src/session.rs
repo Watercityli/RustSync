@@ -5,7 +5,7 @@ use tokio::io::{AsyncRead, AsyncWrite};
 use uuid::Uuid;
 
 use crate::merge::{Conflict, MergeOutcome};
-use crate::protocol::{oid_bytes, recv, recv_with_caps, send, send_pack, send_with_caps, to_oid, Msg, CAP_RESUME, MY_CAPS};
+use crate::protocol::{oid_bytes, recv, recv_with_caps, send, send_pack, send_with_caps, to_oid, Msg, CAP_RESUME, CAP_WANT, MY_CAPS};
 use crate::store::Store;
 use crate::writer::{apply_tree, snapshot, ApplyResult, SelfWrites};
 use crate::Result;
@@ -146,6 +146,10 @@ pub async fn run_session_with<S: AsyncRead + AsyncWrite + Unpin>(
         crate::resume::exchange(&mut stream, store.repo().path().to_path_buf(), &peer_have, my_head, progress).await?;
     } else {
         crate::protocol::exchange_packs(&mut stream, store, &peer_have, my_head, progress).await?;
+    }
+    // Karşının HEAD'indeki içeriklerden eksik kalan varsa (eski sürüm temizliği) şimdi iste.
+    if peer_caps & CAP_WANT != 0 {
+        crate::protocol::exchange_wanted(&mut stream, store, my_head, peer_head).await.context("eksik içerik alışverişi")?;
     }
 
     // 4) Birleştirme yalnızca yöneticide

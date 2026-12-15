@@ -27,7 +27,7 @@ function saveErrors(list: ErrorEntry[]) {
   }
 }
 export type View = "klasor" | "sohbet" | "etkinlik" | "ayarlar";
-export type Tab = "genel" | "gecmis" | "cakisma" | "secici" | "haric";
+export type Tab = "genel" | "dosyalar" | "gecmis" | "cakisma" | "secici" | "haric";
 export type SettingsTab = "genel" | "ses" | "ekip" | "klasor";
 export type InviteState =
   | { kind: "none" }
@@ -52,6 +52,8 @@ class AppState {
   offers = $state<{ folder: string; name: string }[]>([]);
   notices = $state<Notice[]>([]);
   view = $state<View>("klasor");
+  /** Başka bir yerden "bu dosyayı birlikte düzenle" isteği (Dosyalar sekmesi açar). */
+  coeditRequest = $state<{ folder: string; path: string } | null>(null);
   tab = $state<Tab>("genel");
   settingsTab = $state<SettingsTab>("genel");
   /** Sağdaki üye paneli (dar pencerede kendiliğinden kapanır). */

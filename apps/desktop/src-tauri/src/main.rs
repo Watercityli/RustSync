@@ -69,6 +69,39 @@ fn set_low_memory(w: &tauri::Window, low: bool) {
     let _ = (w, low);
 }
 
+/// Mikrofon ve kamera izni WebView2'nin kendi gri penceresiyle sorulmasın: bu pencerede sadece
+/// RustSync'in kendi sayfası açılıyor, izni biz veriyoruz. Kamerayı/mikrofonu açan düğme zaten bizim
+/// arayüzümüzde; Windows'un kendi gizlilik ayarı kapalıysa yine çalışmaz, o kararı kullanıcı veriyor.
+fn allow_media(w: &tauri::WebviewWindow) {
+    #[cfg(windows)]
+    {
+        let _ = w.with_webview(|pw| unsafe {
+            use webview2_com::Microsoft::Web::WebView2::Win32::{
+                COREWEBVIEW2_PERMISSION_KIND, COREWEBVIEW2_PERMISSION_KIND_CAMERA, COREWEBVIEW2_PERMISSION_KIND_MICROPHONE,
+                COREWEBVIEW2_PERMISSION_STATE_ALLOW,
+            };
+            use webview2_com::PermissionRequestedEventHandler;
+            if let Ok(core) = pw.controller().CoreWebView2() {
+                let mut token = Default::default();
+                let _ = core.add_PermissionRequested(
+                    &PermissionRequestedEventHandler::create(Box::new(|_, args| {
+                        let Some(args) = args else { return Ok(()) };
+                        let mut kind = COREWEBVIEW2_PERMISSION_KIND::default();
+                        args.PermissionKind(&mut kind)?;
+                        if kind == COREWEBVIEW2_PERMISSION_KIND_CAMERA || kind == COREWEBVIEW2_PERMISSION_KIND_MICROPHONE {
+                            args.SetState(COREWEBVIEW2_PERMISSION_STATE_ALLOW)?;
+                        }
+                        Ok(())
+                    })),
+                    &mut token,
+                );
+            }
+        });
+    }
+    #[cfg(not(windows))]
+    let _ = w;
+}
+
 /// Pencereyi gösterir; kapatılmışsa (WebView yok edilmişse) yeniden oluşturur.
 fn show_window(app: &AppHandle) {
     if let Some(w) = app.get_webview_window("main") {
@@ -82,10 +115,12 @@ fn show_window(app: &AppHandle) {
         if let Ok(b) = WebviewWindowBuilder::from_config(app, &conf) {
             if let Ok(w) = b.build() {
                 apply_icon(&w);
+                allow_media(&w);
             }
         }
     } else if let Ok(w) = WebviewWindowBuilder::new(app, "main", WebviewUrl::default()).build() {
         apply_icon(&w);
+        allow_media(&w);
     }
 }
 
@@ -142,6 +177,21 @@ fn main() {
             app.manage(commands::VoiceActive(std::sync::atomic::AtomicBool::new(false)));
             app.manage(commands::PushToTalk::default());
             app.manage(share::NativeShare::default());
+            if let Some(w) = app.get_webview_window("main") {
+                allow_media(&w);
+            }
+            // Ctrl+Alt+Esc: paylaşılan pencere tam ekran olsa bile uzaktan kontrolü hemen geri alır.
+            {
+                let h = app.handle().clone();
+                rustsync_capture::input::revoke_hotkey(move || {
+                    h.state::<share::NativeShare>().release_input();
+                    if let Some(e) = h.state::<profile::EngineSlot>().engine() {
+                        if e.control_state().controller.is_some() {
+                            e.control_revoke();
+                        }
+                    }
+                });
+            }
             // Gezgin'den "Sürüm geçmişi" ile açıldıysa arayüz hazır olunca o dosyayı göstersin.
             let args: Vec<String> = std::env::args().collect();
             app.manage(explorer::PendingHistory(Mutex::new(explorer::history_arg(&args))));
@@ -232,6 +282,30 @@ fn main() {
             commands::screen_watch,
             commands::screen_request_key,
             commands::screen_send,
+            commands::camera_start,
+            commands::camera_stop,
+            commands::camera_watched,
+            commands::camera_watch,
+            commands::camera_request_key,
+            commands::camera_send,
+            commands::coedit_open,
+            commands::coedit_update,
+            commands::coedit_aware,
+            commands::coedit_close,
+            commands::link_create,
+            commands::link_list,
+            commands::link_revoke,
+            commands::link_forget,
+            commands::link_looks,
+            commands::link_peek,
+            commands::link_receive,
+            commands::link_reveal,
+            commands::control_state,
+            commands::control_request,
+            commands::control_release,
+            commands::control_answer,
+            commands::control_revoke,
+            commands::control_input,
             share::screen_sources,
             share::screen_thumb,
             share::screen_share_start,

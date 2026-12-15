@@ -1,7 +1,7 @@
 import { Channel, invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { t } from "./i18n.svelte";
-import type { ScreenInfo } from "./api";
+import type { ControlState, InputEvent, ScreenInfo } from "./api";
 
 export type ScreenRes = 720 | 1080;
 export const FPS_CHOICES = [15, 30, 45, 60] as const;
@@ -47,6 +47,15 @@ class Screen {
   selfView = $state<"off" | "mini" | "full">("off");
   /** Paylaşım kendi kendine bittiğinde (pencere kapandı vs.) arayüz bildirim göstersin diye. */
   onEnded: (why: string) => void = () => {};
+  /** Kamera ve sohbet görüntüsü sahnesi açık mı (ekran izlemeden de açılabiliyor). */
+  stage = $state(false);
+  /** Uzaktan kontrol durumu: kim istedi, kim kontrol ediyor. */
+  control = $state<ControlState>({ requests: [], controller: null, requested: null, controlling: null });
+  /** Kontrol durumu değişince (izin geldi, reddedildi, geri alındı) arayüz kısa bir not göstersin diye. */
+  onControl: (prev: ControlState, now: ControlState) => void = () => {};
+  /** Kamera kareleri ve kamera için anahtar kare istekleri kamera modülüne gidiyor. */
+  onCamFrame: (peer: string, key: boolean, ts: number, data: Uint8Array) => void = () => {};
+  onCamKey: () => void = () => {};
 
   private subscribed = false;
   private decoder: VideoDecoder | null = null;
@@ -80,7 +89,8 @@ class Screen {
     } catch {}
   }
 
-  private async subscribe() {
+  /** Ses kanalına girince çağrılıyor: kontrol istekleri ve kamera kareleri de bu kanaldan geliyor. */
+  async subscribe() {
     if (this.subscribed) return;
     const ch = new Channel<ArrayBuffer | number[]>();
     ch.onmessage = (m) => this.onEvent(m instanceof ArrayBuffer ? new Uint8Array(m) : new Uint8Array(m));
@@ -89,15 +99,118 @@ class Screen {
   }
 
   private onEvent(b: Uint8Array) {
-    // 1: biri anahtar kare istedi. Bunu artık Rust kendisi hallediyor.
-    if (b[0] === 1) return;
-    if (b[0] !== 0 || b.length < 74) return;
+    switch (b[0]) {
+      // 1: biri anahtar kare istedi. Bunu Rust kendisi hallediyor.
+      case 1:
+        return;
+      case 3: {
+        try {
+          const now = JSON.parse(new TextDecoder().decode(b.subarray(1))) as ControlState;
+          const prev = this.control;
+          this.control = now;
+          if (!now.controlling) this.releaseHeld();
+          this.onControl(prev, now);
+        } catch {}
+        return;
+      }
+      case 4:
+        this.onCamKey();
+        return;
+    }
+    if ((b[0] !== 0 && b[0] !== 2) || b.length < 74) return;
     const peer = new TextDecoder().decode(b.subarray(1, 65));
-    if (peer !== this.watching) return;
     const key = b[65] === 1;
     const view = new DataView(b.buffer, b.byteOffset + 66, 8);
     const ts = Number(view.getBigUint64(0));
+    if (b[0] === 2) {
+      this.onCamFrame(peer, key, ts, b.subarray(74));
+      return;
+    }
+    if (peer !== this.watching) return;
     this.decode(key, ts, b.subarray(74));
+  }
+
+  // ---- Uzaktan kontrol ----
+
+  private queue: InputEvent[] = [];
+  private flushing = false;
+  /** Bizim bastığımız ve henüz bırakmadığımız tuşlar/düğmeler; kontrol bitince ya da odak kaçınca bırakıyoruz. */
+  private heldKeys = new Set<string>();
+  private heldButtons = new Set<number>();
+
+  async refreshControl() {
+    const c = await invoke<ControlState>("control_state").catch(() => null);
+    if (c) this.control = c;
+  }
+
+  async requestControl() {
+    if (!this.watching) return;
+    try {
+      await invoke("control_request", { peer: this.watching });
+    } catch (e) {
+      this.error = String(e);
+    }
+    await this.refreshControl();
+  }
+
+  /** İsteğimizden vazgeçer ya da kontrolü bırakır. */
+  async releaseControl() {
+    this.releaseHeld();
+    await this.flush();
+    await invoke("control_release").catch(() => {});
+    await this.refreshControl();
+  }
+
+  /** Paylaşan olarak: isteğe izin ver ya da reddet. */
+  async answer(peer: string, allow: boolean) {
+    await invoke("control_answer", { peer, allow }).catch((e) => (this.error = String(e)));
+    await this.refreshControl();
+  }
+
+  /** Paylaşan olarak: kontrolü geri al. */
+  async revoke() {
+    await invoke("control_revoke").catch(() => {});
+    await this.refreshControl();
+  }
+
+  /** Kontrol ederken olay ekler; aynı karedeki fare hareketleri tek harekete iner. */
+  input(ev: InputEvent) {
+    if (!this.control.controlling) return;
+    if (ev.t === "key") {
+      if (ev.down) this.heldKeys.add(ev.code);
+      else if (!this.heldKeys.delete(ev.code)) return;
+    } else if (ev.t === "btn") {
+      if (ev.down) this.heldButtons.add(ev.b);
+      else if (!this.heldButtons.delete(ev.b)) return;
+    }
+    const last = this.queue[this.queue.length - 1];
+    if (ev.t === "move" && last?.t === "move") this.queue[this.queue.length - 1] = ev;
+    else this.queue.push(ev);
+    if (!this.flushing) {
+      this.flushing = true;
+      requestAnimationFrame(() => this.flush());
+    }
+  }
+
+  /** Basılı kalan her şeyi bırakır (pencere odağı kaçtı, kontrol bitti). */
+  releaseHeld() {
+    if (!this.heldKeys.size && !this.heldButtons.size) return;
+    const ups: InputEvent[] = [...this.heldKeys].map((code) => ({ t: "key", code, down: false }) as InputEvent);
+    for (const b of this.heldButtons) ups.push({ t: "btn", b, down: false });
+    this.heldKeys.clear();
+    this.heldButtons.clear();
+    if (this.control.controlling) {
+      this.queue.push(...ups);
+      this.flush();
+    }
+  }
+
+  private async flush() {
+    this.flushing = false;
+    if (!this.queue.length) return;
+    const events = this.queue.splice(0, this.queue.length);
+    const ok = await invoke<boolean>("control_input", { events }).catch(() => false);
+    if (!ok) await this.refreshControl();
   }
 
   // ---- Paylaşma ----
@@ -265,6 +378,9 @@ class Screen {
       this.waitingKey = true;
     }
     await invoke("screen_watch", { peer }).catch((e) => (this.error = String(e)));
+    // Başka ekrana geçince ya da izlemeyi bırakınca kontrol de biter.
+    this.releaseHeld();
+    await this.refreshControl();
   }
 
   /** Paylaşan ayarı değiştirdiyse (ör. pencere boyutu) çözücü yeniden kurulur. */
@@ -354,6 +470,11 @@ class Screen {
     await this.stop();
     this.closeDecoder();
     this.watching = null;
+    this.stage = false;
+    this.queue = [];
+    this.heldKeys.clear();
+    this.heldButtons.clear();
+    this.control = { requests: [], controller: null, requested: null, controlling: null };
   }
 }
 

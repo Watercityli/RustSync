@@ -15,9 +15,9 @@ use crate::config::{FolderConfig, PeerInfo, Settings, TeamConfig};
 use crate::debounce::Debouncer;
 use crate::ignore::{is_ignore_file, IgnoreMatcher};
 use crate::merge::{Conflict, ConflictKind, HunkChoice, MergeOutcome, Resolution};
-use crate::net::{new_pairing_code, Connection, Net, NetMode, NetStream, TeamInfo};
+use crate::net::{Connection, Net, NetMode, NetStream, TeamInfo};
 use crate::protocol::{recv, send, Msg};
-pub use crate::screen::{ScreenEvent, ScreenInfo};
+pub use crate::screen::{ControlState, InputEvent, ScreenEvent, ScreenInfo};
 use crate::screen::ScreenHub;
 use crate::session::{checkout, SessionOutcome, Side};
 use crate::store::{CommitInfo, Store};
@@ -34,7 +34,8 @@ const PERIODIC: Duration = Duration::from_secs(30);
 const PRESENCE_EVERY: Duration = Duration::from_secs(60);
 /// Durum değişince en erken bu kadar sonra yayınlanır.
 const PRESENCE_MIN_GAP: Duration = Duration::from_secs(5);
-pub const INVITE_TTL: Duration = Duration::from_secs(600);
+/// Davet kodu 2 dakika geçerli; süre davet edenin bilgisayarında tutulur (kapı kendiliğinden kapanır).
+pub const INVITE_TTL: Duration = Duration::from_secs(120);
 const ABORT_RETRY: Duration = Duration::from_secs(2);
 const PENDING_RETRY: Duration = Duration::from_secs(30);
 /// Elle modda Senkronla'dan sonra karşıdan gelen oturumların kabul edildiği süre.
@@ -100,6 +101,8 @@ pub struct MemberDto {
     pub voice_connected: bool,
     /// Ekranını paylaşıyorsa görüntü bilgisi.
     pub screen: Option<ScreenInfo>,
+    /// Kamerası açıksa görüntü bilgisi.
+    pub camera: Option<ScreenInfo>,
     pub working: Vec<WorkingOn>,
     pub folders: Vec<Uuid>,
     pub role: team::Role,
@@ -288,6 +291,10 @@ struct Inner {
     ro_applied: Mutex<HashMap<Uuid, HashSet<String>>>,
     presence_wake: Notify,
     voice: Voice,
+    /// Birlikte düzenleme oturumları.
+    coedit: Arc<crate::coedit::CoEdit>,
+    /// Tek seferlik dosya bağlantıları.
+    links: Arc<crate::link::Links>,
 }
 
 /// Ses kanalı durumu. Sadece kanaldayken bağlantı ve iş var; boşta hiçbir şey çalışmaz.
@@ -612,6 +619,8 @@ impl Engine {
         let (tx, rx) = mpsc::channel(1024);
         let folders_cfg = settings.folders.clone();
         let ro_applied = std::fs::read(data_dir.join(LOCKS_APPLIED)).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default();
+        let coedit = crate::coedit::CoEdit::new(net.clone());
+        let links = crate::link::Links::new(net.clone(), &data_dir);
         let inner = Arc::new(Inner {
             data_dir,
             settings: Mutex::new(settings),
@@ -628,6 +637,8 @@ impl Engine {
             ro_applied: Mutex::new(ro_applied),
             presence_wake: Notify::new(),
             voice: Voice::default(),
+            coedit,
+            links,
         });
         inner.voice.screen.set_runtime(tokio::runtime::Handle::current());
         let engine = Engine { inner: inner.clone() };
@@ -647,7 +658,11 @@ impl Engine {
         inner.apply_locks();
         tokio::spawn(accept_loop(inner.clone()));
         tokio::spawn(voice_accept_loop(inner.clone()));
+        inner.coedit.spawn_accept();
+        inner.coedit.spawn_watch();
+        inner.links.spawn_accept();
         tokio::spawn(presence_loop(inner));
+        crate::remote::spawn_server(engine.clone());
         Ok((engine, rx))
     }
 
@@ -732,6 +747,15 @@ impl Engine {
     #[doc(hidden)]
     pub fn learn_addrs(&self, addrs: &[Vec<u8>]) {
         self.inner.net.learn_addrs(addrs)
+    }
+
+    /// Cihazın ekipte görünen adı. Sadece ekibe katılmadan önce (telefonda ilk açılışta) değiştirilir.
+    pub fn set_device_name(&self, name: &str) -> Result<()> {
+        let name = name.trim();
+        anyhow::ensure!(!name.is_empty() && name.chars().count() <= 60, "ad 1–60 karakter olmalı");
+        anyhow::ensure!(self.team().is_none(), "ekipteyken ad buradan değişmez");
+        self.inner.settings.lock().unwrap().device_name = name.to_string();
+        self.inner.save_settings()
     }
 
     pub fn settings(&self) -> Settings {
@@ -911,6 +935,8 @@ impl Engine {
         if inner.voice.active.load(Ordering::SeqCst) {
             self.voice_leave().await;
         }
+        // Birlikte düzenlenen dosyalar yazıcısı bizsek son haliyle diske yazılsın.
+        inner.coedit.close_all().await;
         if let Some(h) = inner.invite.lock().unwrap().take() {
             h.abort();
         }
@@ -1257,6 +1283,7 @@ impl Engine {
                     in_voice: if mine { me_voice } else { ps.voice && ps.online == Some(true) },
                     voice_connected: !mine && vconns.contains(&m.node),
                     screen: if mine { self.inner.voice.screen.mine() } else { self.inner.voice.screen.sharer(&m.node) },
+                    camera: if mine { self.inner.voice.screen.my_cam() } else { self.inner.voice.screen.cam_of(&m.node) },
                     working: if mine { to_working(my_working.clone()) } else { to_working(ps.working) },
                     folders: if mine { my_folders.clone() } else { ps.folders },
                     role: view.role(&m.node),
@@ -1276,6 +1303,7 @@ impl Engine {
                     in_voice: me_voice,
                     voice_connected: false,
                     screen: self.inner.voice.screen.mine(),
+                    camera: self.inner.voice.screen.my_cam(),
                     working: to_working(my_working),
                     folders: my_folders,
                     role: view.role(&me),
@@ -1294,6 +1322,7 @@ impl Engine {
                     in_voice: ps.voice && ps.online == Some(true),
                     voice_connected: vconns.contains(&p.node_id),
                     screen: self.inner.voice.screen.sharer(&p.node_id),
+                    camera: self.inner.voice.screen.cam_of(&p.node_id),
                     working: to_working(ps.working),
                     folders: ps.folders,
                     role: team::Role::Member,
@@ -1385,8 +1414,10 @@ impl Engine {
             self.team_commit(vec![rel]).await?;
         }
         let team = TeamInfo { id: t.id, name: team::read_view(&t.root).name };
-        let code = new_pairing_code();
-        let ticket = self.inner.net.pairing_ticket(&code);
+        // Kısa kod: koddan türeyen geçici bir kapı açılır, adres kodun içinde taşınmaz.
+        let code = crate::net::new_short_code();
+        let ticket = crate::net::format_short_code(&code);
+        let gate = self.inner.net.open_short_gate(&code).await?;
         let expires_at = now_secs() + INVITE_TTL.as_secs() as i64;
         if let Some(old) = self.inner.invite.lock().unwrap().take() {
             old.abort();
@@ -1395,7 +1426,7 @@ impl Engine {
         let handle = tokio::spawn(async move {
             let inner = engine.inner.clone();
             let name = inner.author();
-            match tokio::time::timeout(INVITE_TTL, inner.net.pair_accept_team(&code, &name, Some(team))).await {
+            match tokio::time::timeout(INVITE_TTL, inner.net.pair_accept_short(gate, &code, &name, Some(team))).await {
                 Ok(Ok(peer)) => {
                     if let Some(t) = inner.team_folder() {
                         let m = Member { node: peer.node_id, name: peer.name.clone(), invited_by: Some(inner.me()), joined_at: now_secs() };
@@ -1809,6 +1840,173 @@ impl Engine {
         self.inner.voice.screen.request_key(|k| conns.get(k).cloned());
     }
 
+    /// Dosyayı birlikte düzenlemeye açar. Dönen: belgenin tam hali (Yjs güncellemesi) ve olaylar.
+    pub async fn coedit_open(&self, folder: Uuid, path: &str) -> Result<(Vec<u8>, mpsc::UnboundedReceiver<crate::coedit::CoEvent>)> {
+        crate::writer::validate_path(Path::new(path))?;
+        anyhow::ensure!(!path.is_empty() && !path.starts_with('/'), "geçersiz dosya yolu");
+        let root = self.folder_root(folder)?;
+        self.inner.coedit.open(folder, path, root.join(path)).await
+    }
+
+    pub fn coedit_update(&self, folder: Uuid, path: &str, data: &[u8]) -> Result<()> {
+        self.inner.coedit.local_update(folder, path, data)
+    }
+
+    pub fn coedit_aware(&self, folder: Uuid, path: &str, data: String) -> Result<()> {
+        self.inner.coedit.local_aware(folder, path, data)
+    }
+
+    #[doc(hidden)]
+    pub fn net_ref(&self) -> &Net {
+        &self.inner.net
+    }
+
+    /// Ekip klasöründe bir dizin; klasörü tutan bir üyeden okunur (telefon için).
+    pub async fn remote_list(&self, folder: Uuid, dir: &str) -> Result<Vec<crate::remote::RemoteEntry>> {
+        crate::remote::list(self, folder, dir).await
+    }
+
+    /// Ekip klasöründeki bir dosyayı `dest`e indirir (doğrulanmış).
+    pub async fn remote_fetch(&self, folder: Uuid, path: &str, dest: &Path, progress: impl Fn(u64, u64)) -> Result<()> {
+        crate::remote::fetch(self, folder, path, dest, progress).await
+    }
+
+    /// Klasördeki bir dosya için tek seferlik bağlantı (ttl saniye).
+    pub async fn link_create(&self, folder: Uuid, path: &str, ttl: u64) -> Result<crate::link::LinkInfo> {
+        crate::writer::validate_path(Path::new(path))?;
+        anyhow::ensure!(!path.is_empty() && !path.starts_with('/'), "geçersiz dosya yolu");
+        let root = self.folder_root(folder)?;
+        let abs = root.join(path);
+        // Kısayol (symlink) ile klasör dışına çıkılmasın.
+        let (rc, ac) = (std::fs::canonicalize(&root)?, std::fs::canonicalize(&abs)?);
+        anyhow::ensure!(ac.starts_with(&rc), "dosya klasörün dışında");
+        self.inner.links.create(ac, ttl).await
+    }
+
+    pub fn link_list(&self) -> Vec<crate::link::LinkInfo> {
+        self.inner.links.list()
+    }
+
+    pub fn link_revoke(&self, id: &str) -> Result<()> {
+        self.inner.links.revoke(id)
+    }
+
+    pub fn link_forget(&self, id: &str) -> Result<()> {
+        self.inner.links.forget(id)
+    }
+
+    /// Bağlantıdaki dosyanın adı ve boyutu (indirmeden).
+    pub async fn link_peek(&self, ticket: &str) -> Result<crate::link::LinkPeek> {
+        crate::link::peek(&self.inner.net, ticket).await
+    }
+
+    /// Bağlantıdaki dosyayı `dir` içine indirir; doğrulanmış dosyanın yolunu verir.
+    pub async fn link_receive(&self, ticket: &str, dir: &Path, progress: impl Fn(u64, u64)) -> Result<PathBuf> {
+        crate::link::receive(&self.inner.net, ticket, dir, progress).await
+    }
+
+    pub async fn coedit_close(&self, folder: Uuid, path: &str) -> Result<()> {
+        self.inner.coedit.close(folder, path).await
+    }
+
+    /// Belgedeki güncel metin (teşhis/test).
+    pub fn coedit_text(&self, folder: Uuid, path: &str) -> Option<String> {
+        self.inner.coedit.text(folder, path)
+    }
+
+    pub fn coedit_is_writer(&self, folder: Uuid, path: &str) -> bool {
+        self.inner.coedit.is_writer(folder, path)
+    }
+
+    pub fn coedit_participants(&self, folder: Uuid, path: &str) -> usize {
+        self.inner.coedit.participants(folder, path)
+    }
+
+    fn voice_conn_map(&self) -> HashMap<[u8; 32], Connection> {
+        self.inner.voice.conns.lock().unwrap().clone()
+    }
+
+    // ---------------- Kamera ----------------
+
+    /// Kamerayı ses kanalındakilere açar; kareler sadece izleyenlere gider.
+    pub fn camera_start(&self, info: ScreenInfo) -> Result<()> {
+        anyhow::ensure!(self.in_voice(), "kamerayı açmak için ses kanalına katıl");
+        anyhow::ensure!(info.width > 0 && info.height > 0 && info.width <= 1920 && info.height <= 1080 && (1..=60).contains(&info.fps), "geçersiz görüntü ayarı");
+        self.inner.voice.screen.cam_start(info, &self.voice_conns());
+        self.inner.emit(EngineEvent::TeamChanged);
+        Ok(())
+    }
+
+    pub fn camera_stop(&self) {
+        self.inner.voice.screen.cam_stop(&self.voice_conns());
+        self.inner.emit(EngineEvent::TeamChanged);
+    }
+
+    /// Kameramızı izleyen var mı (yoksa kodlamaya gerek yok).
+    pub fn camera_watched(&self) -> bool {
+        self.inner.voice.screen.cam_watched()
+    }
+
+    pub fn camera_send(&self, key: bool, ts: u64, data: &[u8]) {
+        self.inner.voice.screen.cam_send(key, ts, data);
+    }
+
+    /// Kamerasını izleyeceğimiz üyeler (boş: hiçbiri).
+    pub fn camera_watch(&self, peers: Vec<String>) -> Result<()> {
+        let mut set = HashSet::new();
+        for h in peers {
+            set.insert(team::unhex(&h).ok_or_else(|| anyhow::anyhow!("geçersiz üye"))?);
+        }
+        let conns = self.voice_conn_map();
+        self.inner.voice.screen.cam_watch(set, |k| conns.get(k).cloned());
+        Ok(())
+    }
+
+    pub fn camera_request_key(&self, peer: &str) {
+        if let Some(p) = team::unhex(peer) {
+            let conns = self.voice_conn_map();
+            self.inner.voice.screen.cam_request_key(p, |k| conns.get(k).cloned());
+        }
+    }
+
+    // ---------------- Uzaktan kontrol ----------------
+
+    pub fn control_state(&self) -> ControlState {
+        self.inner.voice.screen.control_state()
+    }
+
+    /// İzlediğimiz ekranı kontrol etmek için izin ister.
+    pub fn control_request(&self, peer: &str) -> Result<()> {
+        let p = team::unhex(peer).ok_or_else(|| anyhow::anyhow!("geçersiz üye"))?;
+        let conns = self.voice_conn_map();
+        self.inner.voice.screen.control_request(p, |k| conns.get(k).cloned())
+    }
+
+    /// İsteğimizden vazgeçer ya da kontrolü bırakır.
+    pub fn control_release(&self) {
+        let conns = self.voice_conn_map();
+        self.inner.voice.screen.control_release(|k| conns.get(k).cloned());
+    }
+
+    /// Paylaşan olarak bir kontrol isteğine izin verir ya da reddeder.
+    pub fn control_answer(&self, peer: &str, allow: bool) -> Result<()> {
+        let p = team::unhex(peer).ok_or_else(|| anyhow::anyhow!("geçersiz üye"))?;
+        let conns = self.voice_conn_map();
+        self.inner.voice.screen.control_answer(p, allow, |k| conns.get(k).cloned())
+    }
+
+    /// Paylaşan olarak kontrolü geri alır.
+    pub fn control_revoke(&self) {
+        let conns = self.voice_conn_map();
+        self.inner.voice.screen.control_revoke(|k| conns.get(k).cloned());
+    }
+
+    /// Kontrol ettiğimiz ekrana fare/klavye olayları gönderir. Kontrol bizde değilse `false`.
+    pub fn control_input(&self, events: &[InputEvent]) -> bool {
+        let conns = self.voice_conn_map();
+        self.inner.voice.screen.control_input(events, |k| conns.get(k).cloned())
+    }
+
     pub fn voice_stats(&self) -> Vec<VoicePeerStats> {
         let conns = self.inner.voice.conns.lock().unwrap();
         let stats = self.inner.voice.stats.lock().unwrap();
@@ -2117,8 +2315,11 @@ async fn folder_loop(inner: Arc<Inner>, f: Arc<Folder>) {
         let wake_at = {
             let st = f.st.lock().unwrap();
             let auto = st.cfg.auto_sync;
+            // Elle senkron penceresi açıkken de yeniden denenir: iki taraf aynı anda "Senkronla"ya basınca
+            // bağlantılar çakışıp ikisi de düşebilir; tekrar denenmezse dosyalar hiç geçmez.
+            let window = st.manual_window.is_some_and(|t| now < t);
             let periodic = (st.dirty && auto).then(|| st.last_attempt.map(|t| t + PERIODIC).unwrap_or(now));
-            [st.debounce.deadline(), st.retry_at.filter(|_| auto), periodic].into_iter().flatten().min()
+            [st.debounce.deadline(), st.retry_at.filter(|_| auto || window), periodic].into_iter().flatten().min()
         };
         match wake_at {
             Some(at) => tokio::select! {
@@ -2131,8 +2332,9 @@ async fn folder_loop(inner: Arc<Inner>, f: Arc<Folder>) {
             return;
         }
         let now = Instant::now();
-        let (fire, manual, periodic_due, retry_due, remaining, auto) = {
+        let (fire, manual, periodic_due, retry_due, remaining, auto, window) = {
             let mut st = f.st.lock().unwrap();
+            let window = st.manual_window.is_some_and(|t| now < t);
             let fire = st.debounce.poll(now);
             let manual = std::mem::take(&mut st.manual);
             let periodic_due = st.dirty && st.last_attempt.map(|t| now >= t + PERIODIC).unwrap_or(true);
@@ -2140,13 +2342,13 @@ async fn folder_loop(inner: Arc<Inner>, f: Arc<Folder>) {
             if retry_due {
                 st.retry_at = None;
             }
-            (fire, manual, periodic_due, retry_due, st.debounce.remaining(now), st.cfg.auto_sync)
+            (fire, manual, periodic_due, retry_due, st.debounce.remaining(now), st.cfg.auto_sync, window)
         };
         if fire || manual {
             commit_pending(&inner, &f).await;
         }
         let dirty = f.st.lock().unwrap().dirty;
-        if manual || (auto && (periodic_due || (dirty && (fire || retry_due)))) {
+        if manual || (auto && (periodic_due || (dirty && (fire || retry_due)))) || (!auto && window && dirty && retry_due) {
             sync_out(&inner, &f, dirty || manual).await;
         } else if let Some(r) = remaining {
             inner.set_state(&f, FolderState::Waiting { remaining_secs: r.as_secs() });
@@ -2418,6 +2620,27 @@ fn handle_outcome(inner: &Inner, f: &Folder, store: &mut Store, out: Result<Sess
     );
     let state = match out {
         Ok(SessionOutcome::Synced { .. }) | Ok(SessionOutcome::NothingToDo) => FolderState::Synced { at: now_secs() },
+        // Birlikte düzenlenen dosyada, iki tarafı da oturumda yazılmış sürümler olan çakışma (yazıcı
+        // değişirken olur): içerik zaten ortak belgede, bizimkiyle çöz; yazıcı belgenin son halini yazar.
+        Ok(SessionOutcome::Conflicted { theirs, conflicts }) if !f.internal && inner.coedit.covers(f.id, &conflicts) => {
+            let res: Vec<(PathBuf, Resolution)> = conflicts.iter().map(|c| (c.path.clone(), Resolution::KeepOurs)).collect();
+            let applied = store
+                .resolve(theirs, &res, &inner.author())
+                .and_then(|m| checkout(store, m, &f.sw))
+                .map(|r| r == ApplyResult::Done)
+                .unwrap_or(false);
+            let mut st = f.st.lock().unwrap();
+            st.dirty = true;
+            if applied {
+                st.retry_at = Some(now + ABORT_RETRY);
+            } else {
+                st.rescan = true;
+                st.manual = true;
+                st.retry_at = Some(now + st.backoff);
+                st.backoff = (st.backoff * 2).min(MAX_BACKOFF);
+            }
+            FolderState::Syncing
+        }
         Ok(SessionOutcome::Conflicted { theirs, conflicts }) if f.internal => {
             // Takım alanı: kayıpsız otomatik çözüm, sonra tekrar gönder.
             let res = lossless_resolution(&conflicts);

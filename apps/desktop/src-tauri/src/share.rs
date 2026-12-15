@@ -22,6 +22,9 @@ type SelfView = Arc<Mutex<Option<Channel<InvokeResponseBody>>>>;
 pub struct NativeShare {
     cap: Mutex<Option<Capture>>,
     self_view: SelfView,
+    /// Şu an paylaşılan kaynak (`w:…`/`m:…`); uzaktan kontrolde girdiyi buraya basıyoruz.
+    source: Mutex<Option<String>>,
+    injector: Mutex<Option<rustsync_capture::input::Injector>>,
 }
 
 impl NativeShare {
@@ -32,8 +35,38 @@ impl NativeShare {
         }
     }
 
+    /// Uzaktan kontrol eden kişinin olayları. Paylaşım yoksa hiçbir şey yapmaz.
+    pub fn inject(&self, events: &[rustsync_core::engine::InputEvent]) {
+        use rustsync_capture::input::{Injector, Input};
+        use rustsync_core::engine::InputEvent;
+        let Some(src) = self.source.lock().unwrap().clone() else { return };
+        let ev: Vec<Input> = events
+            .iter()
+            .map(|e| match e {
+                InputEvent::Move { x, y } => Input::Move { x: *x, y: *y },
+                InputEvent::Button { b, down } => Input::Button { b: *b, down: *down },
+                InputEvent::Wheel { dx, dy } => Input::Wheel { dx: *dx, dy: *dy },
+                InputEvent::Key { code, down } => Input::Key { code: code.clone(), down: *down },
+            })
+            .collect();
+        let mut j = self.injector.lock().unwrap();
+        if j.as_ref().is_some_and(|j| j.source() != src) {
+            // Başka pencereye geçilmiş: eskide basılı kalanları bırak.
+            *j = None;
+        }
+        j.get_or_insert_with(|| Injector::new(&src)).apply(&ev);
+    }
+
+    /// Kontrol bitti: basılı tuş ve düğmeleri bırak.
+    pub fn release_input(&self) {
+        // Düşünce `Drop` her şeyi bırakıyor.
+        self.injector.lock().unwrap().take();
+    }
+
     /// Paylaşımı durdurur. Yakalama iş parçacığı kapanırken bekleyeceği için ana iş parçacığında çağırma.
     pub fn stop(&self) {
+        self.release_input();
+        *self.source.lock().unwrap() = None;
         let cap = self.cap.lock().unwrap().take();
         *self.self_view.lock().unwrap() = None;
         if let Some(c) = cap {
@@ -130,6 +163,8 @@ pub async fn screen_share_start(
     let self_view = state.self_view.clone();
     // Önceki paylaşım varsa kapat (başka pencereye geçiş).
     let prev = state.cap.lock().unwrap().take();
+    state.release_input();
+    let src = source.clone();
     let sink = Arc::new(EngineSink { engine, app, self_view });
     let cap = tauri::async_runtime::spawn_blocking(move || {
         if let Some(p) = prev {
@@ -140,6 +175,7 @@ pub async fn screen_share_start(
     .await
     .map_err(|e| e.to_string())??;
     *state.cap.lock().unwrap() = Some(cap);
+    *state.source.lock().unwrap() = Some(src);
     Ok(())
 }
 

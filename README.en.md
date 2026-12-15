@@ -9,16 +9,16 @@
 <p align="center">
   <b>Your own OneDrive for your team's folders.</b><br />
   Keeps the folders you choose in sync with everyone on your team, keeps every version of every file,<br />
-  and brings the team together with chat, a voice channel and screen sharing.<br />
+  and brings the team together with chat, voice, camera, screen sharing and editing together.<br />
   No server, no cloud: your files travel end-to-end encrypted, straight between your computers.
 </p>
 
 <p align="center">
-  <a href="https://github.com/Watercityli/rustsync/releases/latest"><img src="https://img.shields.io/badge/version-0.8.2-5b8cff" alt="Version 0.8.2" /></a>
-  <img src="https://img.shields.io/badge/platform-Windows%2010%20%2F%2011-5b8cff" alt="Platform: Windows 10 / 11" />
+  <a href="https://github.com/Watercityli/rustsync/releases/latest"><img src="https://img.shields.io/badge/version-0.9.0-5b8cff" alt="Version 0.9.0" /></a>
+  <img src="https://img.shields.io/badge/platform-Windows%2010%20%2F%2011%20%C2%B7%20Android-5b8cff" alt="Platform: Windows 10 / 11 · Android" />
   <img src="https://img.shields.io/badge/core-Rust-dea584" alt="Core: Rust" />
   <img src="https://img.shields.io/badge/UI-Tauri%202%20%2B%20Svelte%205-24c8db" alt="UI: Tauri 2 + Svelte 5" />
-  <img src="https://img.shields.io/badge/tests-166%20passing-3ddc97" alt="166 tests passing" />
+  <img src="https://img.shields.io/badge/tests-200%2B%20passing-3ddc97" alt="200+ tests passing" />
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-usage%20license-8b8fa3" alt="License: usage license" /></a>
   <a href="https://www.patreon.com/cw/ErenGun/membership"><img src="https://img.shields.io/badge/Patreon-support-5b8cff?logo=patreon&logoColor=white" alt="Support on Patreon" /></a>
 </p>
@@ -49,7 +49,19 @@ Ask OneDrive to share a single project folder and it starts backing up your Desk
 - **No change is ever lost.** Every sync is a version; if two people touched the same line, you see both side by side and choose.
 - **The team in one place.** Who's online, who's working on which file, chat and voice, all in the same window.
 
-## What's new (0.8.2)
+## What's new (0.9.0)
+
+- 🖱️ **Remote control:** While watching a screen share, click **Request control**. RustSync's own window opens for the sharer; not a single click goes through until they press **Allow**. Once allowed, you use the shared screen with your own mouse and keyboard. The sharer takes control back at once with **Take back control** or, at any moment, **Ctrl+Alt+Esc**; ending the stream also ends control.
+- ✍️ **Edit together:** Open a text file in the folder's new **Files** tab and click **Edit together**. Everyone who opens the same file types at the same time, and each person's cursor shows with their own colour and name. Only one computer saves the file; the others get it through normal sync, so the same file is never written from two places and never conflicts. For text files up to 1 MB.
+- 🔗 **One-time file links for people outside the team:** To send a file to someone who isn't on the team, pick it in **Files**, click **Send with a link** and choose how long it lasts (1 hour, 1 day or 7 days). Send the link that starts with `RSL1-`. Nothing is uploaded to a server: the file goes straight from your computer, end-to-end encrypted, and the link closes once it has been downloaded. Details below in [One-time file links](#one-time-file-links).
+- 📷 **Camera in the voice channel:** Turn your camera on with the camera button in the bottom bar. A camera icon appears next to your name; others click it, or **Show cameras**, to watch. Like screen sharing, video only goes to people watching, encrypted.
+- 📱 **Android app:** Join the team from your phone; browse files in shared folders through a team computer (photos, videos, audio and text open inside the app), write in chat and join the voice channel. The phone doesn't download folders and takes no space. Details in [Phone (Android)](#phone-android).
+- 🔑 **Shorter, safer invite codes:** Codes now start with **RS** and are 5 boxes long (they used to be 15). They're valid for **2 minutes**, single use, and close by themselves after 5 wrong tries. Type the code into the boxes or paste it whole; the boxes fill themselves. Old `OS1-` codes still work.
+- 🖥️ **A clearer viewing screen:** The top strip shows whose screen you're watching, the picture quality and who has control; switch to another stream without leaving the viewer.
+- 🧪 **Tighter tests:** Every new feature has its own tests (nothing typed while editing together is lost, a 24 MB file and 40 files of different sizes arrive byte for byte over a link, an interrupted download resumes, the phone verifies every file it opens). For this release the 2- and 3-device random stress tests ran with 300 different scenarios each; a rare case where sync could get stuck while old-version cleanup was on was found and fixed.
+
+<details>
+<summary>New in 0.8</summary>
 
 - ⚡ **The picker no longer stutters (0.8.2):** While the picker is open, the background blur and animations stop, and thumbnails refresh one at a time, only for visible cards, every three seconds. RustSync's own window is no longer previewed, because that froze the UI and forced a full redraw each time. Downscaling is faster too.
 - 🖥️ **RustSync's own share picker:** The screen button now opens RustSync's own window instead of the plain Windows and browser list. Windows and screens sit on separate tabs, each with a live thumbnail and the app's icon. Minimized windows show up too. Quality and frame rate are picked in the same window; **Enter** or a double-click starts sharing.
@@ -57,14 +69,6 @@ Ask OneDrive to share a single project folder and it starts backing up your Desk
 - 🔁 **Change source:** Switch to another window or screen without ending the stream; viewers keep watching.
 - 🔔 **Told when it ends:** If you close the window you're sharing, the stream ends by itself and a notification says so.
 - 🪶 **No work when nobody watches:** Video is only encoded while someone watches or while you watch your own stream. Thumbnails exist only while the picker is open and leave memory when it closes.
-
-<p align="center">
-  <img src="docs/images/ekran-paylasimi.png" width="820" alt="RustSync's own screen share picker: windows, thumbnails, quality and frame rate" />
-</p>
-
-<details>
-<summary>New in 0.8</summary>
-
 - 🕘 **Version history:** Right-click any file in File Explorer → **RustSync: Version history**, or right-click a file in the app's **History**. Every version of the file is listed day by day with who changed it; see the diff in one click and go back in one click. Going back deletes nothing: the current state stays in the history too. A deleted file can be brought back as it was before deletion.
 - ⏯️ **Transfers that resume:** If the connection drops or the computer shuts down while a large file is on its way, the transfer picks up where it left off instead of starting over. Every piece is verified; missing or damaged data is never written to the file. A progress bar in the sidebar and on the main screen shows how much is done.
 - 🔔 **Sync notifications:** While your files go out it says "uploading to the other side", then "uploaded, sync complete"; files that came in are reported as "arrived on this computer".
@@ -124,7 +128,11 @@ Ask OneDrive to share a single project folder and it starts backing up your Desk
 | **Chat** | Team messaging with an unread counter. Send files, photos and voice messages. Messages travel directly and encrypted, like everything else. |
 | **Roles** | Owner, admin and member. Who can remove members, who can invite, who sets the rules: all in Settings → Team. |
 | **Voice channel** | Discord-style, Opus-compressed, end-to-end encrypted voice. Noise suppression, keyboard filter and push to talk; choose microphone and speakers, sensitivity and per-member volume. The call continues even if you close the window. |
+| **Camera** | Turn your camera on in the voice channel; video only goes to viewers, encrypted. |
 | **Screen sharing** | 720p or 1080p, up to 60 fps. Pick a window or screen in RustSync's own picker (with thumbnails) and switch source without ending the stream. A **LIVE** badge on the sharer's name; you can watch your own stream too. Video is encoded with H.264 only while someone watches, and only goes to viewers. |
+| **Remote control** | A viewer requests control; if the sharer allows it, they use the screen with mouse and keyboard. The sharer can take it back any time (**Ctrl+Alt+Esc**). |
+| **Edit together** | Several people edit a text file at the same time, with everyone's cursor visible. |
+| **Phone** | With the Android app, browse files, chat and join the voice channel. |
 
 ### 🛡️ Sync and safety
 
@@ -135,6 +143,7 @@ Ask OneDrive to share a single project folder and it starts backing up your Desk
 | **Smart merging** | Changes on different lines merge automatically. If they're on the same line, both versions appear side by side: **Mine**, **Theirs**, **Both** or **Edit**. |
 | **Zero data loss** | A file you're saving is never overwritten during sync. Files are transferred byte for byte. Verified with randomized stress tests on 2 and 3 devices. |
 | **Direct and encrypted** | Computers connect to each other with [iroh](https://iroh.computer) (QUIC). No ports to open, no need to be on the same network, and traffic is end-to-end encrypted. Your device key is protected by Windows' own encryption (DPAPI). |
+| **One-time links** | Send a file to someone outside the team with a timed, single-use, encrypted link, straight from your own computer. Nothing is uploaded to a server. |
 | **Large files** | Gigabyte files travel in pieces; if the connection drops they resume where they left off, and every piece is verified. Progress bar and "uploading / uploaded / sync complete" notifications. An unreadable file doesn't stop sync; it's skipped and retried. |
 | **Stays out of your project** | No `.git` or hidden files inside your folder. History lives under `%APPDATA%\RustSync`, and your own Git repo, if you have one, is left alone. |
 
@@ -170,6 +179,8 @@ Requirements: Windows 10 or 11. WebView2 ships with Windows 11; on Windows 10 th
 
 You only install once: the app finds later versions itself and offers **Update now**.
 
+**Phone:** The Android app is on the same page as `RustSync-Android.apk`. See [Phone (Android)](#phone-android) for how to install it.
+
 ## Usage
 
 ### 1. Create or join a team
@@ -179,11 +190,11 @@ You only install once: the app finds later versions itself and offers **Update n
 
 ### 2. Invite members
 
-1. Click **Invite** in the top right, then **Copy code**.
+1. Click **Invite** in the top right, then **Copy code**. The code starts with **RS** and has 5 boxes.
 2. Send the code through a channel you trust (WhatsApp, Discord…).
-3. When they join, the window says "… joined the team".
+3. They type the code into the 5 boxes on the welcome screen or paste it whole. When they join, the window says "… joined the team".
 
-A code is valid for **10 minutes** and **single use**. **New code** invalidates the previous one, and every new code is completely different. By default everyone on the team can invite; the owner or admins can restrict this to admins in **Settings → Team**. Everyone recognizes the new member automatically.
+A code is valid for **2 minutes** and **single use**, and closes by itself after 5 wrong tries. It holds a 115-bit random secret: guessing it is practically impossible, and even a captured code is useless after 2 minutes. The connection address and the pairing key are derived from that secret; the code itself is never sent over the network. **New code** invalidates the previous one, and every new code is completely different. By default everyone on the team can invite; the owner or admins can restrict this to admins in **Settings → Team**. Everyone recognizes the new member automatically.
 
 ### 3. Share a folder
 
@@ -243,6 +254,59 @@ Works comfortably for up to 5–6 people.
 4. **To watch your own stream**, click your name or your **LIVE** badge: in the small window **Watch my stream** opens the preview, **Watch large** shows it in the main area, **Change source** opens the picker again (the stream keeps going), **End stream** stops sharing.
 
 If you close the window you're sharing, the stream ends by itself and you get a notification. On slower computers or weak connections, 720p at 30 fps runs smoother.
+
+### Camera
+
+In the voice channel, click the camera button in the bottom bar. Windows may ask for camera permission the first time. A camera icon appears next to everyone whose camera is on; click it, or **Show cameras**, to open the video in the large area. You see your own picture when your camera is on. Nothing is sent while nobody watches.
+
+### Remote control
+
+1. While watching someone's screen, click **Request control** in the viewer's top strip.
+2. RustSync's own **Control request** window opens for the sharer: **Allow** or **Decline**. No click or key goes through before it's allowed.
+3. While you have control, the top strip says so; you use the shared screen with your own mouse and keyboard. **Stop controlling** hands it back.
+4. The sharer takes control back at once with **Take back control** or, any time, **Ctrl+Alt+Esc**. Control also ends when the stream ends or someone leaves the channel.
+
+Control only works inside the shared window or screen. Clicks can't be sent to Windows prompts that ask for administrator rights (UAC).
+
+### Edit together
+
+1. Open the folder's **Files** tab and pick a text file (code, notes, `.md`, `.txt`…).
+2. Click **Edit together**. Whatever anyone with the same file open types shows up for everyone right away, and each person's cursor sits there with their name and colour.
+3. Changes save by themselves. One computer on the team writes the file to disk, and the top strip shows whose it is; the others get it through normal sync. That way the same file is never written from two places and never conflicts.
+
+Works with text files up to 1 MB. If you change the file in another program (e.g. Notepad) during the session, that change is merged into the document too, not lost.
+
+### One-time file links
+
+To send a file to someone who isn't on the team:
+
+1. In the **Files** tab, pick the file and click **Send with a link**.
+2. Choose how long it lasts (**1 hour**, **1 day** or **7 days**), click **Create link**, then **Copy link**. The link starts with `RSL1-`.
+3. Send the link. The links you've sent are listed under **Links you sent** in **Files**: waiting, downloaded, expired or cancelled. You can **Cancel** one any time.
+
+**What the person receiving it needs:**
+
+- RustSync **0.9.0 or later**. They don't need to join the team or make an account.
+- They click **Receive a file by link** on the welcome screen (or, if they're on a team, in **Files**) and paste the link. They see the file's name and size and click **Download**. The file goes to their **Downloads** folder; if a file with that name exists, it isn't overwritten but saved as `name (2).ext`.
+
+**Good to know:**
+
+- The file comes from your computer; there's no server. Your computer must stay on with RustSync running until the download finishes.
+- The link is single use: it closes once the file has fully arrived and the other side has verified it. If a download is interrupted, the same link resumes where it stopped.
+- If you change the file after creating the link, the link stops working; create a new one.
+- The transfer is end-to-end encrypted. Every byte that arrives is checked against what was sent; if it doesn't match, the file isn't saved. After 5 tries with a wrong key, the link locks.
+
+### Phone (Android)
+
+1. Download `RustSync-Android.apk` from the [latest release](https://github.com/Watercityli/rustsync/releases/latest) to your phone and install it (Android 8 or later). The phone may ask you to allow installs from this source.
+2. In RustSync on your computer click **Invite**; on the phone type your name and enter the code that starts with RS into the 5 boxes.
+3. Tabs at the bottom: **Files**, **Chat**, **Voice**, **Team**.
+
+- **Files:** Browse the shared folders. Files aren't downloaded to the phone; the one you open comes, verified, from a team computer that holds that folder and is online. Photos, videos, audio and text files up to 2 MB open inside the app. Opened files sit in a small cache that **Team → Clear the cache of opened files** removes. If every computer holding the folder is off, it tells you.
+- **Chat:** Read and write in the team chat; open photo attachments.
+- **Voice:** Join the voice channel; it asks for microphone permission the first time. Android may cut audio when the app goes to the background.
+
+The phone doesn't sync folders or change files; it only looks. Screen sharing, camera, remote control and editing together are on the computer only for now.
 
 ### File locks
 
@@ -331,7 +395,7 @@ The owner and admins can remove members (an admin can't remove the owner). A rem
 <details>
 <summary><b>The invite code doesn't work.</b></summary>
 
-Codes are valid for 10 minutes and single use. The code box checks the format right away; if it says the text doesn't look like an invite code, it was copied partially. Long codes from 0.4 and earlier still work. Make sure the inviter's app is open, or ask for a **New code**.
+Codes are valid for 2 minutes and single use, and close after 5 wrong tries. The boxes check the format right away and tell you about a missing or wrong letter before you join. Old `OS1-` codes and the long codes from 0.4 and earlier still work. Make sure the inviter's app is open, or ask for a **New code**.
 </details>
 
 <details>
@@ -371,10 +435,24 @@ Interface text is written in Turkish and translated with `t("…")`; English str
 
 ### Releasing
 
-1. Bump the version in `apps/desktop/src-tauri/tauri.conf.json`, `apps/desktop/package.json` (and `package-lock.json`), the three `Cargo.toml` files (`crates/core`, `crates/capture`, `apps/desktop/src-tauri`) and `Cargo.lock`, then commit and push.
+1. Bump the version in `apps/desktop/src-tauri/tauri.conf.json`, `apps/desktop/package.json` (and `package-lock.json`), the three `Cargo.toml` files (`crates/core`, `crates/capture`, `apps/desktop/src-tauri`) and `Cargo.lock`, then commit and push. The phone app's version lives in `apps/mobile/package.json` and in `Cargo.toml` and `tauri.conf.json` under `apps/mobile/src-tauri`.
 2. On GitHub: **Actions → Release → Run workflow** with the tag (e.g. `v0.5.0`).
 
 The workflow runs the tests on Windows, builds the installer, signs it for the updater and uploads it with `latest.json` to Releases. The `TAURI_SIGNING_PRIVATE_KEY` secret must be set in the repository settings.
+
+The same workflow also builds the Android APK and adds it to the release. To sign the APK with the same key every time, add two secrets in the repository settings (**Settings → Secrets and variables → Actions**):
+
+```bash
+# once, on your own computer (needs Java's keytool)
+keytool -genkeypair -v -storetype PKCS12 -keystore rustsync.p12 -alias rustsync -keyalg RSA -keysize 4096 -validity 10000
+# ANDROID_KEYSTORE: the file as base64
+base64 -w0 rustsync.p12
+```
+
+- `ANDROID_KEYSTORE`: the base64 output above
+- `ANDROID_KEYSTORE_PASSWORD`: the keystore password
+
+Without them, the APK is signed with a temporary key on each build, and installing a new version on a phone means uninstalling the old one first. Don't lose the keystore file or share it.
 
 ### Project layout
 
@@ -387,20 +465,23 @@ rustsync/
 │   ├── src/              Svelte 5 UI
 │   ├── public/           Audio processing (AudioWorklet)
 │   └── preview/          UI preview in the browser with mock data
+├── apps/mobile/          Android app (Tauri 2 + Svelte 5): files, chat, voice
 └── docs/                 Architecture, security, design notes and plans (Turkish)
 ```
 
 ## Status
 
-Version **0.8.2**. 168 automated tests run on Linux and Windows for every push. What they verify:
+Version **0.9.0**. More than 200 automated tests run on Linux and Windows for every push, and the Android app is built on every push too. What they verify:
 
 - **Data integrity:** Every kind of file (binary, empty, large, Unicode-named, paths over 260 characters) arrives bit for bit. A transfer cut off midway completes intact after the app reopens. Simultaneous edits are never lost; an update to a locked file on Windows is written once the lock is released.
-- **Sync:** Merging, conflicts, interrupted and concurrent syncs, syncing after old versions are cleaned up, randomized stress tests on 2 and 3 devices (everyone converges, no version is lost) and end-to-end team sync between three engines over a real network.
+- **Sync:** Merging, conflicts, interrupted and concurrent syncs, syncing after old versions are cleaned up, randomized stress tests on 2 and 3 devices (everyone converges, no version is lost) and end-to-end team sync between three engines over a real network. The stress tests can run with more scenarios on demand (`FUZZ_SEEDS=1000 cargo test --release -p rustsync-core --test fuzz`).
 - **Team and security:** Roles and permissions, new members joining, invite attacks, unsafe file paths, lossless migration of the device key to Windows encryption, migrating to team profiles and shutting the engine down safely when switching teams.
+- **New in 0.9.0:** When editing together, nothing either person types is lost and the file is written from one place only; over a one-time link, a 24 MB file and 40 files from 0 bytes to 3 MB arrive byte for byte, an interrupted download resumes, a wrong key is refused and locks the link, an expired or changed file isn't sent, and an existing file is never overwritten; the phone verifies every file it opens and people outside the team can't browse files; the new invite code is single use, lasts 2 minutes and closes after wrong tries; remote control doesn't work without permission and can be taken back.
 - **Features:** File locks, per-computer selective sync, per-file sync notifications, screen frames reaching only viewers, and the screen encoder (no encoding while nobody watches, key frames on source change and on request, color conversion).
 
 Known limits:
 - Designed for Windows; macOS and Linux compile but are untested.
+- The Android app is built automatically but hasn't been widely tried on real phones yet. Please report problems.
 - The installer has no code-signing certificate, so SmartScreen warns on first install. Updates are signed with a separate key and verified.
 - Some messages coming from the sync engine (mostly errors) are still in Turkish.
 

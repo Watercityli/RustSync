@@ -35,6 +35,8 @@ pub enum Msg {
     PackOffer { id: [u8; 32], len: u64, chunks: Vec<[u8; 32]> },
     /// "Bu kadar parçan bende zaten doğrulanmış duruyor, gerisini gönder."
     PackResume { from: u32 },
+    /// "Senin HEAD'indeki şu içerikler bende yok, gönder." Sadece iki taraf da CAP_WANT biliyorsa.
+    Want { blobs: Vec<[u8; 20]> },
 }
 
 pub fn oid_bytes(o: Oid) -> [u8; 20] {
@@ -74,8 +76,14 @@ pub async fn recv<R: AsyncRead + Unpin>(r: &mut R) -> Result<Msg> {
 const CAPS_MAGIC: &[u8; 4] = b"RSC1";
 /// Kaldığı yerden devam eden, parça özetli aktarım.
 pub const CAP_RESUME: u8 = 1;
+/// Pack alışverişinden sonra iki taraf, karşının HEAD'inde olup kendisinde olmayan içerikleri ister.
+/// (Eski sürüm temizliği yüzünden bir commit elde olup içeriği olmayabilir; birleştirme ya da açma
+/// onsuz takılır.)
+pub const CAP_WANT: u8 = 2;
 /// Bu sürümün desteklediği her şey.
-pub const MY_CAPS: u8 = CAP_RESUME;
+pub const MY_CAPS: u8 = CAP_RESUME | CAP_WANT;
+/// Tek istekte en fazla bu kadar nesne (çerçeve sınırının çok altında).
+const MAX_WANT: usize = 200_000;
 
 /// `send` gibi, ama çerçevenin sonuna yetenek baytını da ekler (sadece Hello için).
 pub async fn send_with_caps<W: AsyncWrite + Unpin>(w: &mut W, m: &Msg, caps: u8) -> Result<()> {
@@ -258,6 +266,115 @@ async fn ingest_file(git_dir: std::path::PathBuf, tmp: &InFile) -> Result<()> {
         .map_err(|e| anyhow::anyhow!("pack kaydetme durdu: {e}"))?
 }
 
+/// Karşının HEAD'inde olup bu depoda bulunmayan içerikler. Karşının HEAD commit'i elde yoksa bilinemez (boş).
+pub(crate) fn missing_for(repo: &git2::Repository, mine: Option<Oid>, theirs: Option<Oid>) -> Result<Vec<Oid>> {
+    let Some(theirs) = theirs else { return Ok(vec![]) };
+    let Ok(tc) = repo.find_commit(theirs) else { return Ok(vec![]) };
+    let theirs_tree = tc.tree()?;
+    let mine_tree = match mine.map(|m| repo.find_commit(m).and_then(|c| c.tree())) {
+        Some(Ok(t)) => Some(t),
+        _ => None,
+    };
+    let odb = repo.odb()?;
+    let diff = repo.diff_tree_to_tree(mine_tree.as_ref(), Some(&theirs_tree), None)?;
+    let mut out = Vec::new();
+    let mut seen = std::collections::HashSet::new();
+    for d in diff.deltas() {
+        let nf = d.new_file();
+        let id = nf.id();
+        if id.is_zero() || nf.mode() == git2::FileMode::Commit || !seen.insert(id) {
+            continue;
+        }
+        if !odb.exists(id) {
+            out.push(id);
+            if out.len() >= MAX_WANT {
+                break;
+            }
+        }
+    }
+    Ok(out)
+}
+
+/// İstenen nesnelerin (elde olanların) pack'i.
+async fn prepare_blobs_pack(git_dir: std::path::PathBuf, ids: Vec<Oid>) -> Result<OutPack> {
+    if ids.is_empty() {
+        return Ok(OutPack { dir: None, file: None });
+    }
+    let dir = std::env::temp_dir().join(format!("rustsync-want-{:016x}", rand::random::<u64>()));
+    std::fs::create_dir_all(&dir)?;
+    let mut out = OutPack { dir: Some(dir.clone()), file: None };
+    let file = tokio::task::spawn_blocking(move || -> Result<Option<std::path::PathBuf>> {
+        let repo = git2::Repository::open(&git_dir)?;
+        let odb = repo.odb()?;
+        let mut pb = repo.packbuilder()?;
+        pb.set_threads(0);
+        let mut any = false;
+        for id in ids {
+            if odb.read_header(id).is_ok_and(|(_, k)| k == git2::ObjectType::Blob) {
+                pb.insert_object(id, None)?;
+                any = true;
+            }
+        }
+        if !any {
+            return Ok(None);
+        }
+        pb.write(&dir, 0o644)?;
+        Ok(std::fs::read_dir(&dir)?.flatten().map(|e| e.path()).find(|p| p.extension().is_some_and(|x| x == "pack")))
+    })
+    .await
+    .map_err(|e| anyhow::anyhow!("istenen içerik hazırlama durdu: {e}"))??;
+    out.file = file;
+    Ok(out)
+}
+
+/// Pack'lerden sonra: iki taraf da karşının HEAD'inde olup kendisinde olmayan içerikleri ister ve
+/// karşının istediklerini gönderir. Böylece birleştirme ve açma, budanmış eski içerik yüzünden takılmaz.
+pub async fn exchange_wanted<S: AsyncRead + AsyncWrite + Unpin>(
+    stream: &mut S,
+    store: &mut Store,
+    mine: Option<Oid>,
+    theirs: Option<Oid>,
+) -> Result<usize> {
+    let git_dir = store.repo.path().to_path_buf();
+    let want = {
+        let g = git_dir.clone();
+        tokio::task::spawn_blocking(move || missing_for(&git2::Repository::open(&g)?, mine, theirs))
+            .await
+            .map_err(|e| anyhow::anyhow!("eksik içerik arama durdu: {e}"))??
+    };
+    let asked = want.len();
+    // İstekler aynı anda gider ve gelir (iki taraf da büyük liste yazarken kilitlenmesin).
+    let peer_wants: Vec<Oid> = {
+        let (mut rd, mut wr) = tokio::io::split(&mut *stream);
+        let msg = Msg::Want { blobs: want.iter().copied().map(oid_bytes).collect() };
+        let (_, got) = tokio::try_join!(send(&mut wr, &msg), recv(&mut rd))?;
+        match got {
+            Msg::Want { blobs } => blobs.iter().take(MAX_WANT).map(to_oid).collect(),
+            m => anyhow::bail!("beklenmeyen mesaj: {m:?}"),
+        }
+    };
+    let out = prepare_blobs_pack(git_dir.clone(), peer_wants).await.context("istenen içerik hazırlama")?;
+    let tmp = InFile::new();
+    let got = {
+        let (mut rd, mut wr) = tokio::io::split(&mut *stream);
+        let (_, got) = tokio::try_join!(
+            async { stream_pack(&mut wr, &out).await.context("istenen içerik gönderme") },
+            async {
+                let first = tokio::time::timeout(FIRST_CHUNK_WAIT, recv(&mut rd))
+                    .await
+                    .map_err(|_| anyhow::anyhow!("karşı taraf yanıt vermiyor"))??;
+                chunks_to_file(&mut rd, &tmp.0, first).await.context("istenen içerik alma")
+            },
+        )?;
+        got
+    };
+    drop(out);
+    if got > 0 {
+        ingest_file(git_dir, &tmp).await.context("istenen içerik kaydetme")?;
+    }
+    Ok(asked)
+}
+
 /// İki taraf aynı anda gönderip alır. Sırayla yapılırsa (önce gönder, sonra al) iki taraf da büyük
 /// pack gönderirken akış pencereleri dolar ve ikisi de karşının okumasını bekleyip kilitlenir.
 pub async fn exchange_packs<S: AsyncRead + AsyncWrite + Unpin>(
@@ -337,7 +454,7 @@ pub(crate) fn write_pack_at(git_dir: &std::path::Path, have: &[Oid], want: Oid, 
     }
     let mut pb = repo.packbuilder()?;
     pb.set_threads(0);
-    insert_available(&repo, &mut pb, walk, have).context("pack yürüyüşü")?;
+    insert_available(&repo, &mut pb, walk, have, want).context("pack yürüyüşü")?;
     pb.write(dir, 0o644).context("pack dosyası yazma")?;
     std::fs::read_dir(dir)?
         .flatten()
@@ -350,12 +467,13 @@ pub(crate) fn write_pack_at(git_dir: &std::path::Path, have: &[Oid], want: Oid, 
 /// Karşının zaten sahip olduğu commit'lerde AYNI YOLDA duran nesneler gönderilmez: değişmemiş dosya karşıda ya
 /// vardır (karşı da değiştirmediyse, HEAD'inde durur) ya da gerekmez (karşı değiştirdiyse onun hâli kazanır).
 /// Farklı yolda aynı içerik (kopya, eski hâle dönüş) her zaman gönderilir; karşı onu budamış olabilir.
-fn insert_available(repo: &git2::Repository, pb: &mut git2::PackBuilder<'_>, walk: git2::Revwalk<'_>, have: &[Oid]) -> Result<()> {
+fn insert_available(repo: &git2::Repository, pb: &mut git2::PackBuilder<'_>, walk: git2::Revwalk<'_>, have: &[Oid], want: Oid) -> Result<()> {
     use std::collections::HashSet;
     let odb = repo.odb()?;
     let commits: Vec<Oid> = walk.collect::<std::result::Result<_, _>>()?;
     let sending: HashSet<Oid> = commits.iter().copied().collect();
-    let mut boundary: Vec<Oid> = have.iter().copied().filter(|h| repo.find_commit(*h).is_ok()).take(1).collect();
+    let newest_common: Option<Oid> = have.iter().copied().find(|h| repo.find_commit(*h).is_ok());
+    let mut boundary: Vec<Oid> = newest_common.into_iter().collect();
     for c in &commits {
         for p in repo.find_commit(*c)?.parent_ids() {
             if !sending.contains(&p) {
@@ -372,16 +490,26 @@ fn insert_available(repo: &git2::Repository, pb: &mut git2::PackBuilder<'_>, wal
         if !known.insert((String::new(), tree.id())) {
             continue;
         }
-        let _ = tree.walk(git2::TreeWalkMode::PreOrder, |dir, e| {
-            // Klasörler "ad/" biçiminde (gezinmedeki anahtarla aynı).
-            let slash = if e.kind() == Some(git2::ObjectType::Tree) { "/" } else { "" };
-            let path = format!("{dir}{}{slash}", e.name().unwrap_or(""));
-            if known.insert((path, e.id())) { git2::TreeWalkResult::Ok } else { git2::TreeWalkResult::Skip }
-        });
+        tree_pairs(&tree, &mut known);
+    }
+    // Uç commit (karşının birleştireceği ya da açacağı hâl) daha sıkı: içeriği sadece karşının en yeni ortak
+    // commit'inde AYNI YOLDA duruyorsa atlanır. Eski bir ortak commit'te durması yetmez; karşı o dosyayı
+    // sonra değiştirip eski içeriği budamış olabilir, o zaman birleştirmede ya da açarken eksik kalır.
+    let mut tip_known: HashSet<(String, Oid)> = HashSet::new();
+    if let Some(Ok(tree)) = newest_common.map(|c| repo.find_commit(c).and_then(|c| c.tree())) {
+        tip_known.insert((String::new(), tree.id()));
+        tree_pairs(&tree, &mut tip_known);
     }
     let mut added: HashSet<Oid> = HashSet::new();
     let mut visited: HashSet<(String, Oid)> = HashSet::new();
-    for c in commits {
+    // Uç önce: onun nesneleri sıkı kuralla eklenir, sonra kalan commit'ler gevşek kuralla.
+    let mut order = commits;
+    if let Some(i) = order.iter().position(|c| *c == want) {
+        let tip = order.remove(i);
+        order.insert(0, tip);
+    }
+    for c in order {
+        let known = if c == want { &tip_known } else { &known };
         pb.insert_object(c, None)?;
         let root = repo.find_commit(c)?.tree_id();
         let mut stack = vec![(String::new(), root)];
@@ -409,6 +537,15 @@ fn insert_available(repo: &git2::Repository, pb: &mut git2::PackBuilder<'_>, wal
         }
     }
     Ok(())
+}
+
+/// Ağaçtaki her (yol, nesne) çifti; klasörler "ad/" biçiminde (gezinmedeki anahtarla aynı).
+fn tree_pairs(tree: &git2::Tree<'_>, out: &mut std::collections::HashSet<(String, Oid)>) {
+    let _ = tree.walk(git2::TreeWalkMode::PreOrder, |dir, e| {
+        let slash = if e.kind() == Some(git2::ObjectType::Tree) { "/" } else { "" };
+        let path = format!("{dir}{}{slash}", e.name().unwrap_or(""));
+        if out.insert((path, e.id())) { git2::TreeWalkResult::Ok } else { git2::TreeWalkResult::Skip }
+    });
 }
 
 fn ingest_pack_at(repo: &git2::Repository, path: &std::path::Path) -> Result<()> {
@@ -507,6 +644,7 @@ mod tests {
             Msg::Error("x".into()),
             Msg::PackOffer { id: [7; 32], len: 3 << 20, chunks: vec![[1; 32], [2; 32], [3; 32]] },
             Msg::PackResume { from: 2 },
+            Msg::Want { blobs: vec![[7; 20], [8; 20]] },
         ]
     }
 

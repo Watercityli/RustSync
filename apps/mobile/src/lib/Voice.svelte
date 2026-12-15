@@ -1,0 +1,80 @@
+<script lang="ts">
+  import { t } from "../../../desktop/src/lib/i18n.svelte";
+  import { voice } from "../../../desktop/src/lib/voice.svelte";
+  import { hue } from "./api";
+  import { m } from "./state.svelte";
+
+  const me = $derived(m.team?.members.find((x) => x.me));
+  const inside = $derived(m.team?.members.filter((x) => x.in_voice || (x.me && voice.joined)) ?? []);
+
+  async function join() {
+    await voice.join(me?.id ?? "");
+    if (voice.error) m.notify(voice.error, "error");
+    m.refresh();
+  }
+  async function leave() {
+    await voice.leave();
+    m.refresh();
+  }
+</script>
+
+<section class="voice">
+  <div class="head">
+    <h2>{t("Ses kanalı")}</h2>
+    <p class="muted">{inside.length ? t("{n} kişi kanalda", { n: String(inside.length) }) : t("Kanalda kimse yok")}</p>
+  </div>
+
+  <ul class="people">
+    {#each inside as p (p.id)}
+      <li class:talk={!!voice.speaking[p.id]}>
+        <span class="av" style="--h:{hue(p.id)}">{p.name.slice(0, 1).toLocaleUpperCase("tr")}</span>
+        <span class="nm">{p.name}{p.me ? ` (${t("sen")})` : ""}</span>
+        {#if p.me && voice.deafened}<span class="tag">{t("sağır")}</span>
+        {:else if p.me && voice.muted}<span class="tag">{t("sessiz")}</span>
+        {:else if !p.me && voice.joined && !p.voice_connected}<span class="tag dim">{t("bağlanıyor")}</span>{/if}
+      </li>
+    {/each}
+  </ul>
+
+  {#if !voice.supported()}
+    <p class="err">{t("Bu telefonun tarayıcı bileşeni ses kodlamayı desteklemiyor. Android System WebView'u Play Store'dan güncelleyip tekrar dene.")}</p>
+  {/if}
+
+  <div class="controls">
+    {#if voice.joined}
+      <button class="round" class:off={voice.muted} onclick={() => voice.toggleMute()} aria-label={voice.muted ? t("Mikrofonu aç") : t("Mikrofonu kapat")}>
+        <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5 11a7 7 0 0 0 14 0M12 18v3" />{#if voice.muted}<path d="M4 4l16 16" />{/if}</svg>
+        <span>{voice.muted ? t("Sessiz") : t("Mikrofon")}</span>
+      </button>
+      <button class="round" class:off={voice.deafened} onclick={() => voice.toggleDeafen()} aria-label={voice.deafened ? t("Sesi aç") : t("Sağırlaştır")}>
+        <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 14v-2a8 8 0 0 1 16 0v2" /><rect x="3" y="14" width="4" height="6" rx="1.5" /><rect x="17" y="14" width="4" height="6" rx="1.5" />{#if voice.deafened}<path d="M4 4l16 16" />{/if}</svg>
+        <span>{voice.deafened ? t("Sağır") : t("Hoparlör")}</span>
+      </button>
+      <button class="round leave" onclick={leave} aria-label={t("Ayrıl")}>
+        <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 15c4-4 12-4 16 0l-2 3-3-1v-2a9 9 0 0 0-6 0v2l-3 1z" /></svg>
+        <span>{t("Ayrıl")}</span>
+      </button>
+    {:else}
+      <button class="primary big" disabled={voice.joining || !voice.supported()} onclick={join}>{voice.joining ? t("Bağlanıyor…") : t("Ses kanalına katıl")}</button>
+    {/if}
+  </div>
+  <p class="faint small">{t("Uygulamayı arka plana alınca Android sesi kesebilir; konuşurken RustSync açık kalsın.")}</p>
+</section>
+
+<style>
+  .voice { display: flex; flex-direction: column; gap: 16px; padding: 18px 16px; height: 100%; overflow: auto; }
+  .people { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; flex: 1; }
+  .people li { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 12px; background: var(--ink-2); border: 1px solid var(--line); }
+  .people li.talk { border-color: var(--ok); box-shadow: 0 0 0 1px var(--ok) inset; }
+  .av { width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; font-weight: 700; background: hsl(var(--h) 55% 32%); color: hsl(var(--h) 80% 88%); flex: none; }
+  .nm { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 15px; }
+  .tag { font-size: 11.5px; padding: 2px 8px; border-radius: 999px; background: rgba(248, 113, 113, 0.14); color: var(--bad); }
+  .tag.dim { background: var(--accent-soft); color: var(--signal); }
+  .controls { display: flex; justify-content: center; gap: 18px; }
+  .round { width: 84px; height: 84px; border-radius: 50%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-size: 11.5px; padding: 0; }
+  .round.off { color: var(--bad); border-color: rgba(248, 113, 113, 0.4); }
+  .round.leave { background: rgba(248, 113, 113, 0.16); color: var(--bad); border-color: rgba(248, 113, 113, 0.4); }
+  .big { width: 100%; height: 54px; font-size: 16px; }
+  .err { color: var(--bad); font-size: 13.5px; }
+  .small { font-size: 12px; text-align: center; }
+</style>

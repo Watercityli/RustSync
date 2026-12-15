@@ -445,32 +445,51 @@ pub async fn voice_join(
     Ok(())
 }
 
-/// Ekran paylaşımı olayları: `[0][üye 64][anahtar][zaman 8][kare]` ya da `[1]` (anahtar kare iste).
+/// Ekran paylaşımı, kamera ve uzaktan kontrol olayları arayüze ham baytlarla gidiyor:
+/// `[0][üye 64][anahtar][zaman 8][kare]` ekran karesi, `[1]` ekran için anahtar kare iste,
+/// `[2][üye 64][anahtar][zaman 8][kare]` kamera karesi, `[3][json]` kontrol durumu, `[4]` kamera için anahtar kare iste.
 #[tauri::command]
 pub async fn screen_subscribe(
     engine: CurEngine,
     app: tauri::AppHandle,
     on_event: tauri::ipc::Channel<tauri::ipc::InvokeResponseBody>,
 ) -> CmdResult<()> {
+    use rustsync_core::engine::ScreenEvent;
     use tauri::Manager;
     let mut rx = engine.screen_events();
     tauri::async_runtime::spawn(async move {
         while let Some(ev) = rx.recv().await {
-            // Anahtar kare isteği doğrudan Rust'taki kodlayıcıya; arayüze gidip gelmesin.
-            if matches!(ev, rustsync_core::engine::ScreenEvent::KeyRequest) {
-                app.state::<crate::share::NativeShare>().request_key();
-            }
+            let share = app.state::<crate::share::NativeShare>();
             let b = match ev {
-                rustsync_core::engine::ScreenEvent::Frame { peer, key, ts, data } => {
+                // Anahtar kare isteği doğrudan Rust'taki kodlayıcıya; arayüze gidip gelmesin.
+                ScreenEvent::KeyRequest => {
+                    share.request_key();
+                    vec![1]
+                }
+                ScreenEvent::Frame { peer, cam, key, ts, data } => {
                     let mut b = Vec::with_capacity(74 + data.len());
-                    b.push(0);
+                    b.push(if cam { 2 } else { 0 });
                     b.extend_from_slice(peer.as_bytes());
                     b.push(key as u8);
                     b.extend_from_slice(&ts.to_be_bytes());
                     b.extend_from_slice(&data);
                     b
                 }
-                rustsync_core::engine::ScreenEvent::KeyRequest => vec![1],
+                ScreenEvent::CamKeyRequest => vec![4],
+                ScreenEvent::Control(c) => {
+                    // Kimse kontrol etmiyorsa basılı kalan bir şey olmasın.
+                    if c.controller.is_none() {
+                        share.release_input();
+                    }
+                    let mut b = vec![3];
+                    b.extend_from_slice(&serde_json::to_vec(&c).unwrap_or_default());
+                    b
+                }
+                // Girdi arayüze uğramadan doğrudan paylaşılan pencereye.
+                ScreenEvent::Input(v) => {
+                    share.inject(&v);
+                    continue;
+                }
             };
             if on_event.send(tauri::ipc::InvokeResponseBody::Raw(b)).is_err() {
                 break;
@@ -524,6 +543,89 @@ pub fn screen_send(engine: CurEngine, request: tauri::ipc::Request<'_>) {
     }
     let ts = u64::from_be_bytes(b[1..9].try_into().unwrap());
     engine.screen_send(b[0] == 1, ts, &b[9..]);
+}
+
+// ---------------- Kamera ----------------
+
+#[tauri::command]
+pub async fn camera_start(engine: CurEngine, info: rustsync_core::engine::ScreenInfo) -> CmdResult<()> {
+    engine.camera_start(info).map_err(err)
+}
+
+#[tauri::command]
+pub async fn camera_stop(engine: CurEngine) {
+    engine.camera_stop();
+}
+
+#[tauri::command]
+pub fn camera_watched(engine: CurEngine) -> bool {
+    engine.camera_watched()
+}
+
+#[tauri::command]
+pub async fn camera_watch(engine: CurEngine, peers: Vec<String>) -> CmdResult<()> {
+    engine.camera_watch(peers).map_err(err)
+}
+
+#[tauri::command]
+pub async fn camera_request_key(engine: CurEngine, peer: String) {
+    engine.camera_request_key(&peer);
+}
+
+/// Ham gövde: `[anahtar][zaman 8][kare]`.
+#[tauri::command]
+pub fn camera_send(engine: CurEngine, request: tauri::ipc::Request<'_>) {
+    let owned;
+    let b: &[u8] = match request.body() {
+        tauri::ipc::InvokeBody::Raw(b) => b,
+        tauri::ipc::InvokeBody::Json(v) => match rustsync_core::ipc::json_bytes(v) {
+            Some(x) => {
+                owned = x;
+                &owned
+            }
+            None => return,
+        },
+    };
+    if b.len() < 10 {
+        return;
+    }
+    let ts = u64::from_be_bytes(b[1..9].try_into().unwrap());
+    engine.camera_send(b[0] == 1, ts, &b[9..]);
+}
+
+// ---------------- Uzaktan kontrol ----------------
+
+#[tauri::command]
+pub fn control_state(engine: CurEngine) -> rustsync_core::engine::ControlState {
+    engine.control_state()
+}
+
+#[tauri::command]
+pub async fn control_request(engine: CurEngine, peer: String) -> CmdResult<()> {
+    engine.control_request(&peer).map_err(err)
+}
+
+#[tauri::command]
+pub async fn control_release(engine: CurEngine) {
+    engine.control_release();
+}
+
+#[tauri::command]
+pub async fn control_answer(engine: CurEngine, peer: String, allow: bool) -> CmdResult<()> {
+    engine.control_answer(&peer, allow).map_err(err)
+}
+
+#[tauri::command]
+pub async fn control_revoke(engine: CurEngine, share: tauri::State<'_, crate::share::NativeShare>) -> CmdResult<()> {
+    share.release_input();
+    engine.control_revoke();
+    Ok(())
+}
+
+/// Kontrol ettiğimiz ekrana fare/klavye olayları. Kontrol bizde değilse `false`.
+#[tauri::command]
+pub fn control_input(engine: CurEngine, events: Vec<rustsync_core::engine::InputEvent>) -> bool {
+    engine.control_input(&events)
 }
 
 #[tauri::command]
@@ -718,4 +820,142 @@ pub fn ptt_stop(state: tauri::State<'_, PushToTalk>) {
     if let Some(s) = state.0.lock().unwrap().take() {
         s.store(true, std::sync::atomic::Ordering::Relaxed);
     }
+}
+
+/// Dosyayı birlikte düzenlemeye açar. Dönen: belgenin tam hali (ham bayt). Olaylar kanaldan:
+/// `[0]+güncelleme`, `[1]+json imleç`, `[2]+json katılımcılar`, `[3]` kaydedildi, `[4]+hata metni`.
+#[tauri::command]
+pub async fn coedit_open(
+    engine: CurEngine,
+    folder_id: String,
+    path: String,
+    on_event: tauri::ipc::Channel<tauri::ipc::InvokeResponseBody>,
+) -> CmdResult<tauri::ipc::Response> {
+    use rustsync_core::coedit::CoEvent;
+    let (state, mut rx) = engine.coedit_open(uuid(&folder_id)?, &path).await.map_err(err)?;
+    tauri::async_runtime::spawn(async move {
+        while let Some(ev) = rx.recv().await {
+            let b = match ev {
+                CoEvent::Update(u) => [&[0u8][..], &u].concat(),
+                CoEvent::Aware { peer, data } => {
+                    let mut b = vec![1];
+                    b.extend_from_slice(&serde_json::to_vec(&serde_json::json!({ "peer": peer, "data": data })).unwrap_or_default());
+                    b
+                }
+                CoEvent::Peers { peers, writer } => {
+                    let mut b = vec![2];
+                    b.extend_from_slice(&serde_json::to_vec(&serde_json::json!({ "peers": peers, "writer": writer })).unwrap_or_default());
+                    b
+                }
+                CoEvent::Saved => vec![3],
+                CoEvent::Error(e) => [&[4u8][..], e.as_bytes()].concat(),
+            };
+            if on_event.send(tauri::ipc::InvokeResponseBody::Raw(b)).is_err() {
+                break;
+            }
+        }
+    });
+    Ok(tauri::ipc::Response::new(state))
+}
+
+/// Ham gövde: `[klasör 16][yol uzunluğu 2][yol][güncelleme]`.
+#[tauri::command]
+pub fn coedit_update(engine: CurEngine, request: tauri::ipc::Request<'_>) -> CmdResult<()> {
+    let owned;
+    let b: &[u8] = match request.body() {
+        tauri::ipc::InvokeBody::Raw(b) => b,
+        tauri::ipc::InvokeBody::Json(v) => {
+            owned = rustsync_core::ipc::json_bytes(v).ok_or("bozuk gövde")?;
+            &owned
+        }
+    };
+    if b.len() < 18 {
+        return Err("bozuk gövde".into());
+    }
+    let folder = Uuid::from_slice(&b[..16]).map_err(err)?;
+    let n = u16::from_be_bytes([b[16], b[17]]) as usize;
+    let path = b.get(18..18 + n).and_then(|p| std::str::from_utf8(p).ok()).ok_or("bozuk yol")?;
+    engine.coedit_update(folder, path, &b[18 + n..]).map_err(err)
+}
+
+#[tauri::command]
+pub fn coedit_aware(engine: CurEngine, folder_id: String, path: String, data: String) -> CmdResult<()> {
+    engine.coedit_aware(uuid(&folder_id)?, &path, data).map_err(err)
+}
+
+#[tauri::command]
+pub async fn coedit_close(engine: CurEngine, folder_id: String, path: String) -> CmdResult<()> {
+    engine.coedit_close(uuid(&folder_id)?, &path).await.map_err(err)
+}
+
+/// Klasördeki bir dosya için tek seferlik bağlantı (süre saniye).
+#[tauri::command]
+pub async fn link_create(engine: CurEngine, folder_id: String, path: String, ttl: u64) -> CmdResult<rustsync_core::link::LinkInfo> {
+    engine.link_create(uuid(&folder_id)?, &path, ttl).await.map_err(err)
+}
+
+#[tauri::command]
+pub fn link_list(engine: CurEngine) -> Vec<rustsync_core::link::LinkInfo> {
+    engine.link_list()
+}
+
+#[tauri::command]
+pub fn link_revoke(engine: CurEngine, id: String) -> CmdResult<()> {
+    engine.link_revoke(&id).map_err(err)
+}
+
+#[tauri::command]
+pub fn link_forget(engine: CurEngine, id: String) -> CmdResult<()> {
+    engine.link_forget(&id).map_err(err)
+}
+
+/// Metin bir dosya bağlantısı mı (yapıştırınca hemen anlamak için).
+#[tauri::command]
+pub fn link_looks(text: String) -> bool {
+    rustsync_core::link::looks_like_link(&text)
+}
+
+/// Bağlantıdaki dosyanın adı ve boyutu; indirmez.
+#[tauri::command]
+pub async fn link_peek(engine: CurEngine, ticket: String) -> CmdResult<rustsync_core::link::LinkPeek> {
+    engine.link_peek(&ticket).await.map_err(err)
+}
+
+/// Bu oturumda bağlantıyla indirilen dosyalar; arayüz sadece bunları gösterebilir.
+static RECEIVED: std::sync::Mutex<Vec<PathBuf>> = std::sync::Mutex::new(Vec::new());
+
+/// Bağlantıdaki dosyayı İndirilenler klasörüne indirir. İlerleme kanaldan `[alınan, toplam]` olarak gelir.
+#[tauri::command]
+pub async fn link_receive(
+    app: tauri::AppHandle,
+    engine: CurEngine,
+    ticket: String,
+    on_progress: tauri::ipc::Channel<(u64, u64)>,
+) -> CmdResult<String> {
+    use tauri::Manager;
+    let dir = app.path().download_dir().map_err(|_| "İndirilenler klasörü bulunamadı".to_string())?;
+    // Kanala saniyede birkaç kez yaz, her parçada değil.
+    let last = std::sync::Mutex::new(std::time::Instant::now() - std::time::Duration::from_secs(1));
+    let p = engine
+        .link_receive(&ticket, &dir, |d, t| {
+            let mut l = last.lock().unwrap();
+            if d == t || l.elapsed() >= std::time::Duration::from_millis(150) {
+                *l = std::time::Instant::now();
+                let _ = on_progress.send((d, t));
+            }
+        })
+        .await
+        .map_err(err)?;
+    RECEIVED.lock().unwrap().push(p.clone());
+    Ok(p.to_string_lossy().into_owned())
+}
+
+/// Bağlantıyla indirilen dosyayı Dosya Gezgini'nde seçili gösterir.
+#[tauri::command]
+pub fn link_reveal(path: String) -> CmdResult<()> {
+    let p = PathBuf::from(path);
+    if !RECEIVED.lock().unwrap().contains(&p) {
+        return Err("bu dosya bağlantıyla indirilmedi".into());
+    }
+    open_in_explorer(&p, true)
 }

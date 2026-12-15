@@ -205,6 +205,33 @@ struct RawConflict {
     theirs: Option<IndexEntry>,
 }
 
+/// Ağaç yazarken "nesne deposunda var mı" kontrolünü geçici kapatır; düşerken geri açar.
+struct LaxObjects;
+
+/// Aynı anda birden fazla birleştirme olabilir: kontrol, sonuncusu bitince açılır.
+static LAX_USERS: std::sync::Mutex<usize> = std::sync::Mutex::new(0);
+
+impl LaxObjects {
+    fn new() -> Self {
+        let mut n = LAX_USERS.lock().unwrap_or_else(|e| e.into_inner());
+        if *n == 0 {
+            git2::opts::strict_object_creation(false);
+        }
+        *n += 1;
+        LaxObjects
+    }
+}
+
+impl Drop for LaxObjects {
+    fn drop(&mut self) {
+        let mut n = LAX_USERS.lock().unwrap_or_else(|e| e.into_inner());
+        *n = n.saturating_sub(1);
+        if *n == 0 {
+            git2::opts::strict_object_creation(true);
+        }
+    }
+}
+
 impl Store {
     fn blob(&self, e: &Option<IndexEntry>) -> Result<Option<Vec<u8>>> {
         Ok(match e {
@@ -250,7 +277,14 @@ impl Store {
             for p in &missing {
                 idx.remove_path(p)?;
             }
-            let trimmed = self.repo.find_tree(idx.write_tree_to(&self.repo)?)?;
+            // Tek taraflı değişen dosyanın ata kaydı budanmış olabilir (değişmeyen taraf onu hâlâ gösterir).
+            // İçeriği birleştirmede okunmaz (sonuç değişen tarafın hâli), ama libgit2 ağaç yazarken nesne var mı
+            // diye bakar; bu ağaç için o kontrolü kısa süre kapatıyoruz.
+            let trimmed_id = {
+                let _g = LaxObjects::new();
+                idx.write_tree_to(&self.repo)
+            }?;
+            let trimmed = self.repo.find_tree(trimmed_id)?;
             match self.repo.merge_trees(&trimmed, &ours, &theirs, Some(&opts)) {
                 Ok(i) => return Ok(i),
                 Err(e) if is_missing(&e) => {}
@@ -258,7 +292,7 @@ impl Store {
             }
         }
         let empty = self.repo.find_tree(self.repo.treebuilder(None)?.write()?)?;
-        Ok(self.repo.merge_trees(&empty, &ours, &theirs, Some(&opts))?)
+        Ok(self.repo.merge_trees(&empty, &ours, &theirs, Some(&opts)).map_err(|e| anyhow::anyhow!("atasız birleştirme: {e}"))?)
     }
 
     fn merge_index(&self, ours: Oid, theirs: Oid) -> Result<(Index, Vec<RawConflict>)> {
@@ -345,7 +379,7 @@ impl Store {
         }
         let mut out = Vec::new();
         for r in &raw {
-            out.push(self.describe(r)?.0.preview());
+            out.push(self.describe(r).map_err(|e| anyhow::anyhow!("{}: {e:#}", r.path.display()))?.0.preview());
         }
         Ok(MergeOutcome::Conflicted(out))
     }
@@ -379,7 +413,7 @@ impl Store {
             let res = map
                 .get(r.path.as_path())
                 .ok_or_else(|| anyhow::anyhow!("çözülmemiş çakışma: {}", r.path.display()))?;
-            let (c, segs) = self.describe(r)?;
+            let (c, segs) = self.describe(r).map_err(|e| anyhow::anyhow!("{}: {e:#}", r.path.display()))?;
             let gp = git_path(&r.path);
             let mode = r.ours.as_ref().or(r.theirs.as_ref()).map(|e| e.mode).unwrap_or(0o100644);
             index.conflict_remove(Path::new(&gp))?;
