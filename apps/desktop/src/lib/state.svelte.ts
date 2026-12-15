@@ -96,6 +96,22 @@ class AppState {
   private noisyShown = new Set<string>();
   private teamTimer: ReturnType<typeof setTimeout> | null = null;
 
+  private chatSeq = 0;
+  /** Sohbeti diskten yeniden okur (düzenleme/silme/tepki sonrası). Üst üste gelirse sadece sonuncusu yazar. */
+  async refreshChat() {
+    const seq = ++this.chatSeq;
+    try {
+      const list = await api.chat();
+      if (seq === this.chatSeq) this.chat = list;
+    } catch {}
+  }
+
+  /** Tek bir mesajı yeniler; ona yanıt veren mesajların alıntısı da değişmiş olabilir, onlar için listeyi tazeler. */
+  updateChat(m: ChatMsg) {
+    this.chat = this.chat.map((x) => (x.id === m.id ? m : x));
+    if (this.chat.some((x) => x.reply?.id === m.id)) this.refreshChat();
+  }
+
   async init() {
     await this.reload();
     this.chat = await api.chat();
@@ -591,6 +607,10 @@ class AppState {
         }
         break;
       }
+      case "ChatChanged":
+        // Biri mesajını düzenledi, sildi ya da tepki verdi: listeyi baştan al (sıra ve sayı aynı kalır).
+        this.refreshChat();
+        break;
       case "InviteAccepted":
         this.invite = { kind: "closed", reason: "used", who: e.name };
         this.notify(t("{name} ekibe katıldı.", { name: e.name }), "ok");

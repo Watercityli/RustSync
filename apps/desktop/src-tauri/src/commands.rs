@@ -318,8 +318,23 @@ pub async fn leave_team(engine: CurEngine) -> CmdResult<()> {
 }
 
 #[tauri::command]
-pub async fn send_chat(engine: CurEngine, text: String) -> CmdResult<ChatDto> {
-    engine.send_chat(&text).await.map_err(err)
+pub async fn send_chat(engine: CurEngine, text: String, reply_to: Option<String>) -> CmdResult<ChatDto> {
+    engine.send_chat_reply(&text, reply_to.as_deref()).await.map_err(err)
+}
+
+#[tauri::command]
+pub async fn edit_chat(engine: CurEngine, id: String, text: String) -> CmdResult<ChatDto> {
+    engine.edit_chat(&id, &text).await.map_err(err)
+}
+
+#[tauri::command]
+pub async fn delete_chat(engine: CurEngine, id: String) -> CmdResult<ChatDto> {
+    engine.delete_chat(&id).await.map_err(err)
+}
+
+#[tauri::command]
+pub async fn react_chat(engine: CurEngine, id: String, emoji: String, on: bool) -> CmdResult<ChatDto> {
+    engine.react_chat(&id, &emoji, on).await.map_err(err)
 }
 
 /// Sohbete ek gönderir. Gövde ham baytlardır; bilgiler `x-meta` başlığında URL kodlu JSON olarak gelir.

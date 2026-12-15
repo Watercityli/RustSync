@@ -43,8 +43,8 @@ const team = {
 const chat = [
   { id: "1", from: TOPRAK, name: "Atölye-PC", mine: false, at: now - 3600 * 3, text: "PID katsayılarını güncelledim, test eder misiniz?" },
   { id: "2", from: TOPRAK, name: "Atölye-PC", mine: false, at: now - 3600 * 3 + 40, text: "@Masaüstü src/motor/pid.rs içinde.", mentions_me: true },
-  { id: "3", from: ME, name: "Masaüstü", mine: true, at: now - 3600 * 2, text: "Bakıyorum, planlayıcıda da hız sınırını değiştiriyorum." },
-  { id: "4", from: CAN, name: "Dizüstü", mine: false, at: now - 600, text: "Yeni logo taslaklarını tasarimlar klasörüne koydum 🎨" },
+  { id: "3", from: ME, name: "Masaüstü", mine: true, at: now - 3600 * 2, text: "Bakıyorum, planlayıcıda da hız sınırını değiştiriyorum.", reply: { id: "2", name: "Atölye-PC", text: "@Masaüstü src/motor/pid.rs içinde.", missing: false }, edited_at: now - 3500, reactions: [{ emoji: "👍", count: 2, mine: false, names: ["Atölye-PC", "Dizüstü"] }] },
+  { id: "4", from: CAN, name: "Dizüstü", mine: false, at: now - 600, text: "Yeni logo taslaklarını tasarimlar klasörüne koydum 🎨", reactions: [{ emoji: "🎉", count: 1, mine: true, names: ["Masaüstü"] }, { emoji: "🔥", count: 1, mine: false, names: ["Atölye-PC"] }] },
   { id: "5", from: CAN, name: "Dizüstü", mine: false, at: now - 580, text: "İlki bu:", attachment: { name: "logo-taslak-1.png", path: "attachments/c/a1-logo.png", size: 284_113, mime: "image/png", kind: "image" } },
   { id: "6", from: ME, name: "Masaüstü", mine: true, at: now - 300, text: "", attachment: { name: "sesli-mesaj.webm", path: "attachments/e/v1.webm", size: 41_220, mime: "audio/webm", kind: "audio", duration_ms: 14_000 } },
   { id: "7", from: TOPRAK, name: "Atölye-PC", mine: false, at: now - 120, text: "Test raporu ekte.", attachment: { name: "pid-test-raporu.pdf", path: "attachments/t/r.pdf", size: 1_204_551, mime: "application/pdf", kind: "file" } },

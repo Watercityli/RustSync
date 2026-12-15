@@ -188,6 +188,34 @@ pub struct ChatDto {
     pub attachment: Option<team::Attachment>,
     /// Mesaj beni (`@adım`) ya da herkesi (`@herkes`) anıyor.
     pub mentions_me: bool,
+    /// Yanıtladığı mesajın kısa özeti (yanıt değilse yok).
+    pub reply: Option<ReplyDto>,
+    /// Son düzenleme zamanı (Unix sn); düzenlenmediyse yok.
+    pub edited_at: Option<i64>,
+    /// Silindi: yazı ve ek boş gelir.
+    pub deleted: bool,
+    pub reactions: Vec<ReactionDto>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct ReplyDto {
+    pub id: String,
+    /// Yanıtlanan mesajı yazan (bulunamadıysa boş).
+    pub name: String,
+    /// İlk 140 karakter; ekli mesajda yazı yoksa ekin adı.
+    pub text: String,
+    /// Yanıtlanan mesaj silinmiş ya da henüz gelmemiş.
+    pub missing: bool,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct ReactionDto {
+    pub emoji: String,
+    pub count: usize,
+    /// Ben de bu emojiyle tepki verdim.
+    pub mine: bool,
+    /// Tepki verenlerin adları (üstüne gelince gösterilir).
+    pub names: Vec<String>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -216,6 +244,8 @@ pub enum EngineEvent {
     /// Takım üyeleri, adı ya da paylaşılan klasörler değişti, ya da bir üyenin durumu değişti.
     TeamChanged,
     Chat(ChatDto),
+    /// Var olan mesajlar düzenlendi, silindi ya da tepki aldı; arayüz sohbeti yeniden yüklesin.
+    ChatChanged,
     InviteAccepted { name: String },
     InviteClosed { reason: String },
     /// Eski sürümle eşleşmiş cihaz bu bilgisayarda olmayan bir klasörü paylaşmak istiyor.
@@ -288,6 +318,8 @@ struct Inner {
     peers: Mutex<HashMap<[u8; 32], PeerState>>,
     any_online: Mutex<Option<bool>>,
     chat_seen: Mutex<HashSet<String>>,
+    /// Görülen sohbet işlemi sayısı (düzenleme/silme/tepki); artınca `ChatChanged`.
+    chat_ops_seen: std::sync::atomic::AtomicUsize,
     /// Saklama ayarı değişti: klasörler bir sonraki fırsatta budansın.
     prune_due: std::sync::atomic::AtomicU64,
     /// Motor kapatıldı (ekip değiştirme): döngüler biter, olay gönderilmez.
@@ -672,6 +704,7 @@ impl Engine {
             peers: Mutex::new(HashMap::new()),
             any_online: Mutex::new(None),
             chat_seen: Mutex::new(HashSet::new()),
+            chat_ops_seen: std::sync::atomic::AtomicUsize::new(0),
             prune_due: std::sync::atomic::AtomicU64::new(0),
             closed: AtomicBool::new(false),
             ro_applied: Mutex::new(ro_applied),
@@ -751,8 +784,9 @@ impl Engine {
         let f = Arc::new(new_folder(cfg, store, ign, true, "takım".into()));
         *self.inner.team.lock().unwrap() = Some(f.clone());
         // Mevcut sohbetler bildirim olarak tekrar gösterilmesin.
-        let seen: HashSet<String> = team::read_chat(&root, usize::MAX).into_iter().map(|m| m.id).collect();
+        let seen: HashSet<String> = team::read_chat_raw(&root).into_iter().map(|m| m.id).collect();
         *self.inner.chat_seen.lock().unwrap() = seen;
+        self.inner.chat_ops_seen.store(team::read_chat_ops(&root).len(), Ordering::SeqCst);
         tokio::spawn(folder_loop(self.inner.clone(), f));
         Ok(())
     }
@@ -1823,7 +1857,7 @@ impl Engine {
         let (rel, msg) = team::append_chat_with(&t.root, me, text, Some(att), now_secs())?;
         self.inner.chat_seen.lock().unwrap().insert(msg.id.clone());
         self.team_commit(vec![file, rel]).await?;
-        Ok(chat_dto(&self.inner, &team::read_view(&t.root), msg))
+        Ok(self.chat_one(&t.root, &msg.id).unwrap_or_else(|| chat_dto(&self.inner, &team::read_view(&t.root), msg, &HashMap::new())))
     }
 
     /// Bir sohbet ekinin içeriği.
@@ -1837,24 +1871,92 @@ impl Engine {
     }
 
     pub async fn send_chat(&self, text: &str) -> Result<ChatDto> {
+        self.send_chat_reply(text, None).await
+    }
+
+    /// Mesaj gönderir; `reply_to` verilirse o mesaja yanıt olarak.
+    pub async fn send_chat_reply(&self, text: &str, reply_to: Option<&str>) -> Result<ChatDto> {
         let t = self.inner.team_folder().ok_or_else(|| anyhow::anyhow!("bir ekipte değilsin"))?;
-        let (rel, msg) = team::append_chat(&t.root, self.inner.me(), text, now_secs())?;
+        let (rel, msg) = team::append_chat_reply(&t.root, self.inner.me(), text, None, reply_to, now_secs())?;
         self.inner.chat_seen.lock().unwrap().insert(msg.id.clone());
         self.team_commit(vec![rel]).await?;
-        Ok(chat_dto(&self.inner, &team::read_view(&t.root), msg))
+        Ok(self.chat_one(&t.root, &msg.id).unwrap_or_else(|| chat_dto(&self.inner, &team::read_view(&t.root), msg, &HashMap::new())))
+    }
+
+    /// Kendi mesajının yazısını değiştirir.
+    pub async fn edit_chat(&self, id: &str, text: &str) -> Result<ChatDto> {
+        let text = text.trim();
+        self.chat_op(id, team::ChatOpKind::Edit { text: text.to_string() }, |m, me, _| {
+            anyhow::ensure!(m.from == me, "sadece kendi mesajını düzenleyebilirsin");
+            anyhow::ensure!(!text.is_empty() || m.attachment.is_some(), "mesaj boş kalamaz; silmek için Sil'i kullan");
+            Ok(())
+        })
+        .await
+    }
+
+    /// Mesajı siler: kendi mesajını herkes, başkasınınkini ekip sahibi ve yöneticiler.
+    pub async fn delete_chat(&self, id: &str) -> Result<ChatDto> {
+        self.chat_op(id, team::ChatOpKind::Delete, |m, me, view| {
+            anyhow::ensure!(m.from == me || view.can_manage(&me), "başkasının mesajını sadece ekip sahibi ya da yönetici silebilir");
+            Ok(())
+        })
+        .await
+    }
+
+    /// Emoji tepkisi ekler (`on`) ya da kaldırır.
+    pub async fn react_chat(&self, id: &str, emoji: &str, on: bool) -> Result<ChatDto> {
+        self.chat_op(id, team::ChatOpKind::React { emoji: emoji.to_string(), on }, |m, _, _| {
+            let has = m.reactions.iter().any(|(e, _)| e == emoji.trim());
+            anyhow::ensure!(!on || has || m.reactions.len() < team::MAX_REACTION_KINDS, "bir mesaja en fazla {} farklı emoji", team::MAX_REACTION_KINDS);
+            Ok(())
+        })
+        .await
+    }
+
+    async fn chat_op(
+        &self,
+        id: &str,
+        kind: team::ChatOpKind,
+        check: impl FnOnce(&ChatMessage, [u8; 32], &team::TeamView) -> Result<()>,
+    ) -> Result<ChatDto> {
+        let t = self.inner.team_folder().ok_or_else(|| anyhow::anyhow!("bir ekipte değilsin"))?;
+        let me = self.inner.me();
+        let view = team::read_view(&t.root);
+        let all = team::read_chat(&t.root, usize::MAX);
+        let m = all.iter().find(|m| m.id == id).ok_or_else(|| anyhow::anyhow!("mesaj bulunamadı"))?;
+        anyhow::ensure!(!m.deleted, "bu mesaj silinmiş");
+        check(m, me, &view)?;
+        let (rel, _) = team::append_chat_op(&t.root, me, id, kind, now_secs())?;
+        // Kendi işlemimiz için ayrıca "değişti" olayı gelmesin.
+        self.inner.chat_ops_seen.fetch_add(1, Ordering::SeqCst);
+        self.team_commit(vec![rel]).await?;
+        self.chat_one(&t.root, id).ok_or_else(|| anyhow::anyhow!("mesaj bulunamadı"))
+    }
+
+    fn chat_one(&self, root: &Path, id: &str) -> Option<ChatDto> {
+        let view = team::read_view(root);
+        let all = team::read_chat(root, usize::MAX);
+        let idx = chat_index(&all);
+        let m = all.iter().find(|m| m.id == id)?.clone();
+        Some(chat_dto(&self.inner, &view, m, &idx))
     }
 
     pub fn chat(&self, limit: usize) -> Vec<ChatDto> {
         let Some(t) = self.inner.team_folder() else { return vec![] };
         let view = team::read_view(&t.root);
-        team::read_chat(&t.root, limit).into_iter().map(|m| chat_dto(&self.inner, &view, m)).collect()
+        let all = team::read_chat(&t.root, usize::MAX);
+        let idx = chat_index(&all);
+        let skip = all.len().saturating_sub(limit);
+        all[skip..].iter().map(|m| chat_dto(&self.inner, &view, m.clone(), &idx)).collect()
     }
 
     /// Bütün sohbet geçmişinde arar (yazı ve ek adları); en yeni önce, en çok `limit` mesaj.
     pub fn search_chat(&self, query: &str, limit: usize) -> Vec<ChatDto> {
         let Some(t) = self.inner.team_folder() else { return vec![] };
         let view = team::read_view(&t.root);
-        team::search_chat(&t.root, query, limit).into_iter().map(|m| chat_dto(&self.inner, &view, m)).collect()
+        let all = team::read_chat(&t.root, usize::MAX);
+        let idx = chat_index(&all);
+        team::search_chat(&t.root, query, limit).into_iter().map(|m| chat_dto(&self.inner, &view, m, &idx)).collect()
     }
 
     // ---------------- Ses kanalı ----------------
@@ -2162,12 +2264,44 @@ impl Engine {
     }
 }
 
-fn chat_dto(inner: &Inner, view: &team::TeamView, m: ChatMessage) -> ChatDto {
-    let name = view.member(&m.from).map(|x| x.name.clone()).unwrap_or_else(|| "Bir üye".into());
-    let mine = m.from == inner.me();
-    let my_name = view.member(&inner.me()).map(|x| x.name.as_str()).unwrap_or("");
-    let mentions_me = !mine && team::mentions(&m.text, my_name);
-    ChatDto { id: m.id, from: team::hex(&m.from), name, mine, at: m.at, text: m.text, attachment: m.attachment, mentions_me }
+fn chat_index(all: &[ChatMessage]) -> HashMap<String, &ChatMessage> {
+    all.iter().map(|m| (m.id.clone(), m)).collect()
+}
+
+fn chat_dto(inner: &Inner, view: &team::TeamView, m: ChatMessage, idx: &HashMap<String, &ChatMessage>) -> ChatDto {
+    let member_name = |n: &[u8; 32]| view.member(n).map(|x| x.name.clone()).unwrap_or_else(|| "Bir üye".into());
+    let name = member_name(&m.from);
+    let me = inner.me();
+    let mine = m.from == me;
+    let my_name = view.member(&me).map(|x| x.name.as_str()).unwrap_or("");
+    let mentions_me = !mine && !m.deleted && team::mentions(&m.text, my_name);
+    let reply = m.reply_to.as_ref().map(|rid| match idx.get(rid) {
+        Some(r) if !r.deleted => {
+            let base = if r.text.is_empty() { r.attachment.as_ref().map(|a| a.name.clone()).unwrap_or_default() } else { r.text.clone() };
+            ReplyDto { id: rid.clone(), name: member_name(&r.from), text: base.chars().take(140).collect(), missing: false }
+        }
+        Some(r) => ReplyDto { id: rid.clone(), name: member_name(&r.from), text: String::new(), missing: true },
+        None => ReplyDto { id: rid.clone(), name: String::new(), text: String::new(), missing: true },
+    });
+    let reactions = m
+        .reactions
+        .iter()
+        .map(|(e, people)| ReactionDto { emoji: e.clone(), count: people.len(), mine: people.contains(&me), names: people.iter().map(&member_name).collect() })
+        .collect();
+    ChatDto {
+        id: m.id,
+        from: team::hex(&m.from),
+        name,
+        mine,
+        at: m.at,
+        text: m.text,
+        attachment: m.attachment,
+        mentions_me,
+        reply,
+        edited_at: m.edited_at,
+        deleted: m.deleted,
+        reactions,
+    }
 }
 
 fn new_folder(cfg: FolderConfig, store: Store, ign: IgnoreMatcher, internal: bool, name: String) -> Folder {
@@ -2914,12 +3048,20 @@ fn after_team_sync(inner: &Inner) {
     let Some(t) = inner.team_folder() else { return };
     let view = team::read_view(&t.root);
     let me = inner.me();
+    let all = team::read_chat(&t.root, usize::MAX);
+    let idx = chat_index(&all);
     let fresh: Vec<ChatMessage> = {
         let mut seen = inner.chat_seen.lock().unwrap();
-        team::read_chat(&t.root, 200).into_iter().filter(|m| seen.insert(m.id.clone()) && m.from != me).collect()
+        let skip = all.len().saturating_sub(200);
+        all[skip..].iter().filter(|m| seen.insert(m.id.clone()) && m.from != me).cloned().collect()
     };
     for m in fresh {
-        inner.emit(EngineEvent::Chat(chat_dto(inner, &view, m)));
+        inner.emit(EngineEvent::Chat(chat_dto(inner, &view, m, &idx)));
+    }
+    // Düzenleme, silme ya da tepki geldiyse arayüz listeyi tazelesin.
+    let ops = team::read_chat_ops(&t.root).len();
+    if inner.chat_ops_seen.swap(ops, Ordering::SeqCst) < ops {
+        inner.emit(EngineEvent::ChatChanged);
     }
 }
 

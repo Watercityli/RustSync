@@ -18,16 +18,31 @@ class MobileState {
     return this.status?.team ?? null;
   }
 
+  private chatSeq = 0;
+  /** Sohbeti baştan alır (biri mesajını düzenledi, sildi ya da tepki verdi). */
+  reloadChat() {
+    const seq = ++this.chatSeq;
+    api.chat().then((c) => { if (seq === this.chatSeq) this.chat = c; }).catch(() => {});
+  }
+  /** Tek mesajı yeniler; ona yanıt veren mesajların alıntısı da değişmiş olabilir. */
+  updateChat(c: Chat) {
+    this.chat = this.chat.map((x) => (x.id === c.id ? c : x));
+    if (this.chat.some((x) => x.reply?.id === c.id)) this.reloadChat();
+  }
+
   async start() {
     await this.refresh();
     if (this.team) this.chat = await api.chat().catch(() => []);
     this.ready = true;
     await listen<Record<string, unknown> | string>("engine-event", (e) => {
       const p = e.payload;
-      const kind = typeof p === "string" ? p : Object.keys(p)[0];
+      // Motor olayları {"type": "Chat", ...} biçiminde geliyor (eskiden {"Chat": {...}} sanılıyordu,
+      // bu yüzden telefonda yeni mesajlar uygulama yeniden açılana kadar görünmüyordu). İkisini de anlıyoruz.
+      const kind = typeof p === "string" ? p : typeof p.type === "string" ? p.type : Object.keys(p)[0];
       if (kind === "TeamChanged" || kind === "PeerOnline" || kind === "InviteClosed") this.refresh();
+      if (kind === "ChatChanged") this.reloadChat();
       else if (kind === "Chat" && typeof p === "object") {
-        const c = p.Chat as Chat;
+        const c = (typeof p.type === "string" ? p : p.Chat) as Chat;
         if (!this.chat.some((x) => x.id === c.id)) {
           this.chat = [...this.chat.slice(-499), c];
           if (this.tab !== "sohbet" && !c.mine) this.unread++;

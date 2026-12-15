@@ -53,7 +53,16 @@ export type FolderSize = { files: number; files_bytes: number; history_bytes: nu
 export type ProfileInfo = { id: string; team_name: string | null; last_opened: number; active: boolean };
 export type Profiles = { profiles: ProfileInfo[]; returning_to: string | null };
 export type Attachment = { name: string; path: string; size: number; mime: string; kind: "image" | "audio" | "file"; duration_ms?: number };
-export type ChatMsg = { id: string; from: string; name: string; mine: boolean; at: number; text: string; attachment?: Attachment | null; mentions_me?: boolean };
+export type ChatReply = { id: string; name: string; text: string; missing: boolean };
+export type ChatReaction = { emoji: string; count: number; mine: boolean; names: string[] };
+export type ChatMsg = {
+  id: string; from: string; name: string; mine: boolean; at: number; text: string; attachment?: Attachment | null; mentions_me?: boolean;
+  /** Yanıtladığı mesaj (yanıt değilse yok). */
+  reply?: ChatReply | null;
+  edited_at?: number | null;
+  deleted?: boolean;
+  reactions?: ChatReaction[];
+};
 export type Role = "member" | "admin" | "owner";
 export type PauseInfo = { paused: boolean; until: number | null };
 /** KB/sn; 0 = sınırsız. */
@@ -71,6 +80,7 @@ export type EngineEvent =
   | { type: "PeerOnline"; online: boolean }
   | { type: "TeamChanged" }
   | ({ type: "Chat" } & ChatMsg)
+  | { type: "ChatChanged" }
   | { type: "InviteAccepted"; name: string }
   | { type: "InviteClosed"; reason: string }
   | { type: "FolderOffered"; folder: string; name: string }
@@ -194,7 +204,10 @@ export const api = {
   joinTeam: (code: string) => invoke<void>("join_team", { code }),
   removeMember: (memberId: string) => invoke<void>("remove_member", { memberId }),
   leaveTeam: () => invoke<void>("leave_team"),
-  sendChat: (text: string) => invoke<ChatMsg>("send_chat", { text }),
+  sendChat: (text: string, replyTo?: string | null) => invoke<ChatMsg>("send_chat", { text, replyTo: replyTo ?? null }),
+  editChat: (id: string, text: string) => invoke<ChatMsg>("edit_chat", { id, text }),
+  deleteChat: (id: string) => invoke<ChatMsg>("delete_chat", { id }),
+  reactChat: (id: string, emoji: string, on: boolean) => invoke<ChatMsg>("react_chat", { id, emoji, on }),
   chat: (limit = 300) => invoke<ChatMsg[]>("get_chat", { limit }),
   searchChat: (query: string, limit = 200) => invoke<ChatMsg[]>("search_chat", { query, limit }),
   sendAttachment: (data: Uint8Array, meta: { text?: string; name: string; mime: string; kind: Attachment["kind"]; duration_ms?: number }) =>

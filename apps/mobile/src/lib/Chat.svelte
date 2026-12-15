@@ -40,13 +40,93 @@
       window.removeEventListener("resize", keep);
     };
   });
+  // Mesaja uzun basınca (ya da dokununca) işlem menüsü: tepki, yanıtla, düzenle, sil.
+  const QUICK = ["👍", "❤️", "😂", "🎉", "😮", "😢", "🙏", "🔥"];
+  let menu = $state<Chat | null>(null);
+  let replyTo = $state<Chat | null>(null);
+  let editing = $state<Chat | null>(null);
+  let confirmDel = $state(false);
+  let input = $state<HTMLInputElement | null>(null);
+  const canManage = $derived(!!(m.team as { can_manage?: boolean } | null)?.can_manage);
+  function openMenu(c: Chat) {
+    if (c.deleted) return;
+    menu = c;
+    confirmDel = false;
+  }
+  async function react(c: Chat, emoji: string) {
+    menu = null;
+    const on = !(c.reactions ?? []).some((r) => r.emoji === emoji && r.mine);
+    try {
+      m.updateChat(await api.react(c.id, emoji, on));
+    } catch (e) {
+      m.notify(String(e), "error");
+    }
+  }
+  function reply(c: Chat) {
+    menu = null;
+    editing = null;
+    replyTo = c;
+    input?.focus();
+  }
+  function edit(c: Chat) {
+    menu = null;
+    replyTo = null;
+    editing = c;
+    text = c.text;
+    input?.focus();
+  }
+  async function remove(c: Chat) {
+    if (!confirmDel) { confirmDel = true; return; }
+    menu = null;
+    try {
+      m.updateChat(await api.remove(c.id));
+    } catch (e) {
+      m.notify(String(e), "error");
+    }
+  }
+  function cancelExtra() {
+    if (editing) text = "";
+    replyTo = null;
+    editing = null;
+  }
+  const short = (s: string, n = 70) => (s.length > n ? s.slice(0, n) + "…" : s);
+  function jump(id: string) {
+    const el = document.getElementById(`m-${id}`);
+    el?.scrollIntoView({ block: "center", behavior: "smooth" });
+  }
+  let pressTimer: ReturnType<typeof setTimeout> | null = null;
+  function pressStart(c: Chat) {
+    pressTimer = setTimeout(() => openMenu(c), 450);
+  }
+  function pressEnd() {
+    if (pressTimer) clearTimeout(pressTimer);
+    pressTimer = null;
+  }
+
   async function send() {
     const v = text.trim();
-    if (!v || sending) return;
+    if (sending) return;
+    if (editing) {
+      const target = editing;
+      if (!v && !target.attachment) return;
+      sending = true;
+      try {
+        if (v !== target.text) m.updateChat(await api.edit(target.id, v));
+        editing = null;
+        text = "";
+      } catch (e) {
+        m.notify(String(e), "error");
+      } finally {
+        sending = false;
+      }
+      return;
+    }
+    if (!v) return;
     sending = true;
     try {
-      const c = await api.send(v);
+      const c = await api.send(v, replyTo?.id);
       text = "";
+      replyTo = null;
       if (!m.chat.some((x) => x.id === c.id)) m.chat = [...m.chat, c];
     } catch (e) {
       m.notify(String(e), "error");
@@ -73,9 +153,16 @@
     {/if}
     {#each m.chat as c, i (c.id)}
       {#if i === 0 || day(c.at) !== day(m.chat[i - 1].at)}<p class="day">{day(c.at)}</p>{/if}
-      <div class="msg" class:mine={c.mine}>
+      <div class="msg" class:mine={c.mine} id="m-{c.id}">
         {#if !c.mine && (i === 0 || m.chat[i - 1].from !== c.from)}<span class="who" style="color:hsl({hue(c.from)} 70% 72%)">{c.name}</span>{/if}
-        <div class="bubble">
+        <!-- svelte-ignore a11y_no_static_element_interactions -->
+        <div class="bubble" class:gone={c.deleted} oncontextmenu={(e) => { e.preventDefault(); openMenu(c); }} ontouchstart={() => pressStart(c)} ontouchend={pressEnd} ontouchmove={pressEnd}>
+          {#if c.reply}
+            <button type="button" class="quote" disabled={c.reply.missing} onclick={() => jump(c.reply!.id)}>
+              {#if c.reply.missing}{t("Asıl mesaj silinmiş ya da henüz gelmedi")}{:else}<b>{c.reply.name}</b> {short(c.reply.text || t("(ek)"))}{/if}
+            </button>
+          {/if}
+          {#if c.deleted}<p class="del">{t("Bu mesaj silindi.")}</p>{/if}
           {#if c.text}<p>{c.text}</p>{/if}
           {#if c.attachment}
             {#if c.attachment.kind === "image"}
@@ -84,17 +171,47 @@
               <span class="att">📎 {c.attachment.name} · {bytes(c.attachment.size)}</span>
             {/if}
           {/if}
-          <span class="at">{time(c.at)}</span>
+          <span class="at">{#if c.edited_at}{t("(düzenlendi)")} {/if}{time(c.at)}</span>
         </div>
+        {#if c.reactions?.length}
+          <div class="reacts">
+            {#each c.reactions as r (r.emoji)}
+              <button type="button" class="rc" class:on={r.mine} aria-pressed={r.mine} onclick={() => react(c, r.emoji)}>{r.emoji} {r.count}</button>
+            {/each}
+          </div>
+        {/if}
       </div>
     {/each}
   </div>
+  {#if replyTo || editing}
+    <div class="bar">
+      <span class="grow">{#if editing}{t("Düzenleniyor")}{:else if replyTo}{t("Yanıtlanıyor:")} <b>{replyTo.mine ? t("Sen") : replyTo.name}</b> {short(replyTo.text || replyTo.attachment?.name || "", 50)}{/if}</span>
+      <button type="button" class="x" aria-label={t("Vazgeç")} onclick={cancelExtra}>×</button>
+    </div>
+  {/if}
   <form class="compose" onsubmit={(e) => (e.preventDefault(), send())}>
-    <input bind:value={text} placeholder={t("Mesaj yaz…")} maxlength="4000" enterkeyhint="send" autocomplete="off" />
-    <button class="primary" type="submit" disabled={!text.trim() || sending} aria-label={t("Gönder")}>
+    <input bind:this={input} bind:value={text} placeholder={t("Mesaj yaz…")} maxlength="2000" enterkeyhint="send" autocomplete="off" />
+    <button class="primary" type="submit" disabled={(!text.trim() && !editing?.attachment) || sending} aria-label={editing ? t("Kaydet") : t("Gönder")}>
       <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
     </button>
   </form>
+  {#if menu}
+    {@const c = menu}
+    <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
+    <div class="sheet-bg" onclick={() => (menu = null)}>
+      <div class="sheet" role="menu" tabindex="-1" onclick={(e) => e.stopPropagation()}>
+        <div class="emojis">
+          {#each QUICK as e (e)}<button type="button" role="menuitem" onclick={() => react(c, e)}>{e}</button>{/each}
+        </div>
+        <button type="button" role="menuitem" onclick={() => reply(c)}>↩ {t("Yanıtla")}</button>
+        {#if c.mine}<button type="button" role="menuitem" onclick={() => edit(c)}>✎ {t("Düzenle")}</button>{/if}
+        {#if c.mine || canManage}
+          <button type="button" role="menuitem" class="danger" onclick={() => remove(c)}>🗑 {confirmDel ? t("Silmek için tekrar bas") : t("Sil")}</button>
+        {/if}
+        <button type="button" class="ghost" onclick={() => (menu = null)}>{t("Vazgeç")}</button>
+      </div>
+    </div>
+  {/if}
 </section>
 
 <style>
@@ -111,6 +228,22 @@
   .bubble img { max-width: 100%; border-radius: 10px; }
   .att { font-size: 13px; color: var(--signal); text-align: left; padding: 0; border: none; background: none; }
   .at { align-self: flex-end; font-size: 10.5px; color: var(--faint); }
+  .bubble { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+  .bubble.gone .del { font-style: italic; color: var(--faint); font-size: 14px; }
+  .quote { display: block; max-width: 100%; padding: 4px 8px; border: none; border-left: 3px solid rgba(91, 140, 255, 0.6); border-radius: 6px; background: rgba(255, 255, 255, 0.05); color: var(--muted); font-size: 12.5px; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .reacts { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 3px; }
+  .rc { padding: 2px 9px; min-height: 28px; border: 1px solid var(--line); border-radius: 999px; background: var(--ink-3); color: var(--text); font-size: 13px; }
+  .rc.on { border-color: rgba(91, 140, 255, 0.6); background: rgba(91, 140, 255, 0.2); }
+  .bar { display: flex; align-items: center; gap: 8px; padding: 6px 10px; border-top: 1px solid var(--line); background: var(--ink-2); font-size: 13px; }
+  .bar .grow { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .bar .x { width: 34px; height: 34px; padding: 0; border: none; background: none; color: var(--muted); font-size: 20px; }
+  .sheet-bg { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.45); display: flex; align-items: flex-end; z-index: 50; }
+  .sheet { width: 100%; padding: 12px 12px calc(12px + env(safe-area-inset-bottom)); border-radius: 18px 18px 0 0; background: var(--ink-2); border-top: 1px solid var(--line); display: flex; flex-direction: column; gap: 6px; }
+  .sheet > button { min-height: 48px; text-align: left; padding: 0 14px; border-radius: 12px; font-size: 16px; }
+  .sheet .danger { color: var(--bad, #f87171); }
+  .sheet .ghost { text-align: center; background: transparent; border-color: transparent; color: var(--muted); }
+  .emojis { display: flex; justify-content: space-between; padding: 4px 2px 8px; }
+  .emojis button { width: 42px; height: 42px; padding: 0; border: none; border-radius: 50%; background: var(--ink-3); font-size: 22px; }
   .compose { display: flex; gap: 8px; padding: 8px 10px; border-top: 1px solid var(--line); background: var(--ink-2); }
   .compose input { flex: 1; height: 46px; font-size: 16px; border-radius: 23px; padding: 0 16px; }
   .compose button { width: 46px; height: 46px; padding: 0; border-radius: 50%; display: grid; place-items: center; }

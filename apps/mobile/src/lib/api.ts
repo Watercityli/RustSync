@@ -5,7 +5,14 @@ export type TeamFolder = { id: string; name: string; shared_by: string; joined: 
 export type Team = { id: string; name: string; members: Member[]; folders: TeamFolder[] };
 export type Status = { name: string; me: string; team: Team | null };
 export type Attachment = { name: string; path: string; size: number; mime: string; kind: string; duration_ms?: number };
-export type Chat = { id: string; from: string; name: string; mine: boolean; at: number; text: string; attachment: Attachment | null };
+export type ChatReaction = { emoji: string; count: number; mine: boolean; names: string[] };
+export type Chat = {
+  id: string; from: string; name: string; mine: boolean; at: number; text: string; attachment: Attachment | null;
+  reply?: { id: string; name: string; text: string; missing: boolean } | null;
+  edited_at?: number | null;
+  deleted?: boolean;
+  reactions?: ChatReaction[];
+};
 export type RemoteEntry = { name: string; path: string; is_dir: boolean; size: number };
 
 export const api = {
@@ -14,7 +21,10 @@ export const api = {
   join: (code: string) => invoke<void>("m_join", { code }),
   leave: () => invoke<void>("m_leave"),
   chat: (limit = 300) => invoke<Chat[]>("get_chat", { limit }),
-  send: (text: string) => invoke<Chat>("send_chat", { text }),
+  send: (text: string, replyTo?: string | null) => invoke<Chat>("send_chat", { text, replyTo: replyTo ?? null }),
+  edit: (id: string, text: string) => invoke<Chat>("edit_chat", { id, text }),
+  remove: (id: string) => invoke<Chat>("delete_chat", { id }),
+  react: (id: string, emoji: string, on: boolean) => invoke<Chat>("react_chat", { id, emoji, on }),
   attachment: (path: string) => invoke<ArrayBuffer>("read_attachment", { path }),
   list: (folderId: string, dir: string) => invoke<RemoteEntry[]>("remote_list", { folderId, dir }),
   open: (folderId: string, path: string, size: number, onProgress: Channel<[number, number]>) =>

@@ -14,7 +14,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Watercityli/rustsync/releases/latest"><img src="https://img.shields.io/badge/s%C3%BCr%C3%BCm-0.9.5-5b8cff" alt="Sürüm 0.9.5" /></a>
+  <a href="https://github.com/Watercityli/rustsync/releases/latest"><img src="https://img.shields.io/badge/s%C3%BCr%C3%BCm-0.9.6-5b8cff" alt="Sürüm 0.9.6" /></a>
   <img src="https://img.shields.io/badge/platform-Windows%2010%20%2F%2011%20%C2%B7%20Android-5b8cff" alt="Platform: Windows 10 / 11 · Android" />
   <img src="https://img.shields.io/badge/%C3%A7ekirdek-Rust-dea584" alt="Çekirdek: Rust" />
   <img src="https://img.shields.io/badge/aray%C3%BCz-Tauri%202%20%2B%20Svelte%205-24c8db" alt="Arayüz: Tauri 2 + Svelte 5" />
@@ -46,6 +46,11 @@ OneDrive'a tek bir proje klasörünü paylaştırmak isterken o Masaüstü'nü, 
 - **Sadece senin seçtiğin klasörler.** Bilgisayarındaki başka hiçbir şeye dokunmaz.
 - **Hiçbir değişiklik kaybolmaz.** Her senkron bir sürümdür; aynı satıra iki kişi dokunduysa ikisini yan yana görüp sen seçersin.
 - **Ekip tek yerde.** Kim çevrim içi, kim hangi dosyada çalışıyor, sohbet ve ses kanalı aynı pencerede.
+
+## Yenilikler (0.9.6)
+
+- 💬 **Yanıtla, düzenle, sil, tepki ver:** Sohbette bir mesajın üstüne gelince sağda küçük bir araç çubuğu çıkar. **↩ Yanıtla** mesajı alıntılayarak cevap verir (alıntıya tıklayınca asıl mesaja gidilir), **✎ Düzenle** kendi mesajını değiştirir (yanında "düzenlendi" yazar; boş kutuda **↑** son mesajını düzenler), **🗑 Sil** iki kez basınca siler, **☺** ile emoji tepkisi verilir; tepkiye tıklayınca sen de eklenirsin ya da geri alırsın. Kendi mesajını herkes silebilir; ekip sahibi ve yöneticiler başkasının mesajını da silebilir. Telefonda mesaja uzun basınca aynı menü açılır.
+- 📱 Telefonda yeni sohbet mesajları ve ekip değişiklikleri artık uygulamayı yeniden açmadan anında görünüyor (olaylar yanlış okunuyordu).
 
 ## Yenilikler (0.9.5)
 
@@ -326,6 +331,8 @@ Pencereyi kapatmak uygulamayı kapatmaz, tepside çalışmaya devam eder. Tamame
 
 Yaz, Enter'a bas. Ek göndermek için ataş düğmesini kullan, dosyaları sohbete sürükle ya da fotoğrafı yapıştır. Mikrofon düğmesine bir kez basınca sesli mesaj kaydı başlar; **Gönder** ya da **Vazgeç**. Ekler en fazla 25 MB; daha büyük dosyalar için paylaşılan bir klasör kullan.
 
+Bir mesaja cevap vermek, onu düzenlemek, silmek ya da emojiyle tepki vermek için üstüne gel; sağda çıkan araç çubuğunu kullan (telefonda mesaja uzun bas). Silinen mesajın yerinde "Bu mesaj silindi" yazar; ama sohbet de RustSync'in sürüm geçmişinde tutulduğu için silinen yazı ekibin bilgisayarlarındaki geçmişten tamamen kazınmaz, bunu bilerek paylaş. Eski sürümü kullanan üyeler yanıtları düz mesaj olarak görür, düzenleme ve tepkileri görmez.
+
 Eski bir mesajı bulmak için sohbetin üstündeki büyüteci ya da **Ctrl+F**'yi kullan. Birine seslenmek için `@` yazıp adını seç; `@herkes` ekipteki herkese haber verir. Senden bahsedilince bildirim gelir ve pencere arkadaysa görev çubuğunda yanıp söner.
 
 ### Ses kanalı
@@ -581,7 +588,7 @@ rustsync/
 
 ## Durum
 
-Sürüm **0.9.5**. 200'den fazla otomatik test her gönderimde Linux'ta ve Windows'ta çalışır; Android uygulaması da her gönderimde derlenir. Neleri doğruladıkları:
+Sürüm **0.9.6**. 200'den fazla otomatik test her gönderimde Linux'ta ve Windows'ta çalışır; Android uygulaması da her gönderimde derlenir. Neleri doğruladıkları:
 
 - **Veri bütünlüğü:** Her türden dosya (ikili, boş, büyük, Unicode adlı, 260 karakteri aşan yollu) bit bit aynı gider. Yarıda kopan aktarım, uygulama yeniden açılınca kaldığı yerden bozulmadan tamamlanır. Aynı anda yapılan değişikliklerin hiçbiri kaybolmaz; Windows'ta kilitli dosyaya gelen sürüm kilit kalkınca yazılır.
 - **Senkron:** Birleştirme, çakışma, yarıda kesilen ve eşzamanlı senkron, eski sürümler temizlendikten sonra senkron, 2 ve 3 cihazlı rastgele stres testleri (herkes aynı sonuca varır, hiçbir sürüm kaybolmaz) ve üç motorun gerçek ağ üzerinden uçtan uca ekip senkronu. Stres testleri istenirse daha çok senaryoyla çalıştırılabilir (`FUZZ_SEEDS=1000 cargo test --release -p rustsync-core --test fuzz`).

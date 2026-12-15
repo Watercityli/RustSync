@@ -1,6 +1,6 @@
 <script lang="ts">
   import { tick } from "svelte";
-  import { api, clock, bytes, type Attachment } from "../lib/api";
+  import { api, clock, bytes, type Attachment, type ChatMsg } from "../lib/api";
   import { app } from "../lib/state.svelte";
   import Avatar from "../lib/Avatar.svelte";
   import ChatAttachment from "../lib/ChatAttachment.svelte";
@@ -19,6 +19,65 @@
   const others = $derived((app.team?.members ?? []).filter((m) => !m.me));
   const names = $derived((app.team?.members ?? []).map((m) => m.name));
   const myName = $derived(app.team?.members.find((m) => m.me)?.name ?? "");
+
+  // ---- Yanıtla, düzenle, sil, tepki ----
+  // Discord'daki gibi: mesajın üstüne gelince sağda küçük bir araç çubuğu çıkıyor.
+  const QUICK = ["👍", "❤️", "😂", "🎉", "😮", "😢", "🙏", "🔥", "👀", "✅"];
+  let replyTo = $state<ChatMsg | null>(null);
+  let editing = $state<string | null>(null);
+  let editText = $state("");
+  let emojiFor = $state<string | null>(null);
+  let confirmDel = $state<string | null>(null);
+  const canManage = $derived(!!app.team?.can_manage);
+
+  function startReply(m: ChatMsg) {
+    replyTo = m;
+    editing = null;
+    tick().then(() => textarea?.focus());
+  }
+  function startEdit(m: ChatMsg) {
+    editing = m.id;
+    editText = m.text;
+    emojiFor = null;
+    confirmDel = null;
+  }
+  async function saveEdit(m: ChatMsg) {
+    const body = editText.trim();
+    if (body === m.text) { editing = null; return; }
+    if (!body && !m.attachment) { app.notify(t("Mesaj boş kalamaz; silmek için Sil'i kullan."), "warn"); return; }
+    try {
+      app.updateChat(await api.editChat(m.id, body));
+      editing = null;
+    } catch (e) {
+      app.notify(String(e), "error");
+    }
+  }
+  function onEditKey(e: KeyboardEvent, m: ChatMsg) {
+    if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); saveEdit(m); }
+    if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); editing = null; }
+  }
+  async function remove(m: ChatMsg) {
+    if (confirmDel !== m.id) { confirmDel = m.id; return; }
+    confirmDel = null;
+    try {
+      app.updateChat(await api.deleteChat(m.id));
+      if (replyTo?.id === m.id) replyTo = null;
+    } catch (e) {
+      app.notify(String(e), "error");
+    }
+  }
+  async function react(m: ChatMsg, emoji: string) {
+    emojiFor = null;
+    const on = !(m.reactions ?? []).some((r) => r.emoji === emoji && r.mine);
+    try {
+      app.updateChat(await api.reactChat(m.id, emoji, on));
+    } catch (e) {
+      app.notify(String(e), "error");
+    }
+  }
+  function short(s: string, n = 90) {
+    return s.length > n ? s.slice(0, n) + "…" : s;
+  }
 
   // ---- Arama ----
   let searchOpen = $state(false);
@@ -148,6 +207,22 @@
     if (e.key === "Enter" && !e.shiftKey) {
       e.preventDefault();
       send();
+      return;
+    }
+    if (e.key === "Escape" && replyTo) {
+      e.preventDefault();
+      e.stopPropagation();
+      replyTo = null;
+      return;
+    }
+    // Boş kutuda yukarı ok: son kendi mesajını düzenle.
+    if (e.key === "ArrowUp" && !text && !staged.length) {
+      const last = [...app.chat].reverse().find((m) => m.mine && !m.deleted && m.text);
+      if (last) {
+        e.preventDefault();
+        startEdit(last);
+        tick().then(() => document.getElementById(`msg-${last.id}`)?.scrollIntoView({ block: "nearest" }));
+      }
     }
   }
 
@@ -307,7 +382,7 @@
     sending = true;
     try {
       // Yazı ilk ekin açıklaması olur; ek yoksa düz mesaj.
-      if (!items.length) push(await api.sendChat(body));
+      if (!items.length) push(await api.sendChat(body, replyTo?.id));
       for (const [i, s] of items.entries()) {
         const text = i === 0 ? body : "";
         if (s.path) {
@@ -334,6 +409,7 @@
       text = "";
       staged = [];
       mention = null;
+      replyTo = null;
     }
   }
 </script>
@@ -389,9 +465,48 @@
         <div class="body">
           <div class="who"><strong>{b.mine ? t("Sen") : b.name}</strong> <span class="faint num">{clock(b.at)}</span></div>
           {#each b.items as m (m.id)}
-            <div class="m" id="msg-{m.id}" class:me-mention={m.mentions_me} class:flash={flash === m.id}>
-              {#if m.text}<p class="msg">{#each segments(m.text, names, myName) as sg}{#if sg.mention}<span class="mention" class:me={sg.me}>{sg.text}</span>{:else}{sg.text}{/if}{/each}</p>{/if}
-              {#if m.attachment}<div class="att"><ChatAttachment a={m.attachment} mine={m.mine} /></div>{/if}
+            <div class="m" id="msg-{m.id}" class:me-mention={m.mentions_me} class:flash={flash === m.id} class:hot={emojiFor === m.id || confirmDel === m.id}>
+              {#if m.reply}
+                <button type="button" class="quote" disabled={m.reply.missing} onclick={() => jump(m.reply!.id)} title={m.reply.missing ? "" : t("Yanıtlanan mesaja git")}>
+                  <span class="q-ic" aria-hidden="true">↱</span>
+                  {#if m.reply.missing}<span class="faint">{t("Asıl mesaj silinmiş ya da henüz gelmedi")}</span>
+                  {:else}<strong>{m.reply.name}</strong> <span class="muted">{short(m.reply.text || t("(ek)"))}</span>{/if}
+                </button>
+              {/if}
+              {#if m.deleted}
+                <p class="msg gone">{t("Bu mesaj silindi.")}</p>
+              {:else if editing === m.id}
+                <div class="edit">
+                  <!-- svelte-ignore a11y_autofocus -->
+                  <textarea rows="1" maxlength="2000" bind:value={editText} onkeydown={(e) => onEditKey(e, m)} autofocus aria-label={t("Mesajı düzenle")}></textarea>
+                  <small class="faint">{t("Enter kaydeder, Esc vazgeçer.")} <button type="button" class="link" onclick={() => (editing = null)}>{t("Vazgeç")}</button> · <button type="button" class="link" onclick={() => saveEdit(m)}>{t("Kaydet")}</button></small>
+                </div>
+              {:else}
+                {#if m.text}<p class="msg">{#each segments(m.text, names, myName) as sg}{#if sg.mention}<span class="mention" class:me={sg.me}>{sg.text}</span>{:else}{sg.text}{/if}{/each}{#if m.edited_at}<span class="edited faint" title={fullDate(m.edited_at)}> {t("(düzenlendi)")}</span>{/if}</p>{/if}
+                {#if m.attachment}<div class="att"><ChatAttachment a={m.attachment} mine={m.mine} /></div>{/if}
+              {/if}
+              {#if m.reactions?.length}
+                <div class="reacts">
+                  {#each m.reactions as r (r.emoji)}
+                    <button type="button" class="rc" class:mine={r.mine} title={r.names.join(", ")} aria-pressed={r.mine} aria-label={t("{e} tepkisi, {n} kişi", { e: r.emoji, n: r.count })} onclick={() => react(m, r.emoji)}>{r.emoji} <span class="num">{r.count}</span></button>
+                  {/each}
+                </div>
+              {/if}
+              {#if !m.deleted && editing !== m.id}
+                <div class="tools" role="toolbar" aria-label={t("Mesaj işlemleri")}>
+                  <button type="button" title={t("Tepki ver")} aria-label={t("Tepki ver")} onclick={() => { emojiFor = emojiFor === m.id ? null : m.id; confirmDel = null; }}>☺</button>
+                  <button type="button" title={t("Yanıtla")} aria-label={t("Yanıtla")} onclick={() => startReply(m)}>↩</button>
+                  {#if m.mine && m.text !== undefined}<button type="button" title={t("Düzenle")} aria-label={t("Düzenle")} onclick={() => startEdit(m)}>✎</button>{/if}
+                  {#if m.mine || canManage}
+                    <button type="button" class:danger={confirmDel === m.id} title={confirmDel === m.id ? t("Silmek için tekrar bas") : t("Sil")} aria-label={t("Sil")} onclick={() => remove(m)}>{confirmDel === m.id ? t("Sil?") : "🗑"}</button>
+                  {/if}
+                </div>
+                {#if emojiFor === m.id}
+                  <div class="emojis" role="menu" aria-label={t("Tepki seç")}>
+                    {#each QUICK as e (e)}<button type="button" role="menuitem" onclick={() => react(m, e)}>{e}</button>{/each}
+                  </div>
+                {/if}
+              {/if}
             </div>
           {/each}
         </div>
@@ -410,6 +525,13 @@
             <button type="button" class="st-x" aria-label={t("Kaldır: {name}", { name: s.name })} onclick={() => unstage(s.id)}>×</button>
           </div>
         {/each}
+      </div>
+    {/if}
+    {#if replyTo}
+      <div class="replying">
+        <span class="q-ic" aria-hidden="true">↱</span>
+        <span class="grow">{t("Yanıtlanıyor:")} <strong>{replyTo.mine ? t("Sen") : replyTo.name}</strong> <span class="muted">{short(replyTo.text || replyTo.attachment?.name || "", 70)}</span></span>
+        <button type="button" class="st-x" aria-label={t("Yanıtı iptal et")} onclick={() => (replyTo = null)}>×</button>
       </div>
     {/if}
     {#if rec}
@@ -513,7 +635,32 @@
   mark { background: rgba(91, 140, 255, 0.28); color: inherit; border-radius: 3px; padding: 0 1px; }
   .mention { color: var(--accent-hi); font-weight: 600; }
   .mention.me { background: rgba(251, 146, 60, 0.16); color: var(--warn); border-radius: 4px; padding: 0 3px; }
-  .m { border-radius: 8px; transition: background-color 0.6s; }
+  .m { border-radius: 8px; transition: background-color 0.6s; position: relative; padding-right: 4px; }
+  .m:hover, .m.hot { background: rgba(255, 255, 255, 0.025); }
+  .tools { position: absolute; top: -14px; right: 4px; display: none; gap: 2px; padding: 2px; border: 1px solid var(--line); border-radius: 9px; background: var(--ink-3); z-index: 2; }
+  .m:hover .tools, .m.hot .tools, .m:focus-within .tools { display: flex; }
+  .tools button { width: 28px; height: 26px; padding: 0; border: none; border-radius: 7px; background: transparent; color: var(--muted); font-size: 14px; line-height: 1; }
+  .tools button:hover { background: var(--ink-2); color: var(--text); }
+  .tools button.danger { width: auto; padding: 0 8px; color: #fff; background: var(--bad); font-size: 12px; }
+  .emojis { position: absolute; top: 14px; right: 4px; display: flex; flex-wrap: wrap; gap: 2px; max-width: 220px; padding: 4px; border: 1px solid var(--line); border-radius: 10px; background: var(--ink-3); z-index: 3; }
+  .emojis button { width: 34px; height: 32px; padding: 0; border: none; border-radius: 7px; background: transparent; font-size: 18px; }
+  .emojis button:hover { background: var(--accent-soft); }
+  .reacts { display: flex; flex-wrap: wrap; gap: 4px; margin: 3px 0 1px; }
+  .rc { display: inline-flex; align-items: center; gap: 4px; padding: 1px 8px; border: 1px solid var(--line); border-radius: 999px; background: var(--ink-2); color: var(--text); font-size: 13px; }
+  .rc.mine { border-color: rgba(91, 140, 255, 0.6); background: var(--accent-soft); }
+  .rc .num { font-size: 12px; color: var(--muted); }
+  .quote { display: flex; align-items: center; gap: 6px; max-width: 100%; padding: 0; margin: 0 0 2px; border: none; background: transparent; color: var(--text); font: inherit; font-size: 12.5px; text-align: left; overflow: hidden; white-space: nowrap; }
+  .quote:disabled { cursor: default; }
+  .quote .muted { overflow: hidden; text-overflow: ellipsis; }
+  .quote:not(:disabled):hover .muted { color: var(--text); }
+  .q-ic { color: var(--faint); flex: none; }
+  .gone { font-style: italic; color: var(--faint); }
+  .edited { font-size: 11.5px; }
+  .edit { display: flex; flex-direction: column; gap: 4px; padding: 4px 0; }
+  .edit textarea { width: 100%; border: 1px solid rgba(91, 140, 255, 0.55); border-radius: 10px; background: var(--ink-2); padding: 7px 9px; font: inherit; font-size: 14px; resize: none; field-sizing: content; max-height: 200px; outline: none; }
+  .link { padding: 0; border: none; background: transparent; color: var(--accent-hi); font: inherit; font-size: inherit; }
+  .replying { display: flex; align-items: center; gap: 8px; padding: 6px 6px 6px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--ink-2); font-size: 13px; min-width: 0; }
+  .replying .grow { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .m.me-mention { border-left: 3px solid var(--warn); padding-left: 8px; margin-left: -11px; }
   .m.flash { background: rgba(91, 140, 255, 0.16); }
   .suggest { display: flex; flex-direction: column; padding: 4px; border: 1px solid var(--line); border-radius: 12px; background: var(--ink-3); max-width: 340px; }

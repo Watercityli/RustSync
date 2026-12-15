@@ -14,7 +14,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Watercityli/rustsync/releases/latest"><img src="https://img.shields.io/badge/version-0.9.5-5b8cff" alt="Version 0.9.5" /></a>
+  <a href="https://github.com/Watercityli/rustsync/releases/latest"><img src="https://img.shields.io/badge/version-0.9.6-5b8cff" alt="Version 0.9.6" /></a>
   <img src="https://img.shields.io/badge/platform-Windows%2010%20%2F%2011%20%C2%B7%20Android-5b8cff" alt="Platform: Windows 10 / 11 · Android" />
   <img src="https://img.shields.io/badge/core-Rust-dea584" alt="Core: Rust" />
   <img src="https://img.shields.io/badge/UI-Tauri%202%20%2B%20Svelte%205-24c8db" alt="UI: Tauri 2 + Svelte 5" />
@@ -48,6 +48,11 @@ Ask OneDrive to share a single project folder and it starts backing up your Desk
 - **Only the folders you pick.** It touches nothing else on your computer.
 - **No change is ever lost.** Every sync is a version; if two people touched the same line, you see both side by side and choose.
 - **The team in one place.** Who's online, who's working on which file, chat and voice, all in the same window.
+
+## What's new (0.9.6)
+
+- 💬 **Reply, edit, delete, react:** Hover over a chat message and a small toolbar appears on the right. **↩ Reply** answers with a quote (click the quote to jump to the original), **✎ Edit** changes your own message (it gets an "edited" label; **↑** in an empty box edits your last message), **🗑 Delete** removes it after a second click, and **☺** adds an emoji reaction; click a reaction to add or remove yourself. Anyone can delete their own messages; the team owner and admins can delete others' too. On the phone, long-press a message for the same menu.
+- 📱 On the phone, new chat messages and team changes now show up right away without reopening the app (events were being read wrongly).
 
 ## What's new (0.9.5)
 
@@ -267,6 +272,8 @@ Closing the window doesn't quit the app; it keeps running in the tray. To quit c
 ### Chat
 
 Type a message and press Enter. To attach, use the paperclip, drag files onto the chat, or paste an image. Press the microphone button once to start a voice message, then **Send** or **Cancel**. Attachments up to 25 MB; for bigger files use a shared folder.
+
+To reply to a message, edit it, delete it or react with an emoji, hover over it and use the toolbar on the right (long-press on the phone). A deleted message shows "This message was deleted", but since chat is also kept in RustSync's version history, the deleted text isn't wiped from the history on your team's computers, so share with that in mind. Members on an older version see replies as plain messages and don't see edits or reactions.
 
 To find an old message, use the magnifier at the top of the chat or **Ctrl+F**. To call someone, type `@` and pick their name; `@everyone` notifies the whole team. When you're mentioned you get a notice, and the taskbar button flashes if the window is in the background.
 
@@ -513,7 +520,7 @@ rustsync/
 
 ## Status
 
-Version **0.9.5**. More than 200 automated tests run on Linux and Windows for every push, and the Android app is built on every push too. What they verify:
+Version **0.9.6**. More than 200 automated tests run on Linux and Windows for every push, and the Android app is built on every push too. What they verify:
 
 - **Data integrity:** Every kind of file (binary, empty, large, Unicode-named, paths over 260 characters) arrives bit for bit. A transfer cut off midway completes intact after the app reopens. Simultaneous edits are never lost; an update to a locked file on Windows is written once the lock is released.
 - **Sync:** Merging, conflicts, interrupted and concurrent syncs, syncing after old versions are cleaned up, randomized stress tests on 2 and 3 devices (everyone converges, no version is lost) and end-to-end team sync between three engines over a real network. The stress tests can run with more scenarios on demand (`FUZZ_SEEDS=1000 cargo test --release -p rustsync-core --test fuzz`).

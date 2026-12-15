@@ -7,6 +7,7 @@
 //! - `removed/<node>`                çıkarılan üye (mezar taşı)
 //! - `folders/<uuid>.json`           paylaşılan klasör (paylaşan yazar)
 //! - `chat/<node>.jsonl`             sohbet (her üye sadece kendi dosyasına ekler)
+//! - `chatops/<node>.jsonl`          sohbette düzenleme, silme, emoji tepkisi (yine herkes kendi dosyasına)
 //! - `attachments/<node>/<id>-<ad>`  sohbet ekleri (gönderen yazar, değişmez)
 //! - `roles/<node>.json`             rol atamaları (sadece sahip yazar; hedef başına en yeni geçerli)
 //! - `settings/<node>.json`          ekip ayarları (sahip/yönetici yazar; en yeni geçerli)
@@ -69,7 +70,47 @@ pub struct ChatMessage {
     pub text: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub attachment: Option<Attachment>,
+    /// Yanıtlanan mesajın kimliği. Eski sürümler bu alanı görmez, mesajı düz yazı gibi gösterir.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reply_to: Option<String>,
+    // Aşağıdakiler dosyaya yazılmaz; okurken `chatops/` kayıtlarından hesaplanır.
+    /// Son düzenleme zamanı (düzenlenmediyse yok).
+    #[serde(skip)]
+    pub edited_at: Option<i64>,
+    /// Silindi: yazı ve ek gösterilmez, yerinde "silindi" yazar.
+    #[serde(skip)]
+    pub deleted: bool,
+    /// Emoji → tepki veren üyeler (ilk tepki verilen emoji önce).
+    #[serde(skip)]
+    pub reactions: Vec<(String, Vec<[u8; 32]>)>,
 }
+
+/// Sohbet mesajına sonradan yapılan işlem. Herkes sadece kendi `chatops/<node>.jsonl` dosyasına yazar;
+/// kimin yaptığı dosyanın adından anlaşılır, yani biri başkası adına işlem yazamaz.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ChatOp {
+    pub id: String,
+    pub at: i64,
+    /// Hedef mesajın kimliği.
+    pub target: String,
+    #[serde(flatten)]
+    pub kind: ChatOpKind,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "op", rename_all = "lowercase")]
+pub enum ChatOpKind {
+    /// Yazıyı değiştirir; sadece mesajın sahibi.
+    Edit { text: String },
+    /// Mesajı siler; sahibi ya da ekip yöneticisi/sahibi.
+    Delete,
+    /// Emoji tepkisi ekler (`on`) ya da geri alır; ekipteki herkes.
+    React { emoji: String, on: bool },
+}
+
+/// Bir mesajda en fazla bu kadar farklı emoji; emoji en fazla bu kadar karakter.
+pub const MAX_REACTION_KINDS: usize = 20;
+pub const MAX_EMOJI_CHARS: usize = 16;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -331,7 +372,31 @@ pub fn append_chat_with(root: &Path, me: [u8; 32], text: &str, attachment: Optio
     if text.is_empty() && attachment.is_none() {
         anyhow::bail!("boş mesaj gönderilemez");
     }
-    let msg = ChatMessage { id: format!("{:016x}", rand::random::<u64>()), from: me, at, text, attachment };
+    append_chat_full(root, me, &text, attachment, None, at)
+}
+
+/// Yanıt olarak mesaj gönderir (`reply_to` = yanıtlanan mesajın kimliği).
+pub fn append_chat_reply(root: &Path, me: [u8; 32], text: &str, attachment: Option<Attachment>, reply_to: Option<&str>, at: i64) -> Result<(PathBuf, ChatMessage)> {
+    let text: String = text.trim().chars().take(MAX_CHAT_CHARS).collect();
+    if text.is_empty() && attachment.is_none() {
+        anyhow::bail!("boş mesaj gönderilemez");
+    }
+    let reply_to = reply_to.map(|r| r.chars().filter(|c| c.is_ascii_hexdigit()).take(32).collect::<String>()).filter(|r| !r.is_empty());
+    append_chat_full(root, me, &text, attachment, reply_to, at)
+}
+
+fn append_chat_full(root: &Path, me: [u8; 32], text: &str, attachment: Option<Attachment>, reply_to: Option<String>, at: i64) -> Result<(PathBuf, ChatMessage)> {
+    let msg = ChatMessage {
+        id: format!("{:016x}", rand::random::<u64>()),
+        from: me,
+        at,
+        text: text.to_string(),
+        attachment,
+        reply_to,
+        edited_at: None,
+        deleted: false,
+        reactions: vec![],
+    };
     let rel = format!("chat/{}.jsonl", hex(&me));
     let abs = root.join(&rel);
     std::fs::create_dir_all(abs.parent().unwrap())?;
@@ -527,6 +592,7 @@ pub fn search_chat(root: &Path, query: &str, limit: usize) -> Vec<ChatMessage> {
     }
     let mut hits: Vec<ChatMessage> = read_chat(root, usize::MAX)
         .into_iter()
+        .filter(|m| !m.deleted)
         .filter(|m| fold(&m.text).contains(&q) || m.attachment.as_ref().is_some_and(|a| fold(&a.name).contains(&q)))
         .collect();
     hits.reverse();
@@ -534,8 +600,120 @@ pub fn search_chat(root: &Path, query: &str, limit: usize) -> Vec<ChatMessage> {
     hits
 }
 
-/// Son `limit` mesaj, zamana göre sıralı.
+/// Kendi işlem dosyasına bir sohbet işlemi ekler. Yetki burada değil okurken denetlenir
+/// (başkasının dosyasına bakan herkes aynı kuralı uyguladığı için sonuç her cihazda aynı).
+pub fn append_chat_op(root: &Path, me: [u8; 32], target: &str, kind: ChatOpKind, at: i64) -> Result<(PathBuf, ChatOp)> {
+    let kind = match kind {
+        ChatOpKind::Edit { text } => {
+            let text: String = text.trim().chars().take(MAX_CHAT_CHARS).collect();
+            ChatOpKind::Edit { text }
+        }
+        ChatOpKind::React { emoji, on } => {
+            let emoji: String = emoji.trim().chars().filter(|c| !c.is_control() && !c.is_whitespace()).take(MAX_EMOJI_CHARS).collect();
+            if emoji.is_empty() {
+                anyhow::bail!("emoji boş olamaz");
+            }
+            ChatOpKind::React { emoji, on }
+        }
+        k => k,
+    };
+    let op = ChatOp { id: format!("{:016x}", rand::random::<u64>()), at, target: target.to_string(), kind };
+    let rel = format!("chatops/{}.jsonl", hex(&me));
+    let abs = root.join(&rel);
+    std::fs::create_dir_all(abs.parent().unwrap())?;
+    let mut f = std::fs::OpenOptions::new().create(true).append(true).open(&abs)?;
+    f.write_all(serde_json::to_string(&op)?.as_bytes())?;
+    f.write_all(b"\n")?;
+    f.sync_all()?;
+    Ok((PathBuf::from(rel), op))
+}
+
+/// Bütün üyelerin sohbet işlemleri, (zaman, kimlik) sırasında. Bozuk satırlar ve tekrarlar atlanır.
+pub fn read_chat_ops(root: &Path) -> Vec<([u8; 32], ChatOp)> {
+    let mut all = Vec::new();
+    for (n, p) in list(&root.join("chatops")) {
+        let Some(from) = n.strip_suffix(".jsonl").and_then(unhex) else { continue };
+        let Ok(s) = std::fs::read_to_string(&p) else { continue };
+        let mut seen = HashSet::new();
+        for line in s.lines() {
+            if let Ok(op) = serde_json::from_str::<ChatOp>(line) {
+                if seen.insert(op.id.clone()) {
+                    all.push((from, op));
+                }
+            }
+        }
+    }
+    all.sort_by(|a, b| (a.1.at, &a.1.id, a.0).cmp(&(b.1.at, &b.1.id, b.0)));
+    all
+}
+
+/// İşlemleri mesajlara uygular. Kurallar: düzenlemeyi sadece sahibi yapar; silmeyi sahibi ya da
+/// `can_delete_others` için doğru dönen biri (ekip yöneticisi); tepkiyi herkes. Silinen mesaj geri gelmez,
+/// silindikten sonraki düzenleme ve tepkiler yok sayılır. Aynı kişi aynı emojiye en son ne dediyse o geçer.
+pub fn apply_chat_ops(msgs: &mut [ChatMessage], ops: &[([u8; 32], ChatOp)], can_delete_others: impl Fn(&[u8; 32]) -> bool) {
+    let index: HashMap<String, usize> = msgs.iter().enumerate().map(|(i, m)| (m.id.clone(), i)).collect();
+    // (mesaj, emoji) → (kişi → açık mı); emojilerin ilk görüldüğü sıra korunur.
+    let mut reacts: HashMap<usize, Vec<(String, Vec<([u8; 32], bool)>)>> = HashMap::new();
+    for (who, op) in ops {
+        let Some(&i) = index.get(&op.target) else { continue };
+        let m = &mut msgs[i];
+        if m.deleted {
+            continue;
+        }
+        match &op.kind {
+            ChatOpKind::Edit { text } => {
+                // Boş yazıya düzenleme sadece ekli mesajda anlamlı; yoksa yok say.
+                if *who == m.from && (!text.is_empty() || m.attachment.is_some()) {
+                    m.text = text.clone();
+                    m.edited_at = Some(op.at);
+                }
+            }
+            ChatOpKind::Delete => {
+                if *who == m.from || can_delete_others(who) {
+                    m.deleted = true;
+                    m.text.clear();
+                    m.attachment = None;
+                    m.edited_at = None;
+                    reacts.remove(&i);
+                }
+            }
+            ChatOpKind::React { emoji, on } => {
+                let list = reacts.entry(i).or_default();
+                if let Some(pos) = list.iter().position(|(e, _)| e == emoji) {
+                    let people = &mut list[pos].1;
+                    match people.iter_mut().find(|(p, _)| p == who) {
+                        Some(p) => p.1 = *on,
+                        None => people.push((*who, *on)),
+                    }
+                } else if *on && list.len() < MAX_REACTION_KINDS {
+                    list.push((emoji.clone(), vec![(*who, true)]));
+                }
+            }
+        }
+    }
+    for (i, list) in reacts {
+        msgs[i].reactions = list
+            .into_iter()
+            .map(|(e, people)| (e, people.into_iter().filter(|p| p.1).map(|p| p.0).collect::<Vec<_>>()))
+            .filter(|(_, people)| !people.is_empty())
+            .collect();
+    }
+}
+
+/// Son `limit` mesaj, zamana göre sıralı; düzenleme, silme ve tepkiler uygulanmış.
 pub fn read_chat(root: &Path, limit: usize) -> Vec<ChatMessage> {
+    let mut all = read_chat_raw(root);
+    let ops = read_chat_ops(root);
+    if !ops.is_empty() {
+        let view = read_view(root);
+        apply_chat_ops(&mut all, &ops, |n| view.can_manage(n));
+    }
+    let skip = all.len().saturating_sub(limit);
+    all.split_off(skip)
+}
+
+/// Bütün mesajlar, işlemler uygulanmadan.
+pub fn read_chat_raw(root: &Path) -> Vec<ChatMessage> {
     let mut all = Vec::new();
     for (n, p) in list(&root.join("chat")) {
         let Some(from) = n.strip_suffix(".jsonl").and_then(unhex) else { continue };
@@ -551,6 +729,5 @@ pub fn read_chat(root: &Path, limit: usize) -> Vec<ChatMessage> {
         }
     }
     all.sort_by(|a, b| (a.at, &a.id).cmp(&(b.at, &b.id)));
-    let skip = all.len().saturating_sub(limit);
-    all.split_off(skip)
+    all
 }

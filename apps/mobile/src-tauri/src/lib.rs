@@ -68,8 +68,23 @@ fn get_chat(app: State<'_, App>, limit: usize) -> Vec<ChatDto> {
 }
 
 #[tauri::command]
-async fn send_chat(app: State<'_, App>, text: String) -> CmdResult<ChatDto> {
-    app.engine.send_chat(&text).await.map_err(err)
+async fn send_chat(app: State<'_, App>, text: String, reply_to: Option<String>) -> CmdResult<ChatDto> {
+    app.engine.send_chat_reply(&text, reply_to.as_deref()).await.map_err(err)
+}
+
+#[tauri::command]
+async fn edit_chat(app: State<'_, App>, id: String, text: String) -> CmdResult<ChatDto> {
+    app.engine.edit_chat(&id, &text).await.map_err(err)
+}
+
+#[tauri::command]
+async fn delete_chat(app: State<'_, App>, id: String) -> CmdResult<ChatDto> {
+    app.engine.delete_chat(&id).await.map_err(err)
+}
+
+#[tauri::command]
+async fn react_chat(app: State<'_, App>, id: String, emoji: String, on: bool) -> CmdResult<ChatDto> {
+    app.engine.react_chat(&id, &emoji, on).await.map_err(err)
 }
 
 #[tauri::command]
@@ -287,6 +302,9 @@ pub fn run() {
             m_leave,
             get_chat,
             send_chat,
+            edit_chat,
+            delete_chat,
+            react_chat,
             read_attachment,
             remote_list,
             remote_open,
