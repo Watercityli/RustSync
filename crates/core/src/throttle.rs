@@ -136,8 +136,8 @@ mod tests {
         let got = l.allowance(1 << 20).unwrap();
         // 60 ms'de ~6 KB dolar ama kova en fazla 12.8 KB tutar.
         assert!(got > 3000 && got <= 100 * 1024 / 8, "{got}");
-        // Biraz fazlasını harca (borç): arada geçen birkaç mikrosaniyelik dolum testi bozmasın.
-        l.spend(got + 4096);
+        // Bolca fazlasını harca (borç, ~640 ms'lik): makine bir an takılsa bile borç kapanmamış olsun.
+        l.spend(got + 64 * 1024);
         assert!(l.allowance(1).is_err());
     }
 
@@ -157,7 +157,13 @@ mod tests {
         let l = Limits::default();
         l.set_kbps(64, 512);
         assert_eq!(l.kbps(), (64, 512));
-        assert!(l.up.allowance(10).is_err());
+        // Kova yeni hızla boş başlamalı. Tam "hata" beklemek yine zamanlamaya bağlıydı (64 KB/sn'de her
+        // ~15 mikrosaniyede bir jeton geliyor), CI'da arada kırılıyordu; büyük bir isteğin hemen
+        // tamamen verilmediğine bakmak yeterli.
+        match l.up.allowance(10_000) {
+            Err(_) => {}
+            Ok(n) => assert!(n < 10_000, "yeni hızla boş kova hemen {n} bayt verdi"),
+        }
         l.set_kbps(0, 0);
         assert_eq!(l.up.allowance(10), Ok(10));
         assert_eq!(l.down.allowance(10), Ok(10));

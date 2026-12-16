@@ -125,7 +125,7 @@ const en: Record<string, string> = {
   "bu telefon": "this phone",
   "{n} kişi kanalda": "{n} in the channel",
   "{size} yer açıldı.": "{size} freed.",
-  "{who} bilgisayarından": "from {who}'s computer",
+  "{who} bilgisayarından": "via {who}",
   "Çevrimdışı": "Offline",
   "Çevrimiçi": "Online",
 };
