@@ -148,7 +148,8 @@
   .empty { padding: 40px 0; text-align: center; }
   .empty p { margin: 4px 0; }
   .feed { display: flex; flex-direction: column; gap: 26px; }
-  h2 { margin: 0 0 10px; font-size: 13px; font-weight: 600; color: var(--muted); position: sticky; top: 0; background: var(--ink); padding: 4px 0; z-index: 1; }
+  /* Yapışkan gün başlığının düz zemini sayfanın degradesinde koyu bir şerit gibi duruyordu; zemin sadece yazının arkasında. */
+  h2 { margin: 0 0 10px; font-size: 13px; font-weight: 600; color: var(--muted); position: sticky; top: 0; background: var(--ink); padding: 4px 12px 4px 0; width: fit-content; border-radius: 0 8px 8px 0; z-index: 1; }
   ol { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; border-left: 1px solid var(--line); margin-left: 15px; }
   ol > li { display: flex; gap: 12px; padding: 0 0 16px 0; margin-left: -15px; }
   .body { flex: 1; min-width: 0; padding-top: 4px; }

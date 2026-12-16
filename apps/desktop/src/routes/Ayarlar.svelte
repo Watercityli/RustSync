@@ -222,16 +222,17 @@
       <div class="row between">
         <span class="muted">{t("Geçmişin kapladığı alan:")} <span class="num">{size === null ? "…" : bytes(size)}</span></span>
         {#if !confirmRemove}
-          <button class="danger" onclick={() => removeFolder()}>{t("Senkrondan çıkar…")}</button>
+          <!-- Klasör menüsüyle aynı adlar; biri "Senkrondan çıkar", öbürü "RustSync'ten kaldır" diyordu. -->
+          <button class="danger" onclick={() => removeFolder()}>{t("RustSync'ten kaldır…")}</button>
         {:else}
           <div class="row">
-            <button class="danger" onclick={() => removeFolder(false)}>{t("Sadece bu bilgisayarda durdur")}</button>
-            {#if mineShared}<button class="danger" onclick={() => removeFolder(true)}>{t("Herkes için paylaşımı kapat")}</button>{/if}
+            <button class="danger" onclick={() => removeFolder(false)}>{t("RustSync'ten kaldır")}</button>
+            {#if mineShared}<button class="danger" onclick={() => removeFolder(true)}>{t("Kaldır ve paylaşımı herkes için kapat")}</button>{/if}
             <button onclick={() => (confirmRemove = false)}>{t("Vazgeç")}</button>
           </div>
         {/if}
       </div>
-      {#if confirmRemove}<small class="faint">{t("Dosyaların ve geçmişi bu bilgisayarda kalır; hiçbir şey silinmez.")}</small>{/if}
+      {#if confirmRemove}<small class="faint">{t("Dosyalar ve geçmişi bu bilgisayarda kalır, hiçbir şey silinmez.")}</small>{/if}
     </div>
     {/if}
   {/if}
