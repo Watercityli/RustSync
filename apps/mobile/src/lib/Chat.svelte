@@ -215,7 +215,8 @@
             {#if c.attachment.kind === "image"}
               {#if images[c.id]}<img src={images[c.id]} alt={c.attachment.name} />{:else}<button class="att" onclick={() => loadImage(c)}>🖼 {c.attachment.name} · {t("Göster")}</button>{/if}
             {:else}
-              <span class="att">📎 {c.attachment.name} · {bytes(c.attachment.size)}</span>
+              <!-- masaüstündeki gibi küçük dosya kartı: solda uzantı, yanında ad ve boyut -->
+              <span class="fcard"><span class="ext">{(c.attachment.name.split(".").pop() ?? "").slice(0, 4).toUpperCase() || "?"}</span><span class="fmeta"><span class="fname">{c.attachment.name}</span><span class="fsize">{bytes(c.attachment.size)}</span></span></span>
             {/if}
           {/if}
           <span class="at">{#if c.edited_at}{t("(düzenlendi)")} {/if}{time(c.at)}</span>
@@ -285,6 +286,11 @@
   .mine .bubble { background: rgba(91, 140, 255, 0.22); border-color: rgba(91, 140, 255, 0.35); }
   .bubble p { white-space: pre-wrap; word-break: break-word; font-size: 15px; }
   .bubble img { max-width: 100%; border-radius: 10px; }
+  .fcard { display: flex; align-items: center; gap: 10px; padding: 8px 10px 8px 8px; margin: 2px 0; border-radius: 12px; background: rgba(255, 255, 255, 0.04); border: 1px solid var(--line); max-width: 100%; box-sizing: border-box; }
+  .ext { flex: none; width: 38px; height: 38px; border-radius: 9px; display: grid; place-items: center; font-size: 10.5px; font-weight: 700; letter-spacing: 0.04em; color: var(--accent-hi); background: var(--accent-soft); }
+  .fmeta { display: flex; flex-direction: column; min-width: 0; }
+  .fname { font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .fsize { font-size: 12px; color: var(--faint); }
   .att { font-size: 13px; color: var(--signal); text-align: left; padding: 0; border: none; background: none; }
   .at { align-self: flex-end; font-size: 10.5px; color: var(--faint); }
   .bubble { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
