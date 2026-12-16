@@ -256,11 +256,17 @@ export function clock(unix: number): string {
   return new Date(unix * 1000).toLocaleTimeString(i18n.locale, { hour: "2-digit", minute: "2-digit" });
 }
 
+// Telefondakiyle aynı kural: 10'un altında bir ondalık, üstünde tam sayı ("512.0 MB" yerine "512 MB", "2.0 KB" yerine "2 KB").
 export function bytes(n: number): string {
   if (n < 1024) return `${n} B`;
-  if (n < 1024 ** 2) return `${(n / 1024).toFixed(0)} KB`;
-  if (n < 1024 ** 3) return `${(n / 1024 ** 2).toFixed(1)} MB`;
-  return `${(n / 1024 ** 3).toFixed(2)} GB`;
+  const u = ["KB", "MB", "GB", "TB"];
+  let i = -1;
+  do {
+    n /= 1024;
+    i++;
+  } while (n >= 1023.5 && i < u.length - 1); // 1023.9 KB "1024 KB" değil "1 MB" yazsın
+  // tam çıkan sayıda ".0" yazma: "2.0 KB" değil "2 KB"
+  return `${n.toFixed(n < 10 && Math.round(n * 10) % 10 !== 0 ? 1 : 0)} ${u[i]}`;
 }
 
 /** Ada göre sabit, okunaklı bir renk. */

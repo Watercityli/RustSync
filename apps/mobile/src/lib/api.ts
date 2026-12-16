@@ -50,8 +50,9 @@ export function bytes(n: number): string {
   do {
     n /= 1024;
     i++;
-  } while (n >= 1024 && i < u.length - 1);
-  return `${n.toFixed(n < 10 ? 1 : 0)} ${u[i]}`;
+  } while (n >= 1023.5 && i < u.length - 1); // 1023.9 KB "1024 KB" değil "1 MB" yazsın
+  // tam çıkan sayıda ".0" yazma: "2.0 KB" değil "2 KB"
+  return `${n.toFixed(n < 10 && Math.round(n * 10) % 10 !== 0 ? 1 : 0)} ${u[i]}`;
 }
 
 /** Üye kimliğinden sabit bir renk tonu (masaüstüyle aynı fikir). */
