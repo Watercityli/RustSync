@@ -49,7 +49,10 @@ Ask OneDrive to share a single project folder and it starts backing up your Desk
 - **No change is ever lost.** Every sync is a version; if two people touched the same line, you see both side by side and choose.
 - **The team in one place.** Who's online, who's working on which file, chat and voice, all in the same window.
 
-## What's new
+## Releases
+
+<details>
+<summary><b>Show release notes</b></summary>
 
 <details open>
 <summary><b>New in 0.9</b></summary>
@@ -352,6 +355,8 @@ A fix release for the phone app:
 - 🌐 **English interface:** Settings → General → **Language**.
 - 🪟 **New title bar:** The version badge sits next to the window buttons; when an update is available it turns into "Update" and fills up while downloading. The window buttons were redesigned.
 - ✨ Modern **+/−** markers in history, a redesigned **Excluded** screen, and a smaller, faster build.
+</details>
+
 </details>
 
 ## Features

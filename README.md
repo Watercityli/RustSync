@@ -47,7 +47,10 @@ OneDrive'a tek bir proje klasörünü paylaştırmak isterken o Masaüstü'nü, 
 - **Hiçbir değişiklik kaybolmaz.** Her senkron bir sürümdür; aynı satıra iki kişi dokunduysa ikisini yan yana görüp sen seçersin.
 - **Ekip tek yerde.** Kim çevrim içi, kim hangi dosyada çalışıyor, sohbet ve ses kanalı aynı pencerede.
 
-## Yenilikler
+## Sürümler
+
+<details>
+<summary><b>Sürüm notlarını göster</b></summary>
 
 <details open>
 <summary><b>0.9'da gelenler</b></summary>
@@ -406,6 +409,8 @@ Discord tarzı ses kanalı, tek tıkla güncelleme (**Şimdi güncelle**), kulla
 <summary>0.2'de gelenler</summary>
 
 Ekip modu (sınırsız üye, sohbet, "kim hangi dosyada" göstergesi), süreli ve tek kullanımlık davet kodları, klasör başına otomatik senkronu kapatma, geçmişte dosya başına **+eklenen / −silinen** satır sayısı ve çok sayıda veri güvenliği düzeltmesi.
+</details>
+
 </details>
 
 ## Özellikler
