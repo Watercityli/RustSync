@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { api, ago, bytes, transferProgress, type Commit, type FolderSize } from "../lib/api";
+  import { api, ago, bytes, stateKey, transferProgress, type Commit, type FolderSize } from "../lib/api";
   import { app, pauseClock } from "../lib/state.svelte";
   import Avatar from "../lib/Avatar.svelte";
   import Orb from "./Orb.svelte";
@@ -18,7 +18,7 @@
   let size = $state<FolderSize | null>(null);
   // Sadece durum türü değişince (ya da yeni bir senkron bitince) yenile. Önce her durum olayında
   // yeniliyordu; bekleme sırasında her dosya kaydında tüm klasör yeniden taranıyordu (boşuna CPU/disk).
-  const refreshKey = $derived(st ? `${st.type}:${st.type === "Synced" ? st.at : ""}` : "");
+  const refreshKey = $derived(stateKey(st));
   $effect(() => {
     const id = folder?.id;
     void refreshKey;

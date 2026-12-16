@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { api, ago, dayLabel, type Change, type Commit, type Diff } from "../lib/api";
+  import { api, ago, dayLabel, stateKey, type Change, type Commit, type Diff } from "../lib/api";
   import { lineDiff } from "../lib/linediff";
   import { app } from "../lib/state.svelte";
   import { t, i18n } from "../lib/i18n.svelte";
@@ -26,9 +26,11 @@
       if (c && ch) await pick(c, ch);
     }
   }
+  // Sadece durum türü değişince yükle; bekleme sırasında her dosya kaydında geçmişi yeniden okuyordu.
+  const key = $derived(stateKey(app.states[folderId ?? ""]));
   $effect(() => {
     folderId;
-    app.states[folderId ?? ""];
+    void key;
     load();
   });
 

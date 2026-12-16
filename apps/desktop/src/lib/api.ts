@@ -291,3 +291,9 @@ export function initials(name: string): string {
   const parts = name.replace(/[-_.]/g, " ").split(/\s+/).filter(Boolean);
   return ((parts[0]?.[0] ?? "?") + (parts[1]?.[0] ?? "")).toUpperCase();
 }
+
+/** Durumun "yeniden yükle" için önemli kısmı: türü ve son senkron zamanı. Bekleme sırasında her dosya
+ *  kaydında gelen aynı durum olayları bunu değiştirmez, böylece ekranlar boşuna yeniden yüklemez. */
+export function stateKey(s: FolderState | undefined): string {
+  return s ? `${s.type}:${s.type === "Synced" ? s.at : ""}` : "";
+}

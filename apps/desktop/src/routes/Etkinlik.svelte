@@ -1,5 +1,6 @@
 <script lang="ts">
-  import { api, dayLabel, type Change, type Commit } from "../lib/api";
+  import { untrack } from "svelte";
+  import { api, dayLabel, stateKey, type Change, type Commit } from "../lib/api";
   import { app } from "../lib/state.svelte";
   import Avatar from "../lib/Avatar.svelte";
   import { t, i18n } from "../lib/i18n.svelte";
@@ -31,11 +32,14 @@
 
   // Canlı: senkron durumu değişince (yeni sürüm geldi ya da gönderildi) yeniden yükle.
   let timer: ReturnType<typeof setTimeout> | undefined;
+  // Not: entries'i burada izlemiyoruz; load() onu değiştirince efekt yeniden çalışıp 0,8 sn'de bir
+  // tüm klasörlerin geçmişini tekrar okuyordu (ekran açıkken sonsuz döngü).
+  const statesKey = $derived(Object.keys(app.states).sort().map((k) => `${k}=${stateKey(app.states[k])}`).join("|"));
   $effect(() => {
     folders.length;
-    JSON.stringify(app.states);
+    void statesKey;
     clearTimeout(timer);
-    timer = setTimeout(load, entries.length ? 800 : 0);
+    timer = setTimeout(load, untrack(() => entries.length) ? 800 : 0);
     return () => clearTimeout(timer);
   });
 
