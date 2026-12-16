@@ -1,10 +1,19 @@
 // Sadece tarayıcı önizlemesi için: Tauri IPC'yi sahte verilerle taklit eder. Pakete girmez.
 import { mockIPC, mockWindows } from "@tauri-apps/api/mocks";
+// Sürümü elle yazmıyoruz, gerçek uygulama da bunu okuyor. Yoksa ekran görüntülerinde eski sürüm kalıyordu.
+import tauriConf from "../src-tauri/tauri.conf.json";
 
 const scene = new URLSearchParams(location.search).get("s") ?? "pano";
+// Her sahne temiz başlasın: önceki sahnenin kaydettiği görünüm ya da dil sonrakine sızmasın.
+// `&lang=tr` / `&lang=en` ile dil sabitlenebilir; yoksa tarayıcının diline bakılır.
+localStorage.clear();
+const lang = new URLSearchParams(location.search).get("lang");
+if (lang === "tr" || lang === "en") localStorage.setItem("rustsync.lang", lang);
 const now = Math.floor(Date.now() / 1000);
 const F = "5f1c0f6e-1111-4a3b-9c1d-000000000001";
 const F2 = "5f1c0f6e-1111-4a3b-9c1d-000000000002";
+const VERSION: string = tauriConf.version;
+const NEXT = VERSION.replace(/\d+$/, (n) => String(Number(n) + 1));
 const enc = (s: string) => Array.from(new TextEncoder().encode(s));
 const ME = "a1".repeat(32), TOPRAK = "b2".repeat(32), CAN = "c3".repeat(32), DENIZ = "d4".repeat(32);
 
@@ -271,14 +280,14 @@ mockIPC((cmd, args: any) => {
     case "get_conflicts":
       return conflicts;
     case "create_invite":
-      return { ticket: "OS1-CBK7Q-M3XZD-9PLRW-HTYVA-4NGSE-QW2JF-K8UBM-ZRXTC-P5LWA-JDHQV-3TKXN-YB7EG", expires_at: now + 574 };
+      return { ticket: "RS7KQ-CBK7Q-M3XZD-9PNRW-HTYVA", expires_at: now + 107 };
     case "get_ignore": return "*.log\n";
     case "get_repo_size": return 3_480_000;
     case "get_folder_size": return { files: 1284, files_bytes: 48_200_000, history_bytes: 13_480_000 };
     case "plugin:autostart|is_enabled": return true;
-    case "plugin:app|version": return "0.8.2";
+    case "plugin:app|version": return VERSION;
     case "plugin:updater|check":
-      return scene === "update" ? { rid: 1, currentVersion: "0.8.2", version: "0.8.3", date: null, body: "", rawJson: {} } : null;
+      return scene === "update" ? { rid: 1, currentVersion: VERSION, version: NEXT, date: null, body: "", rawJson: {} } : null;
     case "plugin:event|listen": return 1;
     default: return null;
   }
