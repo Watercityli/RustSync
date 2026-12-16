@@ -12,11 +12,17 @@
   let busy = $state(false);
   const peer = $derived(t("Diğer üye"));
 
+  // Klasör değişince ya da klasör çakışmaya düşünce bir kez yükle. Önceden etki `conflicts.length`'i de
+  // okuyordu: çakışma yokken gelen boş liste etkiyi yeniden tetikliyor, get_conflicts durmadan çağrılıyordu
+  // (sekme açık kaldıkça boşuna işlemci). Artık sadece klasör ve "çakışmada mı" bilgisine bakıyor.
+  const inConflict = $derived(app.states[folderId ?? ""]?.type === "Conflict");
   $effect(() => {
-    const s = app.states[folderId ?? ""];
-    if (folderId && (s?.type === "Conflict" || conflicts.length === 0)) {
-      api.conflicts(folderId).then((c) => (conflicts = c));
-    }
+    const id = folderId;
+    void inConflict;
+    if (!id) return;
+    api.conflicts(id).then((c) => {
+      if (id === app.selected) conflicts = c;
+    });
   });
 
   const key = (path: string, id: number) => `${path}#${id}`;
