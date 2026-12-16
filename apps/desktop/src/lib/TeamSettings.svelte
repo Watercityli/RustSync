@@ -186,7 +186,8 @@
         <div class="rt">{t("Üyeler davet edebilsin")}</div>
         <div class="faint small">{t("Kapalıyken sadece sahip ve yöneticiler davet kodu oluşturabilir.")}</div>
       </div>
-      <button class="toggle bare" class:on={team.settings.members_can_invite} role="switch" aria-checked={team.settings.members_can_invite} aria-label={t("Üyeler davet edebilsin")} disabled={!team.can_manage || busy} onclick={toggleInvite}><span class="knob"></span></button>
+      <!-- Ayarlar'daki diğer anahtarlar gibi yanında Açık/Kapalı yazsın -->
+      <button class="toggle" class:on={team.settings.members_can_invite} role="switch" aria-checked={team.settings.members_can_invite} aria-label={t("Üyeler davet edebilsin")} disabled={!team.can_manage || busy} onclick={toggleInvite}><span class="knob"></span>{team.settings.members_can_invite ? t("Açık") : t("Kapalı")}</button>
     </div>
   </div>
 

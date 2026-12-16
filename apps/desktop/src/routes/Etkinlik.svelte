@@ -120,7 +120,8 @@
                       <li>
                         <button class="file" onclick={() => openDiff(e, ch)} title={t("Farkı göster")}>
                           <span class="k k-{ch.kind}" title={t(KIND[ch.kind])}></span>
-                          <span class="path">{ch.path}</span>
+                          <!-- Geçmiş ekranıyla aynı: klasör yolu soluk, dosya adı belirgin -->
+                          <span class="path">{#if ch.path.includes("/")}<span class="dir">{ch.path.slice(0, ch.path.lastIndexOf("/") + 1)}</span>{/if}{ch.path.slice(ch.path.lastIndexOf("/") + 1)}</span>
                           {#if app.lockOf(e.folderId, ch.path)}<svg class="lock" width="12" height="12" viewBox="0 0 16 16"><title>{t("{name} kilitledi", { name: app.lockOf(e.folderId, ch.path)?.owner_name ?? "" })}</title><rect x="3" y="7" width="10" height="7" rx="1.6" fill="currentColor" /><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2" fill="none" stroke="currentColor" stroke-width="1.5" /></svg>{/if}
                           {#if ch.additions !== null}<span class="num st">{#if ch.additions}<span class="add">+{ch.additions}</span>{/if} {#if ch.deletions}<span class="del">−{ch.deletions}</span>{/if}</span>{/if}
                         </button>
@@ -161,7 +162,8 @@
   .files { list-style: none; margin: 6px 0 0; padding: 0; display: flex; flex-direction: column; gap: 1px; }
   .file { width: 100%; display: flex; align-items: center; gap: 9px; padding: 5px 8px; margin-left: -8px; border: 0; border-radius: 7px; background: transparent; text-align: left; font-size: 13px; color: var(--text); }
   .file:hover { background: rgba(255, 255, 255, 0.045); }
-  .path { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: ui-monospace, "Cascadia Code", Consolas, monospace; font-size: 12.5px; }
+  .path { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; }
+  .dir { color: var(--faint); }
   .st { font-size: 12px; }
   .lock { color: var(--accent-hi); flex: none; }
   .k { width: 7px; height: 7px; border-radius: 2px; flex: none; }

@@ -125,8 +125,13 @@ mod tests {
     #[test]
     fn empty_bucket_waits_then_refills() {
         let l = Limiter::new(100 * 1024);
-        // Başta kova boş: hemen beklemeli.
-        assert!(l.allowance(10_000).is_err());
+        // Başta kova boş: hemen 10 KB'lık bir patlama vermemeli. Burada "hata dönmeli" diye bakıyorduk ama
+        // 100 KB/sn'de her 10 mikrosaniyede bir jeton doluyor; yüklü CI makinesinde new() ile bu satır
+        // arasında biraz zaman geçince birkaç yüz bayt izin çıkıyor, test arada bir kırılıyordu.
+        match l.allowance(10_000) {
+            Err(_) => {}
+            Ok(n) => assert!(n < 10_000, "boş kova hemen {n} bayt verdi"),
+        }
         std::thread::sleep(Duration::from_millis(60));
         let got = l.allowance(1 << 20).unwrap();
         // 60 ms'de ~6 KB dolar ama kova en fazla 12.8 KB tutar.
