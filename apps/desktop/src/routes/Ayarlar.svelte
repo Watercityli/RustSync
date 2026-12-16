@@ -26,11 +26,19 @@
   let size = $state<number | null>(null);
   let autostart = $state(false);
   let confirmRemove = $state(false);
+  // Klasör değişince yükle. Önce ayarlar her yenilendiğinde de çalışıyordu; o sırada kurallar
+  // kutusuna yazdığın kaydedilmemiş satırlar siliniyordu.
+  const folderId = $derived(folder?.id ?? null);
+  const debounceSecs = $derived(folder?.debounce_secs ?? null);
   $effect(() => {
-    if (!folder) return;
-    debounce = folder.debounce_secs;
-    api.getIgnore(folder.id).then((t) => { ignore = t; ignoreSaved = true; }).catch(() => {});
-    api.repoSize(folder.id).then((n) => (size = n)).catch(() => {});
+    if (debounceSecs !== null) debounce = debounceSecs;
+  });
+  $effect(() => {
+    const id = folderId;
+    if (!id) return;
+    ignoreSaved = true;
+    api.getIgnore(id).then((t) => { if (id === folderId) { ignore = t; ignoreSaved = true; } }).catch(() => {});
+    api.repoSize(id).then((n) => { if (id === folderId) size = n; }).catch(() => {});
   });
   isEnabled().then((v) => (autostart = v)).catch(() => {});
 

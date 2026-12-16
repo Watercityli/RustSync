@@ -16,9 +16,12 @@
 
   let recent = $state<Commit[]>([]);
   let size = $state<FolderSize | null>(null);
+  // Sadece durum türü değişince (ya da yeni bir senkron bitince) yenile. Önce her durum olayında
+  // yeniliyordu; bekleme sırasında her dosya kaydında tüm klasör yeniden taranıyordu (boşuna CPU/disk).
+  const refreshKey = $derived(st ? `${st.type}:${st.type === "Synced" ? st.at : ""}` : "");
   $effect(() => {
     const id = folder?.id;
-    st;
+    void refreshKey;
     if (!id) return;
     api.history(id, 8).then((h) => (recent = h)).catch(() => {});
     api.folderSize(id).then((n) => (size = n)).catch(() => {});
