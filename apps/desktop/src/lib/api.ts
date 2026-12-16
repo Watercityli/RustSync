@@ -249,7 +249,12 @@ export function ago(unix: number): string {
   if (s < 60) return t("{n} sn önce", { n: s });
   if (s < 3600) return t("{n} dk önce", { n: Math.floor(s / 60) });
   if (s < 86400) return t("{n} saat önce", { n: Math.floor(s / 3600) });
-  return new Date(unix * 1000).toLocaleDateString(i18n.locale, { day: "numeric", month: "long" });
+  // 24 saati geçen ama takvimde dün olan şey "15 Aralık" yerine "dün" yazsın (Geçmiş ekranı da "Dün" diyor).
+  const d = new Date(unix * 1000);
+  const y = new Date();
+  y.setDate(y.getDate() - 1);
+  if (d.toDateString() === y.toDateString()) return t("dün");
+  return d.toLocaleDateString(i18n.locale, { day: "numeric", month: "long", year: d.getFullYear() === new Date().getFullYear() ? undefined : "numeric" });
 }
 
 export function clock(unix: number): string {

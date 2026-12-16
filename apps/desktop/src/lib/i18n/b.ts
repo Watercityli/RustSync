@@ -114,6 +114,7 @@ const en: Record<string, string> = {
   "Klasör bu sürüme döndürüldü. Önceki hâli geçmişte duruyor.": "Folder reverted to this version. The previous state is still in the history.",
   "Bugün": "Today",
   "Dün": "Yesterday",
+  "dün": "yesterday",
   "Henüz kayıtlı bir sürüm yok. Klasörde bir dosyayı değiştirdiğinde burada görünecek.": "No saved versions yet. They'll appear here when you change a file in the folder.",
   "Emin misin? Döndür": "Are you sure? Revert",
   "Bu sürüme döndür": "Revert to this version",
