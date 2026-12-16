@@ -109,6 +109,8 @@
     if (open?.url?.startsWith("blob:")) URL.revokeObjectURL(open.url);
     open = null;
   }
+  // Başka sekmeye geçince açık önizleme kapansın: indirme boşa sürmesin, bellek boşalsın.
+  $effect(() => () => closeView());
   // Android geri tuşu: önce önizleme, sonra üst klasör.
   $effect(() => {
     const onPop = (ev: Event) => {

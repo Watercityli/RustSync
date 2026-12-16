@@ -262,6 +262,8 @@
     if (s?.preview) URL.revokeObjectURL(s.preview);
     staged = staged.filter((x) => x.id !== id);
   }
+  // Sohbetten çıkınca eklenmiş ama gönderilmemiş resimlerin önizlemesi bellekte kalmasın.
+  $effect(() => () => staged.forEach((s) => s.preview && URL.revokeObjectURL(s.preview)));
   function picked(e: Event) {
     const input = e.currentTarget as HTMLInputElement;
     for (const f of input.files ?? []) stage(f, f.name);
