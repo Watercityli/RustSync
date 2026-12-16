@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount } from "svelte";
-  import { t } from "../../desktop/src/lib/i18n.svelte";
+  import { t, i18n } from "../../desktop/src/lib/i18n.svelte";
   import { voice } from "../../desktop/src/lib/voice.svelte";
   import { m, type Tab } from "./lib/state.svelte";
   import Setup from "./lib/Setup.svelte";
@@ -37,10 +37,11 @@
     };
   });
 
-  const TABS: { id: Tab; label: string; icon: string }[] = [
+  // en: İngilizcede sekmeye özel ad ("Ses" sözlükte ses dosyası için "Audio"; sekme için "Voice" doğru)
+  const TABS: { id: Tab; label: string; en?: string; icon: string }[] = [
     { id: "dosyalar", label: "Dosyalar", icon: "M3 6h6l2 2h10v11H3z" },
     { id: "sohbet", label: "Sohbet", icon: "M4 5h16v11H9l-5 4z" },
-    { id: "ses", label: "Ses", icon: "M12 3a3 3 0 0 1 3 3v5a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3zM5 11a7 7 0 0 0 14 0M12 18v3" },
+    { id: "ses", label: "Ses", en: "Voice", icon: "M12 3a3 3 0 0 1 3 3v5a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3zM5 11a7 7 0 0 0 14 0M12 18v3" },
     { id: "ekip", label: "Ekip", icon: "M16 20v-2a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4v2M9.5 10a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM21 20v-2a4 4 0 0 0-3-3.9M16 3.1a3.5 3.5 0 0 1 0 6.8" },
   ];
 </script>
@@ -66,7 +67,7 @@
       {#each TABS as tab (tab.id)}
         <button class:on={m.tab === tab.id} onclick={() => (m.tab = tab.id)} aria-current={m.tab === tab.id ? "page" : undefined}>
           <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d={tab.icon} /></svg>
-          <span>{t(tab.label)}</span>
+          <span>{i18n.lang === "en" && tab.en ? tab.en : t(tab.label)}</span>
           {#if tab.id === "sohbet" && m.unread}<i class="badge">{m.unread > 99 ? "99+" : m.unread}</i>{/if}
         </button>
       {/each}

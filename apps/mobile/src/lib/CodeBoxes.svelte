@@ -102,6 +102,8 @@
   .code { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; width: 100%; }
   .code input { min-width: 0; height: 52px; padding: 0; text-align: center; font-family: ui-monospace, "Cascadia Code", Consolas, monospace; font-size: 16px; letter-spacing: 0.04em; text-transform: uppercase; border: 1px solid var(--line); border-radius: 10px; background: var(--ink); color: var(--text); outline: none; }
   .code input:focus { border-color: var(--accent); }
+  /* 360 px telefonda 5 harf kutuya sığmıyor, "RS···" sola yapışıyordu */
+  @media (max-width: 380px) { .code input { font-size: 14px; letter-spacing: 0; } }
   .code.ok input { border-color: rgba(61, 220, 151, 0.55); }
   .code.bad input { border-color: rgba(248, 113, 113, 0.55); }
   .row { display: flex; justify-content: space-between; align-items: center; gap: 8px; min-height: 34px; }
