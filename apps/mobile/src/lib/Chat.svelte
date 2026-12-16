@@ -5,7 +5,11 @@
   import { m } from "./state.svelte";
   // Gün başlığı ve isim rengi masaüstüyle aynı olsun (orada "Bugün" yazarken burada "15 Aralık" yazıyordu).
   import { dayLabel, hue as tone } from "../../../desktop/src/lib/api";
+  // @isim'ler masaüstündeki gibi renkli görünsün; telefonda düz yazı kalıyordu.
+  import { segments } from "../../../desktop/src/lib/mention";
 
+  const names = $derived((m.team?.members ?? []).map((x) => x.name));
+  const myName = $derived(m.team?.members.find((x) => x.me)?.name ?? "");
   let text = $state("");
   let sending = $state(false);
   let list = $state<HTMLElement | null>(null);
@@ -210,7 +214,7 @@
             </button>
           {/if}
           {#if c.deleted}<p class="del">{t("Bu mesaj silindi.")}</p>{/if}
-          {#if c.text}<p>{c.text}</p>{/if}
+          {#if c.text}<p>{#each segments(c.text, names, myName) as sg}{#if sg.mention}<span class="mention" class:me={sg.me}>{sg.text}</span>{:else}{sg.text}{/if}{/each}</p>{/if}
           {#if c.attachment}
             {#if c.attachment.kind === "image"}
               {#if images[c.id]}<img src={images[c.id]} alt={c.attachment.name} />{:else}<button class="att" onclick={() => loadImage(c)}>🖼 {c.attachment.name} · {t("Göster")}</button>{/if}
@@ -285,6 +289,8 @@
   .bubble { padding: 8px 12px 6px; border-radius: 16px; background: var(--ink-3); border: 1px solid var(--line); display: flex; flex-direction: column; gap: 4px; min-width: 60px; }
   .mine .bubble { background: rgba(91, 140, 255, 0.22); border-color: rgba(91, 140, 255, 0.35); }
   .bubble p { white-space: pre-wrap; word-break: break-word; font-size: 15px; }
+  .mention { color: var(--accent-hi, #8fb0ff); font-weight: 600; }
+  .mention.me { background: rgba(251, 146, 60, 0.16); color: var(--warn, #fb923c); border-radius: 4px; padding: 0 3px; }
   .bubble img { max-width: 100%; border-radius: 10px; }
   .fcard { display: flex; align-items: center; gap: 10px; padding: 8px 10px 8px 8px; margin: 2px 0; border-radius: 12px; background: rgba(255, 255, 255, 0.04); border: 1px solid var(--line); max-width: 100%; box-sizing: border-box; }
   .ext { flex: none; width: 38px; height: 38px; border-radius: 9px; display: grid; place-items: center; font-size: 10.5px; font-weight: 700; letter-spacing: 0.04em; color: var(--accent-hi); background: var(--accent-soft); }

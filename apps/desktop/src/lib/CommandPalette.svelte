@@ -16,7 +16,7 @@
     const list: Cmd[] = [];
     const cur = app.settings?.folders.find((f) => f.id === app.selected);
     for (const f of app.settings?.folders ?? []) {
-      list.push({ id: `f:${f.id}`, group: t("Klasörler"), label: f.name, hint: t("Aç"), run: () => { app.selected = f.id; app.tab = "genel"; app.open("klasor"); } });
+      list.push({ id: `f:${f.id}`, group: t("Klasörler"), label: f.name, run: () => { app.selected = f.id; app.tab = "genel"; app.open("klasor"); } });
     }
     if (cur) {
       list.push(
@@ -92,7 +92,8 @@
         <li role="option" aria-selected={i === idx}>
           <button class:on={i === idx} onpointermove={() => (idx = i)} onclick={() => run(c)}>
             <span>{c.label}</span>
-            {#if c.hint}<kbd>{c.hint}</kbd>{/if}
+            <!-- Her klasör satırında "Aç" yazması kalabalıktı; seçili satırda Enter ipucu yeter. -->
+            {#if c.hint}<kbd>{c.hint}</kbd>{:else if i === idx}<kbd class="enter">↵</kbd>{/if}
           </button>
         </li>
       {:else}

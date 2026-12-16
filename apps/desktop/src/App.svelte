@@ -97,8 +97,6 @@
       voice.toggleMute();
     }
   }
-  const onlineOthers = $derived(app.team?.members.filter((m) => !m.me && m.online).length ?? 0);
-  const totalOthers = $derived(app.team?.members.filter((m) => !m.me).length ?? 0);
   const activeTransfer = $derived.by(() => {
     for (const f of app.settings?.folders ?? []) {
       if (app.states[f.id]?.type === "Syncing") {

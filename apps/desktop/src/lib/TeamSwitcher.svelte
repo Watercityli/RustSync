@@ -6,9 +6,9 @@
 
   let open = $state(false);
   const team = $derived(app.team!);
-  // Alttaki durum çubuğuyla aynı sayı: kendin hariç, diğer üyeler.
+  // Sayılar sen dahil; Pano ve Ekip ayarlarıyla aynı olsun (önce burada 2/3, ayarlarda 4 üye yazıyordu).
   const others = $derived(team.members.filter((m) => !m.me));
-  const online = $derived(others.filter((m) => m.online).length);
+  const online = $derived(others.filter((m) => m.online).length + 1);
   // Sıra sabit (eklenme sırası), böylece Ctrl+Shift+1…9 hep aynı ekibi açar.
   const list = $derived(app.profiles);
   const initial = (n: string | null) => (n ?? "?").trim().slice(0, 1).toLocaleUpperCase();
@@ -44,7 +44,7 @@
     <Logo size={30} />
     <span class="bt">
       <strong title={team.name}>{team.name}</strong>
-      <span>{others.length === 0 ? t("Ekipte başka üye yok") : t("{online} / {total} üye çevrim içi", { online, total: others.length })}</span>
+      <span>{others.length === 0 ? t("Ekipte başka üye yok") : t("{online} / {total} üye çevrim içi", { online, total: others.length + 1 })}</span>
     </span>
     <svg class="chev" width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><path d="M5 6.5 8 3.5l3 3M5 9.5l3 3 3-3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" /></svg>
   </button>
