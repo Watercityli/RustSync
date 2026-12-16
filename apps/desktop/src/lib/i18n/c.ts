@@ -8,6 +8,7 @@ const en: Record<string, string> = {
   "Ekip ekle": "Add team",
   "Yeni ekip kur ya da davetle katıl": "Create a team or join with an invite",
   "Aynı anda yalnızca seçili ekip senkronlanır. Diğer ekiplerin değişiklikleri o ekibe geçince gelir.": "Only the selected team syncs at a time. Other teams' changes arrive when you switch to them.",
+  "Ekipler arasında Ctrl+Shift+1…9 ile geçebilirsin.": "Switch teams with Ctrl+Shift+1…9.",
   "Listeden kaldır": "Remove from list",
   "{team} ekibine geçiliyor…": "Switching to {team}…",
   "Ekip değiştiriliyor…": "Switching team…",

@@ -62,9 +62,6 @@
           {#if p.active}
             <svg class="tick" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="m3.5 8.4 2.8 2.8 6.2-6.4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" /></svg>
           {/if}
-          {#if i < 9 && !p.active}
-            <kbd>Ctrl ⇧ {i + 1}</kbd>
-          {/if}
           {#if !p.active}
             <span class="x" role="button" tabindex="0" title={t("Listeden kaldır")} aria-label={t("Listeden kaldır")} onclick={(e) => forget(e, p.id)} onkeydown={(e) => e.key === "Enter" && forget(e as unknown as MouseEvent, p.id)}>×</span>
           {/if}
@@ -80,7 +77,8 @@
           <small>{t("Yeni ekip kur ya da davetle katıl")}</small>
         </span>
       </button>
-      <p class="note">{t("Aynı anda yalnızca seçili ekip senkronlanır. Diğer ekiplerin değişiklikleri o ekibe geçince gelir.")}</p>
+      <!-- Kısayol her satırda yazınca uzun tarihler iki satıra taşıyordu; tek satırlık ipucu yeter. -->
+      <p class="note">{t("Aynı anda yalnızca seçili ekip senkronlanır. Diğer ekiplerin değişiklikleri o ekibe geçince gelir.")}{#if list.length > 1}<br />{t("Ekipler arasında Ctrl+Shift+1…9 ile geçebilirsin.")}{/if}</p>
     </div>
   {/if}
 </div>
@@ -108,10 +106,8 @@
   .rt strong { font-size: 13.5px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .rt small { font-size: 11.5px; color: var(--muted); }
   .tick { color: var(--accent-hi); flex: none; }
-  kbd { font-size: 10.5px; color: var(--faint); border: 1px solid var(--line); border-radius: 5px; padding: 1px 5px; flex: none; }
   .x { display: none; width: 20px; height: 20px; border-radius: 6px; place-items: center; color: var(--faint); font-size: 15px; line-height: 1; flex: none; }
   .row:hover .x { display: grid; }
-  .row:hover kbd { display: none; }
   .x:hover { color: var(--bad); background: rgba(248, 113, 113, 0.12); }
   .sep { height: 1px; background: var(--line); margin: 4px 2px; }
   .note { margin: 4px 8px 4px; font-size: 11.5px; line-height: 1.45; color: var(--faint); }
