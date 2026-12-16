@@ -341,6 +341,8 @@
   .where { display: flex; flex-direction: column; min-width: 0; flex: 1; }
   .search { margin: 10px 12px 0; height: 42px; font-size: 15px; }
   .list { list-style: none; margin: 0; padding: 0; }
+  /* ana sayfadaki klasör listesi Ekip ekranıyla aynı tek çerçeveli kart */
+  .pad > .list { border: 1px solid var(--line); border-radius: 14px; background: var(--ink-2); overflow: hidden; }
   .scroll { overflow: auto; flex: 1; -webkit-overflow-scrolling: touch; padding-bottom: 12px; }
   .list li + li { border-top: 1px solid var(--line); }
   .item { all: unset; box-sizing: border-box; width: 100%; min-height: 60px; display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 10px 16px; cursor: pointer; -webkit-tap-highlight-color: transparent; }

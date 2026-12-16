@@ -25,6 +25,7 @@
     <p class="muted">{inside.length ? t("{n} kişi kanalda", { n: String(inside.length) }) : t("Kanalda kimse yok")}</p>
   </div>
 
+  {#if inside.length}
   <ul class="people">
     {#each inside as p (p.id)}
       <li class:talk={!!voice.speaking[p.id]}>
@@ -36,6 +37,7 @@
       </li>
     {/each}
   </ul>
+  {/if}
 
   {#if !voice.supported()}
     <p class="err">{t("Bu telefonun tarayıcı bileşeni ses kodlamayı desteklemiyor. Android System WebView'u Play Store'dan güncelleyip tekrar dene.")}</p>
@@ -64,13 +66,15 @@
 
 <style>
   .voice { display: flex; flex-direction: column; gap: 16px; padding: 18px 16px; height: 100%; overflow: auto; }
-  .people { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; flex: 1; }
-  .people li { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 12px; background: var(--ink-2); border: 1px solid var(--line); }
-  .people li.talk { border-color: var(--ok); box-shadow: 0 0 0 1px var(--ok) inset; }
+  /* Ekip ekranıyla aynı tek çerçeveli liste; konuşan kişi avatarındaki yeşil halkadan belli */
+  .people { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: 14px; background: var(--ink-2); overflow: hidden; }
+  .people li { display: flex; align-items: center; gap: 12px; padding: 10px 14px; min-height: 52px; box-sizing: border-box; }
+  .people li + li { border-top: 1px solid var(--line); }
+  .people li.talk { background: rgba(52, 211, 153, 0.06); }
   .nm { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 15px; }
   .tag { font-size: 11.5px; padding: 2px 8px; border-radius: 999px; background: rgba(248, 113, 113, 0.14); color: var(--bad); }
   .tag.dim { background: var(--accent-soft); color: var(--signal); }
-  .controls { display: flex; justify-content: center; gap: 18px; }
+  .controls { margin-top: auto; display: flex; justify-content: center; gap: 18px; }
   .round { width: 84px; height: 84px; border-radius: 50%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-size: 11.5px; padding: 0; }
   .round.off { color: var(--bad); border-color: rgba(248, 113, 113, 0.4); }
   .round.leave { background: rgba(248, 113, 113, 0.16); color: var(--bad); border-color: rgba(248, 113, 113, 0.4); }
