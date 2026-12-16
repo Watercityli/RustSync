@@ -47,129 +47,213 @@ OneDrive'a tek bir proje klasörünü paylaştırmak isterken o Masaüstü'nü, 
 - **Hiçbir değişiklik kaybolmaz.** Her senkron bir sürümdür; aynı satıra iki kişi dokunduysa ikisini yan yana görüp sen seçersin.
 - **Ekip tek yerde.** Kim çevrim içi, kim hangi dosyada çalışıyor, sohbet ve ses kanalı aynı pencerede.
 
-## Yenilikler (0.9.28)
+## Yenilikler
+
+<details open>
+<summary><b>0.9'da gelenler</b></summary>
+
+<details open>
+<summary><b>0.9.28</b></summary>
 
 - 🧹 Gönderilmeden bırakılan resim önizlemeleri ve telefonda açık kalan dosya önizlemesi artık sekme değişince bellekte kalmıyor; yarım kalan indirme de duruyor.
 
-## Yenilikler (0.9.27)
+</details>
+
+<details>
+<summary>0.9.27</summary>
 
 - 📸 README'deki ana ekran ve ses ayarları görüntüleri yeni görünümle güncellendi.
 
-## Yenilikler (0.9.26)
+</details>
+
+<details>
+<summary>0.9.26</summary>
 
 - ✨ Dosyalar sekmesi, gönderdiğin bağlantıların durumunu artık sadece bekleyen ya da inen bağlantı varken 3 saniyede bir soruyor; liste boşken boşuna sormuyor.
 
-## Yenilikler (0.9.25)
+</details>
+
+<details>
+<summary>0.9.25</summary>
 
 - 🐞 Etkinlik ekranı açık kaldığı sürece, hiçbir şey değişmese de 0,8 saniyede bir bütün klasörlerin geçmişini baştan okuyordu (6,5 saniyede 24 okuma). Artık yalnızca bir şey değişince okuyor (aynı sürede 6).
 - 🐞 Geçmiş ekranı da senkron beklerken her dosya kaydında geçmişi yeniden okuyordu (20 kayıtta 24 okuma, şimdi 3).
 
-## Yenilikler (0.9.24)
+</details>
+
+<details>
+<summary>0.9.24</summary>
 
 - 🐞 Klasör ekranı açıkken, senkron beklerken her dosya kaydında tüm klasörü baştan tarıyordu (20 kayıtta 22 tarama). Artık yalnızca durum gerçekten değişince bakıyor (aynı denemede 3). Çok dosya yazan işlerde (derleme gibi) boşuna CPU ve disk harcamıyor.
 - 🐞 Klasör ayarlarında, ayarlar arka planda yenilenince "Senkronlanmayacak dosyalar" kutusuna yazıp kaydetmediğin satırlar silinebiliyordu. Düzeldi.
 
-## Yenilikler (0.9.23)
+</details>
+
+<details>
+<summary>0.9.23</summary>
 
 - ✨ Ekip menüsünde her satırdaki kısayol yazısı kalktı (İngilizcede tarih iki satıra taşıyordu); kısayol menünün altında tek satırda yazıyor.
 
-## Yenilikler (0.9.22)
+</details>
+
+<details>
+<summary>0.9.22</summary>
 
 - ✨ Dünkü değişiklikler Pano'da "15 Aralık" yerine "dün" diye yazıyor, Geçmiş ekranıyla aynı. Geçen yıldan kalan tarihlerde yıl da görünüyor.
 
-## Yenilikler (0.9.21)
+</details>
+
+<details>
+<summary>0.9.21</summary>
 
 - ✨ Boyutlar daha sade yazıyor: "512.0 MB" yerine "512 MB", "2.0 KB" yerine "2 KB". Bilgisayarda ve telefonda aynı kural.
 
-## Yenilikler (0.9.20)
+</details>
+
+<details>
+<summary>0.9.20</summary>
 
 - 🐞 Küçük telefonlarda davet kodu kutularına harfler sığmıyor, "RS···" kenara yapışıyordu. Düzeldi.
 - ✨ Telefon İngilizceyken alttaki ses sekmesinin adı "Audio" değil "Voice".
 
-## Yenilikler (0.9.19)
+</details>
+
+<details>
+<summary>0.9.19</summary>
 
 - ✨ Klasörü kaldırma düğmeleri klasör menüsünde ve ayarlarda artık aynı adı taşıyor (biri "Senkrondan çıkar", öbürü "RustSync'ten kaldır" diyordu).
 - ✨ Etkinlik'te gün başlığının arkasındaki koyu şerit kalktı.
 
-## Yenilikler (0.9.18)
+</details>
+
+<details>
+<summary>0.9.18</summary>
 
 - 🐞 Sol üstteki ekip adının altında "2 / 3 üye çevrim içi" yazıyordu, ayarlarda ise 4 üye. Artık her yerde sen dahil sayılıyor.
 - ✨ Anahtarların etrafındaki mavi parlama kalktı, daha sade duruyor. Ctrl+K menüsünde her klasörün yanında "Aç" yazmıyor; seçili satırda Enter ipucu var.
 - ✨ Telefonda sohbetteki @isimler masaüstündeki gibi renkli görünüyor.
 
-## Yenilikler (0.9.17)
+</details>
+
+<details>
+<summary>0.9.17</summary>
 
 - 🐞 Hız sınırı testlerinden bir tanesi daha yüklü makinede arada bir boşuna kırılıyordu; o da düzeldi.
 - ✨ İngilizce arayüzde Etkinlik'teki "... bilgisayarından" yazısı daha doğal okunuyor.
 
-## Yenilikler (0.9.16)
+</details>
+
+<details>
+<summary>0.9.16</summary>
 
 - 🐞 Dar pencerede klasör sekmelerinin adları iki satıra bölünüyordu ("Bu bilgisayara / inenler") ve Dosyalar'daki "Bağlantıyla dosya al" düğmesinin yazısı kesiliyordu. Artık tek satır; sığmazsa sekmeler yana kayıyor.
 - ✨ Geniş ekranda sohbet alanı biraz daha geniş, sağda koca boşluk kalmıyor.
 
-## Yenilikler (0.9.15)
+</details>
+
+<details>
+<summary>0.9.15</summary>
 
 - ✨ Etkinlik'te dosya yolları Geçmiş ekranıyla aynı görünüyor (klasör soluk, dosya adı belirgin). Ekip ayarlarındaki "Üyeler davet edebilsin" anahtarının yanında da artık Açık/Kapalı yazıyor.
 - 🐞 Hız sınırı testlerinden biri yüklü makinede arada bir boşuna kırılıyordu. Düzeldi.
 
-## Yenilikler (0.9.14)
+</details>
+
+<details>
+<summary>0.9.14</summary>
 
 - ✨ **Telefonda düzenli listeler:** Klasörler ve ses kanalındakiler de Ekip ekranı gibi tek çerçeveli bir listede; konuşan kişinin satırı hafifçe yeşilleniyor.
 
-## Yenilikler (0.9.13)
+</details>
+
+<details>
+<summary>0.9.13</summary>
 
 - ✨ **Telefonda dosya kartı:** Sohbetteki dosya ekleri telefonda da masaüstündeki gibi küçük bir kartla görünüyor (uzantı, ad, boyut).
 - 🖼 README'deki ekran görüntüleri yeni görünümle yenilendi.
 
-## Yenilikler (0.9.12)
+</details>
+
+<details>
+<summary>0.9.12</summary>
 
 - 🐞 **İşlemci düzeltmesi:** Klasörde çakışma yokken Çakışmalar sekmesi açık kalırsa uygulama çakışma listesini durmadan yeniden istiyordu (boşuna işlemci ve pil). Artık sadece klasör değişince ya da gerçekten çakışma çıkınca bakıyor.
 
-## Yenilikler (0.9.11)
+</details>
+
+<details>
+<summary>0.9.11</summary>
 
 - ✨ **Daha sade görünüm (2. adım):** Dosyalar sekmesinde satır butonları artık sadece üzerine gelince görünüyor, boyutlar hep aynı hizada. Kenar çubuğundaki "Ekipte paylaşılan" kartı tek satıra indi. Telefonda Ekip ekranı tek parça bir liste oldu; avatarlar, renkler ve "Bugün / Dün" başlıkları masaüstüyle aynı.
 - 🐞 Dosya listesinde boyut yazısı satırdan satıra kayıyordu. Düzeldi.
 - 🐞 Etkinlik ve klasör özetinde sadece resim/ses gibi ikili dosyalar değişince "+0 −0" yazıyordu, tek dosyalık değişiklikte toplam iki kez görünüyordu. Artık sıfırlar yazılmıyor.
 - 🐞 Klasör özetinde üst kart "2 üye", yandaki kart "3" diyordu. İkisi de artık seni de sayıyor.
 
-## Yenilikler (0.9.10)
+</details>
+
+<details>
+<summary>0.9.10</summary>
 
 - ✨ **Daha sade görünüm (1. adım):** Klasörün Genel ekranındaki büyük kadran, kablolar ve kayan ışıklar kalktı; yerine tek bir özet kartı geldi: solda küçük durum halkası (tıklayınca senkronlar), ortada durum, sağda bu klasördeki üyeler. Son değişiklikler artık ilk bakışta görünüyor. Alt çubuktaki tekrar eden yazılar (üye sayısı, "uçtan uca şifreli", Ctrl K) ve üstteki sürüm hapı kalktı; sürüm hapı sadece güncelleme varken çıkıyor, sürümü Ayarlar'da görürsün.
 - 🐞 Linux ve macOS'ta "Windows açılınca başlat", "Dosya Gezgini'nde aç" ve Windows'a göre yazılmış kamera/mikrofon izin uyarıları çıkıyordu. Artık her sistemde kendi adıyla yazıyor (Finder, dosya yöneticisi, Sistem Ayarları).
 
-## Yenilikler (0.9.9)
+</details>
+
+<details>
+<summary>0.9.9</summary>
 
 - 📎 **Sohbete her şey gider:** Sohbete bir klasör sürükleyince artık "sadece dosya gönderebilirsin" uyarısı çıkmıyor; klasör alt klasörleriyle birlikte `.zip` yapılıp gönderilir. Türü ne olursa olsun her dosya gider. Ek sınırı 25 MB'tan **100 MB**'a çıktı (ekler ekibin ortak alanında herkese gider ve geçmişte kalır; daha büyükleri için paylaşılan bir klasör kullan).
 - 🐞 16 MB'tan büyük ekler karşı tarafa hiç ulaşmayabiliyordu (mesaj gidiyor, dosya gitmiyordu). Düzeldi.
 - 📱 **Telefondan sohbete dosya:** Telefonda sohbetteki ataş düğmesiyle fotoğraf, video ya da herhangi bir dosyayı sohbete gönder. Kutuya yazdığın metin ilk dosyanın açıklaması olur; gönderirken ilerleme görünür ve **×** ile vazgeçilir.
 
-## Yenilikler (0.9.8)
+</details>
+
+<details>
+<summary>0.9.8</summary>
 
 - 🐧🍎 **Linux ve macOS:** RustSync artık Linux (`.AppImage` ve `.deb`) ve macOS (Apple Silicon, `.dmg`) için de her sürümde paketleniyor. Senkron, sürüm geçmişi, ekip, sohbet, ses kanalı ve telefon bağlantısı aynı. Motorun bütün testleri artık her gönderimde macOS'ta da çalışıyor. Ekran paylaşımı, bas-konuş tuşu, Dosya Gezgini sağ tık menüsü ve cihaz anahtarının şifrelenmesi şimdilik sadece Windows'ta; Linux ve macOS'ta cihaz anahtarı sadece senin okuyabildiğin bir dosyada durur. **Bu paketler gerçek bir Linux ya da Mac bilgisayarda henüz denenmedi**, sorun görürsen bildir.
 
-## Yenilikler (0.9.7)
+</details>
+
+<details>
+<summary>0.9.7</summary>
 
 - 📤 **Telefondan klasöre yükle:** Telefonda **Dosyalar** sekmesinde bir klasörü açıp üstteki yukarı ok simgesine bas; telefonundaki fotoğrafları, videoları ya da herhangi bir dosyayı (birden fazla seçebilirsin) o klasöre gönder. Dosya, klasörü tutan ve açık olan bir bilgisayara doğrulanarak iner, oradan normal senkronla ekipteki herkese gider. Var olan bir dosyanın üstüne asla yazılmaz; aynı ad varsa "ad (2).jpg" olur. Dosya başına en fazla 4 GB. Bunun için klasörü tutan bilgisayarda da RustSync 0.9.7 ya da yenisi olmalı.
 
-## Yenilikler (0.9.6)
+</details>
+
+<details>
+<summary>0.9.6</summary>
 
 - 💬 **Yanıtla, düzenle, sil, tepki ver:** Sohbette bir mesajın üstüne gelince sağda küçük bir araç çubuğu çıkar. **↩ Yanıtla** mesajı alıntılayarak cevap verir (alıntıya tıklayınca asıl mesaja gidilir), **✎ Düzenle** kendi mesajını değiştirir (yanında "düzenlendi" yazar; boş kutuda **↑** son mesajını düzenler), **🗑 Sil** iki kez basınca siler, **☺** ile emoji tepkisi verilir; tepkiye tıklayınca sen de eklenirsin ya da geri alırsın. Kendi mesajını herkes silebilir; ekip sahibi ve yöneticiler başkasının mesajını da silebilir. Telefonda mesaja uzun basınca aynı menü açılır.
 - 📱 Telefonda yeni sohbet mesajları ve ekip değişiklikleri artık uygulamayı yeniden açmadan anında görünüyor (olaylar yanlış okunuyordu).
 
-## Yenilikler (0.9.5)
+</details>
+
+<details>
+<summary>0.9.5</summary>
 
 - 🚦 **Hız sınırı:** **Ayarlar → Genel → Hız sınırı** ile yükleme ve indirme için ayrı ayrı KB/sn sınırı koyabilirsin; senkron internetini tamamen kaplamaz, aynı bağlantıda oyun ya da görüntülü görüşme rahat çalışır. Sınır bütün klasörlerin toplamına uygulanır, kaydettiğin an o sırada giden aktarım da yeni hıza geçer. 0 = sınırsız (varsayılan). Sınır klasör senkronuna uygulanır; ses kanalı, ekran paylaşımı ve sohbet etkilenmez.
 
-## Yenilikler (0.9.4)
+</details>
+
+<details>
+<summary>0.9.4</summary>
 
 - 🔎 **Sohbette arama:** Sohbetin üstündeki büyüteç ya da **Ctrl+F** ile bütün sohbet geçmişinde arayabilirsin; dosya ekleri de adlarıyla bulunur. Büyük/küçük harf ve Türkçe harf farkı yok ("subat" yazınca "Şubat" da çıkar). Bir sonuca tıklayınca sohbette o mesaja gidilir.
 - @ **Bahsetme:** Mesajda `@` yazınca ekipteki kişiler önerilir; `@herkes` bütün ekibi çağırır. Senden bahsedilince bildirim gelir, RustSync arkadaysa görev çubuğunda yanıp söner, sohbet sekmesindeki sayının yanında `@` görünür ve mesaj sohbette turuncu çizgiyle işaretlenir.
 
-## Yenilikler (0.9.3)
+</details>
+
+<details>
+<summary>0.9.3</summary>
 
 - ⏸️ **Senkronu duraklat:** Durum çubuğundaki **Duraklat**, tepsi menüsü ya da komut paleti ile senkronu 30 dakika, 1 saat, 3 saat, yarın sabaha (08:00) kadar ya da sen sürdürene kadar durdurabilirsin. Süre dolunca kendiliğinden devam eder, uygulamayı kapatıp açsan da duraklatma kalır. Bu sırada kaydettiğin her şey yine sürüm olarak tutulur, ekip sohbeti çalışmaya devam eder; **Sürdür** deyince bekleyen değişiklikler gönderilir.
 
-## Yenilikler (0.9.2)
+</details>
+
+<details>
+<summary>0.9.2</summary>
 
 Kasma ve donma düzeltmeleri:
 
@@ -179,7 +263,10 @@ Kasma ve donma düzeltmeleri:
 - 📜 **Büyük dosya farkları:** Geçmişte çok büyük bir dosyanın farkını açmak artık donmuyor ve belleği doldurmuyor; değişmeyen baş ve son kısım önce ayrılıyor, ekranda en fazla 5000 satır gösteriliyor.
 - 💬 Uzun süre açık kalan pencerede sohbet listesi sınırsız büyümüyor.
 
-## Yenilikler (0.9.1)
+</details>
+
+<details>
+<summary>0.9.1</summary>
 
 Telefon uygulaması için düzeltme sürümü:
 
@@ -190,7 +277,10 @@ Telefon uygulaması için düzeltme sürümü:
 - 🔄 **Uykudan dönüş:** Uygulama arka plandan dönünce ya da Wi-Fi ile mobil veri arasında geçiş olunca bağlantılar hemen tazeleniyor, sohbet güncelleniyor.
 - ◀️ **Geri tuşu:** Önce açık dosya ve klasör kapanıyor, sonra Dosyalar sekmesine dönülüyor; ana sayfada iki kez basınca uygulama kapanıyor.
 
-## Yenilikler (0.9.0)
+</details>
+
+<details>
+<summary>0.9.0</summary>
 
 - 🖱️ **Uzaktan kontrol:** Ekran paylaşımını izlerken **Kontrol iste**'ye bas. Paylaşan kişide RustSync'in kendi penceresi açılır; o **İzin ver** demeden tek bir tıklama bile gitmez. İzin verince paylaşılan ekranı farenle ve klavyenle kullanırsın. Paylaşan kişi **Kontrolü geri al** ile ya da her an **Ctrl+Alt+Esc** ile kontrolü anında geri alır; yayını bitirmek de kontrolü kapatır.
 - ✍️ **Birlikte düzenleme:** Yeni **Dosyalar** sekmesinde bir metin dosyasını aç, **Birlikte düzenle**. Aynı dosyayı açan herkes aynı anda yazar, her kişinin imleci kendi rengi ve adıyla görünür. Dosyayı tek bir bilgisayar kaydeder, diğerlerine her zamanki senkronla gider; böylece aynı dosya iki yerden yazılıp çakışmaz. 1 MB'a kadar metin dosyaları için.
@@ -200,6 +290,10 @@ Telefon uygulaması için düzeltme sürümü:
 - 🔑 **Daha kısa ve daha güvenli davet kodu:** Kod artık **RS** ile başlıyor ve 5 kutucuktan oluşuyor (eskiden 15 kutuydu). **2 dakika** geçerli, tek kullanımlık; 5 yanlış denemede kendiliğinden kapanıyor. Katılırken kodu kutulara yazman ya da bütün olarak yapıştırman yeterli, kutular kendiliğinden dolar. Eski `OS1-` kodlar da hâlâ çalışır.
 - 🖥️ **Daha anlaşılır izleme ekranı:** Kimin ekranını izlediğin, görüntü kalitesi ve kontrolün kimde olduğu üst şeritte yazıyor; izleme ekranından çıkmadan başka yayına geçebilirsin.
 - 🧪 **Daha sıkı testler:** Yeni özelliklerin her biri için testler eklendi (birlikte düzenlemede yazılanların kaybolmaması, bağlantıyla 24 MB'lık ve 40 farklı boyutta dosyanın bayt bayt aynı inmesi, yarıda kalan indirmenin devam etmesi, telefonun dosyaları doğrulayarak açması). 2 ve 3 cihazlı rastgele stres testleri bu sürüm için her biri 300 farklı senaryoyla çalıştırıldı; eski sürüm temizliği açıkken senkronun takılabildiği nadir bir durum bulunup düzeltildi.
+
+</details>
+
+</details>
 
 <details>
 <summary>0.8'de gelenler</summary>

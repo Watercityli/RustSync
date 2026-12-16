@@ -49,129 +49,213 @@ Ask OneDrive to share a single project folder and it starts backing up your Desk
 - **No change is ever lost.** Every sync is a version; if two people touched the same line, you see both side by side and choose.
 - **The team in one place.** Who's online, who's working on which file, chat and voice, all in the same window.
 
-## What's new (0.9.28)
+## What's new
+
+<details open>
+<summary><b>New in 0.9</b></summary>
+
+<details open>
+<summary><b>0.9.28</b></summary>
 
 - 🧹 Unsent image previews and a phone file preview left open no longer stay in memory when you switch tabs; an unfinished download stops too.
 
-## What's new (0.9.27)
+</details>
+
+<details>
+<summary>0.9.27</summary>
 
 - 📸 The main screen and voice settings screenshots in the README now show the new look.
 
-## What's new (0.9.26)
+</details>
+
+<details>
+<summary>0.9.26</summary>
 
 - ✨ The Files tab now only checks the status of links you sent every 3 seconds while a link is waiting or downloading; it no longer asks when there's nothing to watch.
 
-## What's new (0.9.25)
+</details>
+
+<details>
+<summary>0.9.25</summary>
 
 - 🐞 As long as the Activity screen was open, it re-read the history of every folder every 0.8 seconds even when nothing changed (24 reads in 6.5 seconds). It now only reads when something changes (6 in the same time).
 - 🐞 The History screen also re-read the history on every file save while waiting to sync (24 reads for 20 saves, now 3).
 
-## What's new (0.9.24)
+</details>
+
+<details>
+<summary>0.9.24</summary>
 
 - 🐞 With the folder screen open, every file save during the sync wait made it rescan the whole folder (22 scans for 20 saves). It now only looks again when the state really changes (3 in the same test), so jobs that write many files (like builds) don't waste CPU and disk.
 - 🐞 In folder settings, unsaved lines in the "Files not to sync" box could be wiped when settings refreshed in the background. Fixed.
 
-## What's new (0.9.23)
+</details>
+
+<details>
+<summary>0.9.23</summary>
 
 - ✨ The team menu no longer shows a shortcut on every row (in English the date wrapped onto two lines); the shortcut is mentioned once at the bottom of the menu.
 
-## What's new (0.9.22)
+</details>
+
+<details>
+<summary>0.9.22</summary>
 
 - ✨ Yesterday's changes now say "yesterday" on the dashboard instead of a date, matching the History screen. Dates from a previous year also show the year.
 
-## What's new (0.9.21)
+</details>
+
+<details>
+<summary>0.9.21</summary>
 
 - ✨ Sizes read more cleanly: "512 MB" instead of "512.0 MB", "2 KB" instead of "2.0 KB". Same rule on computer and phone.
 
-## What's new (0.9.20)
+</details>
+
+<details>
+<summary>0.9.20</summary>
 
 - 🐞 On small phones the letters didn't fit in the invite code boxes and "RS···" stuck to the edge. Fixed.
 - ✨ With the phone in English, the voice tab at the bottom is called "Voice" instead of "Audio".
 
-## What's new (0.9.19)
+</details>
+
+<details>
+<summary>0.9.19</summary>
 
 - ✨ The buttons for removing a folder now have the same names in the folder menu and in settings (one said "Remove from sync", the other "Remove from RustSync").
 - ✨ The dark band behind the day heading in Activity is gone.
 
-## What's new (0.9.18)
+</details>
+
+<details>
+<summary>0.9.18</summary>
 
 - 🐞 Under the team name at the top left it said "2 / 3 members online" while settings said 4 members. Now you're counted everywhere.
 - ✨ The blue glow around switches is gone, so they look cleaner. The Ctrl+K menu no longer shows "Open" next to every folder; the selected row shows an Enter hint.
 - ✨ On the phone, @names in chat are colored like on desktop.
 
-## What's new (0.9.17)
+</details>
+
+<details>
+<summary>0.9.17</summary>
 
 - 🐞 One more speed limit test sometimes failed for no reason on a busy machine. Fixed too.
 - ✨ In the English UI, the "from ...'s computer" text in Activity now reads more naturally.
 
-## What's new (0.9.16)
+</details>
+
+<details>
+<summary>0.9.16</summary>
 
 - 🐞 In a narrow window, folder tab names could wrap onto two lines and the "Receive a file by link" button text was cut off. They now stay on one line; tabs scroll sideways if they don't fit.
 - ✨ On wide screens the chat area is a bit wider, so there's no big empty gap on the right.
 
-## What's new (0.9.15)
+</details>
+
+<details>
+<summary>0.9.15</summary>
 
 - ✨ File paths in Activity now look like the History screen (folder dimmed, file name clear). The "Members can invite" switch in team settings now says On/Off next to it, like the other switches.
 - 🐞 One of the speed limit tests sometimes failed for no reason on a busy machine. Fixed.
 
-## What's new (0.9.14)
+</details>
+
+<details>
+<summary>0.9.14</summary>
 
 - ✨ **Tidier lists on the phone:** Folders and the people in the voice channel now sit in one framed list, like the Team screen; the row of whoever is talking gets a light green tint.
 
-## What's new (0.9.13)
+</details>
+
+<details>
+<summary>0.9.13</summary>
 
 - ✨ **File card on the phone:** File attachments in chat now show as a small card on the phone too, like on the desktop (extension, name, size).
 - 🖼 The README screenshots now show the new look.
 
-## What's new (0.9.12)
+</details>
+
+<details>
+<summary>0.9.12</summary>
 
 - 🐞 **CPU fix:** With no conflicts in a folder, leaving the Conflicts tab open made the app ask for the conflict list over and over (wasted CPU and battery). It now only checks when you switch folders or a real conflict shows up.
 
-## What's new (0.9.11)
+</details>
+
+<details>
+<summary>0.9.11</summary>
 
 - ✨ **Calmer look (step 2):** On the Files tab, row buttons only show on hover and sizes stay aligned. The "Shared in the team" card in the sidebar is now a single row. On the phone, the Team screen is one tidy list; avatars, colours and "Today / Yesterday" headers match the desktop.
 - 🐞 File sizes shifted from row to row in the file list. Fixed.
 - 🐞 Activity and the folder overview showed "+0 −0" when only binary files (images, audio) changed, and a single-file change showed its total twice. Zeros are no longer shown.
 - 🐞 The folder overview said "2 members" in one card and "3" in the other. Both now count you too.
 
-## What's new (0.9.10)
+</details>
+
+<details>
+<summary>0.9.10</summary>
 
 - ✨ **Calmer look (step 1):** The big dial, wires and moving lights on a folder's Overview are gone; one summary card replaces them: a small status ring on the left (click to sync), the status in the middle and the folder's members on the right. Recent changes are now visible at first glance. Repeated text in the bottom bar (member count, "end-to-end encrypted", Ctrl K) and the version pill at the top are gone; the pill only shows when an update is available, and the version is in Settings.
 - 🐞 Linux and macOS showed "Start when Windows starts", "Open in File Explorer" and Windows-only camera/microphone permission hints. Each system now gets its own wording (Finder, file manager, System Settings).
 
-## What's new (0.9.9)
+</details>
+
+<details>
+<summary>0.9.9</summary>
 
 - 📎 **Anything goes in chat:** Dropping a folder on the chat no longer shows "you can only send files"; the folder is zipped with its subfolders and sent as a `.zip`. Any file type goes. The attachment limit is now **100 MB** instead of 25 MB (attachments go to everyone through the team's shared area and stay in history; use a shared folder for bigger files).
 - 🐞 Attachments over 16 MB could fail to reach the others (the message arrived, the file didn't). Fixed.
 - 📱 **Files from the phone into chat:** Use the paperclip in the phone's chat to send photos, videos or any file. Text in the box becomes the first file's caption; progress shows while sending and **×** cancels.
 
-## What's new (0.9.8)
+</details>
+
+<details>
+<summary>0.9.8</summary>
 
 - 🐧🍎 **Linux and macOS:** RustSync is now packaged for Linux (`.AppImage` and `.deb`) and macOS (Apple Silicon, `.dmg`) in every release. Sync, version history, teams, chat, voice and the phone link work the same. All engine tests now also run on macOS for every push. Screen sharing, the push-to-talk key, the File Explorer right-click menu and encryption of the device key are Windows only for now; on Linux and macOS the device key sits in a file only you can read. **These packages haven't been tried on a real Linux or Mac computer yet**, so please report any problem.
 
-## What's new (0.9.7)
+</details>
+
+<details>
+<summary>0.9.7</summary>
 
 - 📤 **Upload from the phone:** In the phone's **Files** tab, open a folder and tap the up-arrow icon at the top to send photos, videos or any file from your phone (you can pick several) into that folder. The file lands, verified, on a computer that holds the folder and is online, and normal sync takes it to everyone in the team. An existing file is never overwritten; if the name is taken it becomes "name (2).jpg". Up to 4 GB per file. The computer holding the folder needs RustSync 0.9.7 or newer too.
 
-## What's new (0.9.6)
+</details>
+
+<details>
+<summary>0.9.6</summary>
 
 - 💬 **Reply, edit, delete, react:** Hover over a chat message and a small toolbar appears on the right. **↩ Reply** answers with a quote (click the quote to jump to the original), **✎ Edit** changes your own message (it gets an "edited" label; **↑** in an empty box edits your last message), **🗑 Delete** removes it after a second click, and **☺** adds an emoji reaction; click a reaction to add or remove yourself. Anyone can delete their own messages; the team owner and admins can delete others' too. On the phone, long-press a message for the same menu.
 - 📱 On the phone, new chat messages and team changes now show up right away without reopening the app (events were being read wrongly).
 
-## What's new (0.9.5)
+</details>
+
+<details>
+<summary>0.9.5</summary>
 
 - 🚦 **Speed limit:** In **Settings → General → Speed limit** you can set separate KB/s limits for upload and download, so syncing doesn't take over your connection and games or video calls on the same line stay smooth. The limit applies to all folders combined, and a transfer that's already running switches to the new speed as soon as you save. 0 means unlimited (the default). It applies to folder sync; voice, screen sharing and chat aren't affected.
 
-## What's new (0.9.4)
+</details>
+
+<details>
+<summary>0.9.4</summary>
 
 - 🔎 **Search chat:** Use the magnifier at the top of the chat or **Ctrl+F** to search the whole chat history; attachments are found by name too. Case and Turkish letters don't matter ("subat" finds "Şubat"). Click a result to jump to that message.
 - @ **Mentions:** Type `@` in a message and team members are suggested; `@herkes` or `@everyone` calls the whole team. When someone mentions you, you get a notice, the taskbar button flashes if RustSync is in the background, an `@` shows next to the chat tab's count and the message is marked with an orange line.
 
-## What's new (0.9.3)
+</details>
+
+<details>
+<summary>0.9.3</summary>
 
 - ⏸️ **Pause sync:** From **Pause** in the status bar, the tray menu or the command palette you can stop syncing for 30 minutes, 1 hour, 3 hours, until tomorrow morning (08:00) or until you resume it. It resumes by itself when the time is up, and the pause survives closing and reopening the app. Everything you save meanwhile is still kept as versions and team chat keeps working; click **Resume** and pending changes are sent.
 
-## What's new (0.9.2)
+</details>
+
+<details>
+<summary>0.9.2</summary>
 
 Fixes for stutters and freezes:
 
@@ -181,7 +265,10 @@ Fixes for stutters and freezes:
 - 📜 **Big file diffs:** Opening the diff of a very large file in History no longer freezes or fills memory; unchanged lines at the start and end are set aside first, and at most 5000 lines are shown.
 - 💬 The chat list no longer grows without limit when the window stays open for a long time.
 
-## What's new (0.9.1)
+</details>
+
+<details>
+<summary>0.9.1</summary>
 
 A fix release for the phone app:
 
@@ -192,7 +279,10 @@ A fix release for the phone app:
 - 🔄 **Back from sleep:** When the app returns from the background or switches between Wi-Fi and mobile data, connections refresh at once and the chat updates.
 - ◀️ **Back button:** It first closes the open file and folder, then goes back to the Files tab; on the main page, pressing it twice closes the app.
 
-## What's new (0.9.0)
+</details>
+
+<details>
+<summary>0.9.0</summary>
 
 - 🖱️ **Remote control:** While watching a screen share, click **Request control**. RustSync's own window opens for the sharer; not a single click goes through until they press **Allow**. Once allowed, you use the shared screen with your own mouse and keyboard. The sharer takes control back at once with **Take back control** or, at any moment, **Ctrl+Alt+Esc**; ending the stream also ends control.
 - ✍️ **Edit together:** Open a text file in the folder's new **Files** tab and click **Edit together**. Everyone who opens the same file types at the same time, and each person's cursor shows with their own colour and name. Only one computer saves the file; the others get it through normal sync, so the same file is never written from two places and never conflicts. For text files up to 1 MB.
@@ -202,6 +292,10 @@ A fix release for the phone app:
 - 🔑 **Shorter, safer invite codes:** Codes now start with **RS** and are 5 boxes long (they used to be 15). They're valid for **2 minutes**, single use, and close by themselves after 5 wrong tries. Type the code into the boxes or paste it whole; the boxes fill themselves. Old `OS1-` codes still work.
 - 🖥️ **A clearer viewing screen:** The top strip shows whose screen you're watching, the picture quality and who has control; switch to another stream without leaving the viewer.
 - 🧪 **Tighter tests:** Every new feature has its own tests (nothing typed while editing together is lost, a 24 MB file and 40 files of different sizes arrive byte for byte over a link, an interrupted download resumes, the phone verifies every file it opens). For this release the 2- and 3-device random stress tests ran with 300 different scenarios each; a rare case where sync could get stuck while old-version cleanup was on was found and fixed.
+
+</details>
+
+</details>
 
 <details>
 <summary>New in 0.8</summary>

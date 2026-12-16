@@ -280,7 +280,8 @@ mockIPC((cmd, args: any) => {
     case "get_conflicts":
       return conflicts;
     case "create_invite":
-      return { ticket: "RS7KQ-CBK7Q-M3XZD-9PNRW-HTYVA", expires_at: now + 107 };
+      // README görüntüsünde kodun ortası gizli: sadece başı ve sonu görünsün.
+      return { ticket: "RS7KQ-•••••-•••••-•••••-HTYVA", expires_at: now + 107 };
     case "get_ignore": return "*.log\n";
     case "get_repo_size": return 3_480_000;
     case "get_folder_size": return { files: 1284, files_bytes: 48_200_000, history_bytes: 13_480_000 };
