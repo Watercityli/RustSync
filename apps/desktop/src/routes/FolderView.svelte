@@ -163,8 +163,12 @@
   @media (prefers-reduced-motion: reduce) { .spin { animation: none; } }
   .actions { display: flex; gap: 10px; align-items: center; }
   .actions .primary { display: inline-flex; gap: 8px; align-items: center; }
-  .tabs { display: flex; gap: 4px; margin: 18px 0 20px; border-bottom: 1px solid var(--line); }
-  .tabs button { border: 0; border-radius: 0; background: transparent; padding: 9px 14px; color: var(--muted); border-bottom: 2px solid transparent; margin-bottom: -1px; display: inline-flex; gap: 6px; align-items: center; }
+  /* Dar pencerede sekme adları iki satıra bölünüyordu ("Bu bilgisayara / inenler"); artık tek satır,
+     sığmazsa yana kayıyor. Alt çizgi gölgeyle çiziliyor ki kaydırma onu kesmesin. */
+  .tabs { display: flex; gap: 4px; margin: 18px 0 20px; box-shadow: inset 0 -1px 0 var(--line); overflow-x: auto; scrollbar-width: none; }
+  .tabs::-webkit-scrollbar { display: none; }
+  .tabs button { flex: none; white-space: nowrap; border: 0; border-radius: 0; background: transparent; padding: 9px 14px; color: var(--muted); border-bottom: 2px solid transparent; display: inline-flex; gap: 6px; align-items: center; }
+  @media (max-width: 1240px) { .tabs button { padding: 9px 10px; } }
   .tabs button:hover { color: var(--text); background: transparent; }
   .tabs button.active { color: var(--text); border-bottom-color: var(--accent); }
   .badge { background: var(--bad); color: #1a0d0d; font-size: 11px; font-weight: 700; border-radius: 10px; padding: 0 6px; }

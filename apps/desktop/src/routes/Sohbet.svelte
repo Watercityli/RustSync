@@ -587,7 +587,8 @@
 </section>
 
 <style>
-  .chat { height: 100%; display: flex; flex-direction: column; gap: 14px; max-width: 860px; }
+  /* geniş ekranda sağda koca boşluk kalmasın diye biraz daha geniş (eskiden 860) */
+  .chat { height: 100%; display: flex; flex-direction: column; gap: 14px; max-width: 1040px; }
   header p { margin-top: 4px; }
   .list { flex: 1; overflow: auto; display: flex; flex-direction: column; gap: 14px; padding-right: 6px; min-height: 200px; }
   .empty { margin: auto; text-align: center; max-width: 42ch; display: flex; flex-direction: column; gap: 6px; }

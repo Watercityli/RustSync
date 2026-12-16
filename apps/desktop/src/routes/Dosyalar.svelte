@@ -183,7 +183,8 @@
   .crumb:hover { color: var(--accent); background: transparent; }
   .sep { color: var(--faint); }
   .tools { display: flex; gap: 8px; align-items: center; }
-  .search { width: 220px; }
+  .search { width: 220px; min-width: 0; flex: 0 1 220px; }
+  .tools .small { white-space: nowrap; flex: none; }
   .sub { margin: 8px 0 0; font-size: 13px; color: var(--muted); font-weight: 600; }
   .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--faint); justify-self: center; }
   .dot.live { background: var(--accent); }
