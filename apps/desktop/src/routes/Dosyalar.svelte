@@ -17,7 +17,7 @@
   let editing = $state<string | null>(null);
   let linking = $state<SelectEntry | null>(null);
   let receiving = $state(false);
-  // Gönderdiğin bağlantılar: sayfa açıkken birkaç saniyede bir tazelenir (indirme ilerlemesi için).
+  // Gönderdiğin bağlantılar: açık bağlantı varken birkaç saniyede bir tazelenir (indirme ilerlemesi için).
   let links = $state<LinkInfo[]>([]);
   async function loadLinks() {
     links = await api.linkList().catch(() => []);
@@ -26,7 +26,8 @@
     void linking;
     loadLinks();
     const timer = setInterval(() => {
-      if (document.visibilityState === "visible") loadLinks();
+      // Sadece bekleyen ya da inen bağlantı varken sor; liste boşken 3 sn'de bir boşuna çağırıyordu.
+      if (document.visibilityState === "visible" && links.some((l) => l.state === "waiting" || l.state === "sending")) loadLinks();
     }, 3000);
     return () => clearInterval(timer);
   });
