@@ -62,6 +62,7 @@
       case "Manual": return st.pending ? t("Gönderilmeyi bekleyen değişiklik var") : t("Otomatik senkron kapalı");
       case "Paused": return t("Senkron duraklatıldı");
       case "Pending": return t("{n} dosya kilitli", { n: st.paths.length });
+      case "DiskFull": return t("Diskte yer kalmadı");
       case "Error": return t("Senkron yapılamadı");
       default: return t("Durum alınıyor");
     }
@@ -84,6 +85,11 @@
       case "Manual": return t("Hiçbir şey kendiliğinden gidip gelmez. Hazır olduğunda Senkronla'ya bas.");
       case "Paused": return (st.until == null ? t("Sen sürdürene kadar") : t("Bitiş: {time}", { time: pauseClock(st.until) })) + ". " + (st.pending ? t("Değişikliklerin burada sürüm olarak saklanıyor, süre dolunca gidecek.") : t("Değişiklikler burada sürüm olarak saklanır, süre dolunca gider."));
       case "Pending": return t("Bir program bu dosyaları açık tutuyor: {paths}", { paths: st.paths.join(", ") });
+      // Hiçbir dosyaya dokunulmadı; yer açılınca dakikada bir yeniden deneniyor. 64 MB, çekirdekteki güvenlik payı.
+      case "DiskFull":
+        return st.need
+          ? t("Gelen değişiklikler için {need} gerekiyor, diskte {free} boş. Hiçbir dosyaya dokunulmadı; biraz yer açınca kendiliğinden devam eder.", { need: bytes(st.need + 64 * 1024 * 1024), free: bytes(st.free) })
+          : t("Hiçbir dosya yarım kalmadı. Biraz yer açınca senkron kendiliğinden devam eder.");
       case "Error": return st.message;
       default: return "";
     }

@@ -129,6 +129,29 @@ fn tmp_name(dir: &Path) -> PathBuf {
     dir.join(format!(".rustsync-tmp-{n:016x}"))
 }
 
+/// İçeriği klasörde senkronun görmediği geçici bir dosyaya yazar ve yolunu döner.
+/// Yazarken bir şey ters giderse (ör. disk doldu) yarım geçici dosyayı siler; eskiden orada kalıyordu.
+/// Disk dolu hatası `DiskFull` olarak döner ki arayüz ne olduğunu düzgün söylesin.
+pub(crate) fn write_temp(dir: &Path, data: &[u8]) -> Result<PathBuf> {
+    let tmp = tmp_name(dir);
+    let res = (|| -> std::io::Result<()> {
+        let mut f = std::fs::File::create(&tmp)?;
+        f.write_all(data)?;
+        f.sync_all()
+    })();
+    match res {
+        Ok(()) => Ok(tmp),
+        Err(e) => {
+            let _ = std::fs::remove_file(&tmp);
+            if crate::space::is_full_error(&e) {
+                let free = crate::space::free_space(dir).unwrap_or(0);
+                return Err(crate::space::DiskFull { need: data.len() as u64, free }.into());
+            }
+            Err(e.into())
+        }
+    }
+}
+
 fn remove_empty_parents(root: &Path, rel: &Path) {
     let mut cur = rel.parent();
     while let Some(d) = cur {
@@ -232,6 +255,14 @@ pub fn apply_tree(
         }
     }
 
+    // Disk dolu koruması: yazacaklarımız diske sığmıyorsa hiçbir şeye dokunmadan dur. Yarıda kalırsa klasörde
+    // bir kısmı yeni bir kısmı eski dosyalar kalırdı. Boyutları git'ten başlıkla okuyoruz, içeriği açmadan.
+    let need: u64 = {
+        let odb = repo.odb()?;
+        writes.iter().map(|(_, id)| odb.read_header(*id).map(|(n, _)| n as u64).unwrap_or(0)).sum()
+    };
+    crate::space::ensure(root, need)?;
+
     let mut pending = Vec::new();
     for rel in &deletes {
         if !snap.unchanged(root, rel) {
@@ -276,12 +307,7 @@ pub fn apply_tree(
         let abs = root.join(Path::new(&git_path(rel)));
         let dir = abs.parent().unwrap().to_path_buf();
         std::fs::create_dir_all(&dir)?;
-        let tmp = tmp_name(&dir);
-        {
-            let mut f = std::fs::File::create(&tmp)?;
-            f.write_all(data)?;
-            f.sync_all()?;
-        }
+        let tmp = write_temp(&dir, data)?;
         self_writes.record(rel, blake3::hash(data).into());
         let mut changed = false;
         let r = with_lock_retry(|| {

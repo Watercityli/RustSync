@@ -14,7 +14,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Watercityli/rustsync/releases/latest"><img src="https://img.shields.io/badge/s%C3%BCr%C3%BCm-0.9.28-5b8cff" alt="Sürüm 0.9.28" /></a>
+  <a href="https://github.com/Watercityli/rustsync/releases/latest"><img src="https://img.shields.io/badge/s%C3%BCr%C3%BCm-0.9.29-5b8cff" alt="Sürüm 0.9.29" /></a>
   <img src="https://img.shields.io/badge/platform-Windows%20%C2%B7%20Linux%20%C2%B7%20macOS%20%C2%B7%20Android-5b8cff" alt="Platform: Windows · Linux · macOS · Android" />
   <img src="https://img.shields.io/badge/%C3%A7ekirdek-Rust-dea584" alt="Çekirdek: Rust" />
   <img src="https://img.shields.io/badge/aray%C3%BCz-Tauri%202%20%2B%20Svelte%205-24c8db" alt="Arayüz: Tauri 2 + Svelte 5" />
@@ -56,7 +56,15 @@ OneDrive'a tek bir proje klasörünü paylaştırmak isterken o Masaüstü'nü, 
 <summary><b>0.9'da gelenler</b></summary>
 
 <details open>
-<summary><b>0.9.28</b></summary>
+<summary><b>0.9.29</b></summary>
+
+- 💾 **Disk dolu koruması:** Gelen değişiklik diske sığmıyorsa RustSync hiçbir dosyaya dokunmadan bekler. Klasörde "Diskte yer kalmadı" yazar, ne kadar yer gerektiği görünür; biraz yer açınca kendiliğinden devam eder. Eskiden disk dolunca yarım yazılmış geçici dosyalar klasörde kalabiliyordu.
+- 🐛 Seçici senkronda geri alınan bir dosya yazılırken hata olursa geçici kopyası klasörde kalıp ekibe gidebiliyordu; artık senkronun görmediği bir adla yazılıyor ve hata olursa siliniyor. Birlikte düzenlemede de yazma yarıda kalırsa geçici dosya kalmıyor.
+
+</details>
+
+<details>
+<summary>0.9.28</summary>
 
 - 🧹 Gönderilmeden bırakılan resim önizlemeleri ve telefonda açık kalan dosya önizlemesi artık sekme değişince bellekte kalmıyor; yarım kalan indirme de duruyor.
 
@@ -438,6 +446,7 @@ Ekip modu (sınırsız üye, sohbet, "kim hangi dosyada" göstergesi), süreli v
 | **Sürüm geçmişi** | Her senkron bir sürüm. Dosya Gezgini'nde sağ tık → **RustSync: Sürüm geçmişi** ile bir dosyanın bütün sürümlerini gör, tek tıkla geri dön. Tüm klasörü de eski hâline döndürebilirsin. Geri yükleme geçmişi silmez. Ekip isterse her dosyanın sadece son N sürümü saklanır, geçmiş şişmez. |
 | **Akıllı birleştirme** | Farklı satırlardaki değişiklikler kendiliğinden birleşir. Aynı satırdaysa iki sürüm yan yana gelir: **Benimki**, **Onunki**, **İkisi de** ya da **Düzenle**. |
 | **Sıfır veri kaybı** | Kaydettiğin dosya senkron sırasında asla ezilmez. Dosyalar bayt bayt aynen aktarılır. 2 ve 3 cihazlı rastgele stres testleriyle doğrulanır. |
+| **Disk dolu koruması** | Gelen değişiklik diske sığmıyorsa hiçbir dosyaya dokunulmaz, yarım dosya kalmaz. Yer açılınca senkron kendiliğinden sürer. |
 | **Doğrudan ve şifreli** | Bilgisayarlar [iroh](https://iroh.computer) (QUIC) ile birbirine bağlanır. Port açmak gerekmez, aynı ağda olmanız gerekmez, trafik uçtan uca şifreli. Cihaz anahtarın Windows'ta Windows'un kendi şifrelemesiyle (DPAPI) korunur. |
 | **Tek seferlik bağlantı** | Ekip dışındaki birine dosyayı süreli, tek kullanımlık ve şifreli bir bağlantıyla doğrudan kendi bilgisayarından gönder. Sunucuya hiçbir şey yüklenmez. |
 | **Büyük dosyalar** | Gigabaytlık dosyalar parça parça gider; bağlantı koparsa kaldığı yerden devam eder, her parça doğrulanır. İlerleme çubuğu ve "yükleniyor / yüklendi / senkron tamamlandı" bildirimleri. Okunamayan dosya senkronu durdurmaz, atlanır ve yeniden denenir. |
@@ -649,6 +658,10 @@ Yavaş bir bağlantıdaysan ya da bir süre dosyaların gitmesini istemiyorsan d
 
 Tamamen durdurmak yerine sadece yavaşlatmak istersen **Ayarlar → Genel → Hız sınırı**'na yükleme ve indirme için KB/sn yaz (ör. 512 KB/sn ≈ 4 Mbit). Sınır bütün klasörlerin toplamı içindir, kaydedince hemen uygulanır ve uygulama kapanıp açılınca da kalır; 0 sınırı kaldırır.
 
+### Disk dolarsa
+
+Gelen değişiklikler diske sığmıyorsa RustSync o klasörde hiçbir dosyaya dokunmaz; yarım yazılmış dosya ya da bir kısmı gelmiş bir kısmı gelmemiş klasör olmaz. Klasörde **Diskte yer kalmadı** yazar, ne kadar yer gerektiği ve ne kadar boş olduğu görünür (sistemin rahat çalışması için 64 MB pay bırakılır), tepsi simgesi kırmızıya döner. Biraz yer açınca dakikada bir yapılan denemede ya da **Şimdi senkronla**'ya basınca senkron kaldığı yerden sürer. Sadece silme gelirse disk dolu olsa bile uygulanır, çünkü yer açar.
+
 ### Güncelleme
 
 Uygulama açılışta yeni sürüm olup olmadığına bakar; **Ayarlar → Güncellemeleri denetle** ile elle de bakabilirsin. Yeni sürüm varsa başlık çubuğundaki sürüm rozeti **Güncelle**'ye dönüşür; basınca uygulamanın kendi güncelleme ekranı açılır, indirme ilerlemesini ve sürüm notlarını gösterir, kurulumu arkada sessizce yapıp kendiliğinden yeniden açılır. Dosyaların, geçmişin ve ayarların olduğu gibi kalır.
@@ -798,7 +811,7 @@ rustsync/
 
 ## Durum
 
-Sürüm **0.9.28**. 200'den fazla otomatik test her gönderimde Linux'ta, Windows'ta ve macOS'ta çalışır; Windows, Linux, macOS ve Android uygulamaları da her gönderimde derlenir. Neleri doğruladıkları:
+Sürüm **0.9.29**. 200'den fazla otomatik test her gönderimde Linux'ta, Windows'ta ve macOS'ta çalışır; Windows, Linux, macOS ve Android uygulamaları da her gönderimde derlenir. Neleri doğruladıkları:
 
 - **Veri bütünlüğü:** Her türden dosya (ikili, boş, büyük, Unicode adlı, 260 karakteri aşan yollu) bit bit aynı gider. Yarıda kopan aktarım, uygulama yeniden açılınca kaldığı yerden bozulmadan tamamlanır. Aynı anda yapılan değişikliklerin hiçbiri kaybolmaz; Windows'ta kilitli dosyaya gelen sürüm kilit kalkınca yazılır.
 - **Senkron:** Birleştirme, çakışma, yarıda kesilen ve eşzamanlı senkron, eski sürümler temizlendikten sonra senkron, 2 ve 3 cihazlı rastgele stres testleri (herkes aynı sonuca varır, hiçbir sürüm kaybolmaz) ve üç motorun gerçek ağ üzerinden uçtan uca ekip senkronu. Stres testleri istenirse daha çok senaryoyla çalıştırılabilir (`FUZZ_SEEDS=1000 cargo test --release -p rustsync-core --test fuzz`).
@@ -806,6 +819,7 @@ Sürüm **0.9.28**. 200'den fazla otomatik test her gönderimde Linux'ta, Window
 - **0.9.0'ın yenileri:** Birlikte düzenlemede iki kişinin yazdıklarının hiçbirinin kaybolmaması ve dosyanın tek yerden yazılması; tek seferlik bağlantıyla 24 MB'lık ve 0 bayttan 3 MB'a 40 farklı boyutta dosyanın bayt bayt aynı inmesi, yarıda kalan indirmenin devam etmesi, yanlış anahtarın reddedilip bağlantının kilitlenmesi, süresi dolan ya da değişen dosyanın gönderilmemesi, var olan dosyanın üstüne yazılmaması; telefonun dosyaları doğrulayarak açması, ekip dışındakilerin dosyalara bakamaması; yeni davet kodunun tek kullanımı, 2 dakikalık süresi ve yanlış denemelerde kapanması; uzaktan kontrolün izin olmadan çalışmaması ve geri alınabilmesi.
 - **0.9.5–0.9.7'nin yenileri:** Hız sınırında yükleme ve indirmenin sınırı aşmaması, çalışan aktarımın yeni hıza geçmesi ve sınır altında senkronlanan dosyaların bozulmaması; sohbette düzenleme, silme, yanıt ve tepkilerin iki bilgisayar arasında doğru görünmesi, sadece yetkilinin düzenleyip silebilmesi, aynı saniyedeki işlemlerin sırasını koruması; telefondan yüklenen 6 MB'lık dosyanın iki bilgisayara da bayt bayt aynı gitmesi, var olan dosyanın üstüne yazılmaması, klasörün dışına yazılamaması ve geride geçici dosya kalmaması.
 - **0.9.9'un yenileri:** Sohbete gönderilen klasörün alt klasörleri ve boş klasörleriyle zip'e içeriği bayt bayt aynı girmesi, `.git` ve kısayolların alınmaması, her türden dosyanın gitmesi, 100 MB sınırının ve boş klasörün açık uyarı vermesi; 30 MB'lık sıkışmayan, türü bilinmeyen ekin ve zip'lenmiş klasörün karşı bilgisayara bayt bayt aynı ulaşması.
+- **0.9.29'un yenileri:** Disk doluyken gelen değişikliğin hiçbir dosyaya dokunmaması, geride geçici dosya kalmaması ve yer açılınca aynı değişikliğin eksiksiz uygulanması; sadece silmenin dolu diskte de çalışması; iki bilgisayar arasında alan tarafın diski dolu olunca bekleyip yer açılınca dosyayı alması.
 - **Özellikler:** Dosya kilitleri, bilgisayara özel seçici senkron, dosya bazında senkron bildirimleri, sadece izleyenlere giden ekran paylaşımı ve ekran kodlayıcısı (kimse izlemiyorken kodlamaması, kaynak değişince ve istek gelince anahtar kare üretmesi, renk dönüşümü).
 
 Bilinen sınırlar:

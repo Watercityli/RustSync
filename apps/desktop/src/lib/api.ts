@@ -12,6 +12,7 @@ export type FolderState =
   | { type: "Manual"; pending: boolean }
   | { type: "Paused"; until: number | null; pending: boolean }
   | { type: "Pending"; paths: string[] }
+  | { type: "DiskFull"; need: number; free: number }
   | { type: "Error"; message: string };
 
 export type ScreenInfo = { width: number; height: number; fps: number; codec: string };

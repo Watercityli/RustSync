@@ -133,6 +133,7 @@
       case "Manual": return s.pending ? t("Elle, gönderilmedi") : t("Elle senkron");
       case "Paused": return s.pending ? t("Duraklatıldı, gönderilmedi") : t("Duraklatıldı");
       case "Pending": return t("{n} dosya kilitli", { n: s.paths.length });
+      case "DiskFull": return t("Diskte yer yok");
       case "Error": return t("Hata");
       case "Idle": return t("Hazır");
       default: return "";
@@ -251,7 +252,7 @@
     switch (s?.type) {
       case "Synced": case "Idle": return "ok";
       case "Waiting": case "Syncing": case "Pending": return "busy";
-      case "Conflict": case "PeerConflict": case "Error": return "bad";
+      case "Conflict": case "PeerConflict": case "Error": case "DiskFull": return "bad";
       case "Manual": case "Paused": return s.pending ? "busy" : "manual";
       default: return "off";
     }

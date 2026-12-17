@@ -129,7 +129,7 @@ fn level_of(s: &FolderState) -> Option<TrayLevel> {
     Some(match s {
         FolderState::Synced { .. } | FolderState::Idle => TrayLevel::Synced,
         FolderState::Waiting { .. } | FolderState::Syncing | FolderState::Pending { .. } => TrayLevel::Busy,
-        FolderState::Conflict { .. } | FolderState::PeerConflict | FolderState::Error { .. } => TrayLevel::Conflict,
+        FolderState::Conflict { .. } | FolderState::PeerConflict | FolderState::Error { .. } | FolderState::DiskFull { .. } => TrayLevel::Conflict,
         FolderState::Manual { .. } => TrayLevel::Synced,
         FolderState::Paused { .. } => TrayLevel::Paused,
         FolderState::PeerOffline => TrayLevel::Offline,

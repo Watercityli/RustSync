@@ -243,9 +243,16 @@ fn write_atomic(abs: &std::path::Path, text: &str) -> Result<()> {
     let tmp = abs.with_file_name(format!(".rustsync-tmp-ortak-{:016x}", rand::random::<u64>()));
     {
         use std::io::Write;
-        let mut f = std::fs::File::create(&tmp)?;
-        f.write_all(text.as_bytes())?;
-        f.sync_all()?;
+        // Yazarken hata olursa (disk dolu gibi) yarım geçici dosya klasörde kalmasın.
+        let res = (|| -> std::io::Result<()> {
+            let mut f = std::fs::File::create(&tmp)?;
+            f.write_all(text.as_bytes())?;
+            f.sync_all()
+        })();
+        if let Err(e) = res {
+            let _ = std::fs::remove_file(&tmp);
+            return Err(e.into());
+        }
     }
     if let Err(e) = std::fs::rename(&tmp, abs) {
         let _ = std::fs::remove_file(&tmp);

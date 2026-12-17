@@ -19,6 +19,7 @@ pub mod watcher;
 pub mod writer;
 pub mod store;
 pub mod throttle;
+pub mod space;
 pub mod team;
 pub mod attach;
 

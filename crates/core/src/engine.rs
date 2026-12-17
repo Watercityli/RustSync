@@ -38,6 +38,8 @@ const PRESENCE_MIN_GAP: Duration = Duration::from_secs(5);
 pub const INVITE_TTL: Duration = Duration::from_secs(120);
 const ABORT_RETRY: Duration = Duration::from_secs(2);
 const PENDING_RETRY: Duration = Duration::from_secs(30);
+/// Disk doluyken ne sıklıkla yeniden denensin.
+const DISK_FULL_RETRY: Duration = Duration::from_secs(60);
 /// Elle modda Senkronla'dan sonra karşıdan gelen oturumların kabul edildiği süre.
 const MANUAL_WINDOW: Duration = Duration::from_secs(120);
 /// Bir oturumun üst sınırı. Takılmayı asıl yakalayan `protocol`'deki parça zaman aşımıdır;
@@ -68,6 +70,9 @@ pub enum FolderState {
     /// Senkron süreli duraklatıldı (`until` Unix saniye, `None` = elle sürdürülene kadar).
     Paused { until: Option<i64>, pending: bool },
     Pending { paths: Vec<PathBuf> },
+    /// Gelen değişiklik diske sığmıyor; hiçbir dosyaya dokunulmadı. Yer açılınca kendiliğinden devam eder.
+    /// `need` yazılacak bayt (bilinmiyorsa 0), `free` o anki boş yer.
+    DiskFull { need: u64, free: u64 },
     Error { message: String },
 }
 
@@ -2506,16 +2511,22 @@ fn materialize(store: &Store, sw: &SelfWrites, items: &[crate::config::LocalExcl
         if let Some(dir) = abs.parent() {
             std::fs::create_dir_all(dir)?;
         }
+        crate::space::ensure(&root, data.len() as u64)?;
         sw.record(Path::new(&rel), blake3::hash(data).into());
-        let tmp = abs.with_extension("rustsync-tmp");
-        std::fs::write(&tmp, data)?;
+        // Geçici dosya ".rustsync-tmp-" ile başlıyor ki senkron görmesin. Eskiden "rapor.rustsync-tmp" gibi
+        // uzantısı değişmiş bir ad kullanılıyordu: hariç tutma kuralına uymuyordu, taşıma başarısız olursa
+        // klasörde kalıp ekibe bile gidebiliyordu.
+        let tmp = crate::writer::write_temp(abs.parent().unwrap_or(&root), data)?;
         if let Ok(m) = std::fs::metadata(&abs) {
             let mut p = m.permissions();
             #[allow(clippy::permissions_set_readonly_false)]
             p.set_readonly(false);
             let _ = std::fs::set_permissions(&abs, p);
         }
-        std::fs::rename(&tmp, &abs)?;
+        if let Err(e) = std::fs::rename(&tmp, &abs) {
+            let _ = std::fs::remove_file(&tmp);
+            return Err(e.into());
+        }
     }
     Ok(())
 }
@@ -2782,7 +2793,7 @@ fn rank(s: &FolderState) -> u8 {
     match s {
         FolderState::Conflict { .. } => 9,
         FolderState::Pending { .. } => 8,
-        FolderState::Error { .. } => 7,
+        FolderState::DiskFull { .. } | FolderState::Error { .. } => 7,
         FolderState::Waiting { .. } => 6,
         FolderState::PeerConflict => 5,
         FolderState::Manual { .. } | FolderState::Paused { .. } => 4,
@@ -3032,6 +3043,14 @@ fn handle_outcome(inner: &Inner, f: &Folder, store: &mut Store, out: Result<Sess
             st.dirty = true;
             st.retry_at = Some(now + PENDING_RETRY);
             FolderState::Pending { paths }
+        }
+        Err(e) if crate::space::disk_full(&e).is_some() => {
+            // Disk dolu: geri çekilme süresini büyütmeden dakikada bir bakalım; yer açılınca hemen devam etsin.
+            let d = crate::space::disk_full(&e).unwrap();
+            let mut st = f.st.lock().unwrap();
+            st.retry_at = Some(now + DISK_FULL_RETRY);
+            st.dirty = true;
+            FolderState::DiskFull { need: d.need, free: d.free }
         }
         Err(e) => {
             let mut st = f.st.lock().unwrap();

@@ -11,7 +11,7 @@
   const tone = $derived.by(() => {
     switch (state?.type) {
       case "Synced": case "Idle": case "Manual": case "Paused": return "ok";
-      case "Conflict": case "PeerConflict": case "Error": return "bad";
+      case "Conflict": case "PeerConflict": case "Error": case "DiskFull": return "bad";
       case "PeerOffline": case undefined: return "off";
       default: return "busy";
     }
@@ -28,6 +28,7 @@
       case "Conflict": return t("çakışma");
       case "PeerOffline": return t("kimse yok");
       case "Error": return t("hata");
+      case "DiskFull": return t("disk dolu");
       default: return "";
     }
   });

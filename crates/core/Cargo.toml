@@ -1,6 +1,6 @@
 [package]
 name = "rustsync-core"
-version = "0.9.28"
+version = "0.9.29"
 edition = "2021"
 license-file = "../../LICENSE"
 repository = "https://github.com/Watercityli/rustsync"
@@ -24,6 +24,7 @@ bytes = "1"
 notify = "8"
 yrs = "0.28"
 zip = { version = "9", default-features = false, features = ["deflate"] }
+fs4 = "1"
 
 [dev-dependencies]
 tempfile = "3"
