@@ -1,0 +1,15 @@
+[package]
+name = "rustsync-native-deneme"
+version = "0.0.1"
+edition = "2021"
+publish = false
+description = "Ana pencerenin WebView'siz (Slint) denemesi; sadece RAM ölçümü için"
+
+[dependencies]
+rustsync-core = { path = "../../crates/core" }
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "sync", "time"] }
+uuid = "1"
+anyhow = "1"
+tempfile = "3"
+# GPU/Mesa yüklemesin diye yazılım çizici; femtovg/skia yok, Qt yok.
+slint = { version = "1.19", default-features = false, features = ["std", "compat-1-2", "backend-winit", "renderer-software"] }
