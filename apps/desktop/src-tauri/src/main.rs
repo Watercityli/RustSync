@@ -32,6 +32,8 @@ enum TrayLevel {
 struct TrayState {
     icon: TrayIcon,
     per_folder: Mutex<HashMap<String, TrayLevel>>,
+    // En son gösterdiğimiz seviye; aynıysa simgeyi baştan çözüp basmayalım
+    shown: Mutex<Option<TrayLevel>>,
 }
 
 
@@ -140,6 +142,7 @@ fn level_of(s: &FolderState) -> Option<TrayLevel> {
 pub(crate) fn reset_tray(app: &AppHandle) {
     if let Some(tray) = app.try_state::<TrayState>() {
         tray.per_folder.lock().unwrap().clear();
+        *tray.shown.lock().unwrap() = None;
         let _ = tray.icon.set_tooltip(Some("RustSync"));
     }
 }
@@ -153,6 +156,14 @@ pub(crate) fn update_tray(app: &AppHandle, ev: &EngineEvent) {
         m.insert(folder.to_string(), l);
         m.values().copied().max().unwrap_or(TrayLevel::Synced)
     };
+    // Durum olayı çok sık geliyor; seviye değişmediyse PNG çözüp tepsiye yazmaya gerek yok
+    {
+        let mut shown = tray.shown.lock().unwrap();
+        if *shown == Some(worst) {
+            return;
+        }
+        *shown = Some(worst);
+    }
     let (bytes, tip) = match worst {
         TrayLevel::Synced => (TRAY_SYNCED, "RustSync — senkron"),
         TrayLevel::Paused => (TRAY_OFFLINE, "RustSync — senkron duraklatıldı"),
@@ -265,7 +276,7 @@ fn main() {
                     }
                 })
                 .build(app)?;
-            app.manage(TrayState { icon, per_folder: Mutex::new(HashMap::new()) });
+            app.manage(TrayState { icon, per_folder: Mutex::new(HashMap::new()), shown: Mutex::new(None) });
 
             // Windows açılışında --hidden ile başlarsa pencere hiç oluşturulmaz (WebView yok = düşük RAM).
             if std::env::args().any(|a| a == "--hidden") {
@@ -397,7 +408,14 @@ fn main() {
                     set_low_memory(window, true);
                 }
             }
-            tauri::WindowEvent::Focused(focused) => set_low_memory(window, !*focused),
+            // Eskiden her odak kaybında belleği kıstırıyorduk; geri dönünce arayüz baştan ısınıyor,
+            // takılma oluyordu. Artık sadece simge durumuna küçülünce kısıyoruz, öne gelince açıyoruz.
+            tauri::WindowEvent::Focused(true) => set_low_memory(window, false),
+            tauri::WindowEvent::Resized(_) => {
+                if window.is_minimized().unwrap_or(false) {
+                    set_low_memory(window, true);
+                }
+            }
             _ => {}
         })
         .build(tauri::generate_context!())

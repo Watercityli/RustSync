@@ -22,5 +22,6 @@ pub mod throttle;
 pub mod space;
 pub mod team;
 pub mod attach;
+pub mod alloc;
 
 pub type Result<T> = anyhow::Result<T>;

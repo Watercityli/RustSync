@@ -60,6 +60,9 @@ OneDrive'a tek bir proje klasörünü paylaştırmak isterken o Masaüstü'nü, 
 
 - 🐧 **Çalıştırılabilir dosyalar korunur:** Linux ve macOS'ta `chmod +x` yaptığın betik karşı tarafa da çalıştırılabilir gider; sadece izni değiştirmen de senkronlanır. Windows'ta düzenlenen bir betik bu iznini kaybetmez.
 - 🐛 4 GB'tan büyük dosyalar her taramada baştan okunup özetleniyordu; büyük video klasörlerinde senkron gereksiz yere yavaşlıyordu. Artık değişmediyse dokunulmuyor.
+- ⚡ **Daha akıcı arayüz:** Pencere artık ekran kartıyla çiziliyor; yeni tasarım işlemciyle çizilirken takılıyordu. Başka pencereye geçip dönünce de arayüz baştan ısınmıyor; bellek sadece pencereyi küçültünce kısılıyor.
+- 🪶 **Daha az bellek:** Büyük bir dosya senkronundan sonra Linux'ta 100 MB'ı aşan şişkinlik kalıyordu (ölçümde 136 MB → 31 MB). Ortak düzenleyici artık sadece açılınca yükleniyor (açılıştaki JS %16 küçüldü), tepsi simgesi durum değişmedikçe yeniden çizilmiyor.
+- 🐛 Uygulama açılırken hâlâ kopyalanan büyük bir dosya ya da kilitli bir dosya ilk taramada atlanınca bir daha denenmiyordu; artık birkaç saniye sonra yeniden deneniyor.
 
 </details>
 
@@ -829,7 +832,7 @@ Sürüm **0.9.30**. 200'den fazla otomatik test her gönderimde Linux'ta, Window
 - **0.9.5–0.9.7'nin yenileri:** Hız sınırında yükleme ve indirmenin sınırı aşmaması, çalışan aktarımın yeni hıza geçmesi ve sınır altında senkronlanan dosyaların bozulmaması; sohbette düzenleme, silme, yanıt ve tepkilerin iki bilgisayar arasında doğru görünmesi, sadece yetkilinin düzenleyip silebilmesi, aynı saniyedeki işlemlerin sırasını koruması; telefondan yüklenen 6 MB'lık dosyanın iki bilgisayara da bayt bayt aynı gitmesi, var olan dosyanın üstüne yazılmaması, klasörün dışına yazılamaması ve geride geçici dosya kalmaması.
 - **0.9.9'un yenileri:** Sohbete gönderilen klasörün alt klasörleri ve boş klasörleriyle zip'e içeriği bayt bayt aynı girmesi, `.git` ve kısayolların alınmaması, her türden dosyanın gitmesi, 100 MB sınırının ve boş klasörün açık uyarı vermesi; 30 MB'lık sıkışmayan, türü bilinmeyen ekin ve zip'lenmiş klasörün karşı bilgisayara bayt bayt aynı ulaşması.
 - **0.9.29'un yenileri:** Disk doluyken gelen değişikliğin hiçbir dosyaya dokunmaması, geride geçici dosya kalmaması ve yer açılınca aynı değişikliğin eksiksiz uygulanması; sadece silmenin dolu diskte de çalışması; iki bilgisayar arasında alan tarafın diski dolu olunca bekleyip yer açılınca dosyayı alması.
-- **0.9.30'un yenileri:** Linux/macOS'ta çalıştırılabilir iznin kaydedilmesi, sadece izin değişikliğinin yakalanması, alan tarafta iznin verilip geri alınması ve iki bilgisayar arasında betiğin çalıştırılabilir gitmesi; 4 GB'tan büyük dosyaların değişmediyse yeniden okunmaması.
+- **0.9.30'un yenileri:** Linux/macOS'ta çalıştırılabilir iznin kaydedilmesi, sadece izin değişikliğinin yakalanması, alan tarafta iznin verilip geri alınması ve iki bilgisayar arasında betiğin çalıştırılabilir gitmesi; 4 GB'tan büyük dosyaların değişmediyse yeniden okunmaması; açılışta atlanan dosyanın yeniden denenmesi.
 - **Özellikler:** Dosya kilitleri, bilgisayara özel seçici senkron, dosya bazında senkron bildirimleri, sadece izleyenlere giden ekran paylaşımı ve ekran kodlayıcısı (kimse izlemiyorken kodlamaması, kaynak değişince ve istek gelince anahtar kare üretmesi, renk dönüşümü).
 
 Bilinen sınırlar:

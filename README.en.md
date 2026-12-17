@@ -62,6 +62,9 @@ Ask OneDrive to share a single project folder and it starts backing up your Desk
 
 - 🐧 **Executable files stay executable:** On Linux and macOS, a script you `chmod +x` arrives executable on the other side too, and a permission-only change syncs as well. A script edited on Windows doesn't lose the bit.
 - 🐛 Files over 4 GB were re-read and re-hashed on every scan, which slowed syncing in big video folders for nothing. Now they're left alone unless they changed.
+- ⚡ **Smoother interface:** The window is drawn with the graphics card again; the new design stuttered when drawn on the CPU. Switching to another window and back no longer makes the interface warm up from scratch; memory is only trimmed when you minimize.
+- 🪶 **Less memory:** After syncing a big file, more than 100 MB of bloat stayed behind on Linux (measured 136 MB → 31 MB). The co-editor now loads only when opened (startup JS 16% smaller), and the tray icon isn't redrawn unless the state changes.
+- 🐛 A big file still being copied, or a locked file, at app start was skipped in the first scan and never tried again; now it's retried a few seconds later.
 
 </details>
 
@@ -761,7 +764,7 @@ Version **0.9.30**. More than 200 automated tests run on Linux, Windows and macO
 - **New in 0.9.9:** A folder sent to chat goes into the zip byte for byte with its subfolders and empty folders, without `.git` or shortcuts; any file type goes; the 100 MB limit and an empty folder give a clear message; a 30 MB incompressible attachment of unknown type and a zipped folder reach the other computer byte for byte.
 - **New in 0.9.0:** When editing together, nothing either person types is lost and the file is written from one place only; over a one-time link, a 24 MB file and 40 files from 0 bytes to 3 MB arrive byte for byte, an interrupted download resumes, a wrong key is refused and locks the link, an expired or changed file isn't sent, and an existing file is never overwritten; the phone verifies every file it opens and people outside the team can't browse files; the new invite code is single use, lasts 2 minutes and closes after wrong tries; remote control doesn't work without permission and can be taken back.
 - **New in 0.9.29:** With a full disk, incoming changes touch no file and leave no temp file, and the same change applies completely once there's space; deletes alone still work on a full disk; between two computers, the receiving side waits while its disk is full and gets the file once space is freed.
-- **New in 0.9.30:** On Linux/macOS the executable bit is recorded, a permission-only change is caught, the receiver gains and loses the bit, and a script stays runnable between two computers; files over 4 GB aren't re-read unless they changed.
+- **New in 0.9.30:** On Linux/macOS the executable bit is recorded, a permission-only change is caught, the receiver gains and loses the bit, and a script stays runnable between two computers; files over 4 GB aren't re-read unless they changed; a file skipped at startup is retried.
 - **Features:** File locks, per-computer selective sync, per-file sync notifications, screen frames reaching only viewers, and the screen encoder (no encoding while nobody watches, key frames on source change and on request, color conversion).
 
 Known limits:

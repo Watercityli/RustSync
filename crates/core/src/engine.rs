@@ -689,6 +689,7 @@ impl Inner {
 
 impl Engine {
     pub async fn start(data_dir: PathBuf, mode: NetMode) -> Result<(Engine, mpsc::Receiver<EngineEvent>)> {
+        crate::alloc::tune();
         std::fs::create_dir_all(&data_dir)?;
         let settings = Settings::load_or_create(&data_dir)?;
         let net = Net::start(settings.secret_key, mode).await?;
@@ -875,6 +876,9 @@ impl Engine {
         ign.set_local(local.clone());
         store.set_local_exclude(local);
         let committed = store.commit_full_scan(&ign, &self.inner.author())?.is_some();
+        // Açılış taramasında atlananlar (hâlâ kopyalanan büyük dosya, başka programın kilitlediği dosya):
+        // eskiden bunlar yeniden denenmiyordu, klasörde başka bir şey değişene kadar hiç gönderilmiyordu.
+        let skipped = store.skipped();
         let name = cfg.path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_else(|| "klasör".into());
         let f = Arc::new(new_folder(cfg.clone(), store, ign, false, name));
         f.st.lock().unwrap().dirty = dirty || committed;
@@ -884,6 +888,7 @@ impl Engine {
         self.inner.folders.lock().unwrap().insert(id, f.clone());
         tokio::spawn(watch_loop(self.inner.clone(), f.clone(), wrx));
         tokio::spawn(folder_loop(self.inner.clone(), f.clone()));
+        report_skipped(&self.inner, &f, skipped, true);
         let auto = self.inner.auto_on(&f, &f.st.lock().unwrap());
         self.inner.set_state(&f, if auto { FolderState::Idle } else { self.inner.idle_state(&f, false) });
         Ok(id)

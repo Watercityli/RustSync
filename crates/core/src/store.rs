@@ -202,7 +202,8 @@ impl Store {
             // libgit2 bu eşiği (hatayla) `pack.deltaCacheSize` anahtarından okuyor; ikisi de yazılır.
             cfg.set_i64("core.bigFileThreshold", 16 * 1024 * 1024)?;
             cfg.set_i64("pack.deltaCacheSize", 16 * 1024 * 1024)?;
-            cfg.set_i64("pack.windowMemory", 256 * 1024 * 1024)?;
+            // Fark arama penceresi en fazla bu kadar bellek yesin; 256 MB'ta orta boy dosyalarla tepe fırlıyordu
+            cfg.set_i64("pack.windowMemory", 64 * 1024 * 1024)?;
         }
         Ok(Store { repo, root: work_tree.to_path_buf(), skipped: Default::default(), local_exclude: Default::default(), written_by_us: Default::default() })
     }

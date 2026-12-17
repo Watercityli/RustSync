@@ -2,10 +2,11 @@
   import { api, bytes, type LinkInfo, type SelectEntry } from "../lib/api";
   import { app } from "../lib/state.svelte";
   import { t } from "../lib/i18n.svelte";
-  import CoEditor from "../lib/CoEditor.svelte";
   import LinkModal from "../lib/LinkModal.svelte";
   import ReceiveLinkModal from "../lib/ReceiveLinkModal.svelte";
-  import { looksText } from "../lib/coedit.svelte";
+  import { looksText } from "../lib/looksText";
+  // Ortak düzenleyici yjs ile geliyor, ağır; sadece biri dosya açınca yüklensin
+  const loadEditor = () => import("../lib/CoEditor.svelte");
 
   const MAX_EDIT = 1024 * 1024;
   const folder = $derived(app.settings?.folders.find((f) => f.id === app.selected) ?? null);
@@ -92,7 +93,9 @@
 
 {#if editing && folder}
   {#key editing}
-    <CoEditor folder={folder.id} path={editing} onclose={() => (editing = null)} />
+    {#await loadEditor() then { default: CoEditor }}
+      <CoEditor folder={folder.id} path={editing} onclose={() => (editing = null)} />
+    {/await}
   {/key}
 {:else if folder}
   <section class="files">
