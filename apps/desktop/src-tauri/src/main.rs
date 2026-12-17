@@ -105,6 +105,87 @@ fn allow_media(w: &tauri::WebviewWindow) {
     let _ = w;
 }
 
+/// "Az bellek modu" açık mı. Süreç başında bir kere okunur: WebView2 aynı süreçte farklı ayarla
+/// ikinci kez kurulmaya kalkınca hata veriyor, o yüzden değişiklik yeniden başlatınca geçerli.
+static LOW_MEM: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+
+fn low_mem_flag() -> std::path::PathBuf {
+    rename::data_dir().join("az-bellek")
+}
+
+fn write_flag(dir: &std::path::Path, f: &std::path::Path, on: bool) -> std::io::Result<()> {
+    if on {
+        std::fs::create_dir_all(dir)?;
+        std::fs::write(f, b"")
+    } else {
+        match std::fs::remove_file(f) {
+            Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(e),
+            _ => Ok(()),
+        }
+    }
+}
+
+fn low_mem_mode() -> bool {
+    *LOW_MEM.get_or_init(|| low_mem_flag().exists())
+}
+
+/// Ayarlardan açılıp kapanır; dosyanın varlığı yeter, içi boş
+fn set_low_mem_mode(on: bool) -> std::io::Result<()> {
+    write_flag(&rename::data_dir(), &low_mem_flag(), on)
+}
+
+#[cfg(test)]
+mod low_mem_tests {
+    #[test]
+    fn flag_turns_on_and_off() {
+        let dir = std::env::temp_dir().join(format!("rs-azbellek-{}", std::process::id()));
+        let f = dir.join("az-bellek");
+        super::write_flag(&dir, &f, true).unwrap();
+        assert!(f.exists());
+        super::write_flag(&dir, &f, false).unwrap();
+        assert!(!f.exists());
+        // zaten kapalıyken bir daha kapatmak hata vermesin
+        super::write_flag(&dir, &f, false).unwrap();
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+}
+
+/// (kayıtlı ayar, bu süreçte geçerli olan): ikisi farklıysa arayüz "yeniden başlat" diyor
+#[tauri::command]
+fn low_memory_get() -> (bool, bool) {
+    (low_mem_flag().exists(), low_mem_mode())
+}
+
+#[tauri::command]
+fn low_memory_set(on: bool) -> Result<(), String> {
+    set_low_mem_mode(on).map_err(|e| e.to_string())
+}
+
+/// Ana pencereyi kurar. Az bellek modunda WebView2'ye düşük cihaz modunu ve daha küçük JS yığınını da
+/// söylüyoruz: önbellekleri küçülür, bunun bedeli ara ara biraz daha yavaş çizim.
+fn build_main(app: &AppHandle) {
+    let conf = app.config().app.windows.iter().find(|w| w.label == "main").cloned();
+    let built = match conf {
+        Some(conf) => WebviewWindowBuilder::from_config(app, &conf).and_then(|b| {
+            let b = if low_mem_mode() {
+                let base = conf.additional_browser_args.clone().unwrap_or_default();
+                b.additional_browser_args(&format!(
+                    "{} --enable-low-end-device-mode",
+                    base.replace("--max-old-space-size=128", "--max-old-space-size=64")
+                ))
+            } else {
+                b
+            };
+            b.build()
+        }),
+        None => WebviewWindowBuilder::new(app, "main", WebviewUrl::default()).build(),
+    };
+    if let Ok(w) = built {
+        apply_icon(&w);
+        allow_media(&w);
+    }
+}
+
 /// Pencereyi gösterir; kapatılmışsa (WebView yok edilmişse) yeniden oluşturur.
 fn show_window(app: &AppHandle) {
     if let Some(w) = app.get_webview_window("main") {
@@ -113,18 +194,7 @@ fn show_window(app: &AppHandle) {
         let _ = w.set_focus();
         return;
     }
-    let conf = app.config().app.windows.iter().find(|w| w.label == "main").cloned();
-    if let Some(conf) = conf {
-        if let Ok(b) = WebviewWindowBuilder::from_config(app, &conf) {
-            if let Ok(w) = b.build() {
-                apply_icon(&w);
-                allow_media(&w);
-            }
-        }
-    } else if let Ok(w) = WebviewWindowBuilder::new(app, "main", WebviewUrl::default()).build() {
-        apply_icon(&w);
-        allow_media(&w);
-    }
+    build_main(app);
 }
 
 fn level_of(s: &FolderState) -> Option<TrayLevel> {
@@ -191,9 +261,6 @@ fn main() {
             app.manage(commands::VoiceActive(std::sync::atomic::AtomicBool::new(false)));
             app.manage(commands::PushToTalk::default());
             app.manage(share::NativeShare::default());
-            if let Some(w) = app.get_webview_window("main") {
-                allow_media(&w);
-            }
             // Ctrl+Alt+Esc: paylaşılan pencere tam ekran olsa bile uzaktan kontrolü hemen geri alır.
             {
                 let h = app.handle().clone();
@@ -210,10 +277,6 @@ fn main() {
             let args: Vec<String> = std::env::args().collect();
             app.manage(explorer::PendingHistory(Mutex::new(explorer::history_arg(&args))));
             std::thread::spawn(explorer::register_context_menu);
-
-            if let Some(w) = app.get_webview_window("main") {
-                apply_icon(&w);
-            }
 
             let open = MenuItem::with_id(app, "open", "Aç", true, None::<&str>)?;
             let sync = MenuItem::with_id(app, "sync", "Şimdi senkronla", true, None::<&str>)?;
@@ -278,11 +341,10 @@ fn main() {
                 .build(app)?;
             app.manage(TrayState { icon, per_folder: Mutex::new(HashMap::new()), shown: Mutex::new(None) });
 
-            // Windows açılışında --hidden ile başlarsa pencere hiç oluşturulmaz (WebView yok = düşük RAM).
-            if std::env::args().any(|a| a == "--hidden") {
-                if let Some(w) = app.get_webview_window("main") {
-                    let _ = w.destroy();
-                }
+            // Pencereyi kendimiz kuruyoruz; --hidden ile (bilgisayar açılınca) başladıysa hiç kurmuyoruz,
+            // eskiden kurup hemen yok ediyorduk, WebView boşuna bir kere ayağa kalkıyordu.
+            if !std::env::args().any(|a| a == "--hidden") {
+                build_main(app.handle());
             }
 
             // Seçili ekibin motoru (gerekirse eski tek ekipli veri ilk profile taşınır).
@@ -292,6 +354,8 @@ fn main() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
+            low_memory_get,
+            low_memory_set,
             commands::get_settings,
             commands::sync_now,
             commands::add_folder,
@@ -411,11 +475,7 @@ fn main() {
             // Eskiden her odak kaybında belleği kıstırıyorduk; geri dönünce arayüz baştan ısınıyor,
             // takılma oluyordu. Artık sadece simge durumuna küçülünce kısıyoruz, öne gelince açıyoruz.
             tauri::WindowEvent::Focused(true) => set_low_memory(window, false),
-            tauri::WindowEvent::Resized(_) => {
-                if window.is_minimized().unwrap_or(false) {
-                    set_low_memory(window, true);
-                }
-            }
+            tauri::WindowEvent::Resized(_) if window.is_minimized().unwrap_or(false) => set_low_memory(window, true),
             _ => {}
         })
         .build(tauri::generate_context!())

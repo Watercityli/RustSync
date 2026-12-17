@@ -14,7 +14,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Watercityli/rustsync/releases/latest"><img src="https://img.shields.io/badge/version-0.9.30-5b8cff" alt="Version 0.9.30" /></a>
+  <a href="https://github.com/Watercityli/rustsync/releases/latest"><img src="https://img.shields.io/badge/version-0.9.31-5b8cff" alt="Version 0.9.31" /></a>
   <img src="https://img.shields.io/badge/platform-Windows%20%C2%B7%20Linux%20%C2%B7%20macOS%20%C2%B7%20Android-5b8cff" alt="Platform: Windows · Linux · macOS · Android" />
   <img src="https://img.shields.io/badge/core-Rust-dea584" alt="Core: Rust" />
   <img src="https://img.shields.io/badge/UI-Tauri%202%20%2B%20Svelte%205-24c8db" alt="UI: Tauri 2 + Svelte 5" />
@@ -58,7 +58,16 @@ Ask OneDrive to share a single project folder and it starts backing up your Desk
 <summary><b>New in 0.9</b></summary>
 
 <details open>
-<summary><b>0.9.30</b></summary>
+<summary><b>0.9.31</b></summary>
+
+- 🪶 **Low memory mode (Windows):** Turn it on in Settings > App. While the window is open, WebView runs with smaller caches; in exchange, drawing may get a bit slower at times. Takes effect after you restart the app.
+- 🪶 On Windows, the interface's graphics work now runs in the main process instead of a separate one, so there's one process less and its memory with it.
+- 🪶 When the app starts in the tray with the computer, the window isn't created at all; before, it was created and closed right away. Measured 163 MB → 115 MB (private memory 39 → 21 MB).
+
+</details>
+
+<details>
+<summary>0.9.30</summary>
 
 - 🐧 **Executable files stay executable:** On Linux and macOS, a script you `chmod +x` arrives executable on the other side too, and a permission-only change syncs as well. A script edited on Windows doesn't lose the bit.
 - 🐛 Files over 4 GB were re-read and re-hashed on every scan, which slowed syncing in big video folders for nothing. Now they're left alone unless they changed.
@@ -404,6 +413,7 @@ A fix release for the phone app:
 | **Smart merging** | Changes on different lines merge automatically. If they're on the same line, both versions appear side by side: **Mine**, **Theirs**, **Both** or **Edit**. |
 | **Zero data loss** | A file you're saving is never overwritten during sync. Files are transferred byte for byte. Verified with randomized stress tests on 2 and 3 devices. |
 | **Full-disk protection** | If incoming changes don't fit on the disk, no file is touched and nothing is left half-written. Sync continues on its own once there's space. |
+| **Low memory mode** | On Windows, runs WebView with small caches for less RAM while the window is open. Turn it on in Settings. |
 | **Permissions kept** | On Linux and macOS, executable files (scripts) arrive executable on the other side too. A file edited on Windows keeps that bit. |
 | **Direct and encrypted** | Computers connect to each other with [iroh](https://iroh.computer) (QUIC). No ports to open, no need to be on the same network, and traffic is end-to-end encrypted. On Windows your device key is protected by Windows' own encryption (DPAPI). |
 | **One-time links** | Send a file to someone outside the team with a timed, single-use, encrypted link, straight from your own computer. Nothing is uploaded to a server. |
@@ -755,7 +765,7 @@ rustsync/
 
 ## Status
 
-Version **0.9.30**. More than 200 automated tests run on Linux, Windows and macOS for every push, and the Windows, Linux, macOS and Android apps are built on every push too. What they verify:
+Version **0.9.31**. More than 200 automated tests run on Linux, Windows and macOS for every push, and the Windows, Linux, macOS and Android apps are built on every push too. What they verify:
 
 - **Data integrity:** Every kind of file (binary, empty, large, Unicode-named, paths over 260 characters) arrives bit for bit. A transfer cut off midway completes intact after the app reopens. Simultaneous edits are never lost; an update to a locked file on Windows is written once the lock is released.
 - **Sync:** Merging, conflicts, interrupted and concurrent syncs, syncing after old versions are cleaned up, randomized stress tests on 2 and 3 devices (everyone converges, no version is lost) and end-to-end team sync between three engines over a real network. The stress tests can run with more scenarios on demand (`FUZZ_SEEDS=1000 cargo test --release -p rustsync-core --test fuzz`).
@@ -764,6 +774,7 @@ Version **0.9.30**. More than 200 automated tests run on Linux, Windows and macO
 - **New in 0.9.9:** A folder sent to chat goes into the zip byte for byte with its subfolders and empty folders, without `.git` or shortcuts; any file type goes; the 100 MB limit and an empty folder give a clear message; a 30 MB incompressible attachment of unknown type and a zipped folder reach the other computer byte for byte.
 - **New in 0.9.0:** When editing together, nothing either person types is lost and the file is written from one place only; over a one-time link, a 24 MB file and 40 files from 0 bytes to 3 MB arrive byte for byte, an interrupted download resumes, a wrong key is refused and locks the link, an expired or changed file isn't sent, and an existing file is never overwritten; the phone verifies every file it opens and people outside the team can't browse files; the new invite code is single use, lasts 2 minutes and closes after wrong tries; remote control doesn't work without permission and can be taken back.
 - **New in 0.9.29:** With a full disk, incoming changes touch no file and leave no temp file, and the same change applies completely once there's space; deletes alone still work on a full disk; between two computers, the receiving side waits while its disk is full and gets the file once space is freed.
+- **New in 0.9.31:** The low memory setting is saved when turned on and off, and turning it off twice doesn't fail.
 - **New in 0.9.30:** On Linux/macOS the executable bit is recorded, a permission-only change is caught, the receiver gains and loses the bit, and a script stays runnable between two computers; files over 4 GB aren't re-read unless they changed; a file skipped at startup is retried.
 - **Features:** File locks, per-computer selective sync, per-file sync notifications, screen frames reaching only viewers, and the screen encoder (no encoding while nobody watches, key frames on source change and on request, color conversion).
 

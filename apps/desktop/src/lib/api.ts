@@ -149,6 +149,8 @@ export interface LinkPeek {
 }
 
 export const api = {
+  lowMemoryGet: () => invoke<[boolean, boolean]>("low_memory_get"),
+  lowMemorySet: (on: boolean) => invoke<void>("low_memory_set", { on }),
   linkCreate: (folderId: string, path: string, ttl: number) => invoke<LinkInfo>("link_create", { folderId, path, ttl }),
   linkList: () => invoke<LinkInfo[]>("link_list"),
   linkRevoke: (id: string) => invoke<void>("link_revoke", { id }),

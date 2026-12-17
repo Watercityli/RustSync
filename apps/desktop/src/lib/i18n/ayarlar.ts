@@ -55,5 +55,8 @@ const en: Record<string, string> = {
   "{n} MB/sn": "{n} MB/s",
   "Sınırı kaldır": "Remove limit",
   "Hız sınırı: yükleme {u}, indirme {d}.": "Speed limit: upload {u}, download {d}.",
+  "Az bellek modu": "Low memory mode",
+  "Pencere açıkken daha az RAM; çizim ara ara biraz yavaşlayabilir.": "Less RAM while the window is open; drawing may get a bit slower at times.",
+  "Uygulamayı yeniden başlatınca geçerli olur.": "Takes effect after you restart the app.",
 };
 export default en;

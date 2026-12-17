@@ -5,7 +5,7 @@
   import VoiceSettings from "../lib/VoiceSettings.svelte";
   import TeamSettings from "../lib/TeamSettings.svelte";
   import { i18n, t, type Lang } from "../lib/i18n.svelte";
-  import { osText } from "../lib/os";
+  import { OS, osText } from "../lib/os";
 
   import type { SettingsTab } from "../lib/state.svelte";
 
@@ -41,6 +41,10 @@
     api.repoSize(id).then((n) => { if (id === folderId) size = n; }).catch(() => {});
   });
   isEnabled().then((v) => (autostart = v)).catch(() => {});
+  // Az bellek modu WebView kurulurken okunuyor; değişiklik ancak yeniden başlatınca geçer
+  let lowMem = $state(false);
+  let lowMemActive = $state<boolean | null>(null);
+  api.lowMemoryGet().then(([saved, active]) => { lowMem = saved; lowMemActive = active; }).catch(() => {});
 
   // Hız sınırı: KB/sn, boş ya da 0 = sınırsız. Kaydedince o an süren aktarımlar da yeni hıza geçiyor.
   let upKb = $state(0);
@@ -82,6 +86,10 @@
   }
   function toggleAuto() {
     app.toggleAuto(folder!.id);
+  }
+  async function toggleLowMem() {
+    await api.lowMemorySet(!lowMem).catch(() => {});
+    lowMem = (await api.lowMemoryGet().catch(() => [lowMem, lowMemActive] as const))[0];
   }
   async function toggleAutostart() {
     autostart ? await disable() : await enable();
@@ -152,6 +160,12 @@
       <span>{osText.autostart()}</span>
       <button class="toggle" class:on={autostart} onclick={toggleAutostart} role="switch" aria-checked={autostart}><span class="knob"></span>{autostart ? t("Açık") : t("Kapalı")}</button>
     </div>
+    {#if OS === "windows"}
+      <div class="row between">
+        <span>{t("Az bellek modu")}<small class="faint hint">{t("Pencere açıkken daha az RAM; çizim ara ara biraz yavaşlayabilir.")}{#if lowMemActive !== null && lowMem !== lowMemActive} {t("Uygulamayı yeniden başlatınca geçerli olur.")}{/if}</small></span>
+        <button class="toggle" class:on={lowMem} onclick={toggleLowMem} role="switch" aria-checked={lowMem}><span class="knob"></span>{lowMem ? t("Açık") : t("Kapalı")}</button>
+      </div>
+    {/if}
     <div class="row between">
       <span class="muted">{t("Bu bilgisayarın adı")}</span>
       <span>{app.settings?.device_name}</span>
@@ -270,4 +284,5 @@
   .seg button.on { background: var(--accent); color: #fff; }
   .support { display: inline-flex; align-items: center; gap: 6px; color: var(--accent-hi); border-color: rgba(91, 140, 255, 0.35); background: var(--accent-soft); }
   .support:hover { color: #fff; background: var(--accent); }
+  .hint { display: block; margin-top: 2px; max-width: 46ch; }
 </style>
