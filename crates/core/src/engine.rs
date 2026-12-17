@@ -2480,18 +2480,18 @@ fn materialize(store: &Store, sw: &SelfWrites, items: &[crate::config::LocalExcl
     let repo = store.repo();
     let tree = repo.find_commit(head)?.tree()?;
     let root = store.root().to_path_buf();
-    let mut todo: Vec<(String, git2::Oid, i64)> = Vec::new();
+    let mut todo: Vec<(String, git2::Oid, i64, bool)> = Vec::new();
     tree.walk(git2::TreeWalkMode::PreOrder, |dir, e| {
         if e.kind() != Some(git2::ObjectType::Blob) {
             return git2::TreeWalkResult::Ok;
         }
         let rel = format!("{dir}{}", e.name().unwrap_or(""));
         if let Some(x) = items.iter().find(|x| crate::ignore::locally_excluded(std::slice::from_ref(&x.path), Path::new(&rel))) {
-            todo.push((rel, e.id(), x.at));
+            todo.push((rel, e.id(), x.at, e.filemode() as u32 == crate::writer::EXEC_MODE));
         }
         git2::TreeWalkResult::Ok
     })?;
-    for (rel, oid, at) in todo {
+    for (rel, oid, at, exec) in todo {
         if crate::writer::validate_path(Path::new(&rel)).is_err() || store.is_local_excluded(Path::new(&rel)) {
             continue;
         }
@@ -2517,6 +2517,9 @@ fn materialize(store: &Store, sw: &SelfWrites, items: &[crate::config::LocalExcl
         // uzantısı değişmiş bir ad kullanılıyordu: hariç tutma kuralına uymuyordu, taşıma başarısız olursa
         // klasörde kalıp ekibe bile gidebiliyordu.
         let tmp = crate::writer::write_temp(abs.parent().unwrap_or(&root), data)?;
+        if exec {
+            crate::writer::set_exec(&tmp, true);
+        }
         if let Ok(m) = std::fs::metadata(&abs) {
             let mut p = m.permissions();
             #[allow(clippy::permissions_set_readonly_false)]

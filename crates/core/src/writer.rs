@@ -124,6 +124,28 @@ fn with_lock_retry<T>(mut f: impl FnMut() -> std::io::Result<T>) -> std::io::Res
     Ok(None)
 }
 
+/// Git'te çalıştırılabilir dosyanın modu (normal dosya 0o100644).
+pub const EXEC_MODE: u32 = 0o100755;
+
+/// Linux/macOS'ta dosyanın çalıştırılabilir iznini açar ya da kapatır. Betikler senkrondan sonra da
+/// `./kur.sh` diye çalışsın diye. Windows'ta böyle bir izin yok, orada hiçbir şey yapmıyoruz.
+pub(crate) fn set_exec(path: &Path, exec: bool) {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        if let Ok(m) = std::fs::metadata(path) {
+            let mode = m.permissions().mode();
+            // Okuyabilen çalıştırabilsin; git de böyle yapıyor (644 ↔ 755).
+            let new = if exec { mode | ((mode & 0o444) >> 2) } else { mode & !0o111 };
+            if new != mode {
+                let _ = std::fs::set_permissions(path, std::fs::Permissions::from_mode(new));
+            }
+        }
+    }
+    #[cfg(not(unix))]
+    let _ = (path, exec);
+}
+
 fn tmp_name(dir: &Path) -> PathBuf {
     let n: u64 = rand::thread_rng().gen();
     dir.join(format!(".rustsync-tmp-{n:016x}"))
@@ -232,13 +254,13 @@ pub fn apply_tree(
             _ => {
                 let p = d.new_file().path().unwrap().to_path_buf();
                 if !store.is_local_excluded(&p) {
-                    writes.push((p, d.new_file().id()));
+                    writes.push((p, d.new_file().id(), d.new_file().mode() == git2::FileMode::BlobExecutable));
                 }
             }
         }
     }
 
-    for p in deletes.iter().chain(writes.iter().map(|(p, _)| p)) {
+    for p in deletes.iter().chain(writes.iter().map(|(p, ..)| p)) {
         validate_path(p)?;
     }
     // Windows'ta ve macOS'ta (dosya adında büyük/küçük harf farkı yok) sadece harf değişen yeniden adlandırmada
@@ -249,7 +271,7 @@ pub fn apply_tree(
     let case_twin = |p: &Path| cfg!(any(windows, target_os = "macos")) && deleted_lower.contains(&p.to_string_lossy().to_lowercase());
 
     // Ön kontrol: hiçbir şeye dokunmadan önce tüm yolları doğrula.
-    for p in deletes.iter().chain(writes.iter().map(|(p, _)| p)) {
+    for p in deletes.iter().chain(writes.iter().map(|(p, ..)| p)) {
         if !snap.unchanged(root, p) {
             return Ok(ApplyResult::Aborted { changed: p.clone() });
         }
@@ -259,7 +281,7 @@ pub fn apply_tree(
     // bir kısmı yeni bir kısmı eski dosyalar kalırdı. Boyutları git'ten başlıkla okuyoruz, içeriği açmadan.
     let need: u64 = {
         let odb = repo.odb()?;
-        writes.iter().map(|(_, id)| odb.read_header(*id).map(|(n, _)| n as u64).unwrap_or(0)).sum()
+        writes.iter().map(|(_, id, _)| odb.read_header(*id).map(|(n, _)| n as u64).unwrap_or(0)).sum()
     };
     crate::space::ensure(root, need)?;
 
@@ -292,7 +314,7 @@ pub fn apply_tree(
         }
     }
 
-    for (rel, id) in &writes {
+    for (rel, id, exec) in &writes {
         let twin = case_twin(rel);
         if !twin && !snap.unchanged(root, rel) {
             return Ok(ApplyResult::Aborted { changed: rel.clone() });
@@ -308,6 +330,9 @@ pub fn apply_tree(
         let dir = abs.parent().unwrap().to_path_buf();
         std::fs::create_dir_all(&dir)?;
         let tmp = write_temp(&dir, data)?;
+        if *exec {
+            set_exec(&tmp, true);
+        }
         self_writes.record(rel, blake3::hash(data).into());
         let mut changed = false;
         let r = with_lock_retry(|| {

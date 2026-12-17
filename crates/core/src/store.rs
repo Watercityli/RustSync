@@ -310,10 +310,10 @@ impl Store {
             mtime: t,
             dev: 0,
             ino: 0,
-            mode: 0o100644,
+            mode: file_mode(index, rel, meta),
             uid: 0,
             gid: 0,
-            file_size: size.min(u32::MAX as u64) as u32,
+            file_size: index_size(size),
             id,
             flags: 0,
             flags_extended: 0,
@@ -860,15 +860,60 @@ impl Store {
     }
 }
 
+/// Dosyanın git'teki modu: çalıştırılabilir mi değil mi. Linux/macOS'ta dosyanın kendi izninden okunur.
+/// Windows'ta böyle bir izin yok; orada önceki kaydı koruyoruz ki Windows'ta düzenlenen bir betik Mac'teki
+/// arkadaşta çalıştırılamaz hâle gelmesin.
+fn file_mode(index: &git2::Index, rel: &Path, meta: &std::fs::Metadata) -> u32 {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let _ = (index, rel);
+        if meta.permissions().mode() & 0o100 != 0 {
+            crate::writer::EXEC_MODE
+        } else {
+            0o100644
+        }
+    }
+    #[cfg(not(unix))]
+    {
+        let _ = meta;
+        match index.get_path(Path::new(&git_path(rel)), 0) {
+            Some(e) if e.mode == crate::writer::EXEC_MODE => crate::writer::EXEC_MODE,
+            _ => 0o100644,
+        }
+    }
+}
+
+/// Index'te boyut 32 bit tutuluyor. git de 4 GB'ı geçen dosyada boyutu böyle kırpıyor (alt 32 bit).
+/// Eskiden 4 GB'ın üstünü tavana sabitliyorduk, karşılaştırırken de tam boyutla bakıyorduk; ikisi hiç tutmuyordu,
+/// yani 4 GB'tan büyük her dosya her taramada baştan okunup hash'leniyordu. Kocaman bir video klasörü baya yorardı.
+fn index_size(len: u64) -> u32 {
+    len as u32
+}
+
 fn same_stat(e: &IndexEntry, m: &std::fs::Metadata, racy_cutoff: i64) -> bool {
     use std::time::UNIX_EPOCH;
+    // Sadece izin değiştiyse (chmod +x) içerik de saat de aynı kalır; onu da yakalayalım.
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let exec = m.permissions().mode() & 0o100 != 0;
+        if exec != (e.mode == crate::writer::EXEC_MODE) {
+            return false;
+        }
+    }
+    let mtime = m.modified().ok().and_then(|t| t.duration_since(UNIX_EPOCH).ok());
+    same_stat_parts(e, m.len(), mtime, racy_cutoff)
+}
+
+fn same_stat_parts(e: &IndexEntry, len: u64, mtime: Option<std::time::Duration>, racy_cutoff: i64) -> bool {
     if e.mtime.seconds() as i64 >= racy_cutoff {
         return false;
     }
-    if e.file_size as u64 != m.len() {
+    if e.file_size != index_size(len) {
         return false;
     }
-    match m.modified().ok().and_then(|t| t.duration_since(UNIX_EPOCH).ok()) {
+    match mtime {
         Some(d) => e.mtime.seconds() as u64 == d.as_secs() && e.mtime.nanoseconds() == d.subsec_nanos(),
         None => false,
     }
@@ -935,6 +980,21 @@ mod skip_tests {
         assert!(io_reason(Some(32), std::io::ErrorKind::Other, "x").contains("Başka bir program"));
         let git_err = anyhow::Error::from(git2::Error::new(git2::ErrorCode::GenericError, git2::ErrorClass::Odb, "x"));
         assert_eq!(unreadable_reason(&git_err), None, "dosyaya özgü olmayan hata senkronu durdurmalı");
+    }
+
+    #[test]
+    fn huge_files_hit_the_stat_cache() {
+        // 5 GB'lık dosya: index'e yazdığımız boyutla diskteki boyut eşleşmeli ki her taramada yeniden okunmasın.
+        let len: u64 = 5 * 1024 * 1024 * 1024 + 123;
+        let d = std::time::Duration::new(1_700_000_000, 42);
+        let t = git2::IndexTime::new(d.as_secs() as i32, d.subsec_nanos());
+        let e = IndexEntry {
+            ctime: t, mtime: t, dev: 0, ino: 0, mode: 0o100644, uid: 0, gid: 0,
+            file_size: index_size(len), id: Oid::zero(), flags: 0, flags_extended: 0, path: b"film.mkv".to_vec(),
+        };
+        assert!(same_stat_parts(&e, len, Some(d), i64::MAX));
+        assert!(!same_stat_parts(&e, len + 1, Some(d), i64::MAX), "boyut değişince yeniden okunmalı");
+        assert!(!same_stat_parts(&e, len, Some(d + std::time::Duration::from_nanos(1)), i64::MAX));
     }
 }
 
