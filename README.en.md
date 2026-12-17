@@ -63,7 +63,7 @@ Ask OneDrive to share a single project folder and it starts backing up your Desk
 - 🐧 **Executable files stay executable:** On Linux and macOS, a script you `chmod +x` arrives executable on the other side too, and a permission-only change syncs as well. A script edited on Windows doesn't lose the bit.
 - 🐛 Files over 4 GB were re-read and re-hashed on every scan, which slowed syncing in big video folders for nothing. Now they're left alone unless they changed.
 - ⚡ **Smoother interface:** The window is drawn with the graphics card again; the new design stuttered when drawn on the CPU. Switching to another window and back no longer makes the interface warm up from scratch; memory is only trimmed when you minimize.
-- 🪶 **Less memory:** After syncing a big file, more than 100 MB of bloat stayed behind on Linux (measured 136 MB → 31 MB). The co-editor now loads only when opened (startup JS 16% smaller), and the tray icon isn't redrawn unless the state changes.
+- 🪶 **Less memory:** After syncing a big file, more than 100 MB of bloat stayed behind on Linux (measured 136 MB → 31 MB). Screens like the co-editor, chat, settings and screen sharing now load only when opened (startup JS went from 569 KB to 352 KB), and the tray icon isn't redrawn unless the state changes.
 - 🐛 A big file still being copied, or a locked file, at app start was skipped in the first scan and never tried again; now it's retried a few seconds later.
 
 </details>

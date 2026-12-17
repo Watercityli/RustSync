@@ -1,5 +1,16 @@
 <script lang="ts">
   import { onMount } from "svelte";
+
+  // Nadiren açılan ekranlar ilk açılışta yüklenmesin; biri açınca gelsin (bellek ve açılış hızı için)
+  const loadSohbet = () => import("./routes/Sohbet.svelte");
+  const loadAyarlar = () => import("./routes/Ayarlar.svelte");
+  const loadWelcome = () => import("./routes/Welcome.svelte");
+  const loadScreenViewer = () => import("./lib/ScreenViewer.svelte");
+  const loadScreenPicker = () => import("./lib/ScreenPicker.svelte");
+  const loadCommandPalette = () => import("./lib/CommandPalette.svelte");
+  const loadEtkinlik = () => import("./routes/Etkinlik.svelte");
+  const loadErrorLog = () => import("./lib/ErrorLog.svelte");
+  const loadSurumGecmisi = () => import("./lib/SurumGecmisi.svelte");
   import { getCurrentWindow } from "@tauri-apps/api/window";
   import { open } from "@tauri-apps/plugin-dialog";
   import { api, ago, bytes, transferProgress, type Folder } from "./lib/api";
@@ -9,14 +20,9 @@
   import Members from "./lib/Members.svelte";
   import InviteModal from "./lib/InviteModal.svelte";
   import FolderView from "./routes/FolderView.svelte";
-  import Sohbet from "./routes/Sohbet.svelte";
-  import Ayarlar from "./routes/Ayarlar.svelte";
-  import Welcome from "./routes/Welcome.svelte";
   import VoicePanel from "./lib/VoicePanel.svelte";
-  import ScreenViewer from "./lib/ScreenViewer.svelte";
   import UpdateOverlay from "./lib/UpdateOverlay.svelte";
   import { screenShare } from "./lib/screen.svelte";
-  import ScreenPicker from "./lib/ScreenPicker.svelte";
   import ControlPrompt from "./lib/ControlPrompt.svelte";
   import { UserAttentionType } from "@tauri-apps/api/window";
   // Başka bir sayfaya geçince izleme biter (görüntü ana alanı kaplıyor).
@@ -56,13 +62,9 @@
   import { voice } from "./lib/voice.svelte";
   import FolderMenu from "./lib/FolderMenu.svelte";
   import SharedFolders from "./lib/SharedFolders.svelte";
-  import CommandPalette from "./lib/CommandPalette.svelte";
   import { t } from "./lib/i18n.svelte";
   import TeamSwitcher from "./lib/TeamSwitcher.svelte";
-  import Etkinlik from "./routes/Etkinlik.svelte";
-  import ErrorLog from "./lib/ErrorLog.svelte";
   import PauseMenu from "./lib/PauseMenu.svelte";
-  import SurumGecmisi from "./lib/SurumGecmisi.svelte";
   import { listen } from "@tauri-apps/api/event";
 
   let palette = $state(false);
@@ -403,15 +405,15 @@
     {#if !ready}
       <div class="center muted">{t("Yükleniyor…")}</div>
     {:else if !app.team}
-      <Welcome />
+      {#await loadWelcome() then { default: Welcome }}<Welcome />{/await}
     {:else}
       <div class="body">
         <main class:watching={!!screenShare.watching || screenShare.selfView === "full" || screenShare.stage}>
-          {#if screenShare.watching || screenShare.selfView === "full" || screenShare.stage}<ScreenViewer />
+          {#if screenShare.watching || screenShare.selfView === "full" || screenShare.stage}{#await loadScreenViewer() then { default: ScreenViewer }}<ScreenViewer />{/await}
           {:else if app.view === "klasor"}<FolderView onshare={share} />
-          {:else if app.view === "sohbet"}<Sohbet />
-          {:else if app.view === "etkinlik"}<Etkinlik />
-          {:else}<Ayarlar />{/if}
+          {:else if app.view === "sohbet"}{#await loadSohbet() then { default: Sohbet }}<Sohbet />{/await}
+          {:else if app.view === "etkinlik"}{#await loadEtkinlik() then { default: Etkinlik }}<Etkinlik />{/await}
+          {:else}{#await loadAyarlar() then { default: Ayarlar }}<Ayarlar />{/await}{/if}
         </main>
         {#if app.view !== "ayarlar" && app.membersOpen}<Members />{/if}
       </div>
@@ -436,9 +438,9 @@
   </div>
 
   {#if app.inviteOpen}<InviteModal />{/if}
-  {#if screenShare.pickerOpen}<ScreenPicker />{/if}
+  {#if screenShare.pickerOpen}{#await loadScreenPicker() then { default: ScreenPicker }}<ScreenPicker />{/await}{/if}
   <ControlPrompt />
-  {#if app.fileHistory}<SurumGecmisi />{/if}
+  {#if app.fileHistory}{#await loadSurumGecmisi() then { default: SurumGecmisi }}<SurumGecmisi />{/await}{/if}
   {#if app.switching !== null}
     <div class="switching" role="status" aria-live="polite">
       <div class="sw-bar"></div>
@@ -448,8 +450,8 @@
       </div>
     </div>
   {/if}
-  {#if app.errorsOpen}<ErrorLog />{/if}
-  {#if palette}<CommandPalette onclose={() => (palette = false)} onshare={share} />{/if}
+  {#if app.errorsOpen}{#await loadErrorLog() then { default: ErrorLog }}<ErrorLog />{/await}{/if}
+  {#if palette}{#await loadCommandPalette() then { default: CommandPalette }}<CommandPalette onclose={() => (palette = false)} onshare={share} />{/await}{/if}
   {#if menu}{@const m = menu}<FolderMenu folder={m.folder} x={m.x} y={m.y} onclose={() => (menu = null)} />{/if}
   {#if dropping}
     <div class="drop" aria-hidden="true">

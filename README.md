@@ -61,7 +61,7 @@ OneDrive'a tek bir proje klasörünü paylaştırmak isterken o Masaüstü'nü, 
 - 🐧 **Çalıştırılabilir dosyalar korunur:** Linux ve macOS'ta `chmod +x` yaptığın betik karşı tarafa da çalıştırılabilir gider; sadece izni değiştirmen de senkronlanır. Windows'ta düzenlenen bir betik bu iznini kaybetmez.
 - 🐛 4 GB'tan büyük dosyalar her taramada baştan okunup özetleniyordu; büyük video klasörlerinde senkron gereksiz yere yavaşlıyordu. Artık değişmediyse dokunulmuyor.
 - ⚡ **Daha akıcı arayüz:** Pencere artık ekran kartıyla çiziliyor; yeni tasarım işlemciyle çizilirken takılıyordu. Başka pencereye geçip dönünce de arayüz baştan ısınmıyor; bellek sadece pencereyi küçültünce kısılıyor.
-- 🪶 **Daha az bellek:** Büyük bir dosya senkronundan sonra Linux'ta 100 MB'ı aşan şişkinlik kalıyordu (ölçümde 136 MB → 31 MB). Ortak düzenleyici artık sadece açılınca yükleniyor (açılıştaki JS %16 küçüldü), tepsi simgesi durum değişmedikçe yeniden çizilmiyor.
+- 🪶 **Daha az bellek:** Büyük bir dosya senkronundan sonra Linux'ta 100 MB'ı aşan şişkinlik kalıyordu (ölçümde 136 MB → 31 MB). Ortak düzenleyici, sohbet, ayarlar, ekran paylaşımı gibi ekranlar artık sadece açılınca yükleniyor (açılışta yüklenen JS 569 KB'tan 352 KB'a indi), tepsi simgesi durum değişmedikçe yeniden çizilmiyor.
 - 🐛 Uygulama açılırken hâlâ kopyalanan büyük bir dosya ya da kilitli bir dosya ilk taramada atlanınca bir daha denenmiyordu; artık birkaç saniye sonra yeniden deneniyor.
 
 </details>
