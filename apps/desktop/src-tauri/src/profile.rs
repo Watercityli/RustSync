@@ -5,7 +5,7 @@ use std::ops::Deref;
 use std::path::PathBuf;
 use std::sync::{Mutex, RwLock};
 
-use rustsync_core::engine::{Engine, EngineEvent};
+use rustsync_core::engine::{Engine, EngineEvent, FolderState};
 use rustsync_core::net::NetMode;
 use rustsync_core::profiles::{self, Device};
 use serde::Serialize;
@@ -92,6 +92,30 @@ fn is_empty(root: &std::path::Path, id: Uuid) -> bool {
     read_settings(root, id).map(|s| s.team.is_none() && s.folders.is_empty()).unwrap_or(false)
 }
 
+/// Klasörlerin son bildirilen durumu (ne zaman geldiğiyle). Sonradan açılan canlı pencere bunları
+/// bilmeden başlıyordu; kenar çubuğundaki noktalar bir sonraki olaya kadar gri kalıyordu.
+static SON_DURUM: Mutex<Vec<(Uuid, std::time::Instant, FolderState)>> = Mutex::new(Vec::new());
+
+/// Canlı pencere açılınca: klasörlerin son durumları, olay biçiminde. Bekleme süreleri geçen
+/// zamana göre düşülür.
+#[tauri::command]
+pub fn folder_states() -> Vec<EngineEvent> {
+    SON_DURUM
+        .lock()
+        .unwrap()
+        .iter()
+        .map(|(folder, ne_zaman, state)| {
+            let state = match state {
+                FolderState::Waiting { remaining_secs } => {
+                    FolderState::Waiting { remaining_secs: remaining_secs.saturating_sub(ne_zaman.elapsed().as_secs()) }
+                }
+                s => s.clone(),
+            };
+            EngineEvent::State { folder: *folder, state }
+        })
+        .collect()
+}
+
 /// Profilin motorunu açar ve olaylarını arayüze ve tepsiye aktarmaya başlar.
 async fn open(app: &AppHandle, id: Uuid) -> anyhow::Result<()> {
     let slot = app.state::<EngineSlot>();
@@ -103,8 +127,14 @@ async fn open(app: &AppHandle, id: Uuid) -> anyhow::Result<()> {
     #[cfg(not(target_os = "macos"))]
     crate::native::ekip_degisti();
     let handle = app.clone();
+    SON_DURUM.lock().unwrap().clear();
     let task = tauri::async_runtime::spawn(async move {
         while let Some(ev) = rx.recv().await {
+            if let EngineEvent::State { folder, state } = &ev {
+                let mut d = SON_DURUM.lock().unwrap();
+                d.retain(|(f, _, _)| f != folder);
+                d.push((*folder, std::time::Instant::now(), state.clone()));
+            }
             if matches!(ev, EngineEvent::TeamChanged) {
                 let slot = handle.state::<EngineSlot>();
                 remember_team_name(&slot, id, &engine);

@@ -184,7 +184,6 @@ impl Durum {
         k.set_secili(s(secili.map(|s| s.to_string()).unwrap_or_default()));
         k.set_yeni_hata(self.yeni_hata);
         k.set_buyutulmus(p.window().is_maximized());
-        k.set_surukleniyor(false);
 
         // ---- ekip ----
         let (ekip_adi, ekip_alt) = match &self.ekip {

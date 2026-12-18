@@ -115,6 +115,27 @@ export component AnaPencere inherits Window {
     }
     if Kabuk.geciyor: GecisPerdesi { }
 
+    // Pencereye klasör sürüklenirken: bırakınca ekiple paylaşılır (web'deki perdenin aynısı).
+    if Kabuk.surukleniyor && Kabuk.ekipte: Rectangle {
+        background: #080b12d1;
+        Rectangle {
+            width: 400px;
+            height: 170px;
+            border-radius: 20px;
+            border-width: 2px;
+            border-color: #5b8cff99;
+            background: #5b8cff14;
+            VerticalLayout {
+                alignment: center;
+                spacing: 8px;
+                padding: 24px;
+                HorizontalLayout { alignment: center; Ikon { yol: Ikonlar.folder; boy: 34px; renk: Tema.accent-hi; } }
+                Text { text: Dil.t("Bırak, ekiple paylaşalım"); color: Tema.accent-hi; font-size: 17px; font-weight: 600; horizontal-alignment: center; }
+                Text { text: Dil.t1("Klasör {team} üyeleriyle senkron olur.", Kabuk.ekip-adi); color: Tema.muted; horizontal-alignment: center; wrap: word-wrap; }
+            }
+        }
+    }
+
     // kenar tutamakları (büyütülmüşken yok)
     if !Kabuk.buyutulmus: Tutamak { yon: 0; x: 8px; y: 0; width: parent.width - 16px; height: 4px; }
     if !Kabuk.buyutulmus: Tutamak { yon: 1; x: 8px; y: parent.height - 4px; width: parent.width - 16px; height: 4px; }

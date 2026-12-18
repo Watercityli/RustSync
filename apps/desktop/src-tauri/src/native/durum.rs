@@ -161,6 +161,31 @@ impl Durum {
                 super::durumla(|d| d.kapat());
                 slint::CloseRequestResponse::HideWindow
             });
+            // Klasörü pencereye sürükleyip bırakma: winit olaylarını Slint'ten önce yakalıyoruz.
+            {
+                use slint::winit_030::{winit::event::WindowEvent, EventResult, WinitWindowAccessor};
+                let zayif = p.as_weak();
+                p.window().on_winit_window_event(move |_, olay| {
+                    let perde = |acik: bool| {
+                        if let Some(p) = zayif.upgrade() {
+                            p.global::<super::Kabuk>().set_surukleniyor(acik);
+                        }
+                    };
+                    match olay {
+                        WindowEvent::HoveredFile(_) => perde(true),
+                        WindowEvent::HoveredFileCancelled => perde(false),
+                        WindowEvent::DroppedFile(yol) => {
+                            perde(false);
+                            // Ekip yokken paylaşacak yer yok; sessizce geç.
+                            if zayif.upgrade().is_some_and(|p| p.global::<super::Kabuk>().get_ekipte()) {
+                                eylem::birakildi(yol.clone());
+                            }
+                        }
+                        _ => return EventResult::Propagate,
+                    }
+                    EventResult::PreventDefault
+                });
+            }
             // Daha önce açıktıysa (ya da canlı pencere başka yere taşındıysa) aynı yerde açılsın.
             if let Some(g) = *super::GEO.lock().unwrap() {
                 let w = p.window();

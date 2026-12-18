@@ -1,4 +1,5 @@
 import { listen } from "@tauri-apps/api/event";
+import { invoke } from "@tauri-apps/api/core";
 import { api, bytes, type ProfileInfo, type ChatMsg, type EngineEvent, type FolderState, type Invite, type Settings, type Skipped, type Team, type Transfer, type PauseInfo } from "./api";
 import { checkForUpdate, installUpdate, currentVersion, type UpdateState } from "./update";
 import { t, i18n } from "./i18n.svelte";
@@ -121,6 +122,9 @@ class AppState {
     await listen<string>("profile-switched", () => this.afterSwitch());
     await this.loadProfiles();
     if (canli) {
+      // Klasörlerin şu anki durumu: yoksa noktalar ilk olaya kadar gri kalıyor. Bu arada gelen olay daha yeni.
+      const son = await invoke<EngineEvent[]>("folder_states").catch(() => []);
+      for (const e of son) if (e.type === "State" && !this.states[e.folder]) this.onEvent(e);
       // Canlı pencerede güncellemeyi yerel pencere denetliyor; burada sadece onun hata kaydını alalım.
       await this.yerliHatalariAl();
       return;
