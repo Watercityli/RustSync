@@ -14,7 +14,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Watercityli/rustsync/releases/latest"><img src="https://img.shields.io/badge/s%C3%BCr%C3%BCm-0.9.33-5b8cff" alt="Sürüm 0.9.33" /></a>
+  <a href="https://github.com/Watercityli/rustsync/releases/latest"><img src="https://img.shields.io/badge/s%C3%BCr%C3%BCm-0.9.34-5b8cff" alt="Sürüm 0.9.34" /></a>
   <img src="https://img.shields.io/badge/platform-Windows%20%C2%B7%20Linux%20%C2%B7%20macOS%20%C2%B7%20Android-5b8cff" alt="Platform: Windows · Linux · macOS · Android" />
   <img src="https://img.shields.io/badge/%C3%A7ekirdek-Rust-dea584" alt="Çekirdek: Rust" />
   <img src="https://img.shields.io/badge/aray%C3%BCz-Tauri%202%20%2B%20Svelte%205-24c8db" alt="Arayüz: Tauri 2 + Svelte 5" />
@@ -56,6 +56,15 @@ OneDrive'a tek bir proje klasörünü paylaştırmak isterken o Masaüstü'nü, 
 <summary><b>0.9'da gelenler</b></summary>
 
 <details open>
+<summary><b>0.9.34</b></summary>
+
+- 🪟 **Tek pencere:** Yerel pencerede Sohbet, Etkinlik, Ayarlar ya da bir klasörün başka sekmesine basınca artık ayrı bir pencere açılmıyor; ekran aynı pencerenin yerinde, aynı boyutta değişiyor. Klasörlere ya da bir klasörün Genel sekmesine dönünce yine hafif yerel ekrana geçiliyor.
+- 🧭 Web ekranlarında da kenar çubuğu ve üyeler duruyor; uygulama her ekranda aynı görünüyor.
+- 📍 Pencereyi taşıyıp büyüttüysen ekranlar arasında gidip gelince yeri ve boyutu korunuyor; kapatıp tepsiden açınca da aynı yerde açılıyor.
+
+</details>
+
+<details>
 <summary><b>0.9.33</b></summary>
 
 - 🩹 **Windows'ta açılmama düzeltildi:** 0.9.32 Windows'ta açılışta hemen kapanıyordu; yerel pencere, ekip motoru hazır olmadan ona bakıyordu. Artık önce motor kuruluyor, sonra pencere.
@@ -495,7 +504,7 @@ Ekip modu (sınırsız üye, sohbet, "kim hangi dosyada" göstergesi), süreli v
 
 ### 🪶 Hafiflik
 
-Rust çekirdek. Boştayken **~17 MB RAM**, açık ağ oturumu ya da sürekli çalışan zamanlayıcı yok. Windows ve Linux'ta ana pencere WebView'siz, doğrudan Rust ile çizilir; pencere açıkken bile özel bellek **~23 MB** (eskiden 165 MB). Sohbet, ses, ayarlar gibi ekranlar ayrı bir pencerede açılır, o pencereyi kapatınca WebView bellekten tamamen çıkar. O pencere açıkken WebView2 düşük bellek modunda çalışır (ekran kartı süreci yok, tek arayüz süreci). Ses kanalı da sadece içindeyken çalışır.
+Rust çekirdek. Boştayken **~17 MB RAM**, açık ağ oturumu ya da sürekli çalışan zamanlayıcı yok. Windows ve Linux'ta ana pencere WebView'siz, doğrudan Rust ile çizilir; pencere açıkken bile özel bellek **~23 MB** (eskiden 165 MB). Sohbet, ses, ayarlar gibi ekranlarda aynı pencere WebView ile çizilir; klasörlere dönünce WebView bellekten tamamen çıkar. O ekranlar açıkken WebView2 düşük bellek modunda çalışır (ekran kartı süreci yok, tek arayüz süreci). Ses kanalı da sadece içindeyken çalışır.
 
 ## Ekranlar
 
@@ -852,7 +861,7 @@ rustsync/
 
 ## Durum
 
-Sürüm **0.9.33**. 200'den fazla otomatik test her gönderimde Linux'ta, Windows'ta ve macOS'ta çalışır; Windows, Linux, macOS ve Android uygulamaları da her gönderimde derlenir. Neleri doğruladıkları:
+Sürüm **0.9.34**. 200'den fazla otomatik test her gönderimde Linux'ta, Windows'ta ve macOS'ta çalışır; Windows, Linux, macOS ve Android uygulamaları da her gönderimde derlenir. Neleri doğruladıkları:
 
 - **Veri bütünlüğü:** Her türden dosya (ikili, boş, büyük, Unicode adlı, 260 karakteri aşan yollu) bit bit aynı gider. Yarıda kopan aktarım, uygulama yeniden açılınca kaldığı yerden bozulmadan tamamlanır. Aynı anda yapılan değişikliklerin hiçbiri kaybolmaz; Windows'ta kilitli dosyaya gelen sürüm kilit kalkınca yazılır.
 - **Senkron:** Birleştirme, çakışma, yarıda kesilen ve eşzamanlı senkron, eski sürümler temizlendikten sonra senkron, 2 ve 3 cihazlı rastgele stres testleri (herkes aynı sonuca varır, hiçbir sürüm kaybolmaz) ve üç motorun gerçek ağ üzerinden uçtan uca ekip senkronu. Stres testleri istenirse daha çok senaryoyla çalıştırılabilir (`FUZZ_SEEDS=1000 cargo test --release -p rustsync-core --test fuzz`).

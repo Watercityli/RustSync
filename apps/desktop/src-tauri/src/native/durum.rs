@@ -161,11 +161,22 @@ impl Durum {
                 super::durumla(|d| d.kapat());
                 slint::CloseRequestResponse::HideWindow
             });
+            // Daha önce açıktıysa (ya da canlı pencere başka yere taşındıysa) aynı yerde açılsın.
+            if let Some(g) = *super::GEO.lock().unwrap() {
+                let w = p.window();
+                if g.buyuk {
+                    w.set_maximized(true);
+                } else {
+                    w.set_position(slint::PhysicalPosition::new(g.x, g.y));
+                    w.set_size(slint::PhysicalSize::new(g.w, g.h));
+                }
+            }
             self.pencere = Some(p);
             self.ciz();
         }
         let Some(p) = &self.pencere else { return };
         let _ = p.show();
+        super::geo_yaz(true, self.geo());
         #[cfg(target_os = "linux")]
         super::x11hata::pencere_icin(p.window());
         eylem::one_getir(p);
@@ -178,6 +189,8 @@ impl Durum {
 
     /// Pencere kapandı: gizle, sonra bileşeni bırak (bellek geri dönsün). Durum korunur.
     pub fn kapat(&mut self) {
+        let geo = self.geo();
+        super::geo_yaz(false, geo);
         if let Some(p) = &self.pencere {
             let _ = p.hide();
         }
@@ -192,8 +205,59 @@ impl Durum {
         });
     }
 
+    /// Pencerenin şu anki yeri; pencere yoksa ya da görünmüyorsa `None`.
+    pub fn geo(&self) -> Option<super::Geo> {
+        let w = self.pencere.as_ref()?.window();
+        if !w.is_visible() || w.is_minimized() {
+            return None;
+        }
+        let (k, b) = (w.position(), w.size());
+        Some(super::Geo { x: k.x, y: k.y, w: b.width, h: b.height, buyuk: w.is_maximized() })
+    }
+
+    /// Canlı pencereden dönüş: önce yeri ayarla, sonra göster (bir an başka yerde görünmesin).
+    pub fn don(&mut self, geo: Option<super::Geo>, klasor: Option<Uuid>) {
+        if let Some(k) = klasor {
+            if self.klasorler.iter().any(|f| f.id == k) {
+                self.sec(k);
+            }
+        }
+        let yerlestir = |d: &Durum| {
+            let (Some(g), Some(p)) = (geo, &d.pencere) else { return };
+            let w = p.window();
+            if g.buyuk {
+                w.set_maximized(true);
+            } else {
+                w.set_maximized(false);
+                w.set_position(slint::PhysicalPosition::new(g.x, g.y));
+                w.set_size(slint::PhysicalSize::new(g.w, g.h));
+            }
+        };
+        if self.pencere.is_none() {
+            self.goster();
+            yerlestir(self);
+        } else {
+            yerlestir(self);
+            self.goster();
+        }
+        // winit yeni pencerenin yerini ilk turda bazen kendi seçiyor; bir tur sonra bir kere daha.
+        slint::Timer::single_shot(Duration::from_millis(30), move || {
+            super::durumla(move |d| {
+                let (Some(g), Some(p)) = (geo, &d.pencere) else { return };
+                if !g.buyuk {
+                    let w = p.window();
+                    w.set_position(slint::PhysicalPosition::new(g.x, g.y));
+                    w.set_size(slint::PhysicalSize::new(g.w, g.h));
+                }
+            })
+        });
+    }
+
     fn saniye(&mut self) {
         self.tik = self.tik.wrapping_add(1);
+        if let Some(g) = self.geo() {
+            super::geo_yaz(true, Some(g));
+        }
         // winit penceresi show()'dan sonra döngüde kuruluyor; bağlantısını ilk fırsatta tanıt.
         #[cfg(target_os = "linux")]
         if !super::x11hata::hazir() {

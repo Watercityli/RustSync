@@ -42,6 +42,45 @@ enum Is {
     EkipDegisti,
     Yenile,
     Guncelleme(guncelleme::Durum),
+    Gizle,
+    Don(Option<Geo>, Option<uuid::Uuid>),
+}
+
+/// Pencerenin ekrandaki yeri (fiziksel piksel). Canlı pencere yerelin tam yerine bunu kullanarak oturuyor.
+#[derive(Clone, Copy, Debug)]
+pub struct Geo {
+    pub x: i32,
+    pub y: i32,
+    pub w: u32,
+    pub h: u32,
+    pub buyuk: bool,
+}
+
+/// Yerel pencere şu an ekranda mı, en son nerdeydi. Arayüz iş parçacığı her saniye ve kapanırken yazıyor.
+static ACIK: AtomicBool = AtomicBool::new(false);
+static GEO: Mutex<Option<Geo>> = Mutex::new(None);
+
+pub fn geo_yaz(acik: bool, geo: Option<Geo>) {
+    ACIK.store(acik, Ordering::SeqCst);
+    if geo.is_some() {
+        *GEO.lock().unwrap() = geo;
+    }
+}
+
+/// Yerel pencere görünüyor mu.
+pub fn acik() -> bool {
+    ACIK.load(Ordering::SeqCst)
+}
+
+/// Yerel pencerenin yeri. Arayüz iş parçacığından çağrılırsa (tıklama) taze okunur, yoksa son kayıt.
+pub fn geometri() -> Option<Geo> {
+    if std::thread::current().name() == Some("arayuz") {
+        let taze = DURUM.with(|d| d.try_borrow().ok().and_then(|d| d.as_ref().and_then(|d| d.geo())));
+        if taze.is_some() {
+            return taze;
+        }
+    }
+    *GEO.lock().unwrap()
 }
 
 pub(crate) fn app() -> &'static AppHandle {
@@ -80,6 +119,8 @@ fn isle(is: Is) {
         Is::EkipDegisti => durumla(|d| d.ekip_degisti()),
         Is::Yenile => durumla(|d| d.yeniden_yukle()),
         Is::Guncelleme(g) => durumla(|d| d.guncelleme(g)),
+        Is::Gizle => durumla(|d| d.kapat()),
+        Is::Don(geo, klasor) => durumla(move |d| d.don(geo, klasor)),
     }
 }
 
@@ -131,6 +172,16 @@ pub fn goster() {
 }
 
 /// Ekip değişti (motor yeni profille açıldı): durumu sıfırla, yeniden yükle.
+/// Canlı pencere öne geçti: yereli kapat (bileşen bırakılır, bellek döner).
+pub fn gizle() {
+    gonder(Is::Gizle);
+}
+
+/// Canlı pencereden yerelde de olan bir ekrana dönüldü: yereli o pencerenin yerinde aç.
+pub fn don(geo: Option<Geo>, klasor: Option<uuid::Uuid>) {
+    gonder(Is::Don(geo, klasor));
+}
+
 pub fn ekip_degisti() {
     gonder(Is::EkipDegisti);
 }

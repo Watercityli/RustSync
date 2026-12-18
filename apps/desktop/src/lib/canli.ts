@@ -1,5 +1,6 @@
 // "Canlı" pencere: Windows ve Linux'ta ana pencere artık yerel (Slint). Sohbet, ses, ayarlar,
-// klasörün ayrıntılı sekmeleri gibi ekranlar bu ayrı WebView penceresinde açılıyor.
+// klasörün ayrıntılı sekmeleri gibi ekranlar bu WebView penceresinde açılıyor; pencere yerelin tam
+// yerine konuyor, yerel gizleniyor, yani kullanıcı ikinci bir pencere görmüyor.
 // Rust tarafı pencereyi kurarken window.__CANLI__'ye hangi ekranla açılacağını yazıyor;
 // pencere zaten açıksa "canli-git" olayıyla yeni rotayı yolluyor.
 import { invoke } from "@tauri-apps/api/core";
@@ -10,7 +11,7 @@ declare global {
   }
 }
 
-/** Bu pencere canlı pencere mi (kenar çubuğu yok, güncelleme denetimi yok). */
+/** Bu pencere canlı pencere mi (güncelleme denetimi yok, yerel pencere yapıyor). */
 export const canli = typeof window !== "undefined" && typeof window.__CANLI__ === "string";
 
 /** İlk açılış rotası. */
@@ -35,4 +36,14 @@ export async function yerliHatalar(): Promise<{ at: number; source: string; mess
   } catch {
     return [];
   }
+}
+
+/** İlk ekran çizildi: Rust pencereyi şimdi gösterip yereli gizlesin (boş beyaz pencere görünmesin). */
+export function canliHazir() {
+  invoke("canli_hazir").catch(() => {});
+}
+
+/** Yerelde de olan bir ekrana (klasörün Genel sekmesi) geçildi: yereli bu pencerenin yerinde aç, bunu kapat. */
+export function yerliyeDon(klasor: string | null) {
+  invoke("native_don", { klasor }).catch(() => {});
 }

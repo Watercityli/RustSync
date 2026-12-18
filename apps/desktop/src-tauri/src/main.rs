@@ -189,7 +189,8 @@ fn build_webview(app: &AppHandle, label: &str, canli: Option<&str>) {
                 b
             };
             let b = match canli {
-                Some(rota) => b.initialization_script(&canli_betigi(rota)).visible(true),
+                // Gizli kuruluyor; web arayüzü ilk ekranı çizince (canli_hazir) gösterilip yerel gizlenecek.
+                Some(rota) => b.initialization_script(&canli_betigi(rota)).visible(false),
                 None => b,
             };
             b.build()
@@ -218,24 +219,146 @@ fn canli_betigi(rota: &str) -> String {
     format!("window.__CANLI__ = {rota}; try {{ localStorage.setItem(\"rustsync.lang\", \"{dil}\"); }} catch (e) {{}}")
 }
 
+/// Canlı pencere kuruldu ama daha gösterilmedi (web arayüzü ilk ekranı çizince gösterilecek).
+#[cfg(not(target_os = "macos"))]
+static CANLI_BEKLIYOR: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// Canlı pencereyi yerelin yerine oturttuğumuzdaki yerel geometri, bir de canlı o andan beri taşındıysa
+/// son konumu (Moved olayından). Bazı sistemler (pencere yöneticisi olmayan X11 mesela) canlının
+/// konumunu sorunca yanlış söylüyor; kullanıcı hiç oynatmadıysa yerel tam eski yerine dönsün diye.
+#[cfg(not(target_os = "macos"))]
+static CANLI_TABAN: std::sync::Mutex<(Option<native::Geo>, Option<(i32, i32)>)> = std::sync::Mutex::new((None, None));
+
+/// Canlı pencerenin şu anki yeri, yerele aktarılmak üzere.
+#[cfg(not(target_os = "macos"))]
+fn canli_geo(w: &tauri::WebviewWindow) -> Option<native::Geo> {
+    if w.is_minimized().unwrap_or(false) || !w.is_visible().unwrap_or(false) {
+        return None;
+    }
+    let b = w.inner_size().ok()?;
+    let (taban, tasindi) = *CANLI_TABAN.lock().unwrap();
+    let (x, y) = match (tasindi, taban) {
+        (Some(k), _) => k,
+        (None, Some(g)) => (g.x, g.y),
+        (None, None) => w.outer_position().ok().map(|p| (p.x, p.y))?,
+    };
+    Some(native::Geo { x, y, w: b.width, h: b.height, buyuk: w.is_maximized().unwrap_or(false) })
+}
+
+#[cfg(not(target_os = "macos"))]
+fn yerlestir(w: &tauri::WebviewWindow, g: native::Geo) {
+    if g.buyuk {
+        let _ = w.maximize();
+    } else {
+        let _ = w.unmaximize();
+        let _ = w.set_position(tauri::PhysicalPosition::new(g.x, g.y));
+        let _ = w.set_size(tauri::PhysicalSize::new(g.w, g.h));
+    }
+}
+
 /// Sohbet, ses, ayarlar ve klasörün ayrıntılı sekmeleri gibi ekranları "canlı" WebView penceresinde
-/// açar. Pencere zaten açıksa sadece o ekrana geçer ve öne gelir.
+/// açar. Kullanıcı ikinci bir pencere görmesin diye canlı pencere yerelin tam yerine oturuyor ve yerel
+/// gizleniyor; Genel sekmesine dönünce tersi oluyor (native_don). Pencere zaten varsa o ekrana geçer.
 pub(crate) fn canli_ac(app: &AppHandle, rota: &str) {
+    #[cfg(not(target_os = "macos"))]
+    let geo = if native::acik() { native::geometri() } else { None };
+    #[cfg(not(target_os = "macos"))]
+    {
+        *CANLI_TABAN.lock().unwrap() = (geo, None);
+    }
     if let Some(w) = app.get_webview_window("canli") {
         let _ = w.emit("canli-git", rota);
+        #[cfg(not(target_os = "macos"))]
+        if let Some(g) = geo {
+            yerlestir(&w, g);
+        }
         let _ = w.unminimize();
         let _ = w.show();
         let _ = w.set_focus();
+        #[cfg(not(target_os = "macos"))]
+        native::gizle();
         return;
     }
     build_webview(app, "canli", Some(rota));
+    #[cfg(not(target_os = "macos"))]
+    {
+        if let (Some(w), Some(g)) = (app.get_webview_window("canli"), geo) {
+            yerlestir(&w, g);
+        }
+        CANLI_BEKLIYOR.store(true, std::sync::atomic::Ordering::SeqCst);
+        // Web arayüzü bir sebeple haber vermezse kullanıcı boşlukta kalmasın.
+        let h = app.clone();
+        std::thread::spawn(move || {
+            std::thread::sleep(std::time::Duration::from_secs(4));
+            canli_goster(&h);
+        });
+    }
+    #[cfg(target_os = "macos")]
+    if let Some(w) = app.get_webview_window("canli") {
+        let _ = w.show();
+    }
+}
+
+/// Bekleyen canlı pencereyi gösterir ve yereli gizler (bir kere).
+#[cfg(not(target_os = "macos"))]
+fn canli_goster(app: &AppHandle) {
+    if !CANLI_BEKLIYOR.swap(false, std::sync::atomic::Ordering::SeqCst) {
+        return;
+    }
+    if let Some(w) = app.get_webview_window("canli") {
+        let _ = w.show();
+        let _ = w.set_focus();
+        native::gizle();
+    }
+}
+
+/// Canlı pencerenin web arayüzü ilk ekranını çizdi.
+#[tauri::command]
+fn canli_hazir(app: AppHandle) {
+    #[cfg(not(target_os = "macos"))]
+    canli_goster(&app);
+    #[cfg(target_os = "macos")]
+    let _ = app;
+}
+
+/// Canlı pencerede klasörün Genel sekmesine geçildi: yerel pencere bu pencerenin yerinde açılır, bu
+/// pencere kapanır (ses kanalındaysan sadece gizlenir, ses kesilmesin).
+#[tauri::command]
+fn native_don(app: AppHandle, window: tauri::WebviewWindow, klasor: Option<String>) {
+    #[cfg(not(target_os = "macos"))]
+    {
+        if window.label() != "canli" {
+            return;
+        }
+        let geo = canli_geo(&window);
+        native::don(geo, klasor.and_then(|k| k.parse().ok()));
+        let ses = app.state::<commands::VoiceActive>().0.load(std::sync::atomic::Ordering::SeqCst);
+        // Yerel önce ekrana gelsin, arkadan bu çekilsin; arada masaüstü görünmesin.
+        std::thread::spawn(move || {
+            std::thread::sleep(std::time::Duration::from_millis(180));
+            if ses {
+                let _ = window.hide();
+            } else {
+                let _ = window.destroy();
+            }
+        });
+    }
+    #[cfg(target_os = "macos")]
+    let _ = (app, window, klasor);
 }
 
 /// Pencereyi gösterir; kapatılmışsa yeniden oluşturur. Windows ve Linux'ta ana pencere yerel (Slint).
 fn show_window(app: &AppHandle) {
     #[cfg(not(target_os = "macos"))]
     {
-        let _ = app;
+        // Şu an önde canlı pencere varsa (yerel gizli) onu getir; iki pencere açılmasın.
+        if let Some(w) = app.get_webview_window("canli") {
+            if w.is_visible().unwrap_or(false) {
+                let _ = w.unminimize();
+                let _ = w.set_focus();
+                return;
+            }
+        }
         native::goster();
     }
     #[cfg(target_os = "macos")]
@@ -453,6 +576,8 @@ fn main() {
             native_dil,
             native_yenile,
             native_hatalar_al,
+            canli_hazir,
+            native_don,
             commands::get_settings,
             commands::sync_now,
             commands::add_folder,
@@ -562,12 +687,21 @@ fn main() {
         .on_window_event(|window, event| match event {
             // Ses kanalındayken pencereyi kapatmak sesi kesmesin: gizle (ve belleği bıraktır).
             tauri::WindowEvent::CloseRequested { api, .. } => {
+                // Canlı kapanınca yeri unutulmasın; tepsiden açınca yerel aynı yerde gelsin.
+                #[cfg(not(target_os = "macos"))]
+                if let Some(w) = window.app_handle().get_webview_window(window.label()).filter(|w| w.label() == "canli") {
+                    native::geo_yaz(false, canli_geo(&w));
+                }
                 let active = window.state::<commands::VoiceActive>().0.load(std::sync::atomic::Ordering::SeqCst);
                 if active {
                     api.prevent_close();
                     let _ = window.hide();
                     set_low_memory(window, true);
                 }
+            }
+            #[cfg(not(target_os = "macos"))]
+            tauri::WindowEvent::Moved(k) if window.label() == "canli" => {
+                CANLI_TABAN.lock().unwrap().1 = Some((k.x, k.y));
             }
             // Eskiden her odak kaybında belleği kıstırıyorduk; geri dönünce arayüz baştan ısınıyor,
             // takılma oluyordu. Artık sadece simge durumuna küçülünce kısıyoruz, öne gelince açıyoruz.

@@ -25,7 +25,7 @@
   import { screenShare } from "./lib/screen.svelte";
   import ControlPrompt from "./lib/ControlPrompt.svelte";
   import { UserAttentionType } from "@tauri-apps/api/window";
-  import { canli, ilkRota } from "./lib/canli";
+  import { canli, ilkRota, canliHazir, yerliyeDon } from "./lib/canli";
   import type { Tab } from "./lib/state.svelte";
   // Başka bir sayfaya geçince izleme biter (görüntü ana alanı kaplıyor).
   let lastView = "";
@@ -245,26 +245,46 @@
     // Uygulama Gezgin'den açıldıysa o dosyanın geçmişini göster.
     const pending = await api.takePendingHistory().catch(() => null);
     if (pending) openFromExplorer(pending);
-    if (canli) git(ilkRota);
+    if (canli) {
+      await git(ilkRota);
+      sonAnahtar = anahtar();
+      rotaHazir = true;
+      canliHazir();
+    }
   });
 
   // ---- Canlı pencere ----
-  // Windows ve Linux'ta ana pencere yerel; bu WebView sadece o pencereden açılan ekranlar için.
-  // Ses paneli normalde kenar çubuğunda; canlı pencerede kenar çubuğu yok, ses ekranı istenince ya da
-  // kanaldayken solda tek başına duruyor.
-  let sesIstendi = $state(false);
-  const sesYan = $derived(canli && (sesIstendi || voice.joined));
+  // Windows ve Linux'ta ana pencere yerel. Yerelin çizemediği bir ekrana (sohbet, dosyalar, ayarlar…)
+  // geçince bu WebView ana pencerenin tam yerine, aynı boyda açılıyor ve yerel gizleniyor; yani kullanıcı
+  // tek pencere görüyor. Klasörün Genel sekmesine dönünce de tersine: yerel geri geliyor, bu kapanıyor.
+  let rotaHazir = false;
+  let sonAnahtar = "";
   onMount(() => {
     if (!canli) return;
     let un: (() => void) | undefined;
-    listen<string>("canli-git", (e) => git(e.payload)).then((f) => (un = f)).catch(() => {});
+    listen<string>("canli-git", async (e) => {
+      rotaHazir = false;
+      await git(e.payload);
+      sonAnahtar = anahtar();
+      rotaHazir = true;
+    }).then((f) => (un = f)).catch(() => {});
     return () => un?.();
   });
-  // Canlı pencerede ekip kurulunca ya da katılınca yerel pencere ekibi gösteriyor; burası kapanabilir.
+  const anahtar = () => `${app.view}|${app.tab}|${app.selected ?? ""}`;
+  // Kullanıcı burada Genel sekmesine (Pano) geçti: o ekran yerelde var, oraya dön.
+  $effect(() => {
+    const k = `${app.view}|${app.tab}|${app.selected ?? ""}`;
+    if (!canli || !ready || !app.team) return;
+    if (!rotaHazir) { sonAnahtar = k; return; }
+    if (k === sonAnahtar) return;
+    sonAnahtar = k;
+    if (app.view === "klasor" && app.tab === "genel" && !screenShare.watching && screenShare.selfView !== "full" && !screenShare.stage) yerliyeDon(app.selected);
+  });
+  // Canlı pencerede ekip kurulunca ya da katılınca yerel pencere ekibi gösteriyor; oraya dön.
   let ekipVardi: boolean | null = null;
   $effect(() => {
     const var_ = !!app.team;
-    if (canli && ready && ekipVardi === false && var_) setTimeout(() => win.close().catch(() => {}), 1200);
+    if (canli && ready && ekipVardi === false && var_) setTimeout(() => yerliyeDon(null), 1200);
     if (ready) ekipVardi = var_;
   });
   const SEKMELER: Tab[] = ["genel", "dosyalar", "gecmis", "cakisma", "secici", "haric"];
@@ -288,7 +308,6 @@
         app.open(bas);
         break;
       case "ses":
-        sesIstendi = true;
         if (app.view === "ayarlar") app.open("sohbet");
         break;
       case "davet":
@@ -344,10 +363,8 @@
 
 <svelte:window onkeydown={onKey} />
 
-<div class="shell" class:solo={!ready || !app.team || (canli && !sesYan)} class:canli>
-  {#if canli && sesYan && ready && app.team}
-    <aside class="sidebar ses-yan"><div class="grow"></div><VoicePanel /></aside>
-  {:else if ready && app.team && !canli}
+<div class="shell" class:solo={!ready || !app.team} class:canli>
+  {#if ready && app.team}
     <aside class="sidebar">
       <TeamSwitcher />
 
@@ -376,7 +393,7 @@
       <div class="list">
         {#each app.settings?.folders ?? [] as f (f.id)}
           <div class="chan-row" class:active={app.view === "klasor" && app.selected === f.id}>
-            <button class="chan" onclick={() => { app.selected = f.id; app.view = "klasor"; }} oncontextmenu={(e) => openMenu(e, f)} title={f.path}>
+            <button class="chan" onclick={() => { if (canli && app.view !== "klasor") app.tab = "genel"; app.selected = f.id; app.view = "klasor"; }} oncontextmenu={(e) => openMenu(e, f)} title={f.path}>
               <span class="sdot {dot(f.id)}"></span>
               <span class="chan-text">
                 <span class="chan-name">{f.name}</span>
@@ -411,13 +428,13 @@
 
   <div class="col">
     <header class="titlebar" data-tauri-drag-region>
-      {#if !ready || !app.team || canli}
+      {#if !ready || !app.team}
         <span class="brand" data-tauri-drag-region><Logo size={18} /> RustSync</span>
       {:else}
         <span data-tauri-drag-region></span>
       {/if}
       <div class="controls">
-        {#if app.team && app.view !== "ayarlar" && !canli}
+        {#if app.team && app.view !== "ayarlar"}
           <button class="tb-toggle" class:on={app.membersOpen} onclick={() => (app.membersOpen = !app.membersOpen)} title={app.membersOpen ? t("Üye panelini gizle") : t("Üye panelini göster")} aria-pressed={app.membersOpen} aria-label={t("Üyeler")}>
             <svg width="16" height="16" viewBox="0 0 16 16"><circle cx="6" cy="5.5" r="2.4" fill="none" stroke="currentColor" stroke-width="1.3" /><path d="M1.8 13c.6-2.4 2.3-3.6 4.2-3.6s3.6 1.2 4.2 3.6" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" /><path d="M10.5 3.4a2.3 2.3 0 0 1 0 4.3M12 9.6c1.2.4 2 1.5 2.3 3.2" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" /></svg>
           </button>
@@ -485,7 +502,7 @@
           {:else if app.view === "etkinlik"}{#await loadEtkinlik() then { default: Etkinlik }}<Etkinlik />{/await}
           {:else}{#await loadAyarlar() then { default: Ayarlar }}<Ayarlar />{/await}{/if}
         </main>
-        {#if !canli && app.view !== "ayarlar" && app.membersOpen}<Members />{/if}
+        {#if app.view !== "ayarlar" && app.membersOpen}<Members />{/if}
       </div>
       <footer class="statusbar">
         {#if activeTransfer}<span class="sb-item busy">{activeTransfer}</span>{/if}
@@ -602,7 +619,6 @@
   @media (prefers-reduced-motion: reduce) { .sw-bar, .sw-spin { animation: none; } }
   .center { flex: 1; display: grid; place-items: center; }
   .body { flex: 1; display: flex; min-height: 0; }
-  .ses-yan { width: 240px !important; }
   .sidebar { width: 272px; flex: none; background: var(--side); border-right: 1px solid var(--line); padding: 0 12px 12px; display: flex; flex-direction: column; gap: 6px; overflow: auto; }
   .search { display: flex; align-items: center; gap: 9px; margin: 2px 0 10px; padding: 7px 10px; border-radius: 8px; color: var(--faint); background: rgba(255, 255, 255, 0.03); border: 1px solid var(--line); text-align: left; font-size: 13px; }
   .search:hover { color: var(--muted); border-color: var(--line-strong); }

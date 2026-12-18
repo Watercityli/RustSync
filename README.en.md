@@ -14,7 +14,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Watercityli/rustsync/releases/latest"><img src="https://img.shields.io/badge/version-0.9.33-5b8cff" alt="Version 0.9.33" /></a>
+  <a href="https://github.com/Watercityli/rustsync/releases/latest"><img src="https://img.shields.io/badge/version-0.9.34-5b8cff" alt="Version 0.9.34" /></a>
   <img src="https://img.shields.io/badge/platform-Windows%20%C2%B7%20Linux%20%C2%B7%20macOS%20%C2%B7%20Android-5b8cff" alt="Platform: Windows · Linux · macOS · Android" />
   <img src="https://img.shields.io/badge/core-Rust-dea584" alt="Core: Rust" />
   <img src="https://img.shields.io/badge/UI-Tauri%202%20%2B%20Svelte%205-24c8db" alt="UI: Tauri 2 + Svelte 5" />
@@ -58,6 +58,15 @@ Ask OneDrive to share a single project folder and it starts backing up your Desk
 <summary><b>New in 0.9</b></summary>
 
 <details open>
+<summary><b>0.9.34</b></summary>
+
+- 🪟 **One window:** Clicking Chat, Activity, Settings or another tab of a folder in the native window no longer opens a separate window; the screen changes in place, at the same position and size. Going back to Folders or a folder's Overview tab switches back to the light native screen.
+- 🧭 The sidebar and members stay on web screens too, so the app looks the same on every screen.
+- 📍 If you moved or resized the window, its position and size are kept as you go between screens, and it reopens in the same place from the tray.
+
+</details>
+
+<details>
 <summary><b>0.9.33</b></summary>
 
 - 🩹 **Fixed Windows not opening:** 0.9.32 closed right after launch on Windows; the native window looked at the team engine before it was ready. Now the engine starts first, then the window.
@@ -441,7 +450,7 @@ A fix release for the phone app:
 
 ### 🪶 Lightweight
 
-Rust core. **~17 MB RAM** when idle, no open network session or constantly running timer. Closing the window unloads the UI completely and the app waits in the tray. On Windows and Linux the main window has no WebView and is drawn directly in Rust; even with it open, private memory is **~23 MB** (was 165 MB). Screens like chat, voice and settings open in a separate window, and closing it unloads WebView completely. While that window is open, WebView2 runs in low-memory mode (no GPU process, a single renderer). The voice channel only runs while you're in it.
+Rust core. **~17 MB RAM** when idle, no open network session or constantly running timer. Closing the window unloads the UI completely and the app waits in the tray. On Windows and Linux the main window has no WebView and is drawn directly in Rust; even with it open, private memory is **~23 MB** (was 165 MB). Screens like chat, voice and settings are drawn with WebView in the same window; going back to folders unloads WebView completely. While those screens are open, WebView2 runs in low-memory mode (no GPU process, a single renderer). The voice channel only runs while you're in it.
 
 ## Screenshots
 
@@ -784,7 +793,7 @@ rustsync/
 
 ## Status
 
-Version **0.9.33**. More than 200 automated tests run on Linux, Windows and macOS for every push, and the Windows, Linux, macOS and Android apps are built on every push too. What they verify:
+Version **0.9.34**. More than 200 automated tests run on Linux, Windows and macOS for every push, and the Windows, Linux, macOS and Android apps are built on every push too. What they verify:
 
 - **Data integrity:** Every kind of file (binary, empty, large, Unicode-named, paths over 260 characters) arrives bit for bit. A transfer cut off midway completes intact after the app reopens. Simultaneous edits are never lost; an update to a locked file on Windows is written once the lock is released.
 - **Sync:** Merging, conflicts, interrupted and concurrent syncs, syncing after old versions are cleaned up, randomized stress tests on 2 and 3 devices (everyone converges, no version is lost) and end-to-end team sync between three engines over a real network. The stress tests can run with more scenarios on demand (`FUZZ_SEEDS=1000 cargo test --release -p rustsync-core --test fuzz`).
