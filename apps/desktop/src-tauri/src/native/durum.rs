@@ -166,6 +166,8 @@ impl Durum {
         }
         let Some(p) = &self.pencere else { return };
         let _ = p.show();
+        #[cfg(target_os = "linux")]
+        super::x11hata::pencere_icin(p.window());
         eylem::one_getir(p);
         if self.saat.is_none() {
             let saat = slint::Timer::default();
@@ -192,6 +194,13 @@ impl Durum {
 
     fn saniye(&mut self) {
         self.tik = self.tik.wrapping_add(1);
+        // winit penceresi show()'dan sonra döngüde kuruluyor; bağlantısını ilk fırsatta tanıt.
+        #[cfg(target_os = "linux")]
+        if !super::x11hata::hazir() {
+            if let Some(p) = &self.pencere {
+                super::x11hata::pencere_icin(p.window());
+            }
+        }
         let simdi = Instant::now();
         let once = self.notlar.len();
         self.notlar.retain(|n| n.bitis > simdi);

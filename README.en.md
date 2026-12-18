@@ -14,7 +14,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Watercityli/rustsync/releases/latest"><img src="https://img.shields.io/badge/version-0.9.31-5b8cff" alt="Version 0.9.31" /></a>
+  <a href="https://github.com/Watercityli/rustsync/releases/latest"><img src="https://img.shields.io/badge/version-0.9.32-5b8cff" alt="Version 0.9.32" /></a>
   <img src="https://img.shields.io/badge/platform-Windows%20%C2%B7%20Linux%20%C2%B7%20macOS%20%C2%B7%20Android-5b8cff" alt="Platform: Windows · Linux · macOS · Android" />
   <img src="https://img.shields.io/badge/core-Rust-dea584" alt="Core: Rust" />
   <img src="https://img.shields.io/badge/UI-Tauri%202%20%2B%20Svelte%205-24c8db" alt="UI: Tauri 2 + Svelte 5" />
@@ -58,7 +58,18 @@ Ask OneDrive to share a single project folder and it starts backing up your Desk
 <summary><b>New in 0.9</b></summary>
 
 <details open>
-<summary><b>0.9.31</b></summary>
+<summary><b>0.9.32</b></summary>
+
+- 🪶 **The main window is now native (Windows and Linux):** The sidebar, folder dashboard, members, notifications and status bar are drawn directly in Rust ([Slint](https://slint.dev)) instead of WebView. Measured private memory with the window open: 165 MB → 23 MB, processes 3 → 1.
+- 🪟 **Live window:** Chat, voice channel, screen sharing, co-editing, settings and the folder's tabs other than Overview (Files, History, Conflicts…) open in a separate window. Closing it unloads it from memory completely; if you're in the voice channel it only hides, so voice keeps going.
+- 🌐 Language changes in both windows together; error logs from both windows end up in one list.
+- 🐛 On Linux, an X11 error from one of the two window libraries in the same process could crash the other; each error now goes to its owner.
+- On macOS the main window is still WebView, as before.
+
+</details>
+
+<details>
+<summary>0.9.31</summary>
 
 - 🪶 **Low memory mode (Windows):** Turn it on in Settings > App. While the window is open, WebView runs with smaller caches; in exchange, drawing may get a bit slower at times. Takes effect after you restart the app.
 - 🪶 On Windows, the interface's graphics work now runs in the main process instead of a separate one, so there's one process less and its memory with it.
@@ -422,7 +433,7 @@ A fix release for the phone app:
 
 ### 🪶 Lightweight
 
-Rust core. **~17 MB RAM** when idle, no open network session or constantly running timer. Closing the window unloads the UI completely and the app waits in the tray. While the window is open, the WebView2 that draws the UI runs in low-memory mode (no GPU process, a single renderer) and releases its caches when the window is in the background. The voice channel only runs while you're in it.
+Rust core. **~17 MB RAM** when idle, no open network session or constantly running timer. Closing the window unloads the UI completely and the app waits in the tray. On Windows and Linux the main window has no WebView and is drawn directly in Rust; even with it open, private memory is **~23 MB** (was 165 MB). Screens like chat, voice and settings open in a separate window, and closing it unloads WebView completely. While that window is open, WebView2 runs in low-memory mode (no GPU process, a single renderer). The voice channel only runs while you're in it.
 
 ## Screenshots
 
@@ -765,7 +776,7 @@ rustsync/
 
 ## Status
 
-Version **0.9.31**. More than 200 automated tests run on Linux, Windows and macOS for every push, and the Windows, Linux, macOS and Android apps are built on every push too. What they verify:
+Version **0.9.32**. More than 200 automated tests run on Linux, Windows and macOS for every push, and the Windows, Linux, macOS and Android apps are built on every push too. What they verify:
 
 - **Data integrity:** Every kind of file (binary, empty, large, Unicode-named, paths over 260 characters) arrives bit for bit. A transfer cut off midway completes intact after the app reopens. Simultaneous edits are never lost; an update to a locked file on Windows is written once the lock is released.
 - **Sync:** Merging, conflicts, interrupted and concurrent syncs, syncing after old versions are cleaned up, randomized stress tests on 2 and 3 devices (everyone converges, no version is lost) and end-to-end team sync between three engines over a real network. The stress tests can run with more scenarios on demand (`FUZZ_SEEDS=1000 cargo test --release -p rustsync-core --test fuzz`).
@@ -774,6 +785,7 @@ Version **0.9.31**. More than 200 automated tests run on Linux, Windows and macO
 - **New in 0.9.9:** A folder sent to chat goes into the zip byte for byte with its subfolders and empty folders, without `.git` or shortcuts; any file type goes; the 100 MB limit and an empty folder give a clear message; a 30 MB incompressible attachment of unknown type and a zipped folder reach the other computer byte for byte.
 - **New in 0.9.0:** When editing together, nothing either person types is lost and the file is written from one place only; over a one-time link, a 24 MB file and 40 files from 0 bytes to 3 MB arrive byte for byte, an interrupted download resumes, a wrong key is refused and locks the link, an expired or changed file isn't sent, and an existing file is never overwritten; the phone verifies every file it opens and people outside the team can't browse files; the new invite code is single use, lasts 2 minutes and closes after wrong tries; remote control doesn't work without permission and can be taken back.
 - **New in 0.9.29:** With a full disk, incoming changes touch no file and leave no temp file, and the same change applies completely once there's space; deletes alone still work on a full disk; between two computers, the receiving side waits while its disk is full and gets the file once space is freed.
+- **New in 0.9.32:** Opening and closing the native main window's live window 20 times in a row (no crash, memory doesn't grow) while 200 file changes sync; team creation, chat, settings and language changes carrying across both windows (Linux, Xvfb).
 - **New in 0.9.31:** The low memory setting is saved when turned on and off, and turning it off twice doesn't fail.
 - **New in 0.9.30:** On Linux/macOS the executable bit is recorded, a permission-only change is caught, the receiver gains and loses the bit, and a script stays runnable between two computers; files over 4 GB aren't re-read unless they changed; a file skipped at startup is retried.
 - **Features:** File locks, per-computer selective sync, per-file sync notifications, screen frames reaching only viewers, and the screen encoder (no encoding while nobody watches, key frames on source change and on request, color conversion).
@@ -793,6 +805,8 @@ If you like RustSync, you can support its development on Patreon, like buying a 
 </p>
 
 ## License
+
+The main window is built with [Slint](https://slint.dev) (Made with Slint, under its royalty-free license).
 
 Copyright © 2026 Eren Gün. All rights reserved.
 

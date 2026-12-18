@@ -11,6 +11,8 @@ mod durum;
 mod eylem;
 pub mod guncelleme;
 pub mod hatalar;
+#[cfg(target_os = "linux")]
+mod x11hata;
 
 use std::cell::RefCell;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -84,6 +86,9 @@ fn isle(is: Is) {
 /// Açılışta bir kere: arayüz iş parçacığını kurar. `goster` false ise pencere açılmaz (tepside başlar).
 pub fn baslat(app: &AppHandle, goster_: bool) {
     let _ = UYGULAMA.set(app.clone());
+    // Linux: GTK'nın X hata yakalayıcısını winit'ten önce sakla (bkz. x11hata.rs).
+    #[cfg(target_os = "linux")]
+    x11hata::gtk_yakala();
     if goster_ {
         BEKLEYEN.lock().unwrap().push(Is::Goster);
     }

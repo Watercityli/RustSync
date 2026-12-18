@@ -256,6 +256,8 @@ export component Sekme inherits Rectangle {
     height: 40px;
     HorizontalLayout {
         spacing: 7px;
+        padding-left: 8px;
+        padding-right: 8px;
         alignment: center;
         if ikon != "": Ikon { y: (parent.height - 15px) / 2; yol: ikon; boy: 15px; renk: aktif ? Tema.accent : ta.has-hover ? Tema.text : Tema.muted; }
         Text { text: yazi; color: aktif || ta.has-hover ? Tema.text : Tema.muted; font-size: 14px; vertical-alignment: center; }

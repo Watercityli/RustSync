@@ -14,7 +14,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Watercityli/rustsync/releases/latest"><img src="https://img.shields.io/badge/s%C3%BCr%C3%BCm-0.9.31-5b8cff" alt="Sürüm 0.9.31" /></a>
+  <a href="https://github.com/Watercityli/rustsync/releases/latest"><img src="https://img.shields.io/badge/s%C3%BCr%C3%BCm-0.9.32-5b8cff" alt="Sürüm 0.9.32" /></a>
   <img src="https://img.shields.io/badge/platform-Windows%20%C2%B7%20Linux%20%C2%B7%20macOS%20%C2%B7%20Android-5b8cff" alt="Platform: Windows · Linux · macOS · Android" />
   <img src="https://img.shields.io/badge/%C3%A7ekirdek-Rust-dea584" alt="Çekirdek: Rust" />
   <img src="https://img.shields.io/badge/aray%C3%BCz-Tauri%202%20%2B%20Svelte%205-24c8db" alt="Arayüz: Tauri 2 + Svelte 5" />
@@ -56,7 +56,18 @@ OneDrive'a tek bir proje klasörünü paylaştırmak isterken o Masaüstü'nü, 
 <summary><b>0.9'da gelenler</b></summary>
 
 <details open>
-<summary><b>0.9.31</b></summary>
+<summary><b>0.9.32</b></summary>
+
+- 🪶 **Ana pencere artık yerel (Windows ve Linux):** Kenar çubuğu, klasör panosu, üyeler, bildirimler ve durum çubuğu WebView yerine doğrudan Rust ile ([Slint](https://slint.dev)) çiziliyor. Ölçümde pencere açıkken özel bellek 165 MB → 23 MB, süreç sayısı 3 → 1.
+- 🪟 **Canlı pencere:** Sohbet, ses kanalı, ekran paylaşımı, ortak düzenleme, ayarlar ve klasörün Genel dışındaki sekmeleri (Dosyalar, Geçmiş, Çakışmalar…) ayrı bir pencerede açılıyor. O pencereyi kapatınca bellekten tamamen çıkıyor; ses kanalındaysan sadece gizleniyor, ses kesilmiyor.
+- 🌐 Dil iki pencerede birlikte değişiyor; canlı penceredeki hata kayıtları ana penceredekilerle tek listede.
+- 🐛 Linux'ta iki pencere kütüphanesi aynı süreçte çalışırken birinin X11 hatası öbürünü çökertebiliyordu; artık her hata kendi sahibine gidiyor.
+- macOS'ta ana pencere eskisi gibi WebView.
+
+</details>
+
+<details>
+<summary>0.9.31</summary>
 
 - 🪶 **Az bellek modu (Windows):** Ayarlar > Uygulama'da açılır. Pencere açıkken WebView daha küçük önbellekle çalışır; karşılığında çizim ara ara biraz yavaşlayabilir. Uygulamayı yeniden başlatınca geçerli olur.
 - 🪶 Windows'ta arayüzün ekran kartı işi ayrı bir süreç yerine ana süreçte yapılıyor; bir süreç ve onun belleği eksildi.
@@ -476,7 +487,7 @@ Ekip modu (sınırsız üye, sohbet, "kim hangi dosyada" göstergesi), süreli v
 
 ### 🪶 Hafiflik
 
-Rust çekirdek. Boştayken **~17 MB RAM**, açık ağ oturumu ya da sürekli çalışan zamanlayıcı yok. Pencereyi kapatınca arayüz bellekten tamamen çıkar, uygulama tepside bekler. Pencere açıkken arayüzü çizen WebView2 düşük bellek modunda çalışır (ekran kartı süreci yok, tek arayüz süreci); pencere arka plandayken önbelleklerini bırakır. Ses kanalı da sadece içindeyken çalışır.
+Rust çekirdek. Boştayken **~17 MB RAM**, açık ağ oturumu ya da sürekli çalışan zamanlayıcı yok. Windows ve Linux'ta ana pencere WebView'siz, doğrudan Rust ile çizilir; pencere açıkken bile özel bellek **~23 MB** (eskiden 165 MB). Sohbet, ses, ayarlar gibi ekranlar ayrı bir pencerede açılır, o pencereyi kapatınca WebView bellekten tamamen çıkar. O pencere açıkken WebView2 düşük bellek modunda çalışır (ekran kartı süreci yok, tek arayüz süreci). Ses kanalı da sadece içindeyken çalışır.
 
 ## Ekranlar
 
@@ -833,7 +844,7 @@ rustsync/
 
 ## Durum
 
-Sürüm **0.9.31**. 200'den fazla otomatik test her gönderimde Linux'ta, Windows'ta ve macOS'ta çalışır; Windows, Linux, macOS ve Android uygulamaları da her gönderimde derlenir. Neleri doğruladıkları:
+Sürüm **0.9.32**. 200'den fazla otomatik test her gönderimde Linux'ta, Windows'ta ve macOS'ta çalışır; Windows, Linux, macOS ve Android uygulamaları da her gönderimde derlenir. Neleri doğruladıkları:
 
 - **Veri bütünlüğü:** Her türden dosya (ikili, boş, büyük, Unicode adlı, 260 karakteri aşan yollu) bit bit aynı gider. Yarıda kopan aktarım, uygulama yeniden açılınca kaldığı yerden bozulmadan tamamlanır. Aynı anda yapılan değişikliklerin hiçbiri kaybolmaz; Windows'ta kilitli dosyaya gelen sürüm kilit kalkınca yazılır.
 - **Senkron:** Birleştirme, çakışma, yarıda kesilen ve eşzamanlı senkron, eski sürümler temizlendikten sonra senkron, 2 ve 3 cihazlı rastgele stres testleri (herkes aynı sonuca varır, hiçbir sürüm kaybolmaz) ve üç motorun gerçek ağ üzerinden uçtan uca ekip senkronu. Stres testleri istenirse daha çok senaryoyla çalıştırılabilir (`FUZZ_SEEDS=1000 cargo test --release -p rustsync-core --test fuzz`).
@@ -842,6 +853,7 @@ Sürüm **0.9.31**. 200'den fazla otomatik test her gönderimde Linux'ta, Window
 - **0.9.5–0.9.7'nin yenileri:** Hız sınırında yükleme ve indirmenin sınırı aşmaması, çalışan aktarımın yeni hıza geçmesi ve sınır altında senkronlanan dosyaların bozulmaması; sohbette düzenleme, silme, yanıt ve tepkilerin iki bilgisayar arasında doğru görünmesi, sadece yetkilinin düzenleyip silebilmesi, aynı saniyedeki işlemlerin sırasını koruması; telefondan yüklenen 6 MB'lık dosyanın iki bilgisayara da bayt bayt aynı gitmesi, var olan dosyanın üstüne yazılmaması, klasörün dışına yazılamaması ve geride geçici dosya kalmaması.
 - **0.9.9'un yenileri:** Sohbete gönderilen klasörün alt klasörleri ve boş klasörleriyle zip'e içeriği bayt bayt aynı girmesi, `.git` ve kısayolların alınmaması, her türden dosyanın gitmesi, 100 MB sınırının ve boş klasörün açık uyarı vermesi; 30 MB'lık sıkışmayan, türü bilinmeyen ekin ve zip'lenmiş klasörün karşı bilgisayara bayt bayt aynı ulaşması.
 - **0.9.29'un yenileri:** Disk doluyken gelen değişikliğin hiçbir dosyaya dokunmaması, geride geçici dosya kalmaması ve yer açılınca aynı değişikliğin eksiksiz uygulanması; sadece silmenin dolu diskte de çalışması; iki bilgisayar arasında alan tarafın diski dolu olunca bekleyip yer açılınca dosyayı alması.
+- **0.9.32'nin yenileri:** Yerel ana pencere ile canlı pencerenin 20 kez art arda açılıp kapanması (çökme yok, bellek artmıyor), bu sırada 200 dosya değişikliğinin senkronlanması; ekip kurma, sohbet, ayarlar ve dil değişikliğinin iki pencere arasında doğru gitmesi (Linux, Xvfb).
 - **0.9.31'in yenileri:** Az bellek modu ayarının açıp kapatınca kaydedilmesi, kapalıyken de hata vermemesi.
 - **0.9.30'un yenileri:** Linux/macOS'ta çalıştırılabilir iznin kaydedilmesi, sadece izin değişikliğinin yakalanması, alan tarafta iznin verilip geri alınması ve iki bilgisayar arasında betiğin çalıştırılabilir gitmesi; 4 GB'tan büyük dosyaların değişmediyse yeniden okunmaması; açılışta atlanan dosyanın yeniden denenmesi.
 - **Özellikler:** Dosya kilitleri, bilgisayara özel seçici senkron, dosya bazında senkron bildirimleri, sadece izleyenlere giden ekran paylaşımı ve ekran kodlayıcısı (kimse izlemiyorken kodlamaması, kaynak değişince ve istek gelince anahtar kare üretmesi, renk dönüşümü).
@@ -860,6 +872,8 @@ RustSync'i beğendiysen, bir kahve ısmarlar gibi Patreon'dan geliştirilmesine 
 </p>
 
 ## Lisans
+
+Ana pencere [Slint](https://slint.dev) ile yapıldı (Made with Slint, royalty-free lisansıyla).
 
 Telif hakkı © 2026 Eren Gün. Tüm hakları saklıdır.
 

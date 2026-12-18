@@ -1,6 +1,6 @@
 [package]
 name = "rustsync"
-version = "0.9.31"
+version = "0.9.32"
 edition = "2021"
 license-file = "../../../LICENSE"
 repository = "https://github.com/Watercityli/rustsync"
@@ -33,6 +33,9 @@ chrono = { version = "0.4", default-features = false, features = ["clock", "std"
 # macOS'ta pencere döngüsü ana iş parçacığında olmak zorunda; orada eski (WebView) pencere duruyor.
 [target.'cfg(not(target_os = "macos"))'.dependencies]
 slint = { version = "1.19", default-features = false, features = ["std", "compat-1-2", "backend-winit", "renderer-software", "unstable-winit-030"] }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+raw-window-handle = "0.6"
 
 [target.'cfg(windows)'.dependencies]
 webview2-com = "0.39"
