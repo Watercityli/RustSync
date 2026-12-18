@@ -40,6 +40,8 @@ class AppState {
   settings = $state<Settings | null>(null);
   team = $state<Team | null>(null);
   states = $state<Record<string, FolderState>>({});
+  /** Yerel penceredeki "Katıl"a basıldı: canlı pencere açılınca ses kanalına kendiliğinden girsin. */
+  sesIstek = $state(false);
   /** Debounce geri sayımının bittiği an (ms), klasör başına. */
   deadlines = $state<Record<string, number>>({});
   waitTotal = $state<Record<string, number>>({});

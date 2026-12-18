@@ -280,6 +280,13 @@
     sonAnahtar = k;
     if (app.view === "klasor" && app.tab === "genel" && !screenShare.watching && screenShare.selfView !== "full" && !screenShare.stage) yerliyeDon(app.selected);
   });
+  // Komut paleti Genel'in üstünde kapandıysa (Esc ya da sadece "Şimdi senkronla" gibi bir komut) yerel ekrana dön.
+  let paletAcikti = false;
+  $effect(() => {
+    const acik = palette;
+    if (paletAcikti && !acik && canli && ready && app.team && app.view === "klasor" && app.tab === "genel" && !screenShare.watching && screenShare.selfView !== "full" && !screenShare.stage) yerliyeDon(app.selected);
+    paletAcikti = acik;
+  });
   // Canlı pencerede ekip kurulunca ya da katılınca yerel pencere ekibi gösteriyor; oraya dön.
   let ekipVardi: boolean | null = null;
   $effect(() => {
@@ -309,6 +316,7 @@
         break;
       case "ses":
         if (app.view === "ayarlar") app.open("sohbet");
+        app.sesIstek = true;
         break;
       case "davet":
         app.inviteOpen = true;

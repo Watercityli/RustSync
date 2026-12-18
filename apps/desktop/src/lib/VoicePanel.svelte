@@ -64,6 +64,12 @@
     await app.reload();
     if (voice.error) app.notify(voice.error, "error");
   }
+  // Yerel penceredeki "Katıl" buraya geldi: bir daha bastırmadan gir.
+  $effect(() => {
+    if (!app.sesIstek) return;
+    app.sesIstek = false;
+    if (!voice.joined && !voice.joining) join();
+  });
   async function leave() {
     screenShare.pickerOpen = false;
     await camera.reset();

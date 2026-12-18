@@ -263,7 +263,8 @@ pub(crate) fn canli_ac(app: &AppHandle, rota: &str) {
     #[cfg(not(target_os = "macos"))]
     let geo = if native::acik() { native::geometri() } else { None };
     #[cfg(not(target_os = "macos"))]
-    {
+    if geo.is_some() {
+        // Canlı zaten öndeyse (tepsiden ayarlar mesela) eski taban ve taşıma bilgisi kalsın.
         *CANLI_TABAN.lock().unwrap() = (geo, None);
     }
     if let Some(w) = app.get_webview_window("canli") {
