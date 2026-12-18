@@ -1,0 +1,127 @@
+// RustSync ana penceresi (WebView yok, Slint yazılım çizicisiyle).
+// Kabuk (kenar, başlık, durum çubuğu) kabuk.slint'te; her görünüm kendi dosyasında.
+import { Tema, Dil, Ikonlar, Ikon, Donen, ScrollView, Dugme } from "tema.slint";
+import { Kabuk, KenarCubugu, BaslikCubugu, DurumCubugu, UyePaneli, Bildirimler, GecisPerdesi } from "kabuk.slint";
+import { Klasor, KlasorBasligi, KlasorSekmeleri, Pano, Seritler, KlasorYok } from "klasor.slint";
+
+export { Tema, Dil, Kabuk, Klasor }
+
+// Ekip yokken: kısa tanıtım. Ekip kurma ve davetle katılma formları canlı pencerede (Welcome.svelte).
+component Karsilama inherits Rectangle {
+    VerticalLayout {
+        x: (parent.width - self.width) / 2;
+        width: min(560px, parent.width - 40px);
+        padding-top: parent.height * 0.16;
+        spacing: 16px;
+        alignment: start;
+        Image { source: @image-url("logo.png"); width: 56px; height: 56px; }
+        Text {
+            text: Dil.t("Klasörlerin ekibinle aynı anda, arada bulut olmadan.");
+            color: Tema.text; font-family: Tema.display; font-size: 30px; font-weight: 600; wrap: word-wrap;
+        }
+        Text {
+            text: Dil.t("RustSync seçtiğin klasörleri ekipteki bilgisayarlar arasında doğrudan ve şifreli taşır. Her değişikliği sürüm olarak saklar, hiçbir dosyayı kaybettirmez.");
+            color: Tema.muted; font-size: 14.5px; wrap: word-wrap;
+        }
+        HorizontalLayout {
+            spacing: 10px;
+            alignment: start;
+            padding-top: 6px;
+            Dugme { tur: 1; yazi: Dil.t("Yeni ekip kur"); tik => { Kabuk.gorunum-sec(4); } }
+            Dugme { tur: 0; yazi: Dil.t("Davetle katıl"); tik => { Kabuk.gorunum-sec(5); } }
+        }
+    }
+}
+
+// Çerçevesiz pencerenin kenarından boyutlandırma için ince tutamaklar
+component Tutamak inherits TouchArea {
+    in property <int> yon;
+    mouse-cursor: yon == 0 || yon == 1 ? MouseCursor.ns-resize
+        : yon == 2 || yon == 3 ? MouseCursor.ew-resize
+        : yon == 4 || yon == 7 ? MouseCursor.nwse-resize
+        : MouseCursor.nesw-resize;
+    pointer-event(e) => {
+        if e.button == PointerEventButton.left && e.kind == PointerEventKind.down {
+            Kabuk.boyutla(yon);
+        }
+    }
+}
+
+export component AnaPencere inherits Window {
+    title: "RustSync";
+    preferred-width: 1280px;
+    preferred-height: 780px;
+    min-width: 900px;
+    min-height: 580px;
+    no-frame: true;
+    background: Tema.ink;
+    default-font-family: "Hanken Grotesk";
+    default-font-size: 14px;
+    icon: @image-url("logo.png");
+
+    // web arayüzündeki iki yumuşak ışık
+    Rectangle {
+        x: parent.width * 0.7 - 550px;
+        y: -420px;
+        width: 1100px;
+        height: 900px;
+        background: @radial-gradient(circle, #5b8cff1c 0%, #5b8cff00 60%);
+    }
+
+    HorizontalLayout {
+        if Kabuk.ekipte: KenarCubugu { }
+        VerticalLayout {
+            BaslikCubugu {
+                marka: !Kabuk.ekipte;
+                uye-dugmesi: Kabuk.ekipte && Kabuk.gorunum != 3;
+            }
+            HorizontalLayout {
+                vertical-stretch: 1;
+                Rectangle {
+                    horizontal-stretch: 1;
+                    if !Kabuk.hazir: HorizontalLayout {
+                        alignment: center;
+                        spacing: 10px;
+                        Donen { y: (parent.height - 14px) / 2; }
+                        Text { text: Dil.t("Yükleniyor…"); color: Tema.muted; vertical-alignment: center; }
+                    }
+                    if Kabuk.hazir && !Kabuk.ekipte: Karsilama { }
+                    if Kabuk.hazir && Kabuk.ekipte && Kabuk.gorunum == 0 && !Klasor.var: KlasorYok { }
+                    if Kabuk.hazir && Kabuk.ekipte && Kabuk.gorunum == 0 && Klasor.var: VerticalLayout {
+                        padding-top: 8px;
+                        padding-left: 40px;
+                        padding-right: 40px;
+                        KlasorBasligi { }
+                        Rectangle { height: 14px; }
+                        Seritler { }
+                        KlasorSekmeleri { }
+                        Rectangle { height: 18px; }
+                        if Klasor.sekme == 0: ScrollView {
+                            vertical-stretch: 1;
+                            Pano { width: parent.visible-width - 4px; }
+                        }
+                        if Klasor.sekme != 0: Rectangle { vertical-stretch: 1; }
+                    }
+                }
+                if Kabuk.ekipte && Kabuk.gorunum != 3 && Kabuk.uyeler-acik: UyePaneli { }
+            }
+            if Kabuk.ekipte: DurumCubugu { }
+        }
+    }
+
+    Bildirimler {
+        x: parent.width - self.width - 18px;
+        y: parent.height - self.preferred-height - 42px;
+    }
+    if Kabuk.geciyor: GecisPerdesi { }
+
+    // kenar tutamakları (büyütülmüşken yok)
+    if !Kabuk.buyutulmus: Tutamak { yon: 0; x: 8px; y: 0; width: parent.width - 16px; height: 4px; }
+    if !Kabuk.buyutulmus: Tutamak { yon: 1; x: 8px; y: parent.height - 4px; width: parent.width - 16px; height: 4px; }
+    if !Kabuk.buyutulmus: Tutamak { yon: 2; x: 0; y: 8px; width: 4px; height: parent.height - 16px; }
+    if !Kabuk.buyutulmus: Tutamak { yon: 3; x: parent.width - 4px; y: 8px; width: 4px; height: parent.height - 16px; }
+    if !Kabuk.buyutulmus: Tutamak { yon: 4; x: 0; y: 0; width: 8px; height: 8px; }
+    if !Kabuk.buyutulmus: Tutamak { yon: 5; x: parent.width - 8px; y: 0; width: 8px; height: 8px; }
+    if !Kabuk.buyutulmus: Tutamak { yon: 6; x: 0; y: parent.height - 8px; width: 8px; height: 8px; }
+    if !Kabuk.buyutulmus: Tutamak { yon: 7; x: parent.width - 8px; y: parent.height - 8px; width: 8px; height: 8px; }
+}

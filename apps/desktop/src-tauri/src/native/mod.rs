@@ -1,0 +1,151 @@
+//! Yerel (WebView'siz) ana pencere. Slint kendi iş parçacığında koşuyor; Tauri süreci (motor, tepsi,
+//! güncelleyici, komutlar) aynen duruyor. Sohbet, ses, ekran paylaşımı ve ortak düzenleme gibi ağır,
+//! tarayıcıya dayanan şeyler "canlı" pencerede (eski web arayüzü) açılıyor; o pencere kapanınca yok
+//! ediliyor, yani WebView sadece gerçekten lazım olduğunda bellekte.
+#![allow(dead_code)]
+
+pub mod bicim;
+pub mod ceviri;
+mod cizim;
+mod durum;
+mod eylem;
+pub mod guncelleme;
+pub mod hatalar;
+
+use std::cell::RefCell;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Mutex, OnceLock};
+
+use rustsync_core::engine::EngineEvent;
+use tauri::AppHandle;
+
+slint::include_modules!();
+
+use durum::Durum;
+
+thread_local! {
+    /// Arayüz iş parçacığının bütün durumu. Sadece Slint iş parçacığında dokunulur.
+    static DURUM: RefCell<Option<Durum>> = const { RefCell::new(None) };
+}
+
+/// Slint döngüsü kuruldu mu. Kurulmadan gelen olaylar `BEKLEYEN`de birikir.
+static HAZIR: AtomicBool = AtomicBool::new(false);
+static BEKLEYEN: Mutex<Vec<Is>> = Mutex::new(Vec::new());
+static UYGULAMA: OnceLock<AppHandle> = OnceLock::new();
+
+/// Dışarıdan (motor, tepsi, Tauri) arayüze giden işler.
+enum Is {
+    Olay(EngineEvent),
+    Goster,
+    EkipDegisti,
+    Yenile,
+    Guncelleme(guncelleme::Durum),
+}
+
+pub(crate) fn app() -> &'static AppHandle {
+    UYGULAMA.get().expect("native::baslat çağrılmadı")
+}
+
+/// Arayüz iş parçacığında `f`'i durumla çalıştırır (durum yoksa hiçbir şey yapmaz). Durum zaten
+/// elimizdeyse (bir geri çağrı başka bir geri çağrıyı tetiklediyse) iş bir sonraki tura kalır;
+/// yoksa RefCell iki kere ödünç alınıp patlardı.
+pub(crate) fn durumla(f: impl FnOnce(&mut Durum) + 'static) {
+    DURUM.with(|d| match d.try_borrow_mut() {
+        Ok(mut d) => {
+            if let Some(d) = d.as_mut() {
+                f(d);
+            }
+        }
+        Err(_) => slint::Timer::single_shot(std::time::Duration::ZERO, move || durumla(f)),
+    });
+}
+
+/// Başka bir iş parçacığından arayüze iş yollar. Döngü daha kurulmadıysa sıraya koyar.
+fn gonder(is: Is) {
+    let mut sira = BEKLEYEN.lock().unwrap();
+    if !HAZIR.load(Ordering::SeqCst) {
+        sira.push(is);
+        return;
+    }
+    drop(sira);
+    let _ = slint::invoke_from_event_loop(move || isle(is));
+}
+
+fn isle(is: Is) {
+    match is {
+        Is::Olay(ev) => durumla(|d| d.olay(ev)),
+        Is::Goster => durumla(|d| d.goster()),
+        Is::EkipDegisti => durumla(|d| d.ekip_degisti()),
+        Is::Yenile => durumla(|d| d.yeniden_yukle()),
+        Is::Guncelleme(g) => durumla(|d| d.guncelleme(g)),
+    }
+}
+
+/// Açılışta bir kere: arayüz iş parçacığını kurar. `goster` false ise pencere açılmaz (tepside başlar).
+pub fn baslat(app: &AppHandle, goster_: bool) {
+    let _ = UYGULAMA.set(app.clone());
+    if goster_ {
+        BEKLEYEN.lock().unwrap().push(Is::Goster);
+    }
+    std::thread::Builder::new()
+        .name("arayuz".into())
+        .spawn(|| {
+            ceviri::yukle();
+            if let Err(e) = slint::BackendSelector::new().backend_name("winit".into()).renderer_name("software".into()).select() {
+                hatalar::ekle("uygulama", &format!("Pencere sistemi kurulamadı: {e}"));
+                return;
+            }
+            DURUM.with(|d| *d.borrow_mut() = Some(Durum::new()));
+            // Sıradakileri döngü başlar başlamaz işle; HAZIR'ı kilit altında açıyoruz ki arada olay kaçmasın.
+            let _ = slint::invoke_from_event_loop(|| {
+                let birikmis = {
+                    let mut sira = BEKLEYEN.lock().unwrap();
+                    HAZIR.store(true, Ordering::SeqCst);
+                    std::mem::take(&mut *sira)
+                };
+                for is in birikmis {
+                    isle(is);
+                }
+            });
+            if let Err(e) = slint::run_event_loop_until_quit() {
+                hatalar::ekle("uygulama", &format!("Pencere döngüsü durdu: {e}"));
+            }
+        })
+        .expect("arayüz iş parçacığı açılamadı");
+    guncelleme::baslat(app);
+}
+
+/// Motor olayı (profile.rs'teki yönlendiriciden).
+pub fn olay(ev: &EngineEvent) {
+    gonder(Is::Olay(ev.clone()));
+}
+
+/// Pencereyi gösterir; kapatılmışsa yeniden kurar.
+pub fn goster() {
+    gonder(Is::Goster);
+}
+
+/// Ekip değişti (motor yeni profille açıldı): durumu sıfırla, yeniden yükle.
+pub fn ekip_degisti() {
+    gonder(Is::EkipDegisti);
+}
+
+/// Ayarlar ya da ekip canlı pencerede değişti; yeniden oku.
+pub fn yenile() {
+    gonder(Is::Yenile);
+}
+
+pub(crate) fn guncelleme_durumu(g: guncelleme::Durum) {
+    gonder(Is::Guncelleme(g));
+}
+
+/// Canlı penceredeki dil seçimi native tarafa da geçsin.
+pub fn native_dil(dil: String) {
+    ceviri::degistir(dil == "en");
+    let _ = slint::invoke_from_event_loop(|| durumla(|d| d.dil_degisti()));
+}
+
+/// Canlı pencere bir şey değiştirdi (klasör eklendi, ayar değişti...): native taraf yeniden okusun.
+pub fn native_yenile() {
+    yenile();
+}

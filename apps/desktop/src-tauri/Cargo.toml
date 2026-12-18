@@ -9,6 +9,7 @@ description = "RustSync — iki bilgisayar arasında klasör senkronu"
 
 [build-dependencies]
 tauri-build = { version = "2", features = [] }
+slint-build = "1.19"
 
 [dependencies]
 rustsync-core = { path = "../../../crates/core" }
@@ -26,6 +27,12 @@ anyhow = "1"
 uuid = "1"
 git2 = { version = "0.20", default-features = false, features = ["vendored-libgit2"] }
 dirs = "6"
+chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
+
+# Ana pencere WebView yerine Slint ile çiziliyor: yazılım çizici, GPU sürücüsü yüklemiyor, Qt yok.
+# macOS'ta pencere döngüsü ana iş parçacığında olmak zorunda; orada eski (WebView) pencere duruyor.
+[target.'cfg(not(target_os = "macos"))'.dependencies]
+slint = { version = "1.19", default-features = false, features = ["std", "compat-1-2", "backend-winit", "renderer-software", "unstable-winit-030"] }
 
 [target.'cfg(windows)'.dependencies]
 webview2-com = "0.39"

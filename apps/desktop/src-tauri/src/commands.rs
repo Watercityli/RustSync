@@ -27,44 +27,44 @@ fn oid(s: &str) -> CmdResult<git2::Oid> {
 
 #[derive(Serialize)]
 pub struct FolderDto {
-    id: String,
-    path: String,
-    name: String,
-    debounce_secs: u64,
-    auto_sync: bool,
+    pub id: String,
+    pub path: String,
+    pub name: String,
+    pub debounce_secs: u64,
+    pub auto_sync: bool,
 }
 
 #[derive(Serialize)]
 pub struct SettingsDto {
-    device_name: String,
-    peer_name: Option<String>,
-    folders: Vec<FolderDto>,
+    pub device_name: String,
+    pub peer_name: Option<String>,
+    pub folders: Vec<FolderDto>,
 }
 
 #[derive(Serialize)]
 pub struct ChangeDto {
-    path: String,
-    kind: &'static str,
-    from: Option<String>,
-    additions: Option<usize>,
-    deletions: Option<usize>,
+    pub path: String,
+    pub kind: &'static str,
+    pub from: Option<String>,
+    pub additions: Option<usize>,
+    pub deletions: Option<usize>,
 }
 
 #[derive(Serialize)]
 pub struct CommitDto {
-    id: String,
-    author: String,
-    time: i64,
-    merge: bool,
-    changed: Vec<ChangeDto>,
+    pub id: String,
+    pub author: String,
+    pub time: i64,
+    pub merge: bool,
+    pub changed: Vec<ChangeDto>,
 }
 
 #[derive(Serialize)]
 pub struct DiffDto {
-    before: Option<String>,
-    after: Option<String>,
-    binary: bool,
-    too_large: bool,
+    pub before: Option<String>,
+    pub after: Option<String>,
+    pub binary: bool,
+    pub too_large: bool,
 }
 
 /// Geçmişte farkı gösterilecek en büyük dosya.

@@ -33,7 +33,7 @@ impl EngineSlot {
 }
 
 /// Komutlarda `tauri::State<Engine>` yerine: o an seçili ekibin motoru.
-pub struct CurEngine(Engine);
+pub struct CurEngine(pub(crate) Engine);
 
 impl Deref for CurEngine {
     type Target = Engine;
@@ -99,6 +99,9 @@ async fn open(app: &AppHandle, id: Uuid) -> anyhow::Result<()> {
     let (engine, mut rx) = Engine::start(dir, NetMode::Internet).await?;
     *slot.cur.write().unwrap() = Some(engine.clone());
     remember_team_name(&slot, id, &engine);
+    // Yerel pencere yeni motoru baştan okusun (yeni ekip kurulunca da buradan geçiyor).
+    #[cfg(not(target_os = "macos"))]
+    crate::native::ekip_degisti();
     let handle = app.clone();
     let task = tauri::async_runtime::spawn(async move {
         while let Some(ev) = rx.recv().await {
@@ -108,6 +111,8 @@ async fn open(app: &AppHandle, id: Uuid) -> anyhow::Result<()> {
             }
             crate::update_tray(&handle, &ev);
             let _ = handle.emit("engine-event", &ev);
+            #[cfg(not(target_os = "macos"))]
+            crate::native::olay(&ev);
         }
     });
     if let Some(old) = slot.forwarder.lock().unwrap().replace(task) {
@@ -165,22 +170,24 @@ async fn switch_to(app: &AppHandle, id: Uuid) -> Result<(), String> {
     }
     // Arayüz her iki durumda da güncel motoru yeniden yüklesin.
     let _ = app.emit("profile-switched", slot.active().map(|u| u.to_string()).unwrap_or_default());
+    #[cfg(not(target_os = "macos"))]
+    crate::native::ekip_degisti();
     opened
 }
 
 #[derive(Serialize)]
 pub struct ProfileDto {
-    id: String,
-    team_name: Option<String>,
-    last_opened: i64,
-    active: bool,
+    pub id: String,
+    pub team_name: Option<String>,
+    pub last_opened: i64,
+    pub active: bool,
 }
 
 #[derive(Serialize)]
 pub struct ProfilesDto {
-    profiles: Vec<ProfileDto>,
+    pub profiles: Vec<ProfileDto>,
     /// Yeni ekip ekleniyorsa vazgeçince dönülecek ekibin adı.
-    returning_to: Option<String>,
+    pub returning_to: Option<String>,
 }
 
 #[tauri::command]
@@ -240,6 +247,8 @@ pub async fn cancel_new_profile(app: AppHandle) -> Result<(), String> {
     let slot = app.state::<EngineSlot>();
     let Some((empty, back)) = *slot.pending.lock().unwrap() else {
         let _ = app.emit("profile-switched", slot.active().map(|u| u.to_string()).unwrap_or_default());
+        #[cfg(not(target_os = "macos"))]
+        crate::native::ekip_degisti();
         return Ok(());
     };
     switch_to(&app, back).await?;

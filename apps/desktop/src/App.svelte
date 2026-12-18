@@ -25,6 +25,8 @@
   import { screenShare } from "./lib/screen.svelte";
   import ControlPrompt from "./lib/ControlPrompt.svelte";
   import { UserAttentionType } from "@tauri-apps/api/window";
+  import { canli, ilkRota } from "./lib/canli";
+  import type { Tab } from "./lib/state.svelte";
   // Başka bir sayfaya geçince izleme biter (görüntü ana alanı kaplıyor).
   let lastView = "";
   $effect(() => {
@@ -243,7 +245,73 @@
     // Uygulama Gezgin'den açıldıysa o dosyanın geçmişini göster.
     const pending = await api.takePendingHistory().catch(() => null);
     if (pending) openFromExplorer(pending);
+    if (canli) git(ilkRota);
   });
+
+  // ---- Canlı pencere ----
+  // Windows ve Linux'ta ana pencere yerel; bu WebView sadece o pencereden açılan ekranlar için.
+  // Ses paneli normalde kenar çubuğunda; canlı pencerede kenar çubuğu yok, ses ekranı istenince ya da
+  // kanaldayken solda tek başına duruyor.
+  let sesIstendi = $state(false);
+  const sesYan = $derived(canli && (sesIstendi || voice.joined));
+  onMount(() => {
+    if (!canli) return;
+    let un: (() => void) | undefined;
+    listen<string>("canli-git", (e) => git(e.payload)).then((f) => (un = f)).catch(() => {});
+    return () => un?.();
+  });
+  // Canlı pencerede ekip kurulunca ya da katılınca yerel pencere ekibi gösteriyor; burası kapanabilir.
+  let ekipVardi: boolean | null = null;
+  $effect(() => {
+    const var_ = !!app.team;
+    if (canli && ready && ekipVardi === false && var_) setTimeout(() => win.close().catch(() => {}), 1200);
+    if (ready) ekipVardi = var_;
+  });
+  const SEKMELER: Tab[] = ["genel", "dosyalar", "gecmis", "cakisma", "secici", "haric"];
+  async function git(rota: string) {
+    if (!ready) return; // init bitince onMount'taki çağrı ilk rotayı açar
+    const [bas, a, b] = rota.split("/");
+    // Başka ekrana geçerken açık kalan katmanları kapat.
+    palette = false;
+    switch (bas) {
+      case "klasor":
+        if (a) app.selected = a;
+        app.open("klasor");
+        app.tab = SEKMELER.includes(b as Tab) ? (b as Tab) : "genel";
+        break;
+      case "ayarlar":
+        if (a === "klasor" && b) app.openSettings("klasor", b);
+        else app.open("ayarlar");
+        break;
+      case "sohbet":
+      case "etkinlik":
+        app.open(bas);
+        break;
+      case "ses":
+        sesIstendi = true;
+        if (app.view === "ayarlar") app.open("sohbet");
+        break;
+      case "davet":
+        app.inviteOpen = true;
+        if (app.invite.kind !== "open") app.newInvite();
+        break;
+      case "ekip-ekle":
+        await app.addTeam();
+        break;
+      case "hatalar":
+        app.openErrors();
+        break;
+      case "palet":
+        palette = true;
+        break;
+      case "surum": {
+        const p = await api.takePendingHistory().catch(() => null);
+        if (p) openFromExplorer(p);
+        break;
+      }
+      // "hosgeldin/*": ekip yoksa karşılama zaten açılıyor.
+    }
+  }
 
   const conflictCount = (id: string) => {
     const s = app.states[id];
@@ -276,8 +344,10 @@
 
 <svelte:window onkeydown={onKey} />
 
-<div class="shell" class:solo={!ready || !app.team}>
-  {#if ready && app.team}
+<div class="shell" class:solo={!ready || !app.team || (canli && !sesYan)} class:canli>
+  {#if canli && sesYan && ready && app.team}
+    <aside class="sidebar ses-yan"><div class="grow"></div><VoicePanel /></aside>
+  {:else if ready && app.team && !canli}
     <aside class="sidebar">
       <TeamSwitcher />
 
@@ -341,18 +411,18 @@
 
   <div class="col">
     <header class="titlebar" data-tauri-drag-region>
-      {#if !ready || !app.team}
+      {#if !ready || !app.team || canli}
         <span class="brand" data-tauri-drag-region><Logo size={18} /> RustSync</span>
       {:else}
         <span data-tauri-drag-region></span>
       {/if}
       <div class="controls">
-        {#if app.team && app.view !== "ayarlar"}
+        {#if app.team && app.view !== "ayarlar" && !canli}
           <button class="tb-toggle" class:on={app.membersOpen} onclick={() => (app.membersOpen = !app.membersOpen)} title={app.membersOpen ? t("Üye panelini gizle") : t("Üye panelini göster")} aria-pressed={app.membersOpen} aria-label={t("Üyeler")}>
             <svg width="16" height="16" viewBox="0 0 16 16"><circle cx="6" cy="5.5" r="2.4" fill="none" stroke="currentColor" stroke-width="1.3" /><path d="M1.8 13c.6-2.4 2.3-3.6 4.2-3.6s3.6 1.2 4.2 3.6" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" /><path d="M10.5 3.4a2.3 2.3 0 0 1 0 4.3M12 9.6c1.2.4 2 1.5 2.3 3.2" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" /></svg>
           </button>
         {/if}
-        {#if app.version && app.update.kind !== "idle" && app.update.kind !== "none"}
+        {#if !canli && app.version && app.update.kind !== "idle" && app.update.kind !== "none"}
           <button
             class="ver {app.update.kind}"
             onclick={versionClick}
@@ -415,7 +485,7 @@
           {:else if app.view === "etkinlik"}{#await loadEtkinlik() then { default: Etkinlik }}<Etkinlik />{/await}
           {:else}{#await loadAyarlar() then { default: Ayarlar }}<Ayarlar />{/await}{/if}
         </main>
-        {#if app.view !== "ayarlar" && app.membersOpen}<Members />{/if}
+        {#if !canli && app.view !== "ayarlar" && app.membersOpen}<Members />{/if}
       </div>
       <footer class="statusbar">
         {#if activeTransfer}<span class="sb-item busy">{activeTransfer}</span>{/if}
@@ -532,6 +602,7 @@
   @media (prefers-reduced-motion: reduce) { .sw-bar, .sw-spin { animation: none; } }
   .center { flex: 1; display: grid; place-items: center; }
   .body { flex: 1; display: flex; min-height: 0; }
+  .ses-yan { width: 240px !important; }
   .sidebar { width: 272px; flex: none; background: var(--side); border-right: 1px solid var(--line); padding: 0 12px 12px; display: flex; flex-direction: column; gap: 6px; overflow: auto; }
   .search { display: flex; align-items: center; gap: 9px; margin: 2px 0 10px; padding: 7px 10px; border-radius: 8px; color: var(--faint); background: rgba(255, 255, 255, 0.03); border: 1px solid var(--line); text-align: left; font-size: 13px; }
   .search:hover { color: var(--muted); border-color: var(--line-strong); }

@@ -3,6 +3,8 @@
 // İngilizce karşılıkları lib/i18n/*.ts dosyalarındaki sözlüklerdedir (her dosya bir ekranın metinleri).
 // Sözlükte olmayan metin Türkçe görünür, böylece eksik çeviri arayüzü bozmaz.
 
+import { yerliDil } from "./canli";
+
 export type Lang = "tr" | "en";
 const KEY = "rustsync.lang";
 // OtonomSync dönemindeki anahtar; ayarlar kaybolmasın diye bir kez taşınır.
@@ -33,6 +35,8 @@ class I18n {
       /* yoksay */
     }
     document.documentElement.lang = l;
+    // Yerel (Slint) pencere de aynı dile geçsin.
+    yerliDil(l);
   }
   /** Tarih ve sayı biçimleri için yerel ayar. */
   get locale() {

@@ -5,6 +5,8 @@ mod explorer;
 mod profile;
 mod rename;
 mod share;
+#[cfg(not(target_os = "macos"))]
+mod native;
 
 use std::collections::HashMap;
 use std::sync::Mutex;
@@ -13,7 +15,7 @@ use rustsync_core::engine::{EngineEvent, FolderState};
 use tauri::image::Image;
 use tauri::menu::{Menu, MenuItem, PredefinedMenuItem, Submenu};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIcon, TrayIconBuilder, TrayIconEvent};
-use tauri::{AppHandle, Manager, RunEvent, WebviewUrl, WebviewWindowBuilder};
+use tauri::{AppHandle, Emitter, Manager, RunEvent, WebviewUrl, WebviewWindowBuilder};
 
 const TRAY_SYNCED: &[u8] = include_bytes!("../icons/tray-synced.png");
 const TRAY_BUSY: &[u8] = include_bytes!("../icons/tray-busy.png");
@@ -163,8 +165,18 @@ fn low_memory_set(on: bool) -> Result<(), String> {
 
 /// Ana pencereyi kurar. Az bellek modunda WebView2'ye düşük cihaz modunu ve daha küçük JS yığınını da
 /// söylüyoruz: önbellekleri küçülür, bunun bedeli ara ara biraz daha yavaş çizim.
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
 fn build_main(app: &AppHandle) {
-    let conf = app.config().app.windows.iter().find(|w| w.label == "main").cloned();
+    build_webview(app, "main", None);
+}
+
+/// tauri.conf.json'daki "main" ayarlarıyla bir WebView penceresi kurar. `canli` verilirse o pencere
+/// yerel ana pencerenin yanında açılan "canlı" penceredir: web arayüzü o rotayla, kenar çubuğu olmadan açılır.
+fn build_webview(app: &AppHandle, label: &str, canli: Option<&str>) {
+    let conf = app.config().app.windows.iter().find(|w| w.label == "main").cloned().map(|mut c| {
+        c.label = label.to_string();
+        c
+    });
     let built = match conf {
         Some(conf) => WebviewWindowBuilder::from_config(app, &conf).and_then(|b| {
             let b = if low_mem_mode() {
@@ -176,25 +188,91 @@ fn build_main(app: &AppHandle) {
             } else {
                 b
             };
+            let b = match canli {
+                Some(rota) => b.initialization_script(&canli_betigi(rota)).visible(true),
+                None => b,
+            };
             b.build()
         }),
-        None => WebviewWindowBuilder::new(app, "main", WebviewUrl::default()).build(),
+        None => WebviewWindowBuilder::new(app, label, WebviewUrl::default()).build(),
     };
-    if let Ok(w) = built {
-        apply_icon(&w);
-        allow_media(&w);
+    match built {
+        Ok(w) => {
+            apply_icon(&w);
+            allow_media(&w);
+        }
+        #[cfg(not(target_os = "macos"))]
+        Err(e) => native::hatalar::ekle("uygulama", &format!("Pencere açılamadı: {e}")),
+        #[cfg(target_os = "macos")]
+        Err(_) => {}
     }
 }
 
-/// Pencereyi gösterir; kapatılmışsa (WebView yok edilmişse) yeniden oluşturur.
-fn show_window(app: &AppHandle) {
-    if let Some(w) = app.get_webview_window("main") {
+/// Canlı pencereye açılışta verilen küçük betik: hangi ekranla açılacağı ve yerel tarafta seçili dil.
+fn canli_betigi(rota: &str) -> String {
+    let rota = serde_json::to_string(rota).unwrap_or_else(|_| "\"\"".into());
+    #[cfg(not(target_os = "macos"))]
+    let dil = native::ceviri::kod();
+    #[cfg(target_os = "macos")]
+    let dil = "tr";
+    format!("window.__CANLI__ = {rota}; try {{ localStorage.setItem(\"rustsync.lang\", \"{dil}\"); }} catch (e) {{}}")
+}
+
+/// Sohbet, ses, ayarlar ve klasörün ayrıntılı sekmeleri gibi ekranları "canlı" WebView penceresinde
+/// açar. Pencere zaten açıksa sadece o ekrana geçer ve öne gelir.
+pub(crate) fn canli_ac(app: &AppHandle, rota: &str) {
+    if let Some(w) = app.get_webview_window("canli") {
+        let _ = w.emit("canli-git", rota);
         let _ = w.unminimize();
         let _ = w.show();
         let _ = w.set_focus();
         return;
     }
-    build_main(app);
+    build_webview(app, "canli", Some(rota));
+}
+
+/// Pencereyi gösterir; kapatılmışsa yeniden oluşturur. Windows ve Linux'ta ana pencere yerel (Slint).
+fn show_window(app: &AppHandle) {
+    #[cfg(not(target_os = "macos"))]
+    {
+        let _ = app;
+        native::goster();
+    }
+    #[cfg(target_os = "macos")]
+    {
+        if let Some(w) = app.get_webview_window("main") {
+            let _ = w.unminimize();
+            let _ = w.show();
+            let _ = w.set_focus();
+            return;
+        }
+        build_main(app);
+    }
+}
+
+/// Canlı pencerede dil değişti: yerel pencere de aynı dile geçsin.
+#[tauri::command]
+fn native_dil(dil: String) {
+    #[cfg(not(target_os = "macos"))]
+    native::native_dil(dil);
+    #[cfg(target_os = "macos")]
+    let _ = dil;
+}
+
+/// Canlı pencerede klasör ya da ayar değişti: yerel pencere yeniden okusun.
+#[tauri::command]
+fn native_yenile() {
+    #[cfg(not(target_os = "macos"))]
+    native::yenile();
+}
+
+/// Yerel pencerenin hata kaydı (Hatalar ekranı web tarafındakilerle birleştirir).
+#[tauri::command]
+fn native_hatalar_al() -> serde_json::Value {
+    #[cfg(not(target_os = "macos"))]
+    return serde_json::to_value(native::hatalar::hepsi()).unwrap_or_default();
+    #[cfg(target_os = "macos")]
+    serde_json::Value::Array(vec![])
 }
 
 fn level_of(s: &FolderState) -> Option<TrayLevel> {
@@ -251,6 +329,11 @@ fn main() {
     let app = tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|app, args, _cwd| {
             show_window(app);
+            #[cfg(not(target_os = "macos"))]
+            if explorer::open_from_args(app, &args) {
+                canli_ac(app, "surum");
+            }
+            #[cfg(target_os = "macos")]
             explorer::open_from_args(app, &args);
         }))
         .plugin(tauri_plugin_autostart::init(tauri_plugin_autostart::MacosLauncher::LaunchAgent, Some(vec!["--hidden"])))
@@ -343,7 +426,16 @@ fn main() {
 
             // Pencereyi kendimiz kuruyoruz; --hidden ile (bilgisayar açılınca) başladıysa hiç kurmuyoruz,
             // eskiden kurup hemen yok ediyorduk, WebView boşuna bir kere ayağa kalkıyordu.
-            if !std::env::args().any(|a| a == "--hidden") {
+            let gizli = std::env::args().any(|a| a == "--hidden");
+            #[cfg(not(target_os = "macos"))]
+            {
+                native::baslat(app.handle(), !gizli);
+                if app.state::<explorer::PendingHistory>().0.lock().unwrap().is_some() {
+                    canli_ac(app.handle(), "surum");
+                }
+            }
+            #[cfg(target_os = "macos")]
+            if !gizli {
                 build_main(app.handle());
             }
 
@@ -356,6 +448,9 @@ fn main() {
         .invoke_handler(tauri::generate_handler![
             low_memory_get,
             low_memory_set,
+            native_dil,
+            native_yenile,
+            native_hatalar_al,
             commands::get_settings,
             commands::sync_now,
             commands::add_folder,

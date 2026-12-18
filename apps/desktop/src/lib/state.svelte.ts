@@ -2,6 +2,7 @@ import { listen } from "@tauri-apps/api/event";
 import { api, bytes, type ProfileInfo, type ChatMsg, type EngineEvent, type FolderState, type Invite, type Settings, type Skipped, type Team, type Transfer, type PauseInfo } from "./api";
 import { checkForUpdate, installUpdate, currentVersion, type UpdateState } from "./update";
 import { t, i18n } from "./i18n.svelte";
+import { canli, yerliYenile, yerliHatalar } from "./canli";
 
 export type Notice = { id: number; key?: string; text: string; tone: "info" | "warn" | "error" | "ok" | "sync"; action?: { label: string; run: () => void } };
 /** Aynı anda en fazla bu kadar bildirim görünür. */
@@ -119,8 +120,28 @@ class AppState {
     await listen<EngineEvent>("engine-event", (e) => this.onEvent(e.payload));
     await listen<string>("profile-switched", () => this.afterSwitch());
     await this.loadProfiles();
+    if (canli) {
+      // Canlı pencerede güncellemeyi yerel pencere denetliyor; burada sadece onun hata kaydını alalım.
+      await this.yerliHatalariAl();
+      return;
+    }
     // Açılışta sessizce güncelleme denetimi.
     setTimeout(() => this.checkUpdate(true), 4000);
+  }
+
+  /** Yerel pencerede biriken hataları listeye ekler (yerel taraf kendi listesini boşaltır). */
+  async yerliHatalariAl() {
+    const list = await yerliHatalar();
+    if (!list.length) return;
+    const yeni: ErrorEntry[] = list.map((h) => ({
+      id: ++this.seq,
+      at: h.at,
+      source: h.source === "senkron" ? "senkron" : "uygulama",
+      message: h.message,
+      team: this.team?.name,
+    }));
+    this.errors = [...this.errors, ...yeni].sort((a, b) => a.at - b.at).slice(-MAX_ERRORS);
+    saveErrors(this.errors);
   }
 
   async reload() {
@@ -130,6 +151,8 @@ class AppState {
     if (!this.selected || !this.settings.folders.some((f) => f.id === this.selected)) {
       this.selected = this.settings.folders[0]?.id ?? null;
     }
+    // Canlı pencerede bir şey değiştiyse yerel pencere de baştan okusun.
+    yerliYenile();
   }
 
   async loadProfiles() {
@@ -239,6 +262,7 @@ class AppState {
   }
 
   openErrors() {
+    if (canli) this.yerliHatalariAl();
     this.errorsOpen = true;
     this.unseenErrors = 0;
   }
@@ -251,6 +275,8 @@ class AppState {
 
   /** Bildirim gösterir. `key` verilirse aynı anahtarlı eski bildirimin yerine geçer (yığılmaz). */
   notify(text: string, tone: Notice["tone"] = "info", action?: Notice["action"], key?: string, log = true) {
+    // Canlı pencerede motor olaylarının bildirimlerini ve hata kaydını yerel pencere yapıyor; iki kere çıkmasın.
+    if (this.olayda) return;
     if (tone === "error" && log) this.logError(text, "uygulama");
     const old = key ? this.notices.find((n) => n.key === key) : undefined;
     const id = old?.id ?? ++this.seq;
@@ -554,7 +580,19 @@ class AppState {
     }
   }
 
+  /** Canlı pencerede motor olayı işlenirken true: bildirimler yerel pencerede çıkıyor. */
+  private olayda = false;
+
   private onEvent(e: EngineEvent) {
+    this.olayda = canli;
+    try {
+      this.olayIsle(e);
+    } finally {
+      this.olayda = false;
+    }
+  }
+
+  private olayIsle(e: EngineEvent) {
     switch (e.type) {
       case "State":
         this.states = { ...this.states, [e.folder]: e.state };
@@ -652,7 +690,7 @@ class AppState {
         if (e.removed > 0) this.notify(t("Eski sürümler temizlendi: {n} dosya sürümü, {size} yer açıldı.", { n: e.removed, size: bytes(e.freed_bytes) }));
         break;
       case "Error":
-        this.logError(e.message, "senkron");
+        if (!canli) this.logError(e.message, "senkron");
         this.notify(e.message, "error", undefined, undefined, false);
         break;
     }

@@ -1,0 +1,777 @@
+// Kabuk: kenar çubuğu, başlık çubuğu, durum çubuğu, üye paneli ve bildirimler (App.svelte'nin karşılığı).
+import { Tema, Dil, Ikonlar, Ikon, Nokta, Dugme, IkonDugme, Rozet, Avatar, MenuSatiri, MenuKutusu, Cubuk, Donen, ScrollView, Cizgi } from "tema.slint";
+
+export struct KlasorOge {
+    id: string,
+    ad: string,
+    alt: string,
+    yol: string,
+    durum: int,
+    cakisma: int,
+    uyari: bool,
+    oran: float,
+    otomatik: bool,
+    benim: bool,
+}
+export struct ProfilOge { id: string, ad: string, alt: string, bas: string, aktif: bool }
+export struct PaylasilanOge { id: string, ad: string, alt: string, benim: bool, teklif: bool }
+export struct UyeOge {
+    id: string,
+    ad: string,
+    bas: string,
+    renk: color,
+    nokta: int,
+    alt: string,
+    rol: int,
+    seste: bool,
+    yayinda: bool,
+    dosya: string,
+    dosya-ek: string,
+    ipucu: string,
+    soluk: bool,
+    ben: bool,
+    konusuyor: bool,
+}
+export struct SesteOge { ad: string, bas: string, renk: color, ben: bool, yayinda: bool }
+// ton: 0 bilgi, 1 uyarı, 2 hata, 3 başarı, 4 senkron
+export struct Bildirim { id: int, yazi: string, ton: int, eylem: string }
+
+export global Kabuk {
+    in property <bool> hazir: false;
+    in property <bool> ekipte: false;
+    in property <string> ekip-adi;
+    in property <string> ekip-alt;
+    in property <[ProfilOge]> profiller;
+    // 0 klasörler, 2 etkinlik, 3 ayarlar (1 sohbet ayrı pencerede açılıyor)
+    in-out property <int> gorunum: 0;
+    in property <int> okunmamis: 0;
+    in property <bool> anilma: false;
+    in property <[KlasorOge]> klasorler;
+    in property <string> secili;
+    in property <[PaylasilanOge]> paylasilanlar;
+    in property <bool> paylasilan-goster: false;
+    in-out property <bool> uyeler-acik: true;
+    in property <[UyeOge]> uyeler;
+    in property <bool> davet-edebilir: true;
+    in property <bool> calisma-ipucu: false;
+    in property <string> aktarim;
+    in property <string> ses-durum;
+    in property <bool> duraklatildi: false;
+    in property <string> duraklat-yazi;
+    in property <int> yeni-hata: 0;
+    in property <[Bildirim]> bildirimler;
+    in property <bool> geciyor: false;
+    in property <string> gecis-yazi;
+    // 0 gizli, 1 hazır, 2 iniyor, 3 kuruluyor, 4 denetleniyor, 5 hata
+    in property <int> guncelleme-tur: 0;
+    in property <string> guncelleme-yazi;
+    in property <string> guncelleme-ipucu;
+    in property <float> guncelleme-oran: 0;
+    in property <bool> buyutulmus: false;
+    in property <bool> seste: false;
+    in property <bool> ses-baglaniyor: false;
+    in property <[SesteOge]> sestekiler;
+    in property <bool> surukleniyor: false;
+
+    callback gorunum-sec(int);
+    callback sohbet-ac();
+    callback klasor-sec(string);
+    callback paylas();
+    callback ekip-sec(string);
+    callback ekip-unut(string);
+    callback ekip-ekle();
+    callback profiller-yenile();
+    callback katil(string);
+    callback teklife-katil(string);
+    callback paylasim-kapat(string);
+    callback davet-et();
+    callback duraklat(int);
+    callback surdur();
+    callback hatalar-ac();
+    callback bildirim-eylem(int);
+    callback bildirim-kapat(int);
+    callback guncelleme-tik();
+    callback kucult();
+    callback buyut();
+    callback kapat();
+    callback surukle();
+    callback boyutla(int);
+    callback ses-ac();
+    callback palet-ac();
+    // klasör menüsü: senkron, ac, otomatik, gecmis, haric, ayarlar, kaldir, kaldir-paylasim
+    callback klasor-islem(string, string);
+}
+
+// ===== Ekip seçici (TeamSwitcher) =====
+component EkipSecici inherits Rectangle {
+    height: 64px;
+    in property <int> diger: 0;
+    menu := PopupWindow {
+        x: 0;
+        y: parent.height - 4px;
+        width: 268px;
+        close-policy: close-on-click-outside;
+        MenuKutusu {
+            VerticalLayout {
+                padding: 6px;
+                spacing: 2px;
+                Text { text: Dil.t("Ekiplerin"); color: Tema.faint; font-size: 11.5px; font-weight: 600; height: 26px; vertical-alignment: center; x: 10px; width: parent.width - 20px; }
+                for p in Kabuk.profiller: Rectangle {
+                    height: 46px;
+                    border-radius: 8px;
+                    background: p.aktif ? #ffffff0d : sat.has-hover ? #ffffff0a : transparent;
+                    HorizontalLayout {
+                        padding-left: 8px;
+                        padding-right: 8px;
+                        spacing: 10px;
+                        Rectangle {
+                            width: 28px; height: 28px; y: (parent.height - 28px) / 2;
+                            border-radius: 8px;
+                            background: Tema.ink-3;
+                            border-width: 1px; border-color: Tema.line;
+                            Text { text: p.bas; color: Tema.signal; font-weight: 600; font-size: 13px; }
+                        }
+                        VerticalLayout {
+                            alignment: center;
+                            Text { text: p.ad; color: Tema.text; font-size: 13.5px; font-weight: 500; overflow: elide; }
+                            Text { text: p.alt; color: Tema.faint; font-size: 11.5px; overflow: elide; }
+                        }
+                        if p.aktif: Ikon { y: (parent.height - 16px) / 2; yol: Ikonlar.check; renk: Tema.accent; kalinlik: 1.8px; }
+                        if !p.aktif && sat.has-hover: Rectangle {
+                            width: 22px; height: 22px; y: (parent.height - 22px) / 2;
+                            border-radius: 6px;
+                            background: xx.has-hover ? #f8717126 : transparent;
+                            Ikon { yol: Ikonlar.close; boy: 13px; renk: xx.has-hover ? Tema.bad : Tema.faint; }
+                            xx := TouchArea { mouse-cursor: pointer; clicked => { Kabuk.ekip-unut(p.id); } }
+                        }
+                    }
+                    sat := TouchArea {
+                        mouse-cursor: pointer;
+                        clicked => {
+                            menu.close();
+                            Kabuk.ekip-sec(p.id);
+                        }
+                    }
+                }
+                Cizgi { }
+                MenuSatiri {
+                    ikon: Ikonlar.plus;
+                    yazi: Dil.t("Ekip ekle");
+                    alt: Dil.t("Yeni ekip kur ya da davetle katıl");
+                    tik => {
+                        menu.close();
+                        Kabuk.ekip-ekle();
+                    }
+                }
+                Text {
+                    text: Dil.t("Aynı anda yalnızca seçili ekip senkronlanır. Diğer ekiplerin değişiklikleri o ekibe geçince gelir.")
+                        + (Kabuk.profiller.length > 1 ? "\n" + Dil.t("Ekipler arasında Ctrl+Shift+1…9 ile geçebilirsin.") : "");
+                    color: Tema.faint;
+                    font-size: 11.5px;
+                    wrap: word-wrap;
+                    x: 10px;
+                    width: parent.width - 20px;
+                }
+                Rectangle { height: 4px; }
+            }
+        }
+    }
+    HorizontalLayout {
+        padding-left: 6px;
+        padding-right: 8px;
+        spacing: 12px;
+        Rectangle {
+            width: 34px; height: 34px; y: (parent.height - 34px) / 2;
+            border-radius: 9px; background: #ffffff0d; clip: true;
+            Image { source: @image-url("logo.png"); width: 30px; height: 30px; }
+        }
+        VerticalLayout {
+            alignment: center;
+            Text { text: Kabuk.ekip-adi; color: Tema.text; font-family: Tema.display; font-size: 17px; font-weight: 600; overflow: elide; }
+            Text { text: Kabuk.ekip-alt; color: Tema.muted; font-size: 12.5px; overflow: elide; }
+        }
+        Ikon { y: (parent.height - 16px) / 2; yol: Ikonlar.updown; renk: ta.has-hover ? Tema.muted : Tema.faint; }
+    }
+    ta := TouchArea {
+        mouse-cursor: pointer;
+        clicked => {
+            Kabuk.profiller-yenile();
+            menu.show();
+        }
+    }
+    Rectangle { y: parent.height - 1px; x: -12px; width: parent.width + 24px; height: 1px; background: Tema.line; }
+}
+
+component NavSatir inherits Rectangle {
+    in property <string> ikon;
+    in property <string> yazi;
+    in property <bool> aktif;
+    in property <string> rozet: "";
+    callback tik();
+    height: 38px;
+    border-radius: 8px;
+    background: aktif ? #ffffff0f : ta.has-hover ? #ffffff0d : transparent;
+    if aktif: Rectangle { x: -12px; y: 8px; width: 2px; height: parent.height - 16px; background: Tema.accent; border-radius: 1px; }
+    HorizontalLayout {
+        padding-left: 10px;
+        padding-right: 10px;
+        spacing: 11px;
+        Ikon { y: (parent.height - 18px) / 2; boy: 18px; yol: ikon; renk: aktif ? Tema.accent : (ta.has-hover ? Tema.text : Tema.muted); }
+        Text { text: yazi; color: aktif || ta.has-hover ? Tema.text : Tema.muted; font-size: 14px; vertical-alignment: center; horizontal-stretch: 1; }
+        if rozet != "": Rozet { y: (parent.height - 18px) / 2; yazi: rozet; }
+    }
+    ta := TouchArea { mouse-cursor: pointer; clicked => { tik(); } }
+}
+
+// Klasör satırı ve "···" menüsü (FolderMenu)
+component KlasorSatir inherits Rectangle {
+    in property <KlasorOge> k;
+    in property <bool> aktif;
+    property <bool> kaldir-sor: false;
+    height: k.oran >= 0 ? 56px : 48px;
+    border-radius: 8px;
+    background: aktif ? #ffffff13 : ta.has-hover ? #ffffff0b : transparent;
+    border-width: aktif ? 1px : 0px;
+    border-color: Tema.line;
+    menu := PopupWindow {
+        x: parent.width - 30px;
+        y: parent.height - 2px;
+        width: 268px;
+        close-policy: close-on-click-outside;
+        MenuKutusu {
+            VerticalLayout {
+                padding: 6px;
+                spacing: 1px;
+                Text { text: k.ad; color: Tema.faint; font-size: 11.5px; font-weight: 600; height: 26px; vertical-alignment: center; x: 10px; overflow: elide; width: parent.width - 20px; }
+                if !kaldir-sor: VerticalLayout {
+                    spacing: 1px;
+                    MenuSatiri { ikon: Ikonlar.sync; yazi: Dil.t("Şimdi senkronla"); tik => { menu.close(); Kabuk.klasor-islem(k.id, "senkron"); } }
+                    MenuSatiri { ikon: Ikonlar.folder; yazi: Dil.t("Klasörü aç"); tik => { menu.close(); Kabuk.klasor-islem(k.id, "ac"); } }
+                    MenuSatiri { ikon: Ikonlar.sync; yazi: k.otomatik ? Dil.t("Otomatik senkronu kapat") : Dil.t("Otomatik senkronu aç"); tik => { menu.close(); Kabuk.klasor-islem(k.id, "otomatik"); } }
+                    MenuSatiri { ikon: Ikonlar.gecmis; yazi: Dil.t("Geçmişi göster"); tik => { menu.close(); Kabuk.klasor-islem(k.id, "gecmis"); } }
+                    MenuSatiri { ikon: Ikonlar.eye-off; yazi: Dil.t("Hariç tutulanlar"); tik => { menu.close(); Kabuk.klasor-islem(k.id, "haric"); } }
+                    MenuSatiri { ikon: Ikonlar.ayarlar; yazi: Dil.t("Klasör ayarları"); tik => { menu.close(); Kabuk.klasor-islem(k.id, "ayarlar"); } }
+                    Cizgi { }
+                    MenuSatiri { ikon: Ikonlar.trash; tehlike: true; yazi: Dil.t("RustSync'ten kaldır…"); tik => { kaldir-sor = true; } }
+                }
+                if kaldir-sor: VerticalLayout {
+                    spacing: 2px;
+                    Text { text: Dil.t("Dosyalar ve geçmişi bu bilgisayarda kalır, hiçbir şey silinmez."); color: Tema.muted; font-size: 12px; wrap: word-wrap; x: 10px; width: parent.width - 20px; }
+                    MenuSatiri {
+                        tehlike: true;
+                        yazi: Dil.t("RustSync'ten kaldır");
+                        alt: Dil.t("Bu bilgisayarda hiçbir ekipte senkronlanmaz. Ekiptekiler devam eder.");
+                        tik => { menu.close(); kaldir-sor = false; Kabuk.klasor-islem(k.id, "kaldir"); }
+                    }
+                    if k.benim: MenuSatiri {
+                        tehlike: true;
+                        yazi: Dil.t("Kaldır ve paylaşımı herkes için kapat");
+                        alt: Dil.t("Ekip listesinden de kalkar, kimse yeni katılamaz.");
+                        tik => { menu.close(); kaldir-sor = false; Kabuk.klasor-islem(k.id, "kaldir-paylasim"); }
+                    }
+                    MenuSatiri { yazi: Dil.t("Vazgeç"); tik => { kaldir-sor = false; } }
+                }
+            }
+        }
+    }
+    ta := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { Kabuk.klasor-sec(k.id); }
+        pointer-event(e) => {
+            if e.button == PointerEventButton.right && e.kind == PointerEventKind.up {
+                kaldir-sor = false;
+                menu.show();
+            }
+        }
+    }
+    HorizontalLayout {
+        padding-left: 10px;
+        padding-right: 4px;
+        spacing: 9px;
+        Nokta { y: (parent.height - 8px) / 2; durum: k.durum; }
+        VerticalLayout {
+            alignment: center;
+            spacing: 1px;
+            Text { text: k.ad; color: aktif || ta.has-hover ? Tema.text : Tema.muted; font-weight: 500; font-size: 14px; overflow: elide; }
+            Text { text: k.alt; color: aktif ? Tema.muted : Tema.faint; font-size: 11.5px; overflow: elide; }
+            if k.oran >= 0: Cubuk { height: 3px; oran: k.oran; }
+        }
+        if k.cakisma > 0: Rozet { y: (parent.height - 18px) / 2; yazi: k.cakisma; }
+        if k.cakisma == 0 && k.uyari: Rozet { y: (parent.height - 18px) / 2; yazi: "!"; zemin: Tema.warn; }
+        Rectangle {
+            width: 26px;
+            opacity: aktif || ta.has-hover || md.has-hover ? 1 : 0;
+            Rectangle {
+                width: 24px; height: 24px;
+                border-radius: 6px;
+                background: md.has-hover ? #ffffff14 : transparent;
+                Ikon { yol: Ikonlar.more; renk: Tema.muted; kalinlik: 1.8px; }
+            }
+            md := TouchArea {
+                mouse-cursor: pointer;
+                clicked => {
+                    kaldir-sor = false;
+                    menu.show();
+                }
+            }
+        }
+    }
+}
+
+// "Ekipte paylaşılan" kartları (SharedFolders)
+component PaylasilanKart inherits Rectangle {
+    in property <PaylasilanOge> p;
+    property <bool> sor: false;
+    height: lay.preferred-height;
+    border-radius: 9px;
+    background: Tema.glass;
+    border-width: 1px;
+    border-color: sor ? #f8717159 : Tema.line;
+    lay := VerticalLayout {
+        padding: 9px;
+        padding-left: 11px;
+        spacing: 7px;
+        HorizontalLayout {
+            spacing: 8px;
+            VerticalLayout {
+                alignment: center;
+                Text { text: p.ad; color: Tema.text; font-size: 13px; font-weight: 500; overflow: elide; }
+                Text { text: p.alt; color: Tema.faint; font-size: 11.5px; overflow: elide; }
+            }
+            if !sor: Dugme {
+                kucuk: true;
+                tur: 2;
+                yazi: p.benim && !p.teklif ? Dil.t("Yeniden katıl") : Dil.t("Katıl");
+                tik => { if p.teklif { Kabuk.teklife-katil(p.id); } else { Kabuk.katil(p.id); } }
+            }
+            if !sor && p.benim && !p.teklif: IkonDugme {
+                boy: 26px;
+                y: (parent.height - 26px) / 2;
+                ikon: Ikonlar.close;
+                tik => { sor = true; }
+            }
+        }
+        if sor: VerticalLayout {
+            spacing: 6px;
+            Text { text: Dil.t("Herkes için paylaşım kapansın mı? Dosyalar silinmez."); color: Tema.muted; font-size: 12px; wrap: word-wrap; }
+            HorizontalLayout {
+                spacing: 6px;
+                alignment: start;
+                Dugme { kucuk: true; tur: 3; yazi: Dil.t("Kapat"); tik => { sor = false; Kabuk.paylasim-kapat(p.id); } }
+                Dugme { kucuk: true; yazi: Dil.t("Vazgeç"); tik => { sor = false; } }
+            }
+        }
+    }
+}
+
+// Kenar çubuğunun altındaki ses kanalı kutusu. Asıl ses paneli canlı pencerede; burada kim var, katıl düğmesi.
+component SesKutusu inherits Rectangle {
+    height: lay.preferred-height;
+    border-radius: 10px;
+    background: Kabuk.seste ? #3ddc970f : Tema.glass;
+    border-width: 1px;
+    border-color: Kabuk.seste ? #3ddc9740 : Tema.line;
+    lay := VerticalLayout {
+        padding: 8px;
+        spacing: 4px;
+        Rectangle {
+            height: 30px;
+            border-radius: 7px;
+            background: ta.has-hover ? #ffffff0a : transparent;
+            HorizontalLayout {
+                padding-left: 6px;
+                padding-right: 6px;
+                spacing: 9px;
+                Ikon { y: (parent.height - 16px) / 2; yol: Ikonlar.speaker; renk: Kabuk.seste ? Tema.ok : Tema.muted; }
+                Text { text: Dil.t("Ses kanalı"); color: Tema.text; font-size: 13.5px; font-weight: 500; vertical-alignment: center; horizontal-stretch: 1; }
+                Text {
+                    text: Kabuk.seste ? Dil.t("Aç") : Kabuk.ses-baglaniyor ? Dil.t("Bağlanıyor…") : Dil.t("Katıl");
+                    color: Kabuk.seste ? Tema.ok : Tema.signal;
+                    font-size: 12.5px;
+                    font-weight: 600;
+                    vertical-alignment: center;
+                }
+            }
+            ta := TouchArea { mouse-cursor: pointer; clicked => { Kabuk.ses-ac(); } }
+        }
+        for s in Kabuk.sestekiler: HorizontalLayout {
+            padding-left: 8px;
+            spacing: 8px;
+            height: 26px;
+            Avatar { y: (parent.height - 20px) / 2; boy: 20px; bas: s.bas; renk: s.renk; }
+            Text { text: s.ad + (s.ben ? " (" + Dil.t("sen") + ")" : ""); color: Tema.muted; font-size: 12.5px; vertical-alignment: center; overflow: elide; horizontal-stretch: 1; }
+            if s.yayinda: Rectangle {
+                y: (parent.height - 16px) / 2;
+                height: 16px;
+                width: yy.preferred-width + 10px;
+                border-radius: 4px;
+                background: Tema.bad;
+                yy := Text { text: Dil.t("YAYINDA"); color: #ffffff; font-size: 9.5px; font-weight: 600; }
+            }
+        }
+    }
+}
+
+export component KenarCubugu inherits Rectangle {
+    width: 272px;
+    background: Tema.side;
+    Rectangle { x: parent.width - 1px; width: 1px; background: Tema.line; }
+    VerticalLayout {
+        padding-left: 12px;
+        padding-right: 12px;
+        padding-bottom: 12px;
+        spacing: 6px;
+        EkipSecici { }
+        Rectangle { height: 8px; }
+        // Arama kutusu: komut paleti
+        Rectangle {
+            height: 34px;
+            border-radius: 8px;
+            background: #ffffff08;
+            border-width: 1px;
+            border-color: ara.has-hover ? Tema.line-strong : Tema.line;
+            HorizontalLayout {
+                padding-left: 10px;
+                padding-right: 8px;
+                spacing: 9px;
+                Ikon { y: (parent.height - 14px) / 2; boy: 14px; yol: Ikonlar.search; renk: Tema.faint; }
+                Text { text: Dil.t("Git ya da komut ara"); color: ara.has-hover ? Tema.muted : Tema.faint; font-size: 13px; vertical-alignment: center; horizontal-stretch: 1; overflow: elide; }
+                Rectangle {
+                    y: (parent.height - 20px) / 2;
+                    height: 20px;
+                    width: kb.preferred-width + 10px;
+                    border-radius: 5px;
+                    border-width: 1px;
+                    border-color: Tema.line;
+                    kb := Text { text: "Ctrl K"; color: Tema.faint; font-size: 11px; }
+                }
+            }
+            ara := TouchArea { mouse-cursor: pointer; clicked => { Kabuk.palet-ac(); } }
+        }
+        Rectangle { height: 4px; }
+        NavSatir { ikon: Ikonlar.folder; yazi: Dil.t("Klasörler"); aktif: Kabuk.gorunum == 0; tik => { Kabuk.gorunum-sec(0); } }
+        NavSatir {
+            ikon: Ikonlar.chat;
+            yazi: Dil.t("Sohbet");
+            aktif: false;
+            rozet: Kabuk.okunmamis > 0 ? (Kabuk.anilma ? "@ " : "") + Kabuk.okunmamis : "";
+            tik => { Kabuk.sohbet-ac(); }
+        }
+        NavSatir { ikon: Ikonlar.activity; yazi: Dil.t("Etkinlik"); aktif: Kabuk.gorunum == 2; tik => { Kabuk.gorunum-sec(2); } }
+        NavSatir { ikon: Ikonlar.ayarlar; yazi: Dil.t("Ayarlar"); aktif: Kabuk.gorunum == 3; tik => { Kabuk.gorunum-sec(3); } }
+        Rectangle { height: 10px; }
+        HorizontalLayout {
+            padding-left: 6px;
+            height: 26px;
+            Text { text: Dil.t("Klasörler"); color: Tema.faint; font-size: 12.5px; font-weight: 600; vertical-alignment: center; horizontal-stretch: 1; }
+            IkonDugme { boy: 24px; ikon: Ikonlar.plus; tik => { Kabuk.paylas(); } }
+        }
+        ScrollView {
+            vertical-stretch: 1;
+            min-height: 60px;
+            VerticalLayout {
+                spacing: 2px;
+                alignment: start;
+                for k in Kabuk.klasorler: KlasorSatir { k: k; aktif: Kabuk.gorunum == 0 && Kabuk.secili == k.id; }
+                if Kabuk.klasorler.length == 0: Rectangle {
+                    height: 38px;
+                    border-radius: 8px;
+                    border-width: 1px;
+                    border-color: ek.has-hover ? Tema.line-strong : Tema.line;
+                    HorizontalLayout {
+                        alignment: center;
+                        spacing: 8px;
+                        Ikon { y: (parent.height - 14px) / 2; boy: 14px; yol: Ikonlar.plus; renk: Tema.muted; }
+                        Text { text: Dil.t("Klasör paylaş"); color: Tema.muted; vertical-alignment: center; }
+                    }
+                    ek := TouchArea { mouse-cursor: pointer; clicked => { Kabuk.paylas(); } }
+                }
+                if Kabuk.paylasilan-goster: VerticalLayout {
+                    spacing: 6px;
+                    padding-top: 14px;
+                    HorizontalLayout {
+                        padding-left: 6px;
+                        Text { text: Dil.t("Ekipte paylaşılan"); color: Tema.faint; font-size: 12.5px; font-weight: 600; }
+                    }
+                    for p in Kabuk.paylasilanlar: PaylasilanKart { p: p; }
+                }
+            }
+        }
+        SesKutusu { }
+    }
+}
+
+component PencereDugme inherits Rectangle {
+    in property <string> ikon;
+    in property <bool> kapat: false;
+    callback tik();
+    width: 46px;
+    height: 38px;
+    background: ta.has-hover ? (kapat ? #e81123 : #ffffff14) : transparent;
+    Ikon { yol: ikon; boy: 14px; kalinlik: 1.5px; renk: ta.has-hover ? (kapat ? #ffffff : Tema.text) : Tema.muted; }
+    ta := TouchArea { clicked => { tik(); } }
+}
+
+// Başlık çubuğu: sürüklenir, üye paneli düğmesi, güncelleme rozeti, pencere düğmeleri
+export component BaslikCubugu inherits Rectangle {
+    in property <bool> marka: false;
+    in property <bool> uye-dugmesi: true;
+    height: 38px;
+    TouchArea {
+        pointer-event(e) => {
+            if e.button == PointerEventButton.left && e.kind == PointerEventKind.down {
+                Kabuk.surukle();
+            }
+        }
+        double-clicked => { Kabuk.buyut(); }
+    }
+    if marka: HorizontalLayout {
+        x: 14px;
+        spacing: 8px;
+        Image { source: @image-url("logo.png"); width: 18px; height: 18px; y: (parent.height - 18px) / 2; }
+        Text { text: "RustSync"; color: Tema.text; font-family: Tema.display; font-weight: 600; font-size: 14px; vertical-alignment: center; }
+    }
+    HorizontalLayout {
+        alignment: end;
+        spacing: 6px;
+        if uye-dugmesi: IkonDugme {
+            y: (parent.height - 28px) / 2;
+            ikon: Ikonlar.users;
+            acik: Kabuk.uyeler-acik;
+            tik => { Kabuk.uyeler-acik = !Kabuk.uyeler-acik; }
+        }
+        if Kabuk.guncelleme-tur > 0: Rectangle {
+            y: (parent.height - 26px) / 2;
+            height: 26px;
+            width: gl.preferred-width + 18px;
+            border-radius: 13px;
+            background: Kabuk.guncelleme-tur == 1 ? (gt.has-hover ? #5b8cff40 : #5b8cff26) : #ffffff0a;
+            border-width: 1px;
+            border-color: Kabuk.guncelleme-tur == 1 ? #5b8cff80 : Kabuk.guncelleme-tur == 5 ? #f8717166 : Tema.line;
+            clip: true;
+            if Kabuk.guncelleme-tur == 2: Rectangle {
+                x: 0;
+                width: parent.width * Kabuk.guncelleme-oran;
+                background: #5b8cff33;
+            }
+            gl := HorizontalLayout {
+                x: 9px;
+                spacing: 7px;
+                if Kabuk.guncelleme-tur == 1: Rectangle { y: (parent.height - 7px) / 2; width: 7px; height: 7px; border-radius: 4px; background: Tema.accent; }
+                if Kabuk.guncelleme-tur == 3 || Kabuk.guncelleme-tur == 4: Donen { y: (parent.height - 12px) / 2; boy: 12px; }
+                Text { text: Kabuk.guncelleme-yazi; color: Kabuk.guncelleme-tur == 1 ? Tema.signal : Kabuk.guncelleme-tur == 5 ? Tema.bad : Tema.muted; font-size: 12px; font-weight: 600; vertical-alignment: center; }
+            }
+            gt := TouchArea { mouse-cursor: pointer; clicked => { Kabuk.guncelleme-tik(); } }
+        }
+        HorizontalLayout {
+            padding-left: 4px;
+            PencereDugme { ikon: Ikonlar.minus; tik => { Kabuk.kucult(); } }
+            PencereDugme { ikon: Kabuk.buyutulmus ? Ikonlar.restore : Ikonlar.expand; tik => { Kabuk.buyut(); } }
+            PencereDugme { ikon: Ikonlar.close; kapat: true; tik => { Kabuk.kapat(); } }
+        }
+    }
+}
+
+// Durum çubuğu (aktarım, ses, duraklat menüsü, hata izleme)
+export component DurumCubugu inherits Rectangle {
+    height: 28px;
+    background: #00000026;
+    Rectangle { y: 0; height: 1px; background: Tema.line; }
+    duraklat-menu := PopupWindow {
+        x: parent.width - 330px;
+        y: -282px;
+        width: 260px;
+        close-policy: close-on-click-outside;
+        MenuKutusu {
+            VerticalLayout {
+                padding: 6px;
+                spacing: 1px;
+                Text { text: Dil.t("Senkronu duraklat"); color: Tema.faint; font-size: 11.5px; font-weight: 600; height: 26px; vertical-alignment: center; x: 10px; width: parent.width - 20px; }
+                MenuSatiri { yazi: Dil.t("30 dakika"); tik => { duraklat-menu.close(); Kabuk.duraklat(1800); } }
+                MenuSatiri { yazi: Dil.t("1 saat"); tik => { duraklat-menu.close(); Kabuk.duraklat(3600); } }
+                MenuSatiri { yazi: Dil.t("3 saat"); tik => { duraklat-menu.close(); Kabuk.duraklat(10800); } }
+                MenuSatiri { yazi: Dil.t("Yarın sabaha kadar (08:00)"); tik => { duraklat-menu.close(); Kabuk.duraklat(-1); } }
+                MenuSatiri { yazi: Dil.t("Ben sürdürene kadar"); tik => { duraklat-menu.close(); Kabuk.duraklat(0); } }
+                Text {
+                    text: Dil.t("Dosyaların yine sürüm olarak kaydedilir, sadece ekiple gidip gelmez. Sohbet ve ses çalışmaya devam eder.");
+                    color: Tema.faint; font-size: 11.5px; wrap: word-wrap; x: 10px; width: parent.width - 20px;
+                }
+                Rectangle { height: 4px; }
+            }
+        }
+    }
+    HorizontalLayout {
+        padding-left: 14px;
+        padding-right: 10px;
+        spacing: 16px;
+        if Kabuk.aktarim != "": HorizontalLayout {
+            spacing: 7px;
+            Rectangle { y: (parent.height - 6px) / 2; width: 6px; height: 6px; border-radius: 3px; background: Tema.accent; }
+            Text { text: Kabuk.aktarim; color: Tema.muted; font-size: 12px; vertical-alignment: center; }
+        }
+        Rectangle { horizontal-stretch: 1; }
+        if Kabuk.ses-durum != "": HorizontalLayout {
+            spacing: 6px;
+            Ikon { y: (parent.height - 12px) / 2; boy: 12px; yol: Ikonlar.speaker; renk: Tema.ok; }
+            Text { text: Kabuk.ses-durum; color: Tema.ok; font-size: 12px; vertical-alignment: center; }
+        }
+        if Kabuk.duraklatildi: HorizontalLayout {
+            spacing: 7px;
+            Ikon { y: (parent.height - 11px) / 2; boy: 11px; yol: Ikonlar.pause; kalinlik: 2.2px; renk: Tema.warn; }
+            Text { text: Kabuk.duraklat-yazi; color: Tema.warn; font-size: 12px; vertical-alignment: center; }
+            Rectangle {
+                y: (parent.height - 20px) / 2;
+                height: 20px;
+                width: sy.preferred-width + 14px;
+                border-radius: 5px;
+                background: sd.has-hover ? #ff9a6233 : #ff9a621f;
+                sy := Text { text: Dil.t("Sürdür"); color: Tema.warn; font-size: 11.5px; font-weight: 600; }
+                sd := TouchArea { mouse-cursor: pointer; clicked => { Kabuk.surdur(); } }
+            }
+        }
+        if !Kabuk.duraklatildi: Rectangle {
+            width: dl.preferred-width + 12px;
+            border-radius: 5px;
+            background: dt.has-hover ? #ffffff0d : transparent;
+            dl := HorizontalLayout {
+                x: 6px;
+                spacing: 6px;
+                Ikon { y: (parent.height - 10px) / 2; boy: 10px; yol: Ikonlar.pause; kalinlik: 2.2px; renk: Tema.muted; }
+                Text { text: Dil.t("Duraklat"); color: dt.has-hover ? Tema.text : Tema.muted; font-size: 12px; vertical-alignment: center; }
+            }
+            dt := TouchArea { mouse-cursor: pointer; clicked => { duraklat-menu.show(); } }
+        }
+        Rectangle {
+            width: hl.preferred-width + 12px;
+            border-radius: 5px;
+            background: ht.has-hover ? #ffffff0d : transparent;
+            hl := HorizontalLayout {
+                x: 6px;
+                spacing: 6px;
+                Ikon { y: (parent.height - 13px) / 2; boy: 13px; yol: Ikonlar.warning; renk: Kabuk.yeni-hata > 0 ? Tema.bad : Tema.faint; }
+                if Kabuk.yeni-hata > 0: Text { text: Dil.t1("{n} yeni hata", Kabuk.yeni-hata); color: Tema.bad; font-size: 12px; vertical-alignment: center; }
+            }
+            ht := TouchArea { mouse-cursor: pointer; clicked => { Kabuk.hatalar-ac(); } }
+        }
+    }
+}
+
+// Sağdaki üye paneli (Members)
+export component UyePaneli inherits Rectangle {
+    width: 260px;
+    Rectangle { x: 0; width: 1px; background: Tema.line; }
+    VerticalLayout {
+        padding: 16px;
+        padding-top: 14px;
+        spacing: 10px;
+        HorizontalLayout {
+            height: 30px;
+            spacing: 6px;
+            Text { text: Dil.t("Üyeler"); color: Tema.text; font-family: Tema.display; font-weight: 600; font-size: 15px; vertical-alignment: center; }
+            Text { text: Kabuk.uyeler.length; color: Tema.faint; font-size: 13px; vertical-alignment: center; horizontal-stretch: 1; }
+            if Kabuk.davet-edebilir: Dugme { kucuk: true; tur: 2; yazi: Dil.t("Davet et"); tik => { Kabuk.davet-et(); } }
+        }
+        ScrollView {
+            vertical-stretch: 1;
+            VerticalLayout {
+                alignment: start;
+                spacing: 4px;
+                for u in Kabuk.uyeler: Rectangle {
+                    height: 50px;
+                    opacity: u.soluk ? 0.45 : 1;
+                    HorizontalLayout {
+                        spacing: 11px;
+                        Avatar { y: (parent.height - 34px) / 2; boy: 34px; bas: u.bas; renk: u.renk; nokta: u.nokta; konusuyor: u.konusuyor; }
+                        VerticalLayout {
+                            alignment: center;
+                            spacing: 1px;
+                            HorizontalLayout {
+                                spacing: 5px;
+                                Text { text: u.ad; color: Tema.text; font-size: 14px; font-weight: 500; overflow: elide; }
+                                if u.ben: Text { text: "(" + Dil.t("sen") + ")"; color: Tema.faint; font-size: 13px; }
+                                if u.rol == 2: Ikon { y: (parent.height - 12px) / 2; boy: 12px; yol: Ikonlar.crown; renk: Tema.warn; }
+                                if u.rol == 1: Ikon { y: (parent.height - 12px) / 2; boy: 12px; yol: Ikonlar.shield; renk: Tema.signal; }
+                                if u.seste: Ikon { y: (parent.height - 12px) / 2; boy: 12px; yol: Ikonlar.speaker; renk: Tema.ok; }
+                                if u.yayinda: Rectangle {
+                                    y: (parent.height - 15px) / 2;
+                                    height: 15px;
+                                    width: yt.preferred-width + 8px;
+                                    border-radius: 4px;
+                                    background: Tema.bad;
+                                    yt := Text { text: Dil.t("YAYINDA"); color: #ffffff; font-size: 9px; font-weight: 600; }
+                                }
+                                Rectangle { horizontal-stretch: 1; }
+                            }
+                            if u.dosya != "": HorizontalLayout {
+                                spacing: 6px;
+                                Rectangle { y: (parent.height - 6px) / 2; width: 6px; height: 6px; border-radius: 3px; background: Tema.ok; }
+                                Text { text: u.dosya; color: Tema.muted; font-size: 12px; overflow: elide; }
+                                if u.dosya-ek != "": Text { text: u.dosya-ek; color: Tema.faint; font-size: 12px; }
+                                Rectangle { horizontal-stretch: 1; }
+                            }
+                            if u.dosya == "": Text { text: u.alt; color: Tema.faint; font-size: 12px; overflow: elide; }
+                        }
+                    }
+                }
+                if Kabuk.calisma-ipucu: Text {
+                    text: Dil.t("Yeşil nokta: üyenin henüz gönderilmemiş değişikliği olan dosya. Aynı dosyada çalışmadan önce haber ver.");
+                    color: Tema.faint; font-size: 12px; wrap: word-wrap;
+                }
+            }
+        }
+    }
+}
+
+// Sağ alttaki bildirimler
+export component Bildirimler inherits VerticalLayout {
+    width: 380px;
+    spacing: 8px;
+    alignment: end;
+    for b in Kabuk.bildirimler: Rectangle {
+        height: bl.preferred-height;
+        border-radius: 11px;
+        background: #151a27;
+        border-width: 1px;
+        border-color: b.ton == 2 ? #f8717166 : b.ton == 1 ? Tema.warn-line : b.ton == 3 ? #3ddc9759 : Tema.line-strong;
+        drop-shadow-blur: 20px;
+        drop-shadow-color: #00000080;
+        drop-shadow-offset-y: 6px;
+        bl := HorizontalLayout {
+            padding: 11px;
+            padding-left: 13px;
+            spacing: 10px;
+            Rectangle {
+                width: 8px;
+                Rectangle {
+                    y: 6px; width: 7px; height: 7px; border-radius: 4px;
+                    background: b.ton == 2 ? Tema.bad : b.ton == 1 ? Tema.warn : b.ton == 3 ? Tema.ok : b.ton == 4 ? Tema.signal : Tema.accent;
+                }
+            }
+            Text { text: b.yazi; color: Tema.text; font-size: 13px; wrap: word-wrap; vertical-alignment: center; }
+            if b.eylem != "": Dugme { kucuk: true; tur: 2; yazi: b.eylem; height: self.preferred-height; y: (parent.height - self.height) / 2; tik => { Kabuk.bildirim-eylem(b.id); } }
+            IkonDugme { boy: 22px; y: 0; ikon: Ikonlar.close; tik => { Kabuk.bildirim-kapat(b.id); } }
+        }
+    }
+}
+
+// Ekip değişirken üstte ince çubuk ve ortada kart
+export component GecisPerdesi inherits Rectangle {
+    background: #05070b80;
+    TouchArea { }
+    Rectangle {
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        height: 46px;
+        width: gl.preferred-width + 36px;
+        border-radius: 12px;
+        background: #151a27;
+        border-width: 1px;
+        border-color: Tema.line-strong;
+        gl := HorizontalLayout {
+            x: 18px;
+            spacing: 10px;
+            Donen { y: (parent.height - 14px) / 2; }
+            Text { text: Kabuk.gecis-yazi; color: Tema.text; font-size: 14px; vertical-alignment: center; }
+        }
+    }
+}
