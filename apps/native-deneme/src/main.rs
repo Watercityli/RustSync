@@ -1,189 +1,165 @@
-//! Ana pencerenin WebView'siz hali, deneme. Klasörler, dosya listesi ve geçmiş burada
-//! tamamen Rust + Slint ile çiziliyo; tarayıcı motoru hiç yüklenmiyo.
-//! Sohbet, arama ve ortak düzenleme bu denemede yok, onlar açılınca WebView gelecek (rapora bak).
+//! Ana pencerenin WebView'siz hali, deneme. Görünüş ui/ana.slint'te, şimdiki Pano ekranının aynısı;
+//! veriler gerçek motordan geliyo (klasörler, durum, dosyalar, geçmiş, boyutlar, üyeler).
+//! Sohbet, arama ve ortak düzenleme bu denemede yok, onlar açılınca WebView gelecek.
 //!
 //! Kullanım:
 //!   rustsync-native-deneme            -> geçici klasörde örnek veriyle açılır
 //!   rustsync-native-deneme --veri DIR -> var olan veri klasörünü kullanır (asıl uygulama kapalıyken!)
 
+use std::cell::RefCell;
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::sync::Arc;
 
 use rustsync_core::engine::{Engine, EngineEvent, FolderState};
 use rustsync_core::net::NetMode;
-use slint::{ModelRc, SharedString, VecModel};
+use rustsync_core::store::{ChangeKind, CommitInfo};
+use slint::{Color, ModelRc, SharedString, VecModel};
 use uuid::Uuid;
 
-slint::slint! {
-    #[edition = "1.19"]
-    import { ListView, Button } from "std-widgets.slint";
+slint::include_modules!();
 
-    export struct Klasor { ad: string, durum: string, renk: color }
-    export struct Dosya { ad: string, boyut: string, klasor_mu: bool }
-    export struct Kayit { yazan: string, zaman: string, ozet: string }
+/// Arayüz iş parçacığında yaşayan küçük durum.
+struct Durum {
+    ids: Vec<Uuid>,
+    durumlar: HashMap<Uuid, FolderState>,
+    yol: String,
+}
 
-    component Sekme inherits Rectangle {
-        in property <string> yazi;
-        in property <bool> secili;
-        callback tik();
-        height: 30px;
-        border-radius: 6px;
-        background: secili ? #2b3240 : transparent;
-        Text { text: yazi; color: secili ? #ffffff : #9aa3b2; font-size: 13px; horizontal-alignment: center; vertical-alignment: center; }
-        TouchArea { clicked => { tik(); } }
+/// Sol listedeki alt yazı ve nokta rengi: 0 soluk, 1 yeşil, 2 mavi, 3 kırmızı, 4 içi boş
+fn kisa_durum(s: &FolderState) -> (String, i32) {
+    match s {
+        FolderState::Idle => ("Hazır".into(), 0),
+        FolderState::Waiting { remaining_secs } => (format!("{remaining_secs} sn sonra gönderilecek"), 2),
+        FolderState::Syncing => ("Senkronlanıyor…".into(), 2),
+        FolderState::Synced { .. } => ("Senkronda".into(), 1),
+        FolderState::Conflict { conflicts } => (format!("{} çakışma", conflicts.len()), 3),
+        FolderState::PeerOffline => ("Diğer cihazlar çevrim dışı".into(), 0),
+        FolderState::PeerConflict => ("Karşı tarafta çakışma".into(), 3),
+        FolderState::Manual { pending } => (if *pending { "Gönderilmeyi bekliyor" } else { "Elle senkron" }.into(), 4),
+        FolderState::Paused { .. } => ("Duraklatıldı".into(), 4),
+        FolderState::Pending { paths } => (format!("{} değişiklik bekliyor", paths.len()), 2),
+        FolderState::DiskFull { .. } => ("Disk dolu".into(), 3),
+        FolderState::Error { message } => (message.clone(), 3),
     }
+}
 
-    export component AnaPencere inherits Window {
-        title: "RustSync (native deneme)";
-        preferred-width: 980px;
-        preferred-height: 640px;
-        background: #14171c;
-
-        in property <[Klasor]> klasorler;
-        in property <[Dosya]> dosyalar;
-        in property <[Kayit]> gecmis;
-        in property <string> yol: "";
-        in-out property <int> secili: 0;
-        in-out property <int> sekme: 0;
-        callback klasor_sec(int);
-        callback ac(string);
-        callback yukari();
-        callback senkronla();
-
-        HorizontalLayout {
-            // Sol taraf: klasörler
-            Rectangle {
-                width: 260px;
-                background: #1a1e25;
-                VerticalLayout {
-                    padding: 12px;
-                    spacing: 8px;
-                    Text { text: "Klasörler"; color: #e6e9ef; font-size: 15px; font-weight: 700; }
-                    ListView {
-                        for k[i] in klasorler: Rectangle {
-                            height: 52px;
-                            border-radius: 8px;
-                            background: i == secili ? #2b3240 : (ta.has-hover ? #222731 : transparent);
-                            HorizontalLayout {
-                                padding: 8px;
-                                spacing: 10px;
-                                Rectangle { width: 8px; height: 8px; y: (parent.height - 8px) / 2; border-radius: 4px; background: k.renk; }
-                                VerticalLayout {
-                                    alignment: center;
-                                    Text { text: k.ad; color: #e6e9ef; font-size: 13px; overflow: elide; }
-                                    Text { text: k.durum; color: #8d96a6; font-size: 11px; overflow: elide; }
-                                }
-                            }
-                            ta := TouchArea { clicked => { secili = i; klasor_sec(i); } }
-                        }
-                    }
-                    Button { text: "Şimdi senkronla"; clicked => { senkronla(); } }
-                }
-            }
-            // Sağ taraf: dosyalar / geçmiş
-            VerticalLayout {
-                padding: 14px;
-                spacing: 10px;
-                HorizontalLayout {
-                    spacing: 6px;
-                    alignment: start;
-                    Sekme { width: 90px; yazi: "Dosyalar"; secili: sekme == 0; tik => { sekme = 0; } }
-                    Sekme { width: 90px; yazi: "Geçmiş"; secili: sekme == 1; tik => { sekme = 1; } }
-                }
-                if sekme == 0: VerticalLayout {
-                    spacing: 6px;
-                    HorizontalLayout {
-                        spacing: 8px;
-                        Button { text: "↑"; width: 36px; enabled: yol != ""; clicked => { yukari(); } }
-                        Text { text: yol == "" ? "/" : "/" + yol; color: #8d96a6; vertical-alignment: center; overflow: elide; }
-                    }
-                    ListView {
-                        for d in dosyalar: Rectangle {
-                            height: 34px;
-                            background: dt.has-hover ? #1d222a : transparent;
-                            HorizontalLayout {
-                                padding-left: 8px; padding-right: 8px; spacing: 10px;
-                                // Emoji fontu her sistemde yok, simgeyi kendimiz çiziyoz: sarı dolu kutu klasör, gri çerçeve dosya.
-                                Rectangle {
-                                    width: 16px;
-                                    Rectangle {
-                                        width: 14px; height: d.klasor-mu ? 11px : 15px; border-radius: 2px;
-                                        background: d.klasor-mu ? #e0a93a : transparent;
-                                        border-width: d.klasor-mu ? 0px : 1.5px; border-color: #8d96a6;
-                                    }
-                                }
-                                Text { text: d.ad; color: #e6e9ef; vertical-alignment: center; overflow: elide; }
-                                Text { text: d.boyut; color: #8d96a6; vertical-alignment: center; horizontal-alignment: right; width: 90px; }
-                            }
-                            dt := TouchArea { clicked => { if d.klasor-mu { ac(d.ad); } } }
-                        }
-                    }
-                }
-                if sekme == 1: ListView {
-                    for g in gecmis: Rectangle {
-                        height: 54px;
-                        VerticalLayout {
-                            padding: 6px;
-                            Text { text: g.ozet; color: #e6e9ef; overflow: elide; }
-                            Text { text: g.yazan + " · " + g.zaman; color: #8d96a6; font-size: 11px; }
-                        }
-                    }
-                }
-            }
+/// Durum kartındaki büyük başlık ve altındaki açıklama
+fn uzun_durum(s: &FolderState) -> (String, String) {
+    match s {
+        FolderState::Waiting { remaining_secs } => {
+            (format!("{remaining_secs} sn sonra gönderilecek"), "Kaydetmeye devam ettikçe sayaç baştan başlar.".into())
+        }
+        FolderState::Synced { at } => ("Her şey senkronda".into(), format!("Son senkron {}.", zaman(*at))),
+        FolderState::Syncing => ("Senkronlanıyor".into(), "Değişiklikler ekibe gidiyor.".into()),
+        FolderState::Idle => ("Hazır".into(), "Bir dosyayı kaydettiğinde kendiliğinden gönderilir.".into()),
+        diger => {
+            let (k, _) = kisa_durum(diger);
+            (k, "Ayrıntılar asıl uygulamadaki gibi burada görünecek.".into())
         }
     }
 }
 
-/// Motorla arayüz arasında taşınan küçük durum; arayüz iş parçacığında yaşıyo.
-struct Durum {
-    ids: Vec<Uuid>,
-    yol: String,
-}
-
-fn durum_yazisi(s: &FolderState) -> (String, slint::Color) {
-    let gri = slint::Color::from_rgb_u8(120, 128, 140);
-    let yesil = slint::Color::from_rgb_u8(62, 201, 122);
-    let sari = slint::Color::from_rgb_u8(240, 180, 60);
-    let kirmizi = slint::Color::from_rgb_u8(235, 80, 80);
-    match s {
-        FolderState::Idle => ("Hazır".into(), gri),
-        FolderState::Waiting { remaining_secs } => (format!("{remaining_secs} sn sonra senkron"), sari),
-        FolderState::Syncing => ("Senkronlanıyor…".into(), sari),
-        FolderState::Synced { .. } => ("Senkronda".into(), yesil),
-        FolderState::Conflict { conflicts } => (format!("{} çakışma", conflicts.len()), kirmizi),
-        FolderState::PeerOffline => ("Karşı taraf çevrimdışı".into(), gri),
-        FolderState::PeerConflict => ("Karşı tarafta çakışma".into(), kirmizi),
-        FolderState::Manual { pending } => (if *pending { "Elle senkron, bekleyen var" } else { "Elle senkron" }.into(), gri),
-        FolderState::Paused { .. } => ("Duraklatıldı".into(), gri),
-        FolderState::Pending { paths } => (format!("{} değişiklik bekliyo", paths.len()), sari),
-        FolderState::DiskFull { .. } => ("Disk dolu".into(), kirmizi),
-        FolderState::Error { message } => (message.clone(), kirmizi),
-    }
-}
-
-fn boyut(b: Option<u64>) -> String {
+fn boyut(b: u64) -> String {
     match b {
-        None => String::new(),
-        Some(b) if b < 1024 => format!("{b} B"),
-        Some(b) if b < 1024 * 1024 => format!("{:.1} KB", b as f64 / 1024.0),
-        Some(b) => format!("{:.1} MB", b as f64 / 1024.0 / 1024.0),
+        b if b < 1024 => format!("{b} B"),
+        b if b < 1024 * 1024 => format!("{:.0} KB", b as f64 / 1024.0),
+        b if b < 1024 * 1024 * 1024 => format!("{:.0} MB", b as f64 / 1024.0 / 1024.0),
+        b => format!("{:.1} GB", b as f64 / 1024.0 / 1024.0 / 1024.0),
     }
 }
 
-/// Örnek veri: birkaç klasör, alt klasör ve dosya. Ekran görüntüsündeki gibi dolu dursun diye.
+/// 1284 -> "1.284" (Türkçe binlik ayıracı)
+fn sayi(n: u64) -> String {
+    let s = n.to_string();
+    let mut out = String::new();
+    for (i, c) in s.chars().enumerate() {
+        if i > 0 && (s.len() - i) % 3 == 0 {
+            out.push('.');
+        }
+        out.push(c);
+    }
+    out
+}
+
+fn zaman(t: i64) -> String {
+    let simdi = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs() as i64).unwrap_or(t);
+    match simdi - t {
+        s if s < 60 => "az önce".into(),
+        s if s < 3600 => format!("{} dk önce", s / 60),
+        s if s < 86400 => format!("{} sa önce", s / 3600),
+        s => format!("{} gün önce", s / 86400),
+    }
+}
+
+fn bas_harfler(ad: &str) -> String {
+    let parca: Vec<&str> = ad.split(|c: char| c == ' ' || c == '-').filter(|p| !p.is_empty()).collect();
+    match parca.as_slice() {
+        [] => "?".into(),
+        [tek] => tek.chars().next().map(|c| c.to_uppercase().collect()).unwrap_or_default(),
+        [a, b, ..] => format!("{}{}", a.chars().next().unwrap_or('?'), b.chars().next().unwrap_or('?')).to_uppercase(),
+    }
+}
+
+/// Avatar rengi isimden; Svelte'deki Avatar ile aynı fikir (sabit, ada göre).
+fn avatar_rengi(ad: &str) -> Color {
+    const PALET: [(u8, u8, u8); 4] = [(154, 140, 255), (94, 200, 222), (124, 92, 230), (80, 214, 196)];
+    let h = ad.bytes().fold(7u32, |h, b| h.wrapping_mul(31).wrapping_add(b as u32));
+    let (r, g, b) = PALET[(h % 4) as usize];
+    Color::from_rgb_u8(r, g, b)
+}
+
+/// Geçmişteki her değişen dosyayı ayrı satır yap (Pano'daki "Son değişiklikler" gibi)
+fn satirlar(gecmis: &[CommitInfo], en_cok: usize) -> Vec<Degisiklik> {
+    let mut out = vec![];
+    for c in gecmis {
+        for f in &c.changed {
+            let yol = f.path.to_string_lossy().replace('\\', "/");
+            let uzanti = f.path.extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default();
+            let tur = match uzanti.as_str() {
+                "md" | "txt" | "pdf" | "doc" | "docx" => 1,
+                "png" | "jpg" | "jpeg" | "gif" | "svg" | "webp" => 2,
+                _ => 0,
+            };
+            let fiil = match f.kind {
+                ChangeKind::Added => "ekledi",
+                ChangeKind::Modified => "değiştirdi",
+                ChangeKind::Deleted => "sildi",
+                ChangeKind::Renamed { .. } => "taşıdı",
+            };
+            out.push(Degisiklik {
+                yol: yol.into(),
+                uzanti: if uzanti.is_empty() { "—".into() } else { uzanti.chars().take(4).collect::<String>().into() },
+                alt: format!("{} {}, {}", c.author, fiil, zaman(c.time)).into(),
+                artan: f.additions.filter(|n| *n > 0).map(|n| format!("+{n}")).unwrap_or_default().into(),
+                azalan: f.deletions.filter(|n| *n > 0).map(|n| format!("−{n}")).unwrap_or_default().into(),
+                tur,
+            });
+            if out.len() >= en_cok {
+                return out;
+            }
+        }
+    }
+    out
+}
+
+/// Örnek veri: README görüntüsündeki gibi bir proje klasörü, ikinci bir sürümle birlikte.
 fn ornek_doldur(kok: &Path) -> anyhow::Result<Vec<PathBuf>> {
     let mut out = vec![];
     for (ad, dosyalar) in [
-        ("Proje", &["README.md", "src/main.rs", "src/lib.rs", "docs/plan.md", "logo.png"][..]),
-        ("Ödevler", &["fizik/bolum4.pdf", "matris/notlar.txt", "c++/odev1.cpp"][..]),
-        ("Fotoğraflar", &["2026/tatil1.jpg", "2026/tatil2.jpg"][..]),
+        (
+            "ornek-proje",
+            &["src/motor/pid.rs", "src/motor/mod.rs", "src/planlayici.rs", "notlar/eski.md", "assets/logo.png", "README.md"][..],
+        ),
+        ("tasarimlar", &["kapak.png", "renkler.txt"][..]),
+        ("portfolio", &["index.html", "stil.css"][..]),
     ] {
         let d = kok.join(ad);
         for f in dosyalar {
             let p = d.join(f);
             std::fs::create_dir_all(p.parent().unwrap())?;
-            std::fs::write(&p, format!("{f} içeriği\n").repeat(200))?;
+            std::fs::write(&p, format!("// {f}\n").repeat(40))?;
         }
         out.push(d);
     }
@@ -193,10 +169,10 @@ fn ornek_doldur(kok: &Path) -> anyhow::Result<Vec<PathBuf>> {
 fn main() -> anyhow::Result<()> {
     let args: Vec<String> = std::env::args().collect();
     let veri_arg = args.iter().position(|a| a == "--veri").and_then(|i| args.get(i + 1)).map(PathBuf::from);
-    let _gecici = tempfile::tempdir()?;
+    let gecici = tempfile::tempdir()?;
     let (veri, ornek) = match veri_arg {
         Some(v) => (v, false),
-        None => (_gecici.path().join("veri"), true),
+        None => (gecici.path().join("veri"), true),
     };
 
     // Motor kendi tokio'sunda arka planda koşuyo; arayüz ana iş parçacığında.
@@ -204,57 +180,121 @@ fn main() -> anyhow::Result<()> {
     let (engine, mut olaylar) = rt.block_on(Engine::start(veri, NetMode::Internet))?;
     let engine = Arc::new(engine);
     if ornek {
-        for d in ornek_doldur(&_gecici.path().join("klasorler"))? {
-            rt.block_on(engine.add_folder(d, true, None))?;
+        let _ = engine.set_device_name("Masaüstü");
+        let _ = rt.block_on(engine.create_team("Atölye Ekibi"));
+        let klasorler = ornek_doldur(&gecici.path().join("klasorler"))?;
+        for d in &klasorler {
+            rt.block_on(engine.add_folder(d.clone(), true, None))?;
         }
+        // İkinci sürüm: birkaç dosya değişsin ki geçmişte +/- görünsün
+        let p = &klasorler[0];
+        std::fs::write(p.join("src/motor/pid.rs"), "// pid ayarı\nfn kp() -> f32 { 1.2 }\n".repeat(60))?;
+        std::fs::remove_file(p.join("notlar/eski.md"))?;
+        std::fs::write(p.join("README.md"), "# ornek-proje\n\nKurulum ve kullanım.\n".repeat(20))?;
     }
 
     let ui = AnaPencere::new()?;
     let klasor_model = Rc::new(VecModel::<Klasor>::default());
     let dosya_model = Rc::new(VecModel::<Dosya>::default());
-    let gecmis_model = Rc::new(VecModel::<Kayit>::default());
+    let degisiklik_model = Rc::new(VecModel::<Degisiklik>::default());
+    let gecmis_model = Rc::new(VecModel::<Degisiklik>::default());
+    let uye_model = Rc::new(VecModel::<Uye>::default());
     ui.set_klasorler(ModelRc::from(klasor_model.clone()));
     ui.set_dosyalar(ModelRc::from(dosya_model.clone()));
+    ui.set_degisiklikler(ModelRc::from(degisiklik_model.clone()));
     ui.set_gecmis(ModelRc::from(gecmis_model.clone()));
+    ui.set_uyeler(ModelRc::from(uye_model.clone()));
 
-    let durum = Rc::new(std::cell::RefCell::new(Durum { ids: vec![], yol: String::new() }));
-    for f in engine.settings().folders {
+    // Ekip ve üyeler
+    let ayarlar = engine.settings();
+    match engine.team() {
+        Some(t) => {
+            let acik = t.members.iter().filter(|m| m.me || m.online == Some(true)).count();
+            ui.set_ekip_adi(t.name.clone().into());
+            ui.set_ekip_alt(format!("{acik} / {} üye çevrim içi", t.members.len()).into());
+            ui.set_cevrimici(acik as i32);
+            for m in &t.members {
+                let cevrimici = m.me || m.online == Some(true);
+                uye_model.push(Uye {
+                    ad: m.name.clone().into(),
+                    bas: bas_harfler(&m.name).into(),
+                    alt: if m.me { "Bu bilgisayar" } else if cevrimici { "Çevrim içi" } else { "Çevrim dışı" }.into(),
+                    renk: avatar_rengi(&m.name),
+                    cevrimici,
+                    ben: m.me,
+                });
+            }
+        }
+        None => {
+            ui.set_ekip_adi(ayarlar.device_name.clone().into());
+            ui.set_ekip_alt("Ekip yok".into());
+        }
+    }
+
+    let durum = Rc::new(RefCell::new(Durum { ids: vec![], durumlar: HashMap::new(), yol: String::new() }));
+    for f in &ayarlar.folders {
         let ad = f.path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
-        let (yazi, renk) = durum_yazisi(&FolderState::Idle);
-        klasor_model.push(Klasor { ad: ad.into(), durum: yazi.into(), renk });
+        let (yazi, renk) = kisa_durum(&FolderState::Idle);
+        klasor_model.push(Klasor { ad: ad.into(), alt: yazi.into(), durum: renk });
         durum.borrow_mut().ids.push(f.id);
     }
 
-    // Seçili klasörün dosyalarını ve geçmişini doldurur. Hepsi kısa iş, ama yine de motorun tokio'sunda.
+    // Durum kartını seçili klasöre göre yazar
+    let durum_karti = {
+        let (durum, ui_zayif) = (durum.clone(), ui.as_weak());
+        Rc::new(move || {
+            let ui = ui_zayif.unwrap();
+            let d = durum.borrow();
+            let Some(id) = d.ids.get(ui.get_secili() as usize) else { return };
+            let s = d.durumlar.get(id).cloned().unwrap_or(FolderState::Idle);
+            let (b, a) = uzun_durum(&s);
+            ui.set_durum_baslik(b.into());
+            ui.set_durum_alt(a.into());
+        })
+    };
+
+    // Seçili klasörün başlığını, dosyalarını, geçmişini ve boyutunu doldurur
     let yenile = {
         let (engine, rt, durum, ui_zayif) = (engine.clone(), rt.clone(), durum.clone(), ui.as_weak());
-        let (dosya_model, gecmis_model) = (dosya_model.clone(), gecmis_model.clone());
+        let (dosya_model, degisiklik_model, gecmis_model) = (dosya_model.clone(), degisiklik_model.clone(), gecmis_model.clone());
+        let durum_karti = durum_karti.clone();
         Rc::new(move || {
-            let d = durum.borrow();
-            let Some(&id) = d.ids.get(ui_zayif.unwrap().get_secili() as usize) else { return };
-            let liste = engine.browse(id, Path::new(&d.yol)).unwrap_or_default();
+            let ui = ui_zayif.unwrap();
+            let (id, yol) = {
+                let d = durum.borrow();
+                let Some(&id) = d.ids.get(ui.get_secili() as usize) else { return };
+                (id, d.yol.clone())
+            };
+            if let Ok(kok) = engine.folder_root(id) {
+                ui.set_baslik(kok.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default().into());
+                ui.set_klasor_yolu(kok.display().to_string().into());
+            }
+            let cfg = engine.settings().folders.into_iter().find(|f| f.id == id);
+            ui.set_otomatik(cfg.map(|c| c.auto_sync).unwrap_or(true));
+            let liste = engine.browse(id, Path::new(&yol)).unwrap_or_default();
+            let (mut klasorler, mut dosyalar): (Vec<_>, Vec<_>) = liste.into_iter().filter(|e| !e.ignored).partition(|e| e.is_dir);
+            klasorler.sort_by_key(|e| e.name.to_lowercase());
+            dosyalar.sort_by_key(|e| e.name.to_lowercase());
             dosya_model.set_vec(
-                liste
+                klasorler
                     .into_iter()
-                    .filter(|e| !e.ignored)
-                    .map(|e| Dosya { ad: e.name.into(), boyut: boyut(e.size).into(), klasor_mu: e.is_dir })
+                    .chain(dosyalar)
+                    .map(|e| Dosya { ad: e.name.into(), boyut: e.size.map(boyut).unwrap_or_default().into(), klasor_mu: e.is_dir })
                     .collect::<Vec<_>>(),
             );
+            ui.set_dosya_yolu(SharedString::from(yol.as_str()));
             let gecmis = rt.block_on(engine.history(id, 200)).unwrap_or_default();
-            gecmis_model.set_vec(
-                gecmis
-                    .into_iter()
-                    .map(|c| {
-                        let ozet = match c.changed.len() {
-                            0 if c.merge => "Birleştirme".to_string(),
-                            1 => c.changed[0].path.display().to_string(),
-                            n => format!("{} ve {} dosya daha", c.changed[0].path.display(), n - 1),
-                        };
-                        Kayit { yazan: c.author.into(), zaman: zaman(c.time).into(), ozet: ozet.into() }
-                    })
-                    .collect::<Vec<_>>(),
-            );
-            ui_zayif.unwrap().set_yol(SharedString::from(d.yol.as_str()));
+            degisiklik_model.set_vec(satirlar(&gecmis, 6));
+            gecmis_model.set_vec(satirlar(&gecmis, 500));
+            if let Ok(b) = rt.block_on(engine.folder_size(id)) {
+                ui.set_dosya_boyutu(boyut(b.files_bytes).into());
+                ui.set_dosya_sayisi(sayi(b.files).into());
+                ui.set_gecmis_boyutu(boyut(b.history_bytes).into());
+                let toplam = b.files_bytes + b.history_bytes;
+                ui.set_toplam_boyut(boyut(toplam).into());
+                ui.set_dosya_orani(if toplam == 0 { 1.0 } else { b.files_bytes as f32 / toplam as f32 });
+            }
+            durum_karti();
         })
     };
 
@@ -295,40 +335,74 @@ fn main() -> anyhow::Result<()> {
         });
     }
 
-    // Motor olaylarını arayüze taşı: durum değişince sol listedeki satırı güncelle.
+    // Çerçevesiz pencere: düğmeler ve sürükleme winit'e gidiyo
+    {
+        let z = ui.as_weak();
+        ui.on_kucult(move || z.unwrap().window().set_minimized(true));
+        let z = ui.as_weak();
+        ui.on_buyut(move || {
+            let w = z.unwrap();
+            let m = w.window().is_maximized();
+            w.window().set_maximized(!m);
+        });
+        ui.on_kapat(|| {
+            let _ = slint::quit_event_loop();
+        });
+        let z = ui.as_weak();
+        ui.on_surukle(move || {
+            use slint::winit_030::WinitWindowAccessor;
+            z.unwrap().window().with_winit_window(|w| {
+                let _ = w.drag_window();
+            });
+        });
+    }
+
+    // Motor olaylarını arayüze taşı; geçmiş değişince listeyi de tazele
     {
         let ui_zayif = ui.as_weak();
         let ids = durum.borrow().ids.clone();
+        let durum = durum.clone();
+        let (yenile, durum_karti) = (yenile.clone(), durum_karti.clone());
+        let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel::<(Uuid, FolderState)>();
         rt.spawn(async move {
             while let Some(olay) = olaylar.recv().await {
                 if let EngineEvent::State { folder, state } = olay {
-                    let Some(sira) = ids.iter().position(|i| *i == folder) else { continue };
-                    let (yazi, renk) = durum_yazisi(&state);
-                    let _ = ui_zayif.upgrade_in_event_loop(move |ui| {
-                        use slint::Model;
-                        let m = ui.get_klasorler();
-                        if let Some(mut k) = m.row_data(sira) {
-                            k.durum = yazi.into();
-                            k.renk = renk;
-                            m.set_row_data(sira, k);
-                        }
-                    });
+                    let _ = tx.send((folder, state));
                 }
             }
         });
+        // Olayları 250 ms'de bir topluca işle; her olayda yeniden çizmesin
+        let zamanlayici = slint::Timer::default();
+        zamanlayici.start(slint::TimerMode::Repeated, std::time::Duration::from_millis(250), move || {
+            let mut tazele = false;
+            while let Ok((folder, state)) = rx.try_recv() {
+                let Some(sira) = ids.iter().position(|i| *i == folder) else { continue };
+                let (yazi, renk) = kisa_durum(&state);
+                if matches!(state, FolderState::Synced { .. } | FolderState::Idle) {
+                    tazele = true;
+                }
+                durum.borrow_mut().durumlar.insert(folder, state);
+                if let Some(ui) = ui_zayif.upgrade() {
+                    use slint::Model;
+                    let m = ui.get_klasorler();
+                    if let Some(mut k) = m.row_data(sira) {
+                        k.alt = yazi.into();
+                        k.durum = renk;
+                        m.set_row_data(sira, k);
+                    }
+                }
+            }
+            if tazele {
+                yenile();
+            } else {
+                durum_karti();
+            }
+        });
+        std::mem::forget(zamanlayici);
     }
 
     yenile();
     ui.run()?;
+    drop(gecici);
     Ok(())
-}
-
-fn zaman(t: i64) -> String {
-    let simdi = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs() as i64).unwrap_or(t);
-    match simdi - t {
-        s if s < 60 => "az önce".into(),
-        s if s < 3600 => format!("{} dk önce", s / 60),
-        s if s < 86400 => format!("{} sa önce", s / 3600),
-        s => format!("{} gün önce", s / 86400),
-    }
 }

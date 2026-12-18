@@ -12,4 +12,7 @@ uuid = "1"
 anyhow = "1"
 tempfile = "3"
 # GPU/Mesa yüklemesin diye yazılım çizici; femtovg/skia yok, Qt yok.
-slint = { version = "1.19", default-features = false, features = ["std", "compat-1-2", "backend-winit", "renderer-software"] }
+slint = { version = "1.19", default-features = false, features = ["std", "compat-1-2", "backend-winit", "renderer-software", "unstable-winit-030"] }
+
+[build-dependencies]
+slint-build = "1.19"
