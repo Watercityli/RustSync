@@ -451,10 +451,11 @@ export component KlasorBasligi inherits VerticalLayout {
     spacing: 0px;
     HorizontalLayout {
         spacing: 16px;
+        // web'deki h1 gibi: satır yüksekliği 1.05, altında 4px boşlukla yol
         VerticalLayout {
-            spacing: 6px;
+            spacing: 4px;
             horizontal-stretch: 1;
-            Text { text: Klasor.ad; color: Tema.text; font-family: Tema.display; font-size: 32px; font-weight: 600; letter-spacing: -0.6px; overflow: elide; }
+            Text { height: 36px; vertical-alignment: center; text: Klasor.ad; color: Tema.text; font-family: Tema.display; font-size: 34px; font-weight: 640; letter-spacing: -0.85px; overflow: elide; }
             HorizontalLayout {
                 alignment: start;
                 spacing: 6px;
@@ -473,49 +474,50 @@ export component KlasorBasligi inherits VerticalLayout {
             alignment: end;
             VerticalLayout {
                 alignment: start;
-                padding-top: 4px;
+                // web'deki .toggle: 34px boy, solda 5 sağda 14 boşluk; 38'lik düğmelerle ortalı
+                padding-top: 2px;
                 Rectangle {
-                    height: 38px;
-                    width: ol.preferred-width + 20px;
-                    border-radius: 19px;
+                    height: 34px;
+                    width: ol.preferred-width + 19px;
+                    border-radius: 17px;
                     background: Klasor.otomatik ? #5b8cff14 : #ffffff08;
                     border-width: 1px;
                     border-color: Klasor.otomatik ? #5b8cff40 : Tema.line;
                     ol := HorizontalLayout {
-                        x: 6px;
+                        x: 5px;
                         spacing: 10px;
                         Anahtar { y: (parent.height - 22px) / 2; acik: Klasor.otomatik; degisti => { Klasor.otomatik-degistir(); } }
-                        Text { text: Klasor.otomatik ? Dil.t("Otomatik senkron") : Dil.t("Elle senkron"); color: Tema.text; font-size: 14px; vertical-alignment: center; }
+                        Text { text: Klasor.otomatik ? Dil.t("Otomatik senkron") : Dil.t("Elle senkron"); color: Tema.text; font-size: 14px; font-weight: 550; vertical-alignment: center; }
                     }
                 }
             }
             VerticalLayout {
                 alignment: start;
-                padding-top: 4px;
+                padding-top: 2px;
                 Dugme { tur: 1; ikon: Ikonlar.sync; yazi: Dil.t("Senkronla"); tik => { Klasor.senkronla(); } }
             }
             VerticalLayout {
                 alignment: start;
-                padding-top: 4px;
-                IkonDugme { boy: 38px; ikon: Ikonlar.more; tik => { Klasor.menu-ac(); } }
+                IkonDugme { boy: 38px; kutu: true; ikon: Ikonlar.more; tik => { Klasor.menu-ac(); } }
             }
         }
     }
 }
 
 export component KlasorSekmeleri inherits Rectangle {
+    in property <bool> genis;
     height: 56px;
     HorizontalLayout {
         y: 14px;
         height: 40px;
         alignment: start;
         spacing: 4px;
-        Sekme { yazi: Dil.t("Genel"); aktif: Klasor.sekme == 0; tik => { Klasor.sekme-sec(0); } }
-        Sekme { yazi: Dil.t("Dosyalar"); aktif: Klasor.sekme == 1; tik => { Klasor.sekme-sec(1); } }
-        Sekme { yazi: Dil.t("Geçmiş"); aktif: Klasor.sekme == 2; tik => { Klasor.sekme-sec(2); } }
-        Sekme { yazi: Dil.t("Çakışmalar"); aktif: Klasor.sekme == 3; rozet: Klasor.cakisma > 0 ? Klasor.cakisma : ""; tik => { Klasor.sekme-sec(3); } }
-        Sekme { yazi: Dil.t("Bu bilgisayara inenler"); aktif: Klasor.sekme == 4; tik => { Klasor.sekme-sec(4); } }
-        Sekme { yazi: Dil.t("Hariç tutulanlar"); aktif: Klasor.sekme == 5; tik => { Klasor.sekme-sec(5); } }
+        Sekme { ic: genis ? 14px : 10px; yazi: Dil.t("Genel"); aktif: Klasor.sekme == 0; tik => { Klasor.sekme-sec(0); } }
+        Sekme { ic: genis ? 14px : 10px; yazi: Dil.t("Dosyalar"); aktif: Klasor.sekme == 1; tik => { Klasor.sekme-sec(1); } }
+        Sekme { ic: genis ? 14px : 10px; yazi: Dil.t("Geçmiş"); aktif: Klasor.sekme == 2; tik => { Klasor.sekme-sec(2); } }
+        Sekme { ic: genis ? 14px : 10px; yazi: Dil.t("Çakışmalar"); aktif: Klasor.sekme == 3; rozet: Klasor.cakisma > 0 ? Klasor.cakisma : ""; tik => { Klasor.sekme-sec(3); } }
+        Sekme { ic: genis ? 14px : 10px; yazi: Dil.t("Bu bilgisayara inenler"); aktif: Klasor.sekme == 4; tik => { Klasor.sekme-sec(4); } }
+        Sekme { ic: genis ? 14px : 10px; yazi: Dil.t("Hariç tutulanlar"); aktif: Klasor.sekme == 5; tik => { Klasor.sekme-sec(5); } }
     }
     Rectangle { y: parent.height - 1px; height: 1px; background: Tema.line; }
 }

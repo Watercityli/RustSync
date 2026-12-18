@@ -169,11 +169,15 @@ export component IkonDugme inherits Rectangle {
     in property <color> renk: Tema.muted;
     in property <bool> acik: false;
     in property <string> ipucu;
+    // kutu: web'deki çerçeveli düğme gibi (klasör başlığındaki ⋯ mesela)
+    in property <bool> kutu: false;
     callback tik();
     width: boy;
     height: boy;
     border-radius: 7px;
-    background: acik ? Tema.accent-soft : ta.has-hover ? #ffffff12 : transparent;
+    border-width: kutu ? 1px : 0px;
+    border-color: Tema.line;
+    background: acik ? Tema.accent-soft : ta.has-hover ? #ffffff12 : kutu ? Tema.glass : transparent;
     Ikon { yol: ikon; renk: acik ? Tema.signal : ta.has-hover ? Tema.text : renk; boy: 15px; }
     ta := TouchArea { mouse-cursor: pointer; clicked => { tik(); } }
 }
@@ -252,12 +256,14 @@ export component Sekme inherits Rectangle {
     in property <string> ikon: "";
     in property <bool> aktif;
     in property <string> rozet: "";
+    // yan boşluk: web'de geniş pencerede 14, darda 10; geçişte sekmeler kaymasın diye aynısı
+    in property <length> ic: 10px;
     callback tik();
     height: 40px;
     HorizontalLayout {
         spacing: 7px;
-        padding-left: 8px;
-        padding-right: 8px;
+        padding-left: ic;
+        padding-right: ic;
         alignment: center;
         if ikon != "": Ikon { y: (parent.height - 15px) / 2; yol: ikon; boy: 15px; renk: aktif ? Tema.accent : ta.has-hover ? Tema.text : Tema.muted; }
         Text { text: yazi; color: aktif || ta.has-hover ? Tema.text : Tema.muted; font-size: 14px; vertical-alignment: center; }

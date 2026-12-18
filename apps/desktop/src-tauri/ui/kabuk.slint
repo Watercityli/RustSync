@@ -104,7 +104,8 @@ export global Kabuk {
 
 // ===== Ekip seçici (TeamSwitcher) =====
 component EkipSecici inherits Rectangle {
-    height: 64px;
+    // web'deki başlıkla aynı boy (75), yoksa geçişte her şey 11px zıplıyordu
+    height: 75px;
     in property <int> diger: 0;
     menu := PopupWindow {
         x: 0;
@@ -177,12 +178,13 @@ component EkipSecici inherits Rectangle {
         }
     }
     HorizontalLayout {
-        padding-left: 6px;
+        padding-left: 8px;
         padding-right: 8px;
         spacing: 12px;
+        // web'deki gibi çıplak 30px logo, köşeleri %22 yuvarlak
         Rectangle {
-            width: 34px; height: 34px; y: (parent.height - 34px) / 2;
-            border-radius: 9px; background: #ffffff0d; clip: true;
+            width: 30px; height: 30px; y: (parent.height - 30px) / 2;
+            border-radius: 6.6px; clip: true;
             Image { source: @image-url("logo.png"); width: 30px; height: 30px; }
         }
         VerticalLayout {
@@ -208,7 +210,7 @@ component NavSatir inherits Rectangle {
     in property <bool> aktif;
     in property <string> rozet: "";
     callback tik();
-    height: 38px;
+    height: 37px;
     border-radius: 8px;
     background: aktif ? #ffffff0f : ta.has-hover ? #ffffff0d : transparent;
     if aktif: Rectangle { x: -12px; y: 8px; width: 2px; height: parent.height - 16px; background: Tema.accent; border-radius: 1px; }
@@ -422,7 +424,7 @@ export component KenarCubugu inherits Rectangle {
         padding-bottom: 12px;
         spacing: 6px;
         EkipSecici { }
-        Rectangle { height: 8px; }
+        Rectangle { height: 3px; }
         // Arama kutusu: komut paleti
         Rectangle {
             height: 34px;
@@ -449,17 +451,20 @@ export component KenarCubugu inherits Rectangle {
             ara := TouchArea { mouse-cursor: pointer; clicked => { Kabuk.palet-ac(); } }
         }
         Rectangle { height: 4px; }
-        NavSatir { ikon: Ikonlar.folder; yazi: Dil.t("Klasörler"); aktif: Kabuk.gorunum == 0; tik => { Kabuk.gorunum-sec(0); } }
-        NavSatir {
-            ikon: Ikonlar.chat;
-            yazi: Dil.t("Sohbet");
-            aktif: false;
-            rozet: Kabuk.okunmamis > 0 ? (Kabuk.anilma ? "@ " : "") + Kabuk.okunmamis : "";
-            tik => { Kabuk.sohbet-ac(); }
+        VerticalLayout {
+            spacing: 1px;
+            NavSatir { ikon: Ikonlar.folder; yazi: Dil.t("Klasörler"); aktif: Kabuk.gorunum == 0; tik => { Kabuk.gorunum-sec(0); } }
+            NavSatir {
+                ikon: Ikonlar.chat;
+                yazi: Dil.t("Sohbet");
+                aktif: false;
+                rozet: Kabuk.okunmamis > 0 ? (Kabuk.anilma ? "@ " : "") + Kabuk.okunmamis : "";
+                tik => { Kabuk.sohbet-ac(); }
+            }
+            NavSatir { ikon: Ikonlar.activity; yazi: Dil.t("Etkinlik"); aktif: Kabuk.gorunum == 2; tik => { Kabuk.gorunum-sec(2); } }
+            NavSatir { ikon: Ikonlar.ayarlar; yazi: Dil.t("Ayarlar"); aktif: Kabuk.gorunum == 3; tik => { Kabuk.gorunum-sec(3); } }
         }
-        NavSatir { ikon: Ikonlar.activity; yazi: Dil.t("Etkinlik"); aktif: Kabuk.gorunum == 2; tik => { Kabuk.gorunum-sec(2); } }
-        NavSatir { ikon: Ikonlar.ayarlar; yazi: Dil.t("Ayarlar"); aktif: Kabuk.gorunum == 3; tik => { Kabuk.gorunum-sec(3); } }
-        Rectangle { height: 10px; }
+        Rectangle { height: 8px; }
         HorizontalLayout {
             padding-left: 6px;
             height: 26px;
@@ -662,7 +667,7 @@ export component UyePaneli inherits Rectangle {
     Rectangle { x: 0; width: 1px; background: Tema.line; }
     VerticalLayout {
         padding: 16px;
-        padding-top: 14px;
+        padding-top: 18px;
         spacing: 10px;
         HorizontalLayout {
             height: 30px;

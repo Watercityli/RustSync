@@ -88,14 +88,15 @@ export component AnaPencere inherits Window {
                     if Kabuk.hazir && !Kabuk.ekipte: Karsilama { }
                     if Kabuk.hazir && Kabuk.ekipte && Kabuk.gorunum == 0 && !Klasor.var: KlasorYok { }
                     if Kabuk.hazir && Kabuk.ekipte && Kabuk.gorunum == 0 && Klasor.var: VerticalLayout {
-                        padding-top: 8px;
+                        // boşluklar web'deki main (14px üst) ve .tabs (18/20px) ile aynı, geçişte kayma olmasın
+                        padding-top: 14px;
                         padding-left: 40px;
                         padding-right: 40px;
                         KlasorBasligi { }
-                        Rectangle { height: 14px; }
+                        Rectangle { height: 7px; }
                         Seritler { }
-                        KlasorSekmeleri { }
-                        Rectangle { height: 18px; }
+                        KlasorSekmeleri { genis: root.width > 1240px; }
+                        Rectangle { height: 19px; }
                         if Klasor.sekme == 0: ScrollView {
                             vertical-stretch: 1;
                             Pano { width: parent.visible-width - 4px; }
