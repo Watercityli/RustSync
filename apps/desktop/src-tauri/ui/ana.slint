@@ -65,6 +65,33 @@ export component AnaPencere inherits Window {
     changed genis-pencere => { Kabuk.uyeler-acik = self.genis-pencere; }
     init => { if !self.genis-pencere { Kabuk.uyeler-acik = false; } }
 
+    // Klavye kısayolları web'dekiyle aynı: Ctrl+K palet, Ctrl+Enter senkronla, Ctrl+, ayarlar,
+    // Ctrl+1..4 görünümler. Arama kutusunda "Ctrl K" yazıyordu ama yerelde hiç çalışmıyordu.
+    forward-focus: kisayollar;
+    kisayollar := FocusScope {
+        key-pressed(e) => {
+            if !Kabuk.ekipte || !e.modifiers.control || e.modifiers.alt { return reject; }
+            if e.text == "k" || e.text == "K" || e.text == "\u{b}" {
+                Kabuk.palet-ac();
+                return accept;
+            }
+            if e.modifiers.shift { return reject; }
+            if e.text == Key.Return && Klasor.var {
+                Klasor.senkronla();
+                return accept;
+            }
+            if e.text == "," {
+                Kabuk.gorunum-sec(3);
+                return accept;
+            }
+            if e.text == "1" { Kabuk.gorunum-sec(0); return accept; }
+            if e.text == "2" { Kabuk.gorunum-sec(1); return accept; }
+            if e.text == "3" { Kabuk.gorunum-sec(2); return accept; }
+            if e.text == "4" { Kabuk.gorunum-sec(3); return accept; }
+            reject
+        }
+    }
+
     // web arayüzündeki iki yumuşak ışık
     Rectangle {
         x: parent.width * 0.7 - 550px;

@@ -527,8 +527,8 @@ export component KlasorSekmeleri inherits Rectangle {
     Flickable {
         y: 14px;
         height: 40px;
-        viewport-width: max(self.width, sr.preferred-width);
-        viewport-height: 40px;
+        content-width: max(self.width, sr.preferred-width);
+        content-height: 40px;
         sr := HorizontalLayout {
         height: 40px;
         alignment: start;
