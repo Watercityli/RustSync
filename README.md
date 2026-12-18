@@ -14,7 +14,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Watercityli/rustsync/releases/latest"><img src="https://img.shields.io/badge/s%C3%BCr%C3%BCm-0.9.32-5b8cff" alt="Sürüm 0.9.32" /></a>
+  <a href="https://github.com/Watercityli/rustsync/releases/latest"><img src="https://img.shields.io/badge/s%C3%BCr%C3%BCm-0.9.33-5b8cff" alt="Sürüm 0.9.33" /></a>
   <img src="https://img.shields.io/badge/platform-Windows%20%C2%B7%20Linux%20%C2%B7%20macOS%20%C2%B7%20Android-5b8cff" alt="Platform: Windows · Linux · macOS · Android" />
   <img src="https://img.shields.io/badge/%C3%A7ekirdek-Rust-dea584" alt="Çekirdek: Rust" />
   <img src="https://img.shields.io/badge/aray%C3%BCz-Tauri%202%20%2B%20Svelte%205-24c8db" alt="Arayüz: Tauri 2 + Svelte 5" />
@@ -56,6 +56,14 @@ OneDrive'a tek bir proje klasörünü paylaştırmak isterken o Masaüstü'nü, 
 <summary><b>0.9'da gelenler</b></summary>
 
 <details open>
+<summary><b>0.9.33</b></summary>
+
+- 🩹 **Windows'ta açılmama düzeltildi:** 0.9.32 Windows'ta açılışta hemen kapanıyordu; yerel pencere, ekip motoru hazır olmadan ona bakıyordu. Artık önce motor kuruluyor, sonra pencere.
+- 🧪 **Windows açılış denemesi:** CI artık her gönderimde kurulumu Windows'ta gerçekten kurup açıyor; uygulama 20 saniye ayakta kalmazsa kırmızı yanıyor.
+
+</details>
+
+<details>
 <summary><b>0.9.32</b></summary>
 
 - 🪶 **Ana pencere artık yerel (Windows ve Linux):** Kenar çubuğu, klasör panosu, üyeler, bildirimler ve durum çubuğu WebView yerine doğrudan Rust ile ([Slint](https://slint.dev)) çiziliyor. Ölçümde pencere açıkken özel bellek 165 MB → 23 MB, süreç sayısı 3 → 1.
@@ -844,7 +852,7 @@ rustsync/
 
 ## Durum
 
-Sürüm **0.9.32**. 200'den fazla otomatik test her gönderimde Linux'ta, Windows'ta ve macOS'ta çalışır; Windows, Linux, macOS ve Android uygulamaları da her gönderimde derlenir. Neleri doğruladıkları:
+Sürüm **0.9.33**. 200'den fazla otomatik test her gönderimde Linux'ta, Windows'ta ve macOS'ta çalışır; Windows, Linux, macOS ve Android uygulamaları da her gönderimde derlenir. Neleri doğruladıkları:
 
 - **Veri bütünlüğü:** Her türden dosya (ikili, boş, büyük, Unicode adlı, 260 karakteri aşan yollu) bit bit aynı gider. Yarıda kopan aktarım, uygulama yeniden açılınca kaldığı yerden bozulmadan tamamlanır. Aynı anda yapılan değişikliklerin hiçbiri kaybolmaz; Windows'ta kilitli dosyaya gelen sürüm kilit kalkınca yazılır.
 - **Senkron:** Birleştirme, çakışma, yarıda kesilen ve eşzamanlı senkron, eski sürümler temizlendikten sonra senkron, 2 ve 3 cihazlı rastgele stres testleri (herkes aynı sonuca varır, hiçbir sürüm kaybolmaz) ve üç motorun gerçek ağ üzerinden uçtan uca ekip senkronu. Stres testleri istenirse daha çok senaryoyla çalıştırılabilir (`FUZZ_SEEDS=1000 cargo test --release -p rustsync-core --test fuzz`).
@@ -853,6 +861,7 @@ Sürüm **0.9.32**. 200'den fazla otomatik test her gönderimde Linux'ta, Window
 - **0.9.5–0.9.7'nin yenileri:** Hız sınırında yükleme ve indirmenin sınırı aşmaması, çalışan aktarımın yeni hıza geçmesi ve sınır altında senkronlanan dosyaların bozulmaması; sohbette düzenleme, silme, yanıt ve tepkilerin iki bilgisayar arasında doğru görünmesi, sadece yetkilinin düzenleyip silebilmesi, aynı saniyedeki işlemlerin sırasını koruması; telefondan yüklenen 6 MB'lık dosyanın iki bilgisayara da bayt bayt aynı gitmesi, var olan dosyanın üstüne yazılmaması, klasörün dışına yazılamaması ve geride geçici dosya kalmaması.
 - **0.9.9'un yenileri:** Sohbete gönderilen klasörün alt klasörleri ve boş klasörleriyle zip'e içeriği bayt bayt aynı girmesi, `.git` ve kısayolların alınmaması, her türden dosyanın gitmesi, 100 MB sınırının ve boş klasörün açık uyarı vermesi; 30 MB'lık sıkışmayan, türü bilinmeyen ekin ve zip'lenmiş klasörün karşı bilgisayara bayt bayt aynı ulaşması.
 - **0.9.29'un yenileri:** Disk doluyken gelen değişikliğin hiçbir dosyaya dokunmaması, geride geçici dosya kalmaması ve yer açılınca aynı değişikliğin eksiksiz uygulanması; sadece silmenin dolu diskte de çalışması; iki bilgisayar arasında alan tarafın diski dolu olunca bekleyip yer açılınca dosyayı alması.
+- **0.9.33'ün yenileri:** Kurulum dosyasının Windows'ta sessiz kurulup açılması ve 20 saniye ayakta kalması (her gönderimde, CI).
 - **0.9.32'nin yenileri:** Yerel ana pencere ile canlı pencerenin 20 kez art arda açılıp kapanması (çökme yok, bellek artmıyor), bu sırada 200 dosya değişikliğinin senkronlanması; ekip kurma, sohbet, ayarlar ve dil değişikliğinin iki pencere arasında doğru gitmesi (Linux, Xvfb).
 - **0.9.31'in yenileri:** Az bellek modu ayarının açıp kapatınca kaydedilmesi, kapalıyken de hata vermemesi.
 - **0.9.30'un yenileri:** Linux/macOS'ta çalıştırılabilir iznin kaydedilmesi, sadece izin değişikliğinin yakalanması, alan tarafta iznin verilip geri alınması ve iki bilgisayar arasında betiğin çalıştırılabilir gitmesi; 4 GB'tan büyük dosyaların değişmediyse yeniden okunmaması; açılışta atlanan dosyanın yeniden denenmesi.

@@ -14,8 +14,9 @@ use super::ceviri::{t, tv};
 use super::durum::{Durum, Modeller};
 use super::{app, durumla, AnaPencere, Dil, Kabuk, Klasor};
 
+/// Motor henüz kurulmadıysa (açılışın ilk anları) çökmek yerine `None`; çağıran "bekle" der.
 pub fn motor() -> Option<Engine> {
-    app().state::<crate::profile::EngineSlot>().engine()
+    app().try_state::<crate::profile::EngineSlot>()?.engine()
 }
 
 /// Arka planda (Tauri'nin tokio havuzunda) çalıştırır, sonucu arayüz iş parçacığında `sonra`ya verir.
@@ -111,7 +112,8 @@ pub fn paylas_yol(yol: PathBuf) {
     arka(
         async move {
             let e = motor().ok_or_else(|| t("Ekip değiştiriliyor, birkaç saniye sonra tekrar dene."))?;
-            crate::profile::check_folder_free(&app().state::<crate::profile::EngineSlot>(), &yol)?;
+            let slot = app().try_state::<crate::profile::EngineSlot>().ok_or_else(|| t("Ekip değiştiriliyor, birkaç saniye sonra tekrar dene."))?;
+            crate::profile::check_folder_free(&slot, &yol)?;
             let id = e.add_folder(yol.clone(), true, None).await.map_err(|e| e.to_string())?;
             Ok::<_, String>((id, yol))
         },

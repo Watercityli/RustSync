@@ -91,10 +91,35 @@ jobs:
       - name: Kurulum dosyası (imzasız deneme derlemesi)
         working-directory: apps/desktop
         run: npx tauri build -c '{"bundle":{"createUpdaterArtifacts":false}}'
+      # Derlendi diye açılıyor demek değil (0.9.32 açılışta çöküyordu): kurup gerçekten açıyoruz,
+      # 20 saniye ayakta kalmazsa CI kırmızı.
+      - name: Açılış denemesi (kur, aç, ayakta mı)
+        shell: pwsh
+        run: |
+          $k = Get-ChildItem target\release\bundle\nsis\*.exe | Select-Object -First 1
+          Start-Process $k.FullName -ArgumentList "/S" -Wait
+          $exe = Get-ChildItem "$env:LOCALAPPDATA\RustSync" -Filter "rustsync.exe" | Select-Object -First 1
+          New-Item -ItemType Directory acilis | Out-Null
+          $env:RUST_BACKTRACE = "1"
+          $p = Start-Process $exe.FullName -PassThru -RedirectStandardError acilis\stderr.txt -RedirectStandardOutput acilis\stdout.txt
+          Start-Sleep 20
+          $p.Refresh()
+          Add-Type -AssemblyName System.Windows.Forms,System.Drawing
+          $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+          $bmp = New-Object System.Drawing.Bitmap $b.Width,$b.Height
+          [System.Drawing.Graphics]::FromImage($bmp).CopyFromScreen($b.Location,[System.Drawing.Point]::Empty,$b.Size)
+          $bmp.Save("acilis\ekran.png")
+          Get-Process | Where-Object { $_.ProcessName -match 'rustsync|msedgewebview2' } | Format-Table ProcessName,Id,WorkingSet64,MainWindowTitle
+          Get-Content acilis\stderr.txt -ErrorAction SilentlyContinue
+          if ($p.HasExited) { throw ("Uygulama açılışta kapandı, kod {0:X}" -f $p.ExitCode) }
+          Stop-Process -Id $p.Id -Force
       - uses: actions/upload-artifact@v4
+        if: always()
         with:
           name: RustSync-kurulum
-          path: target/release/bundle/nsis/*.exe
+          path: |
+            target/release/bundle/nsis/*.exe
+            acilis
 
   android:
     runs-on: ubuntu-latest

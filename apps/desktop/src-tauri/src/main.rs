@@ -427,6 +427,11 @@ fn main() {
             // Pencereyi kendimiz kuruyoruz; --hidden ile (bilgisayar açılınca) başladıysa hiç kurmuyoruz,
             // eskiden kurup hemen yok ediyorduk, WebView boşuna bir kere ayağa kalkıyordu.
             let gizli = std::env::args().any(|a| a == "--hidden");
+            // Seçili ekibin motoru (gerekirse eski tek ekipli veri ilk profile taşınır). Yerel pencereden
+            // ÖNCE: arayüz iş parçacığı açılır açılmaz EngineSlot'a bakıyor, yoksa Windows'ta yarış kaybedip
+            // "state() called before manage()" diye çöküyordu (0.9.32'de açılmama sebebi buydu).
+            profile::start(app.handle(), rename::data_dir()).map_err(|e| e.to_string())?;
+
             #[cfg(not(target_os = "macos"))]
             {
                 native::baslat(app.handle(), !gizli);
@@ -438,9 +443,6 @@ fn main() {
             if !gizli {
                 build_main(app.handle());
             }
-
-            // Seçili ekibin motoru (gerekirse eski tek ekipli veri ilk profile taşınır).
-            profile::start(app.handle(), rename::data_dir()).map_err(|e| e.to_string())?;
             let h = app.handle().clone();
             std::thread::spawn(move || rename::cleanup_old_install(&h));
             Ok(())
