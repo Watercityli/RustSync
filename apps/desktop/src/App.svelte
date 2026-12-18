@@ -280,10 +280,11 @@
     sonAnahtar = k;
     if (app.view === "klasor" && app.tab === "genel" && !screenShare.watching && screenShare.selfView !== "full" && !screenShare.stage) yerliyeDon(app.selected);
   });
-  // Komut paleti Genel'in üstünde kapandıysa (Esc ya da sadece "Şimdi senkronla" gibi bir komut) yerel ekrana dön.
+  // Yerelden açılan bir katman (komut paleti, davet, hata kaydı, sürüm geçmişi) Genel'in üstünde
+  // kapandıysa yerel ekrana dön; kullanıcı yerelde başlamıştı.
   let paletAcikti = false;
   $effect(() => {
-    const acik = palette;
+    const acik = palette || app.inviteOpen || app.errorsOpen || !!app.fileHistory;
     if (paletAcikti && !acik && canli && ready && app.team && app.view === "klasor" && app.tab === "genel" && !screenShare.watching && screenShare.selfView !== "full" && !screenShare.stage) yerliyeDon(app.selected);
     paletAcikti = acik;
   });
