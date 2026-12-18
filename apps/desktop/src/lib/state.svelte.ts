@@ -61,7 +61,7 @@ class AppState {
   tab = $state<Tab>("genel");
   settingsTab = $state<SettingsTab>("genel");
   /** Sağdaki üye paneli (dar pencerede kendiliğinden kapanır). */
-  membersOpen = $state(typeof window === "undefined" || window.innerWidth >= 1180);
+  membersOpen = $state(typeof window === "undefined" || window.innerWidth >= 1100);
   selected = $state<string | null>(null);
   chat = $state<ChatMsg[]>([]);
   unread = $state(0);

@@ -25,7 +25,7 @@
   import { screenShare } from "./lib/screen.svelte";
   import ControlPrompt from "./lib/ControlPrompt.svelte";
   import { UserAttentionType } from "@tauri-apps/api/window";
-  import { canli, ilkRota, canliHazir, yerliyeDon } from "./lib/canli";
+  import { canli, ilkRota, canliHazir, yerliyeDon, yerelUyeler } from "./lib/canli";
   import type { Tab } from "./lib/state.svelte";
   // Başka bir sayfaya geçince izleme biter (görüntü ana alanı kaplıyor).
   let lastView = "";
@@ -178,11 +178,13 @@
       .then((f) => (un = f))
       .catch(() => {});
     // Dar pencerede üye paneli kendiliğinden kapanır.
-    let wide = window.innerWidth >= 1100;
+    // Canlı pencere gizli kuruluyor, boyu sonradan yerelinkine getiriliyor; o ilk boy değişimi
+    // "genişledi" sayılıp paneli açıyordu. Canlıda eşiği pencere gösterilince başlatıyoruz.
+    let wide: boolean | null = canli ? null : window.innerWidth >= 1100;
     const onResize = () => {
       const w = window.innerWidth >= 1100;
-      if (w !== wide) app.membersOpen = w;
-      wide = w;
+      if (wide !== null && w !== wide && (!canli || rotaHazir)) app.membersOpen = w;
+      if (!canli || rotaHazir) wide = w;
     };
     window.addEventListener("resize", onResize);
     return () => {
@@ -246,6 +248,8 @@
     const pending = await api.takePendingHistory().catch(() => null);
     if (pending) openFromExplorer(pending);
     if (canli) {
+      const u = await yerelUyeler();
+      if (u !== null) app.membersOpen = u;
       await git(ilkRota);
       sonAnahtar = anahtar();
       rotaHazir = true;
@@ -264,6 +268,8 @@
     let un: (() => void) | undefined;
     listen<string>("canli-git", async (e) => {
       rotaHazir = false;
+      const u = await yerelUyeler();
+      if (u !== null) app.membersOpen = u;
       await git(e.payload);
       sonAnahtar = anahtar();
       rotaHazir = true;
@@ -278,21 +284,21 @@
     if (!rotaHazir) { sonAnahtar = k; return; }
     if (k === sonAnahtar) return;
     sonAnahtar = k;
-    if (app.view === "klasor" && app.tab === "genel" && !screenShare.watching && screenShare.selfView !== "full" && !screenShare.stage) yerliyeDon(app.selected);
+    if (app.view === "klasor" && app.tab === "genel" && !screenShare.watching && screenShare.selfView !== "full" && !screenShare.stage) yerliyeDon(app.selected, app.membersOpen);
   });
   // Yerelden açılan bir katman (komut paleti, davet, hata kaydı, sürüm geçmişi) Genel'in üstünde
   // kapandıysa yerel ekrana dön; kullanıcı yerelde başlamıştı.
   let paletAcikti = false;
   $effect(() => {
     const acik = palette || app.inviteOpen || app.errorsOpen || !!app.fileHistory;
-    if (paletAcikti && !acik && canli && ready && app.team && app.view === "klasor" && app.tab === "genel" && !screenShare.watching && screenShare.selfView !== "full" && !screenShare.stage) yerliyeDon(app.selected);
+    if (paletAcikti && !acik && canli && ready && app.team && app.view === "klasor" && app.tab === "genel" && !screenShare.watching && screenShare.selfView !== "full" && !screenShare.stage) yerliyeDon(app.selected, app.membersOpen);
     paletAcikti = acik;
   });
   // Canlı pencerede ekip kurulunca ya da katılınca yerel pencere ekibi gösteriyor; oraya dön.
   let ekipVardi: boolean | null = null;
   $effect(() => {
     const var_ = !!app.team;
-    if (canli && ready && ekipVardi === false && var_) setTimeout(() => yerliyeDon(null), 1200);
+    if (canli && ready && ekipVardi === false && var_) setTimeout(() => yerliyeDon(null, app.membersOpen), 1200);
     if (ready) ekipVardi = var_;
   });
   const SEKMELER: Tab[] = ["genel", "dosyalar", "gecmis", "cakisma", "secici", "haric"];

@@ -44,6 +44,17 @@ export function canliHazir() {
 }
 
 /** Yerelde de olan bir ekrana (klasörün Genel sekmesi) geçildi: yereli bu pencerenin yerinde aç, bunu kapat. */
-export function yerliyeDon(klasor: string | null) {
-  invoke("native_don", { klasor }).catch(() => {});
+export function yerliyeDon(klasor: string | null, uyeler?: boolean) {
+  invoke("native_don", { klasor, uyeler }).catch(() => {});
+}
+
+/** Yereldeki üye paneli açık mıydı (canlı pencere aynı hâlde açılsın). Bilinmiyorsa null. */
+export async function yerelUyeler(): Promise<boolean | null> {
+  if (!canli) return null;
+  try {
+    const v = await invoke<boolean | null>("native_uyeler");
+    return typeof v === "boolean" ? v : null;
+  } catch {
+    return null;
+  }
 }

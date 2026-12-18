@@ -269,7 +269,9 @@
   .add .m { color: var(--ok); }
   .del { background: rgba(248, 113, 113, 0.1); }
   .del .m { color: var(--bad); }
-  .dacts { display: flex; gap: 8px; flex: none; }
+  /* dar pencerede (üye paneli açıkken) düğmeler panelden taşıp yatay kaydırma çıkarıyordu; artık alt satıra iniyor */
+  .dacts { display: flex; flex-wrap: wrap; gap: 8px; flex: 0 1 auto; max-width: 100%; min-width: 0; }
+  .dacts button { white-space: nowrap; }
   .ghost { border-color: transparent; background: transparent; color: var(--muted); }
   .ghost:hover { color: var(--text); }
 </style>

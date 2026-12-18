@@ -147,7 +147,74 @@ export component DegisiklikSatir inherits Rectangle {
     if cizgi: Rectangle { y: parent.height - 1px; height: 1px; background: Tema.line; }
 }
 
+// Son değişiklikler kartı
+component SonPanel inherits Panel {
+    min-height: sl.preferred-height;
+    sl := VerticalLayout {
+        padding: 20px;
+        padding-top: 18px;
+        spacing: 4px;
+        alignment: start;
+        HorizontalLayout {
+            height: 28px;
+            Text { text: Dil.t("Son değişiklikler"); color: Tema.text; font-family: Tema.display; font-size: 15px; font-weight: 600; vertical-alignment: center; horizontal-stretch: 1; }
+            Text {
+                text: Dil.t("Tüm geçmiş");
+                color: tg.has-hover ? Tema.signal : Tema.accent;
+                font-size: 13px;
+                vertical-alignment: center;
+                tg := TouchArea { mouse-cursor: pointer; clicked => { Klasor.sekme-sec(2); } }
+            }
+        }
+        for d[i] in Klasor.son: DegisiklikSatir { d: d; cizgi: i < Klasor.son.length - 1; }
+        if Klasor.son.length == 0: Text {
+            text: Dil.t("Henüz değişiklik yok. Klasörde bir dosyayı kaydettiğinde burada görünecek.");
+            color: Tema.muted;
+            font-size: 13px;
+            wrap: word-wrap;
+        }
+    }
+}
+
+// Klasör bilgisi kartı
+component BilgiPanel inherits Panel {
+    min-height: bl.preferred-height;
+    bl := VerticalLayout {
+        padding: 20px;
+        padding-top: 18px;
+        alignment: start;
+        Text { text: Dil.t("Klasör"); color: Tema.text; font-family: Tema.display; font-size: 15px; font-weight: 600; height: 28px; vertical-alignment: center; }
+        BilgiSatir { ad: Dil.t("Senkron"); deger: Klasor.bilgi-senkron; }
+        BilgiSatir { ad: Dil.t("Dosyalar"); deger: Klasor.bilgi-boyut; }
+        BilgiSatir { ad: Dil.t("Dosya sayısı"); deger: Klasor.bilgi-sayi; }
+        BilgiSatir { ad: Dil.t("Geçmişin boyutu"); deger: Klasor.bilgi-gecmis; }
+        BilgiSatir { ad: Dil.t("Üyeler"); deger: Klasor.bilgi-uye; }
+        BilgiSatir { ad: Dil.t("Bağlantı"); deger: Dil.t("Şifreli"); cizgi: false; }
+        if Klasor.dosya-orani >= 0: VerticalLayout {
+            padding-top: 14px;
+            spacing: 10px;
+            Rectangle {
+                height: 6px;
+                border-radius: 3px;
+                background: Tema.violet;
+                clip: true;
+                Rectangle { x: 0; width: parent.width * Klasor.dosya-orani; background: Tema.accent; }
+            }
+            HorizontalLayout {
+                spacing: 7px;
+                Rectangle { width: 8px; height: 8px; y: (parent.height - 8px) / 2; border-radius: 2px; background: Tema.accent; }
+                Text { text: Dil.t("Dosyalar"); color: Tema.muted; font-size: 12px; }
+                Rectangle { width: 6px; }
+                Rectangle { width: 8px; height: 8px; y: (parent.height - 8px) / 2; border-radius: 2px; background: Tema.violet; }
+                Text { text: Dil.t("Geçmiş"); color: Tema.muted; font-size: 12px; horizontal-stretch: 1; }
+                Text { text: Klasor.toplam; color: Tema.faint; font-size: 12px; }
+            }
+        }
+    }
+}
+
 component Pano inherits VerticalLayout {
+    in property <bool> dar;
     spacing: 16px;
     alignment: start;
     // Özet kartı
@@ -194,75 +261,14 @@ component Pano inherits VerticalLayout {
             }
         }
     }
-    HorizontalLayout {
+    // web'deki gibi: 1100px'ten dar pencerede kartlar alt alta
+    if !dar: HorizontalLayout {
         spacing: 16px;
-        // Son değişiklikler
-        Panel {
-            horizontal-stretch: 1.4;
-            min-height: sl.preferred-height;
-            sl := VerticalLayout {
-                padding: 20px;
-                padding-top: 18px;
-                spacing: 4px;
-                alignment: start;
-                HorizontalLayout {
-                    height: 28px;
-                    Text { text: Dil.t("Son değişiklikler"); color: Tema.text; font-family: Tema.display; font-size: 15px; font-weight: 600; vertical-alignment: center; horizontal-stretch: 1; }
-                    Text {
-                        text: Dil.t("Tüm geçmiş");
-                        color: tg.has-hover ? Tema.signal : Tema.accent;
-                        font-size: 13px;
-                        vertical-alignment: center;
-                        tg := TouchArea { mouse-cursor: pointer; clicked => { Klasor.sekme-sec(2); } }
-                    }
-                }
-                for d[i] in Klasor.son: DegisiklikSatir { d: d; cizgi: i < Klasor.son.length - 1; }
-                if Klasor.son.length == 0: Text {
-                    text: Dil.t("Henüz değişiklik yok. Klasörde bir dosyayı kaydettiğinde burada görünecek.");
-                    color: Tema.muted;
-                    font-size: 13px;
-                    wrap: word-wrap;
-                }
-            }
-        }
-        // Klasör bilgisi
-        Panel {
-            horizontal-stretch: 1;
-            min-height: bl.preferred-height;
-            bl := VerticalLayout {
-                padding: 20px;
-                padding-top: 18px;
-                alignment: start;
-                Text { text: Dil.t("Klasör"); color: Tema.text; font-family: Tema.display; font-size: 15px; font-weight: 600; height: 28px; vertical-alignment: center; }
-                BilgiSatir { ad: Dil.t("Senkron"); deger: Klasor.bilgi-senkron; }
-                BilgiSatir { ad: Dil.t("Dosyalar"); deger: Klasor.bilgi-boyut; }
-                BilgiSatir { ad: Dil.t("Dosya sayısı"); deger: Klasor.bilgi-sayi; }
-                BilgiSatir { ad: Dil.t("Geçmişin boyutu"); deger: Klasor.bilgi-gecmis; }
-                BilgiSatir { ad: Dil.t("Üyeler"); deger: Klasor.bilgi-uye; }
-                BilgiSatir { ad: Dil.t("Bağlantı"); deger: Dil.t("Şifreli"); cizgi: false; }
-                if Klasor.dosya-orani >= 0: VerticalLayout {
-                    padding-top: 14px;
-                    spacing: 10px;
-                    Rectangle {
-                        height: 6px;
-                        border-radius: 3px;
-                        background: Tema.violet;
-                        clip: true;
-                        Rectangle { x: 0; width: parent.width * Klasor.dosya-orani; background: Tema.accent; }
-                    }
-                    HorizontalLayout {
-                        spacing: 7px;
-                        Rectangle { width: 8px; height: 8px; y: (parent.height - 8px) / 2; border-radius: 2px; background: Tema.accent; }
-                        Text { text: Dil.t("Dosyalar"); color: Tema.muted; font-size: 12px; }
-                        Rectangle { width: 6px; }
-                        Rectangle { width: 8px; height: 8px; y: (parent.height - 8px) / 2; border-radius: 2px; background: Tema.violet; }
-                        Text { text: Dil.t("Geçmiş"); color: Tema.muted; font-size: 12px; horizontal-stretch: 1; }
-                        Text { text: Klasor.toplam; color: Tema.faint; font-size: 12px; }
-                    }
-                }
-            }
-        }
+        SonPanel { horizontal-stretch: 1.4; }
+        BilgiPanel { horizontal-stretch: 1; }
     }
+    if dar: SonPanel { }
+    if dar: BilgiPanel { }
     // Kilitli dosyalar
     Panel {
         min-height: kl.preferred-height;
@@ -447,68 +453,83 @@ component KlasorYok inherits Rectangle {
     }
 }
 
-export component KlasorBasligi inherits VerticalLayout {
-    spacing: 0px;
+component BaslikYazisi inherits VerticalLayout {
+    // web'deki h1 gibi: satır yüksekliği 1.05, altında 4px boşlukla yol
+    spacing: 4px;
+    Text { height: 36px; vertical-alignment: center; text: Klasor.ad; color: Tema.text; font-family: Tema.display; font-size: 34px; font-weight: 640; letter-spacing: -0.85px; overflow: elide; }
     HorizontalLayout {
+        alignment: start;
+        spacing: 6px;
+        Text {
+            text: Klasor.yol;
+            color: yt.has-hover ? Tema.accent : Tema.faint;
+            font-size: 12.5px;
+            overflow: elide;
+            yt := TouchArea { mouse-cursor: pointer; clicked => { Klasor.klasoru-ac(); } }
+        }
+        Ikon { boy: 12px; y: 2px; yol: Ikonlar.external; renk: Tema.faint; }
+    }
+}
+
+component BaslikDugmeleri inherits HorizontalLayout {
+    spacing: 10px;
+    VerticalLayout {
+        alignment: start;
+        // web'deki .toggle: 34px boy, solda 5 sağda 14 boşluk; 38'lik düğmelerle ortalı
+        padding-top: 2px;
+        Rectangle {
+            height: 34px;
+            width: ol.preferred-width + 19px;
+            border-radius: 17px;
+            background: Klasor.otomatik ? #5b8cff14 : #ffffff08;
+            border-width: 1px;
+            border-color: Klasor.otomatik ? #5b8cff40 : Tema.line;
+            ol := HorizontalLayout {
+                x: 5px;
+                spacing: 10px;
+                Anahtar { y: (parent.height - 22px) / 2; acik: Klasor.otomatik; degisti => { Klasor.otomatik-degistir(); } }
+                Text { text: Klasor.otomatik ? Dil.t("Otomatik senkron") : Dil.t("Elle senkron"); color: Tema.text; font-size: 14px; font-weight: 550; vertical-alignment: center; }
+            }
+        }
+    }
+    VerticalLayout {
+        alignment: start;
+        padding-top: 2px;
+        Dugme { min-width: self.preferred-width; tur: 1; ikon: Ikonlar.sync; yazi: Dil.t("Senkronla"); tik => { Klasor.senkronla(); } }
+    }
+    VerticalLayout {
+        alignment: start;
+        IkonDugme { boy: 38px; kutu: true; ikon: Ikonlar.more; tik => { Klasor.menu-ac(); } }
+    }
+}
+
+export component KlasorBasligi inherits VerticalLayout {
+    // web'deki .fhead gibi: yer yetmezse düğmeler başlığın altına iner (üye paneli açık dar pencere)
+    property <bool> dar: self.width < 580px;
+    spacing: 0px;
+    if !dar: HorizontalLayout {
         spacing: 16px;
-        // web'deki h1 gibi: satır yüksekliği 1.05, altında 4px boşlukla yol
-        VerticalLayout {
-            spacing: 4px;
-            horizontal-stretch: 1;
-            Text { height: 36px; vertical-alignment: center; text: Klasor.ad; color: Tema.text; font-family: Tema.display; font-size: 34px; font-weight: 640; letter-spacing: -0.85px; overflow: elide; }
-            HorizontalLayout {
-                alignment: start;
-                spacing: 6px;
-                Text {
-                    text: Klasor.yol;
-                    color: yt.has-hover ? Tema.accent : Tema.faint;
-                    font-size: 12.5px;
-                    overflow: elide;
-                    yt := TouchArea { mouse-cursor: pointer; clicked => { Klasor.klasoru-ac(); } }
-                }
-                Ikon { boy: 12px; y: 2px; yol: Ikonlar.external; renk: Tema.faint; }
-            }
-        }
-        HorizontalLayout {
-            spacing: 10px;
-            alignment: end;
-            VerticalLayout {
-                alignment: start;
-                // web'deki .toggle: 34px boy, solda 5 sağda 14 boşluk; 38'lik düğmelerle ortalı
-                padding-top: 2px;
-                Rectangle {
-                    height: 34px;
-                    width: ol.preferred-width + 19px;
-                    border-radius: 17px;
-                    background: Klasor.otomatik ? #5b8cff14 : #ffffff08;
-                    border-width: 1px;
-                    border-color: Klasor.otomatik ? #5b8cff40 : Tema.line;
-                    ol := HorizontalLayout {
-                        x: 5px;
-                        spacing: 10px;
-                        Anahtar { y: (parent.height - 22px) / 2; acik: Klasor.otomatik; degisti => { Klasor.otomatik-degistir(); } }
-                        Text { text: Klasor.otomatik ? Dil.t("Otomatik senkron") : Dil.t("Elle senkron"); color: Tema.text; font-size: 14px; font-weight: 550; vertical-alignment: center; }
-                    }
-                }
-            }
-            VerticalLayout {
-                alignment: start;
-                padding-top: 2px;
-                Dugme { tur: 1; ikon: Ikonlar.sync; yazi: Dil.t("Senkronla"); tik => { Klasor.senkronla(); } }
-            }
-            VerticalLayout {
-                alignment: start;
-                IkonDugme { boy: 38px; kutu: true; ikon: Ikonlar.more; tik => { Klasor.menu-ac(); } }
-            }
-        }
+        BaslikYazisi { horizontal-stretch: 1; }
+        BaslikDugmeleri { alignment: end; }
+    }
+    if dar: VerticalLayout {
+        spacing: 10px;
+        BaslikYazisi { }
+        BaslikDugmeleri { alignment: start; }
     }
 }
 
 export component KlasorSekmeleri inherits Rectangle {
     in property <bool> genis;
     height: 56px;
-    HorizontalLayout {
+    clip: true;
+    // dar pencerede sekmeler sığmazsa web'deki gibi yana kaydırılabilir (shift+tekerlek ya da sürükle)
+    Flickable {
         y: 14px;
+        height: 40px;
+        viewport-width: max(self.width, sr.preferred-width);
+        viewport-height: 40px;
+        sr := HorizontalLayout {
         height: 40px;
         alignment: start;
         spacing: 4px;
@@ -518,6 +539,7 @@ export component KlasorSekmeleri inherits Rectangle {
         Sekme { ic: genis ? 14px : 10px; yazi: Dil.t("Çakışmalar"); aktif: Klasor.sekme == 3; rozet: Klasor.cakisma > 0 ? Klasor.cakisma : ""; tik => { Klasor.sekme-sec(3); } }
         Sekme { ic: genis ? 14px : 10px; yazi: Dil.t("Bu bilgisayara inenler"); aktif: Klasor.sekme == 4; tik => { Klasor.sekme-sec(4); } }
         Sekme { ic: genis ? 14px : 10px; yazi: Dil.t("Hariç tutulanlar"); aktif: Klasor.sekme == 5; tik => { Klasor.sekme-sec(5); } }
+        }
     }
     Rectangle { y: parent.height - 1px; height: 1px; background: Tema.line; }
 }

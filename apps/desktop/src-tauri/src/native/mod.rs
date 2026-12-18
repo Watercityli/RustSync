@@ -43,7 +43,7 @@ enum Is {
     Yenile,
     Guncelleme(guncelleme::Durum),
     Gizle,
-    Don(Option<Geo>, Option<uuid::Uuid>),
+    Don(Option<Geo>, Option<uuid::Uuid>, Option<bool>),
 }
 
 /// Pencerenin ekrandaki yeri (fiziksel piksel). Canlı pencere yerelin tam yerine bunu kullanarak oturuyor.
@@ -65,6 +65,13 @@ pub fn geo_yaz(acik: bool, geo: Option<Geo>) {
     if geo.is_some() {
         *GEO.lock().unwrap() = geo;
     }
+}
+
+/// Üye paneli açık mı. Geçişte canlı pencere de aynı hâlde açılsın diye (yoksa biri açık biri kapalı oluyordu).
+static UYELER: AtomicBool = AtomicBool::new(true);
+
+pub fn uyeler() -> bool {
+    UYELER.load(Ordering::SeqCst)
 }
 
 /// Yerel pencere görünüyor mu.
@@ -120,7 +127,7 @@ fn isle(is: Is) {
         Is::Yenile => durumla(|d| d.yeniden_yukle()),
         Is::Guncelleme(g) => durumla(|d| d.guncelleme(g)),
         Is::Gizle => durumla(|d| d.kapat()),
-        Is::Don(geo, klasor) => durumla(move |d| d.don(geo, klasor)),
+        Is::Don(geo, klasor, uyeler) => durumla(move |d| d.don(geo, klasor, uyeler)),
     }
 }
 
@@ -178,8 +185,8 @@ pub fn gizle() {
 }
 
 /// Canlı pencereden yerelde de olan bir ekrana dönüldü: yereli o pencerenin yerinde aç.
-pub fn don(geo: Option<Geo>, klasor: Option<uuid::Uuid>) {
-    gonder(Is::Don(geo, klasor));
+pub fn don(geo: Option<Geo>, klasor: Option<uuid::Uuid>, uyeler: Option<bool>) {
+    gonder(Is::Don(geo, klasor, uyeler));
 }
 
 pub fn ekip_degisti() {

@@ -232,7 +232,10 @@ impl Durum {
 
     /// Pencerenin şu anki yeri; pencere yoksa ya da görünmüyorsa `None`.
     pub fn geo(&self) -> Option<super::Geo> {
-        let w = self.pencere.as_ref()?.window();
+        let p = self.pencere.as_ref()?;
+        // her saniye ve geçiş anında burası okunuyor; üye paneli hâlini de buradan kaydedelim
+        super::UYELER.store(p.global::<super::Kabuk>().get_uyeler_acik(), std::sync::atomic::Ordering::SeqCst);
+        let w = p.window();
         if !w.is_visible() || w.is_minimized() {
             return None;
         }
@@ -241,7 +244,7 @@ impl Durum {
     }
 
     /// Canlı pencereden dönüş: önce yeri ayarla, sonra göster (bir an başka yerde görünmesin).
-    pub fn don(&mut self, geo: Option<super::Geo>, klasor: Option<Uuid>) {
+    pub fn don(&mut self, geo: Option<super::Geo>, klasor: Option<Uuid>, uyeler: Option<bool>) {
         if let Some(k) = klasor {
             if self.klasorler.iter().any(|f| f.id == k) {
                 self.sec(k);
@@ -264,6 +267,11 @@ impl Durum {
         } else {
             yerlestir(self);
             self.goster();
+        }
+        // canlı pencerede üye paneli nasıl bırakıldıysa öyle kalsın
+        if let (Some(u), Some(p)) = (uyeler, &self.pencere) {
+            p.global::<super::Kabuk>().set_uyeler_acik(u);
+            super::UYELER.store(u, std::sync::atomic::Ordering::SeqCst);
         }
         // winit yeni pencerenin yerini ilk turda bazen kendi seçiyor; bir tur sonra bir kere daha.
         slint::Timer::single_shot(Duration::from_millis(30), move || {

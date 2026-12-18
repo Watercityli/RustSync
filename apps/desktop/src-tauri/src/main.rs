@@ -325,14 +325,14 @@ fn canli_hazir(app: AppHandle) {
 /// Canlı pencerede klasörün Genel sekmesine geçildi: yerel pencere bu pencerenin yerinde açılır, bu
 /// pencere kapanır (ses kanalındaysan sadece gizlenir, ses kesilmesin).
 #[tauri::command]
-fn native_don(app: AppHandle, window: tauri::WebviewWindow, klasor: Option<String>) {
+fn native_don(app: AppHandle, window: tauri::WebviewWindow, klasor: Option<String>, uyeler: Option<bool>) {
     #[cfg(not(target_os = "macos"))]
     {
         if window.label() != "canli" {
             return;
         }
         let geo = canli_geo(&window);
-        native::don(geo, klasor.and_then(|k| k.parse().ok()));
+        native::don(geo, klasor.and_then(|k| k.parse().ok()), uyeler);
         let ses = app.state::<commands::VoiceActive>().0.load(std::sync::atomic::Ordering::SeqCst);
         // Yerel önce ekrana gelsin, arkadan bu çekilsin; arada masaüstü görünmesin.
         std::thread::spawn(move || {
@@ -345,7 +345,20 @@ fn native_don(app: AppHandle, window: tauri::WebviewWindow, klasor: Option<Strin
         });
     }
     #[cfg(target_os = "macos")]
-    let _ = (app, window, klasor);
+    let _ = (app, window, klasor, uyeler);
+}
+
+/// Yereldeki üye paneli açık mı; canlı pencere açılırken aynı hâle getiriyor.
+#[tauri::command]
+fn native_uyeler() -> Option<bool> {
+    #[cfg(not(target_os = "macos"))]
+    {
+        Some(native::uyeler())
+    }
+    #[cfg(target_os = "macos")]
+    {
+        None
+    }
 }
 
 /// Pencereyi gösterir; kapatılmışsa yeniden oluşturur. Windows ve Linux'ta ana pencere yerel (Slint).
@@ -579,6 +592,7 @@ fn main() {
             native_hatalar_al,
             canli_hazir,
             native_don,
+            native_uyeler,
             commands::get_settings,
             commands::sync_now,
             commands::add_folder,
