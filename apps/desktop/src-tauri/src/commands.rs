@@ -676,9 +676,24 @@ pub fn control_input(engine: CurEngine, events: Vec<rustsync_core::engine::Input
 }
 
 #[tauri::command]
-pub async fn voice_leave(engine: CurEngine, active: tauri::State<'_, VoiceActive>) -> CmdResult<()> {
+pub async fn voice_leave(app: tauri::AppHandle, engine: CurEngine, active: tauri::State<'_, VoiceActive>) -> CmdResult<()> {
     active.0.store(false, std::sync::atomic::Ordering::SeqCst);
     engine.voice_leave().await;
+    // Yereldeki "ayrıl" düğmesiyle çıkıldıysa canlı pencere gizli kalıyordu (~80 MB boşa); sesten
+    // başka işi yok, kapatalım. Komutun cevabı dönsün diye biraz sonra.
+    #[cfg(not(target_os = "macos"))]
+    if let Some(w) = tauri::Manager::get_webview_window(&app, "canli").filter(|w| !w.is_visible().unwrap_or(true)) {
+        if crate::native::acik() {
+            std::thread::spawn(move || {
+                std::thread::sleep(std::time::Duration::from_millis(1500));
+                if !w.is_visible().unwrap_or(true) {
+                    let _ = w.destroy();
+                }
+            });
+        }
+    }
+    #[cfg(target_os = "macos")]
+    let _ = app;
     Ok(())
 }
 

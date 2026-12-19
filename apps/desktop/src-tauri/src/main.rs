@@ -399,6 +399,15 @@ fn native_bildir(yazi: String, anahtar: Option<String>) {
     let _ = (yazi, anahtar);
 }
 
+/// Canlıdaki mikrofon ve kulaklık hâli değişti; yereldeki ses düğmeleri aynısını göstersin.
+#[tauri::command]
+fn native_ses_durum(muted: bool, deafened: bool) {
+    #[cfg(not(target_os = "macos"))]
+    native::ses_durum(muted, deafened);
+    #[cfg(target_os = "macos")]
+    let _ = (muted, deafened);
+}
+
 /// Canlı pencerede dil değişti: yerel pencere de aynı dile geçsin.
 #[tauri::command]
 fn native_dil(dil: String) {
@@ -609,6 +618,7 @@ fn main() {
             low_memory_set,
             native_dil,
             native_bildir,
+            native_ses_durum,
             native_yenile,
             native_hatalar_al,
             canli_hazir,

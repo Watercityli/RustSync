@@ -447,12 +447,9 @@ pub fn bagla(p: &AnaPencere, m: &Modeller) {
     k.on_ses_ac(|| canli_ac("ses"));
     k.on_palet_ac(|| canli_ac("palet"));
     // Ctrl+Shift+M: ses kanalı arkadaki canlı pencerede çalışıyor, mikrofonu orada aç/kapat
-    k.on_sessiz(|| {
-        use tauri::Emitter;
-        if let Some(w) = app().get_webview_window("canli") {
-            let _ = w.emit("ses-sustur", ());
-        }
-    });
+    k.on_sessiz(|| canliya_soyle("ses-sustur"));
+    k.on_sagirlas(|| canliya_soyle("ses-sagir"));
+    k.on_sesten_ayril(|| canliya_soyle("ses-ayril"));
     k.on_klasor_islem(|id, islem| {
         if let Some(id) = uuid(&id) {
             durumla(move |d| klasor_islem(d, id, &islem));
@@ -539,4 +536,12 @@ fn surdur() {
             Err(e) => d.bildir(e, 2, None, None),
         },
     );
+}
+
+/// Ses arkadaki canlı pencerede çalışıyor; yereldeki ses düğmeleri ona olay gönderiyor.
+fn canliya_soyle(olay: &str) {
+    use tauri::Emitter;
+    if let Some(w) = app().get_webview_window("canli") {
+        let _ = w.emit(olay, ());
+    }
 }

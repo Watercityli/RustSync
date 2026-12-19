@@ -69,6 +69,9 @@ export global Kabuk {
     in property <float> guncelleme-oran: 0;
     in property <bool> buyutulmus: false;
     in property <bool> seste: false;
+    // ses canlı pencerede çalışıyor; mikrofon ve kulaklık hâli oradan geliyor
+    in property <bool> mikrofon-kapali: false;
+    in property <bool> sagir: false;
     in property <bool> ses-baglaniyor: false;
     in property <[SesteOge]> sestekiler;
     in property <bool> surukleniyor: false;
@@ -99,6 +102,8 @@ export global Kabuk {
     callback ses-ac();
     callback palet-ac();
     callback sessiz();
+    callback sagirlas();
+    callback sesten-ayril();
     // klasör menüsü: senkron, ac, otomatik, gecmis, haric, ayarlar, kaldir, kaldir-paylasim
     callback klasor-islem(string, string);
 }
@@ -396,6 +401,27 @@ component SesKutusu inherits Rectangle {
                 }
             }
             ta := TouchArea { mouse-cursor: pointer; clicked => { Kabuk.ses-ac(); } }
+        }
+        // web'deki ses panelinin temel düğmeleri; eskiden susturmak için bile canlı ekrana geçmek gerekiyordu
+        if Kabuk.seste: HorizontalLayout {
+            padding-left: 4px;
+            spacing: 2px;
+            alignment: start;
+            IkonDugme {
+                ikon: Kabuk.mikrofon-kapali ? Ikonlar.mic-off : Ikonlar.mic;
+                renk: Kabuk.mikrofon-kapali ? Tema.bad : Tema.muted;
+                tik => { Kabuk.sessiz(); }
+            }
+            IkonDugme {
+                ikon: Kabuk.sagir ? Ikonlar.kulaklik-off : Ikonlar.kulaklik;
+                renk: Kabuk.sagir ? Tema.bad : Tema.muted;
+                tik => { Kabuk.sagirlas(); }
+            }
+            IkonDugme {
+                ikon: Ikonlar.ayril;
+                renk: Tema.bad;
+                tik => { Kabuk.sesten-ayril(); }
+            }
         }
         for s in Kabuk.sestekiler: HorizontalLayout {
             padding-left: 8px;

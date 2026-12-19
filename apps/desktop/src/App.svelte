@@ -25,7 +25,8 @@
   import { screenShare } from "./lib/screen.svelte";
   import ControlPrompt from "./lib/ControlPrompt.svelte";
   import { UserAttentionType } from "@tauri-apps/api/window";
-  import { canli, ilkRota, canliHazir, yerliyeDon, yerelUyeler, yereldeBildir } from "./lib/canli";
+  import { canli, ilkRota, canliHazir, yerliyeDon, yerelUyeler, yereldeBildir, sesDurumunuYereleBildir } from "./lib/canli";
+  import { camera } from "./lib/camera.svelte";
   import type { Tab } from "./lib/state.svelte";
   // Başka bir sayfaya geçince izleme biter (görüntü ana alanı kaplıyor).
   let lastView = "";
@@ -281,7 +282,26 @@
       voice.toggleMute();
       yereldeBildir(t(voice.muted ? "Mikrofon kapatıldı." : "Mikrofon açıldı."), "ses-sustur");
     }).then((f) => (un2 = f)).catch(() => {});
-    return () => { un?.(); un2?.(); };
+    // yereldeki kulaklık ve "ayrıl" düğmeleri
+    let un3: (() => void) | undefined;
+    let un4: (() => void) | undefined;
+    listen("ses-sagir", () => {
+      if (voice.joined) voice.toggleDeafen();
+    }).then((f) => (un3 = f)).catch(() => {});
+    listen("ses-ayril", async () => {
+      if (!voice.joined) return;
+      screenShare.pickerOpen = false;
+      await camera.reset();
+      await screenShare.reset();
+      await voice.leave();
+      await app.reload();
+    }).then((f) => (un4 = f)).catch(() => {});
+    return () => { un?.(); un2?.(); un3?.(); un4?.(); };
+  });
+  // mikrofon/kulaklık hâlini yerele bildir, oradaki ses düğmeleri doğru görünsün
+  $effect(() => {
+    if (!canli) return;
+    sesDurumunuYereleBildir(voice.muted, voice.deafened);
   });
   const anahtar = () => `${app.view}|${app.tab}|${app.selected ?? ""}`;
   // Kullanıcı burada Genel sekmesine (Pano) geçti: o ekran yerelde var, oraya dön.

@@ -327,6 +327,8 @@ impl Durum {
         // ---- ses ----
         let ben_seste = uyeler.iter().any(|m| m.me && m.in_voice);
         k.set_seste(ben_seste);
+        k.set_mikrofon_kapali(ben_seste && super::MIK_KAPALI.load(std::sync::atomic::Ordering::SeqCst));
+        k.set_sagir(ben_seste && super::SAGIR.load(std::sync::atomic::Ordering::SeqCst));
         k.set_ses_baglaniyor(false);
         k.set_ses_durum(s(if ben_seste { t("Ses kanalında") } else { String::new() }));
         let sestekiler = uyeler

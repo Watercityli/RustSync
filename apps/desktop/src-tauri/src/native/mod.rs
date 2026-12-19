@@ -45,6 +45,7 @@ enum Is {
     Gizle,
     Don(Option<Geo>, Option<uuid::Uuid>, Option<bool>),
     Bildir(String, Option<String>),
+    SesDurum(bool, bool),
 }
 
 /// Pencerenin ekrandaki yeri (fiziksel piksel). Canlı pencere yerelin tam yerine bunu kullanarak oturuyor.
@@ -130,6 +131,11 @@ fn isle(is: Is) {
         Is::Gizle => durumla(|d| d.kapat()),
         Is::Don(geo, klasor, uyeler) => durumla(move |d| d.don(geo, klasor, uyeler)),
         Is::Bildir(yazi, anahtar) => durumla(move |d| d.bildir(yazi, 0, None, anahtar)),
+        Is::SesDurum(m, s) => {
+            MIK_KAPALI.store(m, Ordering::SeqCst);
+            SAGIR.store(s, Ordering::SeqCst);
+            durumla(|d| d.ciz_iste());
+        }
     }
 }
 
@@ -194,6 +200,14 @@ pub fn don(geo: Option<Geo>, klasor: Option<uuid::Uuid>, uyeler: Option<bool>) {
 /// Canlı pencere (gizliyken bile) yerelde kısa bir bildirim göstersin, mesela mikrofon kapandı.
 pub fn bildir(yazi: String, anahtar: Option<String>) {
     gonder(Is::Bildir(yazi, anahtar));
+}
+
+/// Canlıdaki mikrofon/kulaklık hâli; yereldeki ses düğmeleri bunu gösteriyor.
+pub static MIK_KAPALI: AtomicBool = AtomicBool::new(false);
+pub static SAGIR: AtomicBool = AtomicBool::new(false);
+
+pub fn ses_durum(mikrofon_kapali: bool, sagir: bool) {
+    gonder(Is::SesDurum(mikrofon_kapali, sagir));
 }
 
 pub fn ekip_degisti() {

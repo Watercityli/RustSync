@@ -63,3 +63,8 @@ export async function yerelUyeler(): Promise<boolean | null> {
 export function yereldeBildir(yazi: string, anahtar?: string) {
   invoke("native_bildir", { yazi, anahtar }).catch(() => {});
 }
+
+/** Mikrofon ve kulaklık hâli; yereldeki ses düğmeleri bunu gösteriyor. */
+export function sesDurumunuYereleBildir(muted: boolean, deafened: boolean) {
+  invoke("native_ses_durum", { muted, deafened }).catch(() => {});
+}
