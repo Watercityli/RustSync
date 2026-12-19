@@ -117,6 +117,20 @@
 
   // --- Dosya işlemleri ---
   let sheet = $state<BrowseEntry | null>(null);
+  // Dosya kilitleri (bilgisayardaki gibi): kilitli dosya diğerlerinde salt okunur.
+  const lockOf = (p: string) => m.team?.locks?.find((l) => l.folder === lf.id && l.path === p);
+  async function toggleLock(e: BrowseEntry) {
+    const l = lockOf(e.path);
+    sheet = null;
+    try {
+      if (l) await api.unlock(lf.id, e.path);
+      else await api.lock(lf.id, e.path);
+      await m.refresh();
+      m.notify(l ? t("Kilit açıldı.") : t("{name} kilitlendi; diğerlerinde salt okunur.", { name: e.name }));
+    } catch (err) {
+      m.notify(String(err), "error");
+    }
+  }
   let confirmDel = $state(false);
   let renaming = $state<string | null>(null);
   let history = $state<{ path: string | null } | null>(null);
@@ -321,7 +335,7 @@
             {:else}
               <svg class="ic file" width="20" height="20" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 1.5h5.5L13 5v9.5H4z M9.5 1.5V5H13" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round" /></svg>
             {/if}
-            <span class="txt"><span class="nm">{e.name}</span>{#if !e.is_dir && e.size !== null}<span class="sub">{bytes(e.size)}</span>{/if}</span>
+            <span class="txt"><span class="nm">{#if lockOf(e.path)}🔒 {/if}{e.name}</span>{#if !e.is_dir && e.size !== null}<span class="sub">{bytes(e.size)}{#if lockOf(e.path)} · {t("{name} kilitledi", { name: lockOf(e.path)!.mine ? t("Sen") : lockOf(e.path)!.owner_name })}{/if}</span>{/if}</span>
             <span class="more" role="button" tabindex="-1" aria-label={t("Dosya işlemleri")} onclick={(ev) => { ev.stopPropagation(); sheet = e; confirmDel = false; renaming = null; }} onkeydown={() => {}}>⋯</span>
           </button>
         </li>
@@ -373,6 +387,12 @@
           <button class="act" onclick={async () => { sheet = null; shareFile(await api.localPath(lf.id, e.path), mime(e.name)); }}>{t("Paylaş")}</button>
         {/if}
         {#if !e.is_dir}<button class="act" onclick={() => { sheet = null; history = { path: e.path }; }}>{t("Sürüm geçmişi")}</button>{/if}
+        {#if !e.is_dir}
+          {@const l = lockOf(e.path)}
+          {#if !l}<button class="act" onclick={() => toggleLock(e)}>{t("Kilitle")}</button>
+          {:else if l.mine}<button class="act" onclick={() => toggleLock(e)}>{t("Kilidi aç")}</button>
+          {:else if m.team?.can_manage}<button class="act" onclick={() => toggleLock(e)}>{t("Zorla aç ({name} kilitledi)", { name: l.owner_name })}</button>{/if}
+        {/if}
         <button class="act" onclick={() => (renaming = e.name)}>{t("Yeniden adlandır")}</button>
         <button class="act bad" onclick={() => del(e)}>{confirmDel ? t("Emin misin? Herkeste silinir") : t("Sil")}</button>
       {/if}

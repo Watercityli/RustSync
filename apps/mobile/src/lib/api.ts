@@ -10,7 +10,9 @@ export type TeamSettings = { keep_versions: number | null; members_can_invite: b
 export type Team = {
   id: string; name: string; members: Member[]; folders: TeamFolder[];
   settings: TeamSettings; my_role: Role; can_manage: boolean; can_invite: boolean;
+  locks?: Lock[];
 };
+export type Lock = { folder: string; path: string; owner: string; owner_name: string; at: number; mine: boolean };
 export type Invite = { ticket: string; expires_at: number };
 export type Status = { name: string; me: string; team: Team | null };
 export type Attachment = { name: string; path: string; size: number; mime: string; kind: string; duration_ms?: number };
@@ -84,6 +86,8 @@ export const api = {
   newDir: (folderId: string, dir: string, name: string) => invoke<string>("m_new_dir", { folderId, dir, name }),
   del: (folderId: string, path: string) => invoke<void>("m_delete", { folderId, path }),
   rename: (folderId: string, path: string, name: string) => invoke<string>("m_rename", { folderId, path, name }),
+  lock: (folderId: string, path: string) => invoke<void>("m_lock", { folderId, path }),
+  unlock: (folderId: string, path: string) => invoke<void>("m_unlock", { folderId, path }),
   syncNow: (folderId: string) => invoke<void>("m_sync_now", { folderId }),
   setAutoSync: (folderId: string, on: boolean) => invoke<void>("m_set_auto_sync", { folderId, on }),
   pause: (secs: number) => invoke<number | null>("m_pause", { secs }),

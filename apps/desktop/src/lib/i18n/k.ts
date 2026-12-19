@@ -67,5 +67,8 @@ const en: Record<string, string> = {
   "Çakışma çözüldü; sonuç ekibe gidiyor.": "Conflict resolved; the result is going to the team.",
   "İşaretini kaldırdığın şey bu telefona inmez": "What you untick doesn't come to this phone",
   "şu anki": "current",
+  "Kilit açıldı.": "Unlocked.",
+  "{name} kilitlendi; diğerlerinde salt okunur.": "{name} is locked; it's read-only for everyone else.",
+  "Zorla aç ({name} kilitledi)": "Force unlock (locked by {name})",
 };
 export default en;

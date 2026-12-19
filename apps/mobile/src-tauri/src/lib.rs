@@ -546,6 +546,8 @@ pub fn run() {
             klasor::m_new_dir,
             klasor::m_delete,
             klasor::m_rename,
+            klasor::m_lock,
+            klasor::m_unlock,
             klasor::m_sync_now,
             klasor::m_set_auto_sync,
             klasor::m_pause,

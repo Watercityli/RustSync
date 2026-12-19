@@ -267,6 +267,18 @@ pub async fn m_rename(app: State<'_, App>, folder_id: String, path: String, name
     Ok(rel.with_file_name(&name).to_string_lossy().replace('\\', "/"))
 }
 
+/// Dosyayı kilitler: ekipteki diğer herkeste salt okunur olur.
+#[tauri::command]
+pub async fn m_lock(app: State<'_, App>, folder_id: String, path: String) -> CmdResult<()> {
+    app.engine.lock_file(uuid(&folder_id)?, &path).await.map_err(err)
+}
+
+/// Kilidi açar (kendi kilidin; sahip ve yöneticiler başkasınınkini de zorla açabilir).
+#[tauri::command]
+pub async fn m_unlock(app: State<'_, App>, folder_id: String, path: String) -> CmdResult<()> {
+    app.engine.unlock_file(uuid(&folder_id)?, &path).await.map_err(err)
+}
+
 #[tauri::command]
 pub async fn m_sync_now(app: State<'_, App>, folder_id: String) -> CmdResult<()> {
     app.engine.sync_now(uuid(&folder_id)?).await;
