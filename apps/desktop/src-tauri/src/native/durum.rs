@@ -163,9 +163,34 @@ impl Durum {
             });
             // Klasörü pencereye sürükleyip bırakma: winit olaylarını Slint'ten önce yakalıyoruz.
             {
+                use slint::winit_030::winit::keyboard::{KeyCode, ModifiersState, PhysicalKey};
                 use slint::winit_030::{winit::event::WindowEvent, EventResult, WinitWindowAccessor};
                 let zayif = p.as_weak();
+                // Ctrl+Shift+1..9 ekip değiştirir (web'deki gibi). Slint olayı tuşun yazdığı harfi veriyor,
+                // Shift'le "!" "'" gibi klavyeye göre değişiyor; o yüzden fiziksel tuşa winit'ten bakıyoruz.
+                let mut tuslar = ModifiersState::empty();
                 p.window().on_winit_window_event(move |_, olay| {
+                    match olay {
+                        WindowEvent::ModifiersChanged(m) => tuslar = m.state(),
+                        WindowEvent::KeyboardInput { event, .. }
+                            if event.state.is_pressed() && !event.repeat && tuslar.control_key() && tuslar.shift_key() && !tuslar.alt_key() =>
+                        {
+                            let PhysicalKey::Code(k) = event.physical_key else { return EventResult::Propagate };
+                            let sira = [KeyCode::Digit1, KeyCode::Digit2, KeyCode::Digit3, KeyCode::Digit4, KeyCode::Digit5, KeyCode::Digit6, KeyCode::Digit7, KeyCode::Digit8, KeyCode::Digit9]
+                                .iter()
+                                .position(|d| *d == k);
+                            if let Some(i) = sira {
+                                super::durumla(move |d| {
+                                    if let Some(p) = d.profiller.get(i) {
+                                        eylem::ekip_sec(p.id.clone());
+                                    }
+                                });
+                                return EventResult::PreventDefault;
+                            }
+                            return EventResult::Propagate;
+                        }
+                        _ => {}
+                    }
                     let perde = |acik: bool| {
                         if let Some(p) = zayif.upgrade() {
                             p.global::<super::Kabuk>().set_surukleniyor(acik);

@@ -322,24 +322,7 @@ pub fn bagla(p: &AnaPencere, m: &Modeller) {
         }
     });
     k.on_paylas(paylas);
-    k.on_ekip_sec(|id| {
-        let id = id.to_string();
-        let id2 = id.clone();
-        durumla(move |d| {
-            let id = id2;
-            if d.profiller.iter().any(|p| p.id == id && p.active) {
-                return;
-            }
-            d.gecis = d.profiller.iter().find(|p| p.id == id).and_then(|p| p.team_name.clone()).or(Some(String::new()));
-            d.ciz_iste();
-        });
-        arka(crate::profile::switch_profile(app().clone(), id), |d, r| {
-            if let Err(e) = r {
-                d.gecis = None;
-                d.bildir(e, 2, None, None);
-            }
-        });
-    });
+    k.on_ekip_sec(|id| ekip_sec(id.to_string()));
     k.on_ekip_unut(|id| {
         let r = crate::profile::forget_profile(app().state(), id.to_string());
         durumla(move |d| {
@@ -544,4 +527,23 @@ fn canliya_soyle(olay: &str) {
     if let Some(w) = app().get_webview_window("canli") {
         let _ = w.emit(olay, ());
     }
+}
+
+/// Ekibe geç (kenar çubuğundaki menüden ya da Ctrl+Shift+1..9 ile).
+pub(super) fn ekip_sec(id: String) {
+    let id2 = id.clone();
+    durumla(move |d| {
+        let id = id2;
+        if d.profiller.iter().any(|p| p.id == id && p.active) {
+            return;
+        }
+        d.gecis = d.profiller.iter().find(|p| p.id == id).and_then(|p| p.team_name.clone()).or(Some(String::new()));
+        d.ciz_iste();
+    });
+    arka(crate::profile::switch_profile(app().clone(), id), |d, r| {
+        if let Err(e) = r {
+            d.gecis = None;
+            d.bildir(e, 2, None, None);
+        }
+    });
 }
