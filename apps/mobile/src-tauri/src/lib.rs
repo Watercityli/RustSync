@@ -2,6 +2,7 @@
 //! ama klasörleri indirmez: dosyalara, klasörü tutan bir bilgisayardan bakar (bkz. `rustsync_core::remote`).
 //! Sohbet ve ses masaüstüyle aynı yoldan gider.
 
+mod goruntu;
 mod klasor;
 
 use rustsync_core::engine::{ChatDto, Engine, EngineEvent, TeamDto};
@@ -562,7 +563,21 @@ pub fn run() {
             klasor::m_selective_tree,
             klasor::m_set_local_exclude,
             klasor::m_local_exclude,
-            klasor::m_storage
+            klasor::m_storage,
+            goruntu::screen_subscribe,
+            goruntu::screen_stop,
+            goruntu::screen_watch,
+            goruntu::screen_request_key,
+            goruntu::camera_start,
+            goruntu::camera_stop,
+            goruntu::camera_watched,
+            goruntu::camera_watch,
+            goruntu::camera_request_key,
+            goruntu::camera_send,
+            goruntu::control_state,
+            goruntu::control_request,
+            goruntu::control_release,
+            goruntu::control_input
         ])
         .run(tauri::generate_context!())
         .expect("RustSync açılamadı");

@@ -6,8 +6,8 @@
    kalabiliyordu. Kök görünüm sistem çubukları, çentik ve klavye kadar içeri alınır; çubuk simgeleri koyu
    temaya göre açık renk olur. Klavye açılınca sayfa kısalır, mesaj kutusu klavyenin altında kalmaz.
 
-Mikrofon (ses kanalı), ağ durumu (bağlantı değişince yeniden bağlanmak için) ve yerel ağda
-bilgisayarı bulmak için çok noktaya yayın izni. Kamera izni yok; telefonda kamera açılmıyor.
+Mikrofon (ses kanalı), kamera (0.9.42'den beri telefonda kamera açılıyor; izin ilk açışta sorulur), ağ
+durumu (bağlantı değişince yeniden bağlanmak için) ve yerel ağda bilgisayarı bulmak için çok noktaya yayın izni.
 """
 
 import pathlib
@@ -25,8 +25,12 @@ perms = [
     "android.permission.ACCESS_WIFI_STATE",
     "android.permission.CHANGE_WIFI_MULTICAST_STATE",
     "android.permission.WAKE_LOCK",
+    "android.permission.CAMERA",
 ]
 add = "".join(f'    <uses-permission android:name="{p}" />\n' for p in perms if p not in text)
+# Kamerası olmayan cihaza da kurulabilsin.
+if "android.hardware.camera" not in text:
+    add += '    <uses-feature android:name="android.hardware.camera" android:required="false" />\n'
 text = re.sub(r"(<manifest[^>]*>\n)", lambda m: m.group(1) + add, text, count=1)
 manifest.write_text(text, encoding="utf-8")
 print("izinler eklendi:", add.count("uses-permission"))

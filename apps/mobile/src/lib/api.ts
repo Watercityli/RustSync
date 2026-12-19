@@ -4,6 +4,9 @@ export type Role = "owner" | "admin" | "member";
 export type Member = {
   id: string; name: string; me: boolean; online: boolean | null; in_voice: boolean; voice_connected: boolean; folders: string[];
   role: Role; joined_at: number;
+  /** Ekran ya da kamera paylaşıyorsa görüntü bilgisi. */
+  screen?: { width: number; height: number; fps: number; codec: string } | null;
+  camera?: { width: number; height: number; fps: number; codec: string } | null;
 };
 export type TeamFolder = { id: string; name: string; shared_by: string; joined: boolean; mine?: boolean; synced_by: string[] };
 export type TeamSettings = { keep_versions: number | null; members_can_invite: boolean };

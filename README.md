@@ -746,9 +746,10 @@ Ekipte olmayan birine bir dosya göndermek için:
 - **Yükleme:** Bir klasörün içindeyken üstteki yukarı ok simgesine bas ve telefondan dosya seç. Seçilenler sırayla gider: önce telefonda hazırlanır, sonra bilgisayara gönderilir; her birinin ilerlemesi listede görünür, istersen ✕ ile vazgeçersin. Dosya klasörü tutan açık bir bilgisayara iner (özeti tutmazsa atılır), aynı ad varsa yeni bir ad alır, sonra senkronla herkese gider. Geçmişte o dosyayı ekleyen olarak o bilgisayar görünür. En fazla 4 GB.
 - **Sohbet:** Ekip sohbetini okur ve yazarsın; fotoğraf eklerini açarsın. Sağ üstteki büyüteçle bütün sohbet geçmişinde ararsın.
 - **Ses:** Ses kanalına katılırsın; mikrofon izni ilk seferde sorulur. Uygulama arka plana alınınca Android sesi kesebilir.
+- **Görüntü:** Ses kanalındayken **Ses** sekmesindeki **Görüntü** bölümünden ekran paylaşanı **İzle**, kameraları gör ya da **Kamerayı aç** ile telefonun kamerasını göster (kamera izni ilk seferde sorulur). İzlediğin kişi izin verirse **Kontrol iste** ile bilgisayarını parmağınla kullanırsın: dokunmak tıklama, sürüklemek sürükleme, iki parmakla kaydırmak tekerlek. Telefondan klavye tuşu gönderilmez.
 - **Ekip:** Bilgisayardaki Ekip ayarlarının aynısı. **Davet et** ile RS kodunu oluşturur, kopyalar ya da Android'in **Paylaş** menüsüyle (WhatsApp, Telegram…) gönderirsin. Bir üyeye dokununca yönetici yapabilir ya da ekipten çıkarabilirsin (rolüne göre). Ekip adını, üyelerin davet edip edemeyeceğini ve kaç eski sürüm saklanacağını buradan değiştirirsin.
 
-Ekran paylaşımı, kamera, uzaktan kontrol ve birlikte düzenleme şimdilik sadece bilgisayarda.
+Telefon kendi ekranını paylaşamaz ve telefon uzaktan kontrol edilemez; birlikte düzenleme şimdilik bilgisayarda.
 
 ### Dosya kilidi
 

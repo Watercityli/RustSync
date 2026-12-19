@@ -1,23 +1,13 @@
-import { defineConfig, type Plugin } from "vite";
+import { defineConfig } from "vite";
 import { svelte } from "@sveltejs/vite-plugin-svelte";
-import { fileURLToPath } from "node:url";
 
-// Masaüstünün ses kodu (voice.svelte.ts) aynen kullanılıyor. O dosya ekran paylaşımını da çağırıyor;
-// telefonda ekran paylaşımı yok, o yüzden onun yerine boş bir taslak veriyoruz.
-const stub = fileURLToPath(new URL("./src/lib/screen-stub.ts", import.meta.url));
-const noScreen: Plugin = {
-  name: "telefonda-ekran-yok",
-  enforce: "pre",
-  resolveId(source, importer) {
-    if (source === "./screen.svelte" && importer?.replace(/\\/g, "/").includes("/desktop/src/lib/")) return stub;
-    return null;
-  },
-};
+// Masaüstünün ses, ekran izleme ve kamera kodu (voice/screen/camera.svelte.ts) aynen kullanılıyor.
+// 0.9.42'ye kadar ekran kodunun yerine boş bir taslak veriliyordu; artık telefon da yayın izliyor.
 
 const host = process.env.TAURI_DEV_HOST;
 
 export default defineConfig({
-  plugins: [noScreen, svelte()],
+  plugins: [svelte()],
   clearScreen: false,
   // Ses işleyicisi (voice-worklet.js) ve logo masaüstüyle ortak.
   publicDir: "../desktop/public",

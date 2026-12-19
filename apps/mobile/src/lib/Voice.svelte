@@ -4,6 +4,13 @@
   // Masaüstüyle aynı avatar: aynı renk, aynı baş harfler.
   import Avatar from "../../../desktop/src/lib/Avatar.svelte";
   import { m } from "./state.svelte";
+  import { camera } from "../../../desktop/src/lib/camera.svelte";
+  import Stage from "./Stage.svelte";
+
+  // Yayınlar: ekranını ya da kamerasını paylaşanlar. Telefon izler, kendi kamerasını da açabilir.
+  const sharers = $derived(m.team?.members.filter((x) => !x.me && x.screen) ?? []);
+  const camCount = $derived((m.team?.members.filter((x) => !x.me && x.camera).length ?? 0) + (camera.on ? 1 : 0));
+  let stage = $state<{ peer: string | null } | null>(null);
 
   const me = $derived(m.team?.members.find((x) => x.me));
   const inside = $derived(m.team?.members.filter((x) => x.in_voice || (x.me && voice.joined)) ?? []);
@@ -14,6 +21,7 @@
     m.refresh();
   }
   async function leave() {
+    if (camera.on) await camera.stop();
     await voice.leave();
     m.refresh();
   }
@@ -37,6 +45,25 @@
       </li>
     {/each}
   </ul>
+  {/if}
+
+  {#if sharers.length || camCount || voice.joined}
+    <h3 class="sub">{t("Görüntü")}</h3>
+    <ul class="people">
+      {#each sharers as p (p.id)}
+        <li>
+          <Avatar id={p.id} name={p.name} size={36} />
+          <span class="nm">{t("{name} ekranını paylaşıyor", { name: p.name })}</span>
+          <button class="mini" disabled={!voice.joined} onclick={() => (stage = { peer: p.id })}>{t("İzle")}</button>
+        </li>
+      {/each}
+      <li>
+        <span class="nm">{camCount ? t("{n} kamera açık", { n: camCount }) : t("Kimsenin kamerası açık değil")}</span>
+        {#if voice.joined}<button class="mini" onclick={() => (stage = { peer: null })}>{camera.on ? t("Kameralar") : t("Kamerayı aç")}</button>
+        {/if}
+      </li>
+    </ul>
+    {#if !voice.joined}<p class="faint small">{t("Görüntüler ses kanalının içinden gelir; izlemek için önce kanala katıl.")}</p>{/if}
   {/if}
 
   {#if !voice.supported()}
@@ -64,6 +91,8 @@
   <p class="faint small">{t("Uygulamayı arka plana alınca Android sesi kesebilir; konuşurken RustSync açık kalsın.")}</p>
 </section>
 
+{#if stage}<Stage peer={stage.peer} onclose={() => (stage = null)} />{/if}
+
 <style>
   .voice { display: flex; flex-direction: column; gap: 16px; padding: 18px 16px; height: 100%; overflow: auto; }
   /* Ekip ekranıyla aynı tek çerçeveli liste; konuşan kişi avatarındaki yeşil halkadan belli */
@@ -79,6 +108,8 @@
   .round.off { color: var(--bad); border-color: rgba(248, 113, 113, 0.4); }
   .round.leave { background: rgba(248, 113, 113, 0.16); color: var(--bad); border-color: rgba(248, 113, 113, 0.4); }
   .big { width: 100%; height: 54px; font-size: 16px; }
+  .sub { margin: 4px 0 -8px; font-size: 12px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--faint); }
+  .mini { min-height: 36px; padding: 0 14px; font-size: 13.5px; }
   .err { color: var(--bad); font-size: 13.5px; }
   .small { font-size: 12px; text-align: center; }
 </style>
