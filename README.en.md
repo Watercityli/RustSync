@@ -14,7 +14,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Watercityli/rustsync/releases/latest"><img src="https://img.shields.io/badge/version-0.9.41-5b8cff" alt="Version 0.9.41" /></a>
+  <a href="https://github.com/Watercityli/rustsync/releases/latest"><img src="https://img.shields.io/badge/version-0.9.42-5b8cff" alt="Version 0.9.42" /></a>
   <img src="https://img.shields.io/badge/platform-Windows%20%C2%B7%20Linux%20%C2%B7%20macOS%20%C2%B7%20Android-5b8cff" alt="Platform: Windows · Linux · macOS · Android" />
   <img src="https://img.shields.io/badge/core-Rust-dea584" alt="Core: Rust" />
   <img src="https://img.shields.io/badge/UI-Tauri%202%20%2B%20Svelte%205-24c8db" alt="UI: Tauri 2 + Svelte 5" />
@@ -58,6 +58,19 @@ Ask OneDrive to share a single project folder and it starts backing up your Desk
 <summary><b>New in 0.9</b></summary>
 
 <details open>
+<summary><b>0.9.42</b></summary>
+
+- 🖥️ **Watch screens on the phone:** While in the voice channel, tap **Watch** next to someone sharing their screen in the **Voice** tab to watch it on the phone.
+- 📷 **Camera on the phone:** See other people's cameras; **Turn on camera** sends the phone's camera to the team (it asks for permission the first time).
+- 👆 **Remote control from the phone:** If the person you're watching allows it, **Request control** lets you use their computer with your finger: a tap is a click, a drag is a drag, a two-finger swipe scrolls. Keyboard keys aren't sent from the phone.
+- 🗑️ **Deleted files:** The folder's new **Deleted** tab shows every file deleted in that folder that's gone now, with who deleted it and when. **Restore** puts it back as it was before deletion; you can select several and restore them at once. On the phone it's in the folder's **⋯** menu.
+- 🔎 **File search across folders:** Type part of a file name in the **Ctrl+K** box; matching files in all folders appear under **Files**, and picking one shows it in File Explorer. On the phone, the box at the top of the **Files** tab searches the folders on the phone.
+- 🖼️ **Image changes:** When an image changed in history, its old and new versions show side by side; **Overlay** lets you compare with a slider. On the phone too, in the image's version history.
+- 🔕 **Do not disturb:** Silence chat and sync notifications for 1 hour, 3 hours, until tomorrow morning or until you turn it off; meanwhile you only hear about @mentions. **Settings → App** or Ctrl+K; on the phone **Team → This phone**. On the phone, new messages now show a short notice when you're outside the chat tab.
+
+</details>
+
+<details>
 <summary><b>0.9.41</b></summary>
 
 - 📲 **Real folder sync on the phone:** The phone now joins folders like a computer. In **Files**, tap **Download** next to a folder, pick the subfolders you want, and they come to the phone; files you add, change or delete on the phone go to everyone, and other people's changes come to the phone.
@@ -879,7 +892,7 @@ rustsync/
 
 ## Status
 
-Version **0.9.41**. More than 200 automated tests run on Linux, Windows and macOS for every push, and the Windows, Linux, macOS and Android apps are built on every push too. What they verify:
+Version **0.9.42**. More than 200 automated tests run on Linux, Windows and macOS for every push, and the Windows, Linux, macOS and Android apps are built on every push too. What they verify:
 
 - **Data integrity:** Every kind of file (binary, empty, large, Unicode-named, paths over 260 characters) arrives bit for bit. A transfer cut off midway completes intact after the app reopens. Simultaneous edits are never lost; an update to a locked file on Windows is written once the lock is released.
 - **Sync:** Merging, conflicts, interrupted and concurrent syncs, syncing after old versions are cleaned up, randomized stress tests on 2 and 3 devices (everyone converges, no version is lost) and end-to-end team sync between three engines over a real network. The stress tests can run with more scenarios on demand (`FUZZ_SEEDS=1000 cargo test --release -p rustsync-core --test fuzz`).
