@@ -14,7 +14,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Watercityli/rustsync/releases/latest"><img src="https://img.shields.io/badge/version-0.9.36-5b8cff" alt="Version 0.9.36" /></a>
+  <a href="https://github.com/Watercityli/rustsync/releases/latest"><img src="https://img.shields.io/badge/version-0.9.37-5b8cff" alt="Version 0.9.37" /></a>
   <img src="https://img.shields.io/badge/platform-Windows%20%C2%B7%20Linux%20%C2%B7%20macOS%20%C2%B7%20Android-5b8cff" alt="Platform: Windows · Linux · macOS · Android" />
   <img src="https://img.shields.io/badge/core-Rust-dea584" alt="Core: Rust" />
   <img src="https://img.shields.io/badge/UI-Tauri%202%20%2B%20Svelte%205-24c8db" alt="UI: Tauri 2 + Svelte 5" />
@@ -58,6 +58,16 @@ Ask OneDrive to share a single project folder and it starts backing up your Desk
 <summary><b>New in 0.9</b></summary>
 
 <details open>
+<summary><b>0.9.37</b></summary>
+
+- 🎧 **Voice buttons on the light screen:** While in the voice channel, the sidebar has buttons to mute your mic, mute sound and leave the channel, so you no longer have to switch to the voice screen. Ctrl+Shift+M toggles the mic too.
+- 🧹 Leaving the channel from the light screen also closes the voice window waiting in the background, so the memory comes back.
+- 🗂️ Opening "version history" from Explorer's right-click menu no longer flashes the main window first; the history screen comes straight up.
+- 📍 Screens opened while the app is in the tray now open where the window last was.
+
+</details>
+
+<details>
 <summary><b>0.9.36</b></summary>
 
 - 🎯 **No jump when switching:** Going between the native and web screens no longer shifts the sidebar, title, tabs or buttons; both screens line up.
@@ -814,7 +824,7 @@ rustsync/
 
 ## Status
 
-Version **0.9.36**. More than 200 automated tests run on Linux, Windows and macOS for every push, and the Windows, Linux, macOS and Android apps are built on every push too. What they verify:
+Version **0.9.37**. More than 200 automated tests run on Linux, Windows and macOS for every push, and the Windows, Linux, macOS and Android apps are built on every push too. What they verify:
 
 - **Data integrity:** Every kind of file (binary, empty, large, Unicode-named, paths over 260 characters) arrives bit for bit. A transfer cut off midway completes intact after the app reopens. Simultaneous edits are never lost; an update to a locked file on Windows is written once the lock is released.
 - **Sync:** Merging, conflicts, interrupted and concurrent syncs, syncing after old versions are cleaned up, randomized stress tests on 2 and 3 devices (everyone converges, no version is lost) and end-to-end team sync between three engines over a real network. The stress tests can run with more scenarios on demand (`FUZZ_SEEDS=1000 cargo test --release -p rustsync-core --test fuzz`).
