@@ -482,6 +482,30 @@ pub async fn m_set_local_exclude(app: State<'_, App>, folder_id: String, paths: 
     Ok(())
 }
 
+/// Klasörün hariç tutma kuralları (.gitignore biçimi, ekipteki herkes için geçerli).
+#[tauri::command(async)]
+pub fn m_get_ignore(app: State<'_, App>, folder_id: String) -> CmdResult<String> {
+    let root = app.engine.folder_root(uuid(&folder_id)?).map_err(err)?;
+    Ok(std::fs::read_to_string(rustsync_core::ignore::ignore_file_for(&root)).unwrap_or_default())
+}
+
+#[tauri::command(async)]
+pub fn m_set_ignore(app: State<'_, App>, folder_id: String, text: String) -> CmdResult<()> {
+    let root = app.engine.folder_root(uuid(&folder_id)?).map_err(err)?;
+    std::fs::write(rustsync_core::ignore::ignore_file_for(&root), text).map_err(err)
+}
+
+/// Yükleme/indirme hız sınırı (KB/sn, 0 = sınırsız).
+#[tauri::command]
+pub fn m_speed_limits(app: State<'_, App>) -> (u32, u32) {
+    app.engine.speed_limits()
+}
+
+#[tauri::command]
+pub fn m_set_speed_limits(app: State<'_, App>, up_kbps: u32, down_kbps: u32) -> CmdResult<()> {
+    app.engine.set_speed_limits(up_kbps, down_kbps).map_err(err)
+}
+
 #[tauri::command]
 pub fn m_local_exclude(app: State<'_, App>, folder_id: String) -> CmdResult<Vec<String>> {
     app.engine.local_exclude(uuid(&folder_id)?).map_err(err)

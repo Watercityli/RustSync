@@ -112,6 +112,10 @@ export const api = {
   selectTree: (folderId: string, dir: string) => invoke<SelectEntry[]>("m_selective_tree", { folderId, dir }),
   setLocalExclude: (folderId: string, paths: string[], freeSpace: boolean) => invoke<void>("m_set_local_exclude", { folderId, paths, freeSpace }),
   localExclude: (folderId: string) => invoke<string[]>("m_local_exclude", { folderId }),
+  getIgnore: (folderId: string) => invoke<string>("m_get_ignore", { folderId }),
+  setIgnore: (folderId: string, text: string) => invoke<void>("m_set_ignore", { folderId, text }),
+  speedLimits: () => invoke<[number, number]>("m_speed_limits"),
+  setSpeedLimits: (upKbps: number, downKbps: number) => invoke<void>("m_set_speed_limits", { upKbps, downKbps }),
   storage: () => invoke<[string, number | null]>("m_storage"),
   clearCache: () => invoke<number>("m_clear_cache"),
 };

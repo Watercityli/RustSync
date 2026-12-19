@@ -106,6 +106,18 @@
       m.notify(String(e), "error");
     }
   }
+  // Hız sınırı (KB/sn, 0 sınırsız): telefonun mobil verisi bitmesin.
+  let up = $state(0);
+  let down = $state(0);
+  api.speedLimits().then(([u, d]) => ((up = u), (down = d))).catch(() => {});
+  async function saveSpeed() {
+    try {
+      await api.setSpeedLimits(Math.max(0, Math.round(up || 0)), Math.max(0, Math.round(down || 0)));
+      m.notify(t("Hız sınırı kaydedildi."));
+    } catch (e) {
+      m.notify(String(e), "error");
+    }
+  }
   async function clear() {
     const n = await api.clearCache().catch(() => 0);
     m.notify(t("{size} yer açıldı.", { size: bytes(n) }));
@@ -197,6 +209,15 @@
         {/each}
       </div>
     </div>
+    <div class="rule col">
+      <span class="nm">{t("Hız sınırı")}</span>
+      <span class="faint small">{t("KB/sn; 0 sınırsız. Mobil veride kotan bitmesin diye.")}</span>
+      <div class="speed">
+        <label>{t("Yükleme")}<input type="number" min="0" inputmode="numeric" bind:value={up} /></label>
+        <label>{t("İndirme")}<input type="number" min="0" inputmode="numeric" bind:value={down} /></label>
+        <button onclick={saveSpeed}>{t("Kaydet")}</button>
+      </div>
+    </div>
     <button class="item link" onclick={clear}>{t("Açılan dosyaların önbelleğini temizle")}</button>
   </div>
 
@@ -272,6 +293,10 @@
   .seg button { min-height: 0; height: 34px; padding: 0 12px; border: 0; background: transparent; font-size: 13.5px; flex: 1; }
   .seg button.on { color: #fff; background: var(--accent); }
   .danger { min-height: 46px; }
+  .speed { display: flex; gap: 8px; align-items: flex-end; }
+  .speed label { flex: 1; display: flex; flex-direction: column; gap: 4px; font-size: 12.5px; color: var(--muted); }
+  .speed input { height: 40px; font-size: 15px; min-width: 0; }
+  .speed button { min-height: 40px; }
   .confirm { display: flex; flex-direction: column; gap: 10px; padding: 12px; border-radius: 12px; border: 1px solid rgba(248, 113, 113, 0.4); background: rgba(248, 113, 113, 0.06); }
   .confirm p { margin: 0; }
   .row { display: flex; gap: 8px; }

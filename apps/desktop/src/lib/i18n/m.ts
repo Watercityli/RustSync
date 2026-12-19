@@ -39,5 +39,11 @@ const en: Record<string, string> = {
   "{time}'e kadar": "until {time}",
   "Önce": "Before",
   "Üst üste": "Overlay",
+  "Her satır bir kural: *.tmp, build/, gizli.txt gibi. Bu dosyalar kimseyle senkronlanmaz.": "One rule per line, like *.tmp, build/, secret.txt. These files aren't synced with anyone.",
+  "Hız sınırı kaydedildi.": "Speed limit saved.",
+  "KB/sn; 0 sınırsız. Mobil veride kotan bitmesin diye.": "KB/s; 0 means unlimited. Keeps mobile data from running out.",
+  "Kurallar kaydedildi; ekipteki herkese gidiyor.": "Rules saved; they're going to everyone in the team.",
+  "Yükleme": "Upload",
+  "İndirme": "Download",
 };
 export default en;

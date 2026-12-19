@@ -142,6 +142,22 @@
   let history = $state<{ path: string | null } | null>(null);
   let select = $state(false);
   let deleted = $state(false);
+  // Hariç tutulanlar: bilgisayardaki gibi .gitignore biçiminde kurallar, ekipteki herkes için.
+  let ignoreText = $state<string | null>(null);
+  async function openIgnore() {
+    menu = false;
+    ignoreText = await api.getIgnore(lf.id).catch(() => "");
+  }
+  async function saveIgnore() {
+    try {
+      await api.setIgnore(lf.id, ignoreText ?? "");
+      m.notify(t("Kurallar kaydedildi; ekipteki herkese gidiyor."));
+      ignoreText = null;
+      load();
+    } catch (e) {
+      m.notify(String(e), "error");
+    }
+  }
   let menu = $state(false);
   let confirmLeave = $state(false);
   let deleteCopy = $state(false);
@@ -424,6 +440,7 @@
         <button class="act" onclick={() => { menu = false; history = { path: null }; }}>{t("Klasör geçmişi")}</button>
         <button class="act" onclick={() => { menu = false; deleted = true; }}>{t("Silinenler")}</button>
         <button class="act" onclick={() => { menu = false; select = true; }}>{t("Bu telefona inenler")}</button>
+        <button class="act" onclick={openIgnore}>{t("Hariç tutulanlar")}</button>
         <button class="act" onclick={toggleAuto}>{lf.auto_sync ? t("Otomatik senkronu kapat") : t("Otomatik senkronu aç")}</button>
         <button class="act bad" onclick={() => (confirmLeave = true)}>{t("Telefonda senkronu bırak")}</button>
       {/if}
@@ -444,6 +461,17 @@
 {/if}
 
 {#if history}<Gecmis folderId={lf.id} path={history.path} onclose={() => { history = null; load(); }} />{/if}
+{#if ignoreText !== null}
+  <div class="backdrop" role="presentation" onclick={() => (ignoreText = null)}>
+    <div class="sheet" role="dialog" aria-modal="true" tabindex="-1" onclick={(ev) => ev.stopPropagation()} onkeydown={(ev) => ev.key === "Escape" && (ignoreText = null)}>
+      <span class="grip" aria-hidden="true"></span>
+      <b class="sh-t">{t("Hariç tutulanlar")}</b>
+      <p class="muted">{t("Her satır bir kural: *.tmp, build/, gizli.txt gibi. Bu dosyalar kimseyle senkronlanmaz.")}</p>
+      <textarea class="ign" bind:value={ignoreText} spellcheck="false" autocapitalize="off"></textarea>
+      <button class="act primary" onclick={saveIgnore}>{t("Kaydet")}</button>
+    </div>
+  </div>
+{/if}
 {#if deleted}<Silinenler folderId={lf.id} onclose={() => { deleted = false; load(); }} />{/if}
 {#if select}<PhoneSelect folderId={lf.id} onclose={() => { select = false; load(); }} />{/if}
 
@@ -497,6 +525,7 @@
   .act { min-height: 50px; font-size: 15px; }
   .act.bad { color: var(--bad); border-color: rgba(248, 113, 113, 0.4); }
   .ren { height: 48px; font-size: 16px; }
+  .ign { min-height: 180px; font-family: ui-monospace, monospace; font-size: 14px; padding: 10px; border-radius: 10px; }
   .chk { display: flex; align-items: center; gap: 10px; font-size: 14px; min-height: 44px; }
   .chk input { width: 20px; height: 20px; accent-color: var(--accent); }
 </style>
