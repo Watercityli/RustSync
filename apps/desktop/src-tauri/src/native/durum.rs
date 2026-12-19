@@ -565,6 +565,13 @@ impl Durum {
                 self.ekibi_yakinda_yenile();
             }
             EngineEvent::InviteClosed { .. } => {}
+            EngineEvent::NetHold { .. } => {}
+            EngineEvent::ReadOnlyReverted { copies, .. } => {
+                // İzleyiciyiz: değişiklik geri alındı, yazdığı kaybolmadı; söyleyelim.
+                if let Some(c) = copies.first() {
+                    self.bildir(tv("Bu klasörde dosya değiştirme iznin yok; değişikliğin geri alındı, yazdığın \"{copy}\" olarak duruyor.", &[("copy", c)]), 1, None, Some("salt-okunur".into()));
+                }
+            }
             EngineEvent::PauseChanged { paused, until } => {
                 self.duraklat = paused.then_some(until);
                 if !paused {

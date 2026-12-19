@@ -13,7 +13,7 @@
 //! Ağda bir ileti kaybolsa bile metin kaybolmasın diye herkes 2 saniyede bir "bende bu kadarı var"
 //! (durum vektörü) yolluyor; karşı taraf eksik kalan ne varsa tekrar gönderiyor.
 
-use std::collections::{HashMap, VecDeque};
+use std::collections::{HashMap, HashSet, VecDeque};
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -121,6 +121,7 @@ pub struct CoEdit {
     net: Net,
     me: [u8; 32],
     st: Mutex<State>,
+    readonly: Mutex<HashSet<[u8; 32]>>,
 }
 
 /// Aynı içerikten herkes aynı başlangıcı üretsin diye: içerikten türeyen istemci kimliği.
@@ -264,7 +265,17 @@ fn write_atomic(abs: &std::path::Path, text: &str) -> Result<()> {
 impl CoEdit {
     pub fn new(net: Net) -> Arc<CoEdit> {
         let me = net.node_id();
-        Arc::new(CoEdit { net, me, st: Mutex::new(State::default()) })
+        Arc::new(CoEdit { net, me, st: Mutex::new(State::default()), readonly: Mutex::new(HashSet::new()) })
+    }
+
+    /// Dosya değiştirme izni olmayan üyeler (motor ekip listesi değişince söyler). Onlardan gelen düzenleme
+    /// belgeye girmez, diske de onlar yazmaz.
+    pub fn set_readonly(&self, ro: HashSet<[u8; 32]>) {
+        *self.readonly.lock().unwrap() = ro;
+    }
+
+    fn is_ro(&self, n: &[u8; 32]) -> bool {
+        self.readonly.lock().unwrap().contains(n)
     }
 
     /// Gelen bağlantıları dinler (motor başlarken bir kez).
@@ -279,8 +290,13 @@ impl CoEdit {
         });
     }
 
+    /// Diske yazan: değiştirebilenlerden en küçük kimlikli. İzleyici yazıcı olursa yazdığı hiçbir yere
+    /// gitmezdi (onun değişikliği ekipçe alınmıyor). Hepsi izleyiciyse kimse yazmasın diye kendimiz değil,
+    /// en küçük kimlik döner (yazma zaten izleyicide geri alınır).
     fn writer_of(&self, s: &Session) -> [u8; 32] {
-        s.peers.keys().copied().chain(std::iter::once(self.me)).min().unwrap()
+        let ro = self.readonly.lock().unwrap();
+        let all = || s.peers.keys().copied().chain(std::iter::once(self.me));
+        all().filter(|n| !ro.contains(n)).min().unwrap_or_else(|| all().min().unwrap())
     }
 
     fn peers_event(&self, s: &Session) -> CoEvent {
@@ -414,13 +430,17 @@ impl CoEdit {
                 if s.path != path {
                     return;
                 }
-                let _ = apply(&s.doc, &state);
+                if !self.is_ro(&peer) {
+                    let _ = apply(&s.doc, &state);
+                }
                 for h in written.into_iter().take(WRITTEN_KEEP) {
                     remember(s, h);
                 }
                 self.touch_peer(s, peer);
-                // Onun belgesinde olup bizde olmayan neyse arayüze de geçsin.
-                Self::ui(s, CoEvent::Update(state));
+                // Onun belgesinde olup bizde olmayan neyse arayüze de geçsin (izleyicininki hariç).
+                if !self.is_ro(&peer) {
+                    Self::ui(s, CoEvent::Update(state));
+                }
                 if self.writer_of(s) == self.me {
                     self.schedule_write(s, k);
                 }
@@ -429,7 +449,7 @@ impl CoEdit {
                 let k = key_of(folder, &path);
                 let mut st = self.st.lock().unwrap();
                 let Some(s) = st.sessions.get_mut(&k) else { return };
-                if s.path != path || !s.peers.contains_key(&peer) {
+                if s.path != path || !s.peers.contains_key(&peer) || self.is_ro(&peer) {
                     return;
                 }
                 if apply(&s.doc, &data) {

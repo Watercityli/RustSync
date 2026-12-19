@@ -3,6 +3,7 @@
   import { api } from "./api";
   import { m } from "./state.svelte";
   import CodeBoxes from "./CodeBoxes.svelte";
+  import QrScan from "./QrScan.svelte";
 
   // Bilgisayardaki karşılama ekranı gibi iki yol var: davetle katıl ya da telefondan yeni ekip kur.
   let mode = $state<"join" | "create">("join");
@@ -10,6 +11,13 @@
   let code = $state("");
   let teamName = $state("");
   let busy = $state(false);
+  let scanning = $state(false);
+  // QR okununca kodu yazmaya gerek yok, hemen katılıyoruz.
+  function scanned(c: string) {
+    scanning = false;
+    code = c;
+    join();
+  }
 
   async function saveName() {
     if (name.trim() && name.trim() !== m.status?.name) await api.setName(name.trim());
@@ -68,6 +76,10 @@
       <span class="label">{t("Davet kodu")}</span>
       <CodeBoxes bind:value={code} onenter={join} />
     </div>
+    <button class="big" disabled={busy} onclick={() => (scanning = true)}>
+      <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M8 8h3v3H8zM13 13h3v3h-3z" /></svg>
+      {t("QR okut")}
+    </button>
     <button class="primary big" disabled={!code || busy} onclick={join}>{busy ? t("Bağlanıyor…") : t("Ekibe katıl")}</button>
     <p class="faint small">{t("Kod 2 dakika geçerli ve tek kullanımlık.")}</p>
   {:else}
@@ -80,6 +92,8 @@
   {/if}
 </section>
 
+{#if scanning}<QrScan ondone={scanned} onclose={() => (scanning = false)} />{/if}
+
 <style>
   .setup { display: flex; flex-direction: column; gap: 16px; padding: 28px 20px calc(28px + env(safe-area-inset-bottom)); overflow: auto; height: 100%; box-sizing: border-box; }
   h1 { font-size: 30px; margin: 0; }
@@ -89,6 +103,6 @@
   .seg button.on { color: #fff; background: var(--accent); }
   .field { display: flex; flex-direction: column; gap: 8px; }
   .field input { height: 48px; font-size: 16px; }
-  .big { height: 52px; font-size: 16px; }
+  .big { height: 52px; font-size: 16px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
   .small { font-size: 12.5px; text-align: center; }
 </style>

@@ -179,3 +179,70 @@ fn file_locks_first_wins_and_only_managers_break() {
     team::write_lock_break(&r, [2; 32], folder, "a.txt", 80).unwrap();
     assert!(team::read_view(&r).lock_of(folder, "a.txt").is_none());
 }
+
+// ── 0.9.43: izleyici rolü ve ayarlanabilir izinler ──
+
+#[test]
+fn viewer_role_reads_back_and_old_readers_see_member() {
+    let (_t, r) = root();
+    three(&r);
+    team::write_role(&r, [1; 32], [2; 32], team::Role::Viewer, 100).unwrap();
+    let v = team::read_view(&r);
+    assert_eq!(v.role(&[2; 32]), team::Role::Viewer);
+    assert!(!v.can_edit(&[2; 32]));
+    assert!(v.can_edit(&[3; 32]));
+    assert!(!v.can_invite(&[2; 32]), "izleyici davet edemez");
+    assert!(v.readonly_members().contains(&[2; 32]));
+    // Dosyada "viewer" yazmıyor: eski sürüm bu satırı okuyabilsin (üye sanar), yöneticiler bozulmasın.
+    let raw = std::fs::read_to_string(r.join(format!("roles/{}.json", team::hex(&[1; 32])))).unwrap();
+    assert!(!raw.contains("\"role\": \"viewer\""), "{raw}");
+    assert!(raw.contains("\"role\": \"member\""), "{raw}");
+    // Sonra yeniden üye yapılınca izleyicilik kalkar.
+    team::write_role(&r, [1; 32], [2; 32], team::Role::Member, 200).unwrap();
+    let v = team::read_view(&r);
+    assert_eq!(v.role(&[2; 32]), team::Role::Member);
+    assert!(v.can_edit(&[2; 32]));
+}
+
+#[test]
+fn role_perms_default_and_only_owner_sets_them() {
+    let (_t, r) = root();
+    three(&r);
+    let v = team::read_view(&r);
+    assert_eq!(v.perms, team::RolePerms::default());
+    assert!(v.perms_of(&[1; 32]).edit && v.perms_of(&[2; 32]).edit);
+    // Sahip olmayanın yazdığı izin dosyası sayılmaz.
+    let mut p = team::RolePerms::default();
+    p.member.edit = false;
+    team::write_perms(&r, [2; 32], &p, 50).unwrap();
+    assert!(team::read_view(&r).can_edit(&[2; 32]));
+    // Sahip üyeleri salt okunur yapar; sahip hep yazabilir.
+    team::write_perms(&r, [1; 32], &p, 60).unwrap();
+    let v = team::read_view(&r);
+    assert!(!v.can_edit(&[2; 32]));
+    assert!(!v.can_edit(&[3; 32]));
+    assert!(v.can_edit(&[1; 32]));
+    // Kilitleme izni kapanınca o rolün kilitleri düşer.
+    let f = uuid::Uuid::new_v4();
+    team::write_lock(&r, [2; 32], f, "a.txt", true, 70).unwrap();
+    assert!(team::read_view(&r).lock_of(f, "a.txt").is_some());
+    p.member.lock = false;
+    team::write_perms(&r, [1; 32], &p, 80).unwrap();
+    assert!(team::read_view(&r).lock_of(f, "a.txt").is_none());
+}
+
+#[test]
+fn old_settings_writer_does_not_wipe_perms() {
+    // Eski sürümdeki bir yönetici ayarları yazınca rol izinleri kaybolmamalı (ayrı dosyada duruyorlar).
+    let (_t, r) = root();
+    three(&r);
+    team::write_role(&r, [1; 32], [2; 32], team::Role::Admin, 10).unwrap();
+    let mut p = team::RolePerms::default();
+    p.viewer.chat = false;
+    team::write_perms(&r, [1; 32], &p, 20).unwrap();
+    std::fs::create_dir_all(r.join("settings")).unwrap();
+    std::fs::write(r.join(format!("settings/{}.json", team::hex(&[2; 32]))), "{\"members_can_invite\":false,\"at\":30}\n").unwrap();
+    let v = team::read_view(&r);
+    assert!(!v.settings.members_can_invite);
+    assert!(!v.perms.viewer.chat);
+}

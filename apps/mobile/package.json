@@ -1,7 +1,7 @@
 {
   "name": "rustsync-mobile",
   "private": true,
-  "version": "0.9.42",
+  "version": "0.9.43",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -12,7 +12,8 @@
   "dependencies": {
     "@fontsource-variable/bricolage-grotesque": "^5.3.1",
     "@fontsource-variable/hanken-grotesk": "^5.3.1",
-    "@tauri-apps/api": "^2"
+    "@tauri-apps/api": "^2",
+    "jsqr": "^1.4.0"
   },
   "devDependencies": {
     "@sveltejs/vite-plugin-svelte": "^6",

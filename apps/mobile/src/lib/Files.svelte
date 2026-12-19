@@ -136,6 +136,8 @@
 
   async function view(e: RemoteEntry) {
     if (!folder) return;
+    // Mobil veride büyük dosyayı sormadan indirmeyelim (Telefon ayarlarındaki eşik).
+    if (!(await m.okOnMobile(e.size, t("Bu dosya mobil veride {size}. İndirilsin mi?", { size: bytes(e.size) })))) return;
     closeView();
     const media = mime(e.name).split("/")[0];
     const kind = ["image", "video", "audio"].includes(media) ? media : isText(e.name) && e.size <= 2 * 1024 * 1024 ? "text" : "other";
@@ -376,9 +378,11 @@
         <span class="nm">{crumbs.length ? crumbs[crumbs.length - 1] : folder.name}</span>
         <span class="sub">{crumbs.length ? `${folder.name}/${crumbs.slice(0, -1).join("/")}` : t("Klasör")}</span>
       </div>
+      {#if m.canEdit}
       <button class="back" onclick={() => picker?.click()} aria-label={t("Bu klasöre yükle")} title={t("Bu klasöre yükle")}>
         <svg width="22" height="22" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 11V2.5M4.5 6 8 2.5 11.5 6M2.5 10.5v3h11v-3" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" /></svg>
       </button>
+      {/if}
       <button class="back" onclick={load} aria-label={t("Yenile")} disabled={loading}>↻</button>
       <button class="mini" onclick={() => (joining = folder)}>{t("İndir")}</button>
       <input bind:this={picker} class="hidden" type="file" multiple onchange={pick} />

@@ -69,6 +69,8 @@ pub enum FolderState {
     Manual { pending: bool },
     /// Senkron süreli duraklatıldı (`until` Unix saniye, `None` = elle sürdürülene kadar).
     Paused { until: Option<i64>, pending: bool },
+    /// Telefon mobil veride ve "sadece Wi-Fi" seçili: senkron Wi-Fi'yı bekliyor (elle başlatılabilir).
+    WaitingWifi { pending: bool },
     Pending { paths: Vec<PathBuf> },
     /// Gelen değişiklik diske sığmıyor; hiçbir dosyaya dokunulmadı. Yer açılınca kendiliğinden devam eder.
     /// `need` yazılacak bayt (bilinmiyorsa 0), `free` o anki boş yer.
@@ -181,6 +183,9 @@ pub struct TeamDto {
     pub my_role: team::Role,
     pub can_manage: bool,
     pub can_invite: bool,
+    /// Rollerin izinleri (sahip değiştirir) ve bu cihazınkiler.
+    pub perms: team::RolePerms,
+    pub my_perms: team::Perms,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -269,6 +274,11 @@ pub enum EngineEvent {
     FolderOffered { folder: Uuid, name: String },
     /// Senkron duraklatıldı ya da sürdürüldü (`paused` false ise sürüyor).
     PauseChanged { paused: bool, until: Option<i64> },
+    /// Ağ beklemesi (mobil veride Wi-Fi beklemek) açıldı ya da kapandı.
+    NetHold { on: bool },
+    /// Bu cihazda dosya değiştirme izni yok: yapılan değişiklikler geri alındı, değişikliğin yanına kopya
+    /// olarak kaydedildi (`copies`: klasörden göreli yeni dosya adları).
+    ReadOnlyReverted { folder: Uuid, paths: Vec<String>, copies: Vec<String> },
     Error { message: String },
 }
 
@@ -354,6 +364,11 @@ struct Inner {
     pause_until: std::sync::atomic::AtomicI64,
     /// Her duraklatma değişikliğinde artar; eski zamanlayıcı yeni duraklatmayı bitirmesin.
     pause_gen: std::sync::atomic::AtomicU64,
+    /// Ağ beklemesi: telefon mobil veride ve sadece Wi-Fi'da senkron isteniyor. Kaydedilmez, uygulama her
+    /// açılışta ağa bakıp kendisi söyler. Kullanıcının duraklatmasından ayrı tutuluyor ki biri ötekini bozmasın.
+    net_hold: AtomicBool,
+    /// Bu cihazın dosya değiştirme izni son bakışta yoktu (salt okunur yapılan dosyalar buna göre).
+    ro_self: AtomicBool,
 }
 
 /// Ses kanalı durumu. Sadece kanaldayken bağlantı ve iş var; boşta hiçbir şey çalışmaz.
@@ -461,8 +476,13 @@ impl Inner {
         }
     }
 
-    /// Senkron şu an duraklatılmış mı (süresi dolmuşsa değil).
+    /// Senkron şu an duraklatılmış mı (süresi dolmuşsa değil). Ağ beklemesi de duraklatma sayılır.
     fn paused(&self) -> bool {
+        self.user_paused() || self.net_hold.load(Ordering::SeqCst)
+    }
+
+    /// Kullanıcının kendi duraklatması (ağ beklemesi hariç).
+    fn user_paused(&self) -> bool {
         let until = self.pause_until.load(Ordering::SeqCst);
         until != 0 && now_secs() < until
     }
@@ -475,7 +495,7 @@ impl Inner {
 
     /// Duraklatma bitişi arayüz için (`None` = elle sürdürülene kadar).
     fn pause_info(&self) -> Option<Option<i64>> {
-        if !self.paused() {
+        if !self.user_paused() {
             return None;
         }
         let until = self.pause_until.load(Ordering::SeqCst);
@@ -486,6 +506,7 @@ impl Inner {
     fn idle_state(&self, f: &Folder, pending: bool) -> FolderState {
         match self.pause_info() {
             Some(until) if !f.internal => FolderState::Paused { until, pending },
+            _ if !f.internal && self.net_hold.load(Ordering::SeqCst) => FolderState::WaitingWifi { pending },
             _ => FolderState::Manual { pending },
         }
     }
@@ -540,6 +561,51 @@ impl Inner {
 
     fn team_view(&self) -> Option<team::TeamView> {
         self.team_folder().map(|t| team::read_view(&t.root))
+    }
+
+    /// Senkron için: değiştirme izni olmayan üyeler ve bu cihazın kendisi değiştirebiliyor mu.
+    fn edit_rights(&self) -> (HashSet<[u8; 32]>, bool) {
+        match self.team_view() {
+            Some(v) => (v.readonly_members(), !v.can_edit(&self.me())),
+            None => (HashSet::new(), false),
+        }
+    }
+
+    /// Bu cihaz klasörlerdeki dosyaları değiştirebiliyor mu (ekip yoksa evet).
+    fn can_edit_me(&self) -> bool {
+        self.team_view().is_none_or(|v| v.can_edit(&self.me()))
+    }
+
+    /// İzleyici gibi değiştirme izni olmayan cihazda klasörlerdeki bütün dosyaları salt okunur yapar; izin
+    /// gelince geri açar (başkasının kilitlediği dosyalar hariç, onları kilit ayarı yönetiyor).
+    /// `only`: sadece bu klasör (senkron sonrası yeni gelen dosyalar için). `None`: durum değiştiyse hepsi.
+    fn apply_view_only(&self, only: Option<Uuid>) {
+        let view = self.team_view();
+        let me = self.me();
+        if let Some(v) = &view {
+            self.coedit.set_readonly(v.readonly_members());
+        }
+        let ro = view.as_ref().is_some_and(|v| !v.can_edit(&me));
+        let was = self.ro_self.swap(ro, Ordering::SeqCst);
+        let folders: Vec<(Uuid, PathBuf)> = self
+            .folders
+            .lock()
+            .unwrap()
+            .iter()
+            .filter(|(id, _)| match only {
+                Some(o) => **id == o && ro,
+                None => ro != was,
+            })
+            .map(|(id, f)| (*id, f.root.clone()))
+            .collect();
+        if folders.is_empty() {
+            return;
+        }
+        let locked = self.ro_applied.lock().unwrap().clone();
+        for (id, root) in folders {
+            let keep = locked.get(&id).cloned().unwrap_or_default();
+            set_readonly_tree(&root, &root, ro, &keep);
+        }
     }
 
     /// İzinli cihazları takım listesinden (ve takım listesi gelene kadar davet edenden) yeniden kurar.
@@ -732,6 +798,8 @@ impl Engine {
             links,
             pause_until: std::sync::atomic::AtomicI64::new(0),
             pause_gen: std::sync::atomic::AtomicU64::new(0),
+            net_hold: AtomicBool::new(false),
+            ro_self: AtomicBool::new(false),
         });
         inner.voice.screen.set_runtime(tokio::runtime::Handle::current());
         let engine = Engine { inner: inner.clone() };
@@ -762,6 +830,9 @@ impl Engine {
         }
         // Uygulama kapalıyken açılan/alınan kilitler diske yansısın.
         inner.apply_locks();
+        // Bu cihaz izleyiciyse dosyalar salt okunur olsun (ilk bakışta durum "değişti" sayılır).
+        inner.ro_self.store(false, Ordering::SeqCst);
+        inner.apply_view_only(None);
         tokio::spawn(accept_loop(inner.clone()));
         tokio::spawn(voice_accept_loop(inner.clone()));
         inner.coedit.spawn_accept();
@@ -956,6 +1027,11 @@ impl Engine {
         let id = self.open_folder(cfg, true).await?;
         if as_source {
             if let Some(t) = self.inner.team_folder() {
+                if !team::read_view(&t.root).perms_of(&self.inner.me()).share {
+                    // Ayarlardan geri al ki yarım kalmasın.
+                    let _ = self.remove_folder(id).await;
+                    anyhow::bail!("Bu ekipte klasör paylaşma iznin yok. Ekip sahibi rol izinlerinden açabilir.");
+                }
                 let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_else(|| "klasör".into());
                 let rel = team::write_folder(&t.root, &SharedFolder { id, name, shared_by: self.inner.me(), at: now_secs() })?;
                 self.team_commit(vec![rel]).await?;
@@ -1464,6 +1540,7 @@ impl Engine {
     }
 
     pub async fn restore(&self, id: Uuid, commit: Oid, path: Option<PathBuf>) -> Result<()> {
+        anyhow::ensure!(self.inner.can_edit_me(), "Bu ekipte dosya değiştirme iznin yok.");
         let f = self.inner.folder(id)?;
         commit_pending(&self.inner, &f).await;
         let author = self.inner.author();
@@ -1594,6 +1671,8 @@ impl Engine {
             locks,
             can_manage: view.can_manage(&me),
             can_invite: view.can_invite(&me),
+            perms: view.perms,
+            my_perms: view.perms_of(&me),
             settings: view.settings.clone(),
             my_role,
             name: view.name,
@@ -1784,6 +1863,115 @@ impl Engine {
     }
 
     /// Bir üyenin rolünü değiştirir (sadece sahip).
+    /// Sohbete yazma izni (sahip rol izinlerinden kapatabilir).
+    fn ensure_chat(&self, root: &Path) -> Result<()> {
+        anyhow::ensure!(team::read_view(root).perms_of(&self.inner.me()).chat, "Bu ekipte sohbete yazma iznin yok.");
+        Ok(())
+    }
+
+    /// Rollerin izinlerini değiştirir (sadece sahip). Herkes yeni izinlere göre davranır; dosya değiştirme
+    /// izni olmayanlardan gelen değişiklikleri hiçbir cihaz kabul etmez.
+    pub async fn set_role_perms(&self, perms: team::RolePerms) -> Result<()> {
+        let t = self.inner.team_folder().ok_or_else(|| anyhow::anyhow!("bir ekipte değilsin"))?;
+        let me = self.inner.me();
+        if team::read_view(&t.root).role(&me) != team::Role::Owner {
+            anyhow::bail!("rol izinlerini sadece ekip sahibi değiştirebilir");
+        }
+        let rel = team::write_perms(&t.root, me, &perms, now_millis())?;
+        self.team_commit(vec![rel]).await?;
+        self.inner.apply_locks();
+        self.inner.apply_view_only(None);
+        self.inner.emit(EngineEvent::TeamChanged);
+        Ok(())
+    }
+
+    /// Bu üye klasörlerdeki dosyaları değiştirebilir mi (telefondan yükleme gibi istekler için).
+    pub fn can_edit(&self, node: &[u8; 32]) -> bool {
+        self.inner.team_view().is_none_or(|v| v.is_member(node) && v.can_edit(node))
+    }
+
+    /// Ağ beklemesi: `on` iken klasör senkronu (sohbet değil) durur, "Senkronla" yine tek seferlik çalışır.
+    /// Telefon mobil verideyken ve sadece Wi-Fi seçiliyken açılır.
+    pub fn set_net_hold(&self, on: bool) {
+        if self.inner.net_hold.swap(on, Ordering::SeqCst) == on {
+            return;
+        }
+        for f in self.inner.all_folders() {
+            if f.internal {
+                continue;
+            }
+            if on {
+                let pending = {
+                    let mut st = f.st.lock().unwrap();
+                    st.retry_at = None;
+                    st.dirty || !st.pending.is_empty()
+                };
+                if !self.inner.user_paused() {
+                    self.inner.set_state(&f, FolderState::WaitingWifi { pending });
+                }
+            } else {
+                let mut st = f.st.lock().unwrap();
+                if st.cfg.auto_sync {
+                    st.manual = true;
+                }
+                drop(st);
+                f.wake.notify_one();
+            }
+        }
+        self.inner.emit(EngineEvent::NetHold { on });
+    }
+
+    pub fn net_hold(&self) -> bool {
+        self.inner.net_hold.load(Ordering::SeqCst)
+    }
+
+    /// Bu klasörün son hâli ve geçmişinden birkaç commit (karşıya "bende bunlar var" demek için).
+    pub(crate) async fn recent_commits(&self, folder: Uuid, n: usize) -> Result<Vec<Oid>> {
+        let f = self.inner.folder(folder)?;
+        let store = f.store.lock().await;
+        match store.head() {
+            Some(h) => store.ancestry(h, n),
+            None => Ok(vec![]),
+        }
+    }
+
+    /// Karşıdaki cihaz `haves`'ten birine sahipse oradan bu yana, değilse baştan: bizden inecek dosyaların
+    /// toplam boyutu ve sayısı. Telefon mobil veride "şu kadar inecek" diye sorabilsin diye.
+    pub(crate) async fn outgoing_size(&self, folder: Uuid, haves: &[Oid]) -> Result<(u64, u64)> {
+        let f = self.inner.folder(folder)?;
+        let store = f.store.lock().await;
+        let Some(head) = store.head() else { return Ok((0, 0)) };
+        if haves.first() == Some(&head) {
+            return Ok((0, 0));
+        }
+        let repo = store.repo();
+        let base = haves.iter().find(|h| repo.find_commit(**h).is_ok());
+        if base == Some(&head) {
+            return Ok((0, 0));
+        }
+        let old = base.map(|b| repo.find_commit(*b).and_then(|c| c.tree())).transpose()?;
+        let new = repo.find_commit(head)?.tree()?;
+        let odb = repo.odb()?;
+        let (mut bytes, mut files) = (0u64, 0u64);
+        for c in store.changes_between(old.as_ref(), &new)? {
+            if matches!(c.kind, crate::store::ChangeKind::Deleted) {
+                continue;
+            }
+            let Ok(e) = new.get_path(&c.path) else { continue };
+            if let Ok((size, _)) = odb.read_header(e.id()) {
+                bytes += size as u64;
+                files += 1;
+            }
+        }
+        Ok((bytes, files))
+    }
+
+    /// Bu klasörde ekipteki bir bilgisayardan inecek olanın boyutu ve dosya sayısı (yaklaşık; sadece
+    /// değişen dosyaların tam boyutu). Bilgisayar eski sürümse ya da açık değilse hata.
+    pub async fn pending_download(&self, folder: Uuid) -> Result<(u64, u64)> {
+        crate::remote::pending(self, folder).await
+    }
+
     pub async fn set_role(&self, node_hex: &str, role: team::Role) -> Result<()> {
         let node = team::unhex(node_hex).ok_or_else(|| anyhow::anyhow!("geçersiz üye"))?;
         let t = self.inner.team_folder().ok_or_else(|| anyhow::anyhow!("bir ekipte değilsin"))?;
@@ -1868,6 +2056,7 @@ impl Engine {
         anyhow::ensure!(self.inner.folders.lock().unwrap().contains_key(&folder), "bu klasör bu bilgisayarda senkronlanmıyor");
         let me = self.inner.me();
         let view = team::read_view(&t.root);
+        anyhow::ensure!(view.perms_of(&me).lock, "Bu ekipte dosya kilitleme iznin yok.");
         if let Some(l) = view.lock_of(folder, &path) {
             if l.owner == me {
                 return Ok(());
@@ -1929,6 +2118,7 @@ impl Engine {
     /// Ekli sohbet mesajı gönderir (fotoğraf, ses kaydı, dosya; en fazla 100 MB).
     pub async fn send_chat_attachment(&self, text: &str, name: &str, mime: &str, kind: &str, duration_ms: Option<u64>, data: &[u8]) -> Result<ChatDto> {
         let t = self.inner.team_folder().ok_or_else(|| anyhow::anyhow!("bir ekipte değilsin"))?;
+        self.ensure_chat(&t.root)?;
         let me = self.inner.me();
         let file = team::write_attachment(&t.root, me, name, data)?;
         let kind = match kind {
@@ -1966,6 +2156,7 @@ impl Engine {
     /// Mesaj gönderir; `reply_to` verilirse o mesaja yanıt olarak.
     pub async fn send_chat_reply(&self, text: &str, reply_to: Option<&str>) -> Result<ChatDto> {
         let t = self.inner.team_folder().ok_or_else(|| anyhow::anyhow!("bir ekipte değilsin"))?;
+        self.ensure_chat(&t.root)?;
         let (rel, msg) = team::append_chat_reply(&t.root, self.inner.me(), text, None, reply_to, now_secs())?;
         self.inner.chat_seen.lock().unwrap().insert(msg.id.clone());
         self.team_commit(vec![rel]).await?;
@@ -2014,6 +2205,10 @@ impl Engine {
         let all = team::read_chat(&t.root, usize::MAX);
         let m = all.iter().find(|m| m.id == id).ok_or_else(|| anyhow::anyhow!("mesaj bulunamadı"))?;
         anyhow::ensure!(!m.deleted, "bu mesaj silinmiş");
+        // Kendi mesajını silmek her zaman serbest; düzenleme ve tepki sohbete yazma sayılır.
+        if !matches!(kind, team::ChatOpKind::Delete) {
+            anyhow::ensure!(view.perms_of(&me).chat, "Bu ekipte sohbete yazma iznin yok.");
+        }
         check(m, me, &view)?;
         let (rel, _) = team::append_chat_op(&t.root, me, id, kind, now_secs())?;
         // Kendi işlemimiz için ayrıca "değişti" olayı gelmesin.
@@ -2167,6 +2362,7 @@ impl Engine {
     }
 
     pub fn coedit_update(&self, folder: Uuid, path: &str, data: &[u8]) -> Result<()> {
+        anyhow::ensure!(self.inner.can_edit_me(), "Bu klasörde dosya değiştirme iznin yok.");
         self.inner.coedit.local_update(folder, path, data)
     }
 
@@ -2512,6 +2708,21 @@ async fn commit_pending(inner: &Inner, f: &Folder) {
     if paths.is_empty() && !rescan {
         return;
     }
+    if !f.internal && !inner.can_edit_me() {
+        // Değiştirme iznimiz yok: değişikliği kaydetmiyoruz, dosyayı ekipteki hâline döndürüyoruz.
+        // Kullanıcının yazdığı kaybolmasın diye önce yanına kopya olarak saklanıyor.
+        let store = f.store.lock().await;
+        let res = blocking(|| revert_local(&store, &f.sw, &paths, rescan));
+        drop(store);
+        match res {
+            Ok((reverted, copies)) if !reverted.is_empty() => {
+                inner.emit(EngineEvent::ReadOnlyReverted { folder: f.id, paths: reverted, copies });
+            }
+            Ok(_) => {}
+            Err(e) => inner.set_state(f, FolderState::Error { message: format!("salt okunur geri alma: {e}") }),
+        }
+        return;
+    }
     let mut store = f.store.lock().await;
     let res = {
         let author = inner.author();
@@ -2609,6 +2820,102 @@ fn materialize(store: &Store, sw: &SelfWrites, items: &[crate::config::LocalExcl
         }
     }
     Ok(())
+}
+
+/// Klasördeki bütün dosyaların salt okunur özniteliğini ayarlar (`keep`: dokunulmayacak göreli yollar).
+/// Uygulamanın kendi klasörleri (.rustsync gibi) ve bağlantılar atlanır.
+fn set_readonly_tree(root: &Path, dir: &Path, on: bool, keep: &HashSet<String>) {
+    let Ok(rd) = std::fs::read_dir(dir) else { return };
+    for e in rd.flatten() {
+        let name = e.file_name().to_string_lossy().into_owned();
+        if name.starts_with(".rustsync") || name == ".git" {
+            continue;
+        }
+        let Ok(t) = e.file_type() else { continue };
+        let p = e.path();
+        if t.is_dir() {
+            set_readonly_tree(root, &p, on, keep);
+        } else if t.is_file() {
+            let rel = p.strip_prefix(root).map(crate::store::git_path).unwrap_or_default();
+            if !rel.is_empty() && !keep.contains(&rel) {
+                set_readonly(root, &rel, on);
+            }
+        }
+    }
+}
+
+/// Değiştirme izni olmayan cihazda yerel değişiklikleri geri alır: dosya ekipteki son hâline (HEAD) döner;
+/// kullanıcının değiştirdiği hâl "ad (senin değişikliğin).uzantı" olarak yanında kalır. Ekipte olmayan yeni
+/// dosyalara dokunulmaz (zaten gönderilmiyorlar). (geri alınanlar, kopyalar) döner.
+fn revert_local(store: &Store, sw: &SelfWrites, paths: &[PathBuf], rescan: bool) -> Result<(Vec<String>, Vec<String>)> {
+    let Some(head) = store.head() else { return Ok((vec![], vec![])) };
+    let repo = store.repo();
+    let tree = repo.find_commit(head)?.tree()?;
+    let root = store.root().to_path_buf();
+    let mut todo: Vec<String> = Vec::new();
+    if rescan {
+        tree.walk(git2::TreeWalkMode::PreOrder, |dir, e| {
+            if e.kind() == Some(git2::ObjectType::Blob) {
+                todo.push(format!("{dir}{}", e.name().unwrap_or("")));
+            }
+            git2::TreeWalkResult::Ok
+        })?;
+    } else {
+        todo.extend(paths.iter().map(|p| crate::store::git_path(p.strip_prefix(&root).unwrap_or(p))));
+    }
+    let (mut reverted, mut copies) = (Vec::new(), Vec::new());
+    for rel in todo {
+        if rel.is_empty() || crate::writer::validate_path(Path::new(&rel)).is_err() || store.is_local_excluded(Path::new(&rel)) {
+            continue;
+        }
+        let Ok(entry) = tree.get_path(Path::new(&rel)) else { continue };
+        if entry.kind() != Some(git2::ObjectType::Blob) {
+            continue;
+        }
+        let blob = repo.find_blob(entry.id())?;
+        let data = blob.content();
+        let abs = root.join(&rel);
+        match std::fs::symlink_metadata(&abs) {
+            Ok(m) if m.is_file() => {
+                if std::fs::read(&abs).map(|b| b == data).unwrap_or(false) {
+                    continue;
+                }
+                // Kullanıcının hâlini sakla.
+                let name = abs.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+                let p = Path::new(&name);
+                let backup = match (p.file_stem().and_then(|x| x.to_str()), p.extension().and_then(|x| x.to_str())) {
+                    (Some(st), Some(e)) if !st.is_empty() => format!("{st} (senin değişikliğin).{e}"),
+                    _ => format!("{name} (senin değişikliğin)"),
+                };
+                let dir = abs.parent().unwrap_or(&root);
+                let dest = crate::remote::free_name(dir, &backup)?;
+                let mut perm = m.permissions();
+                #[allow(clippy::permissions_set_readonly_false)]
+                perm.set_readonly(false);
+                let _ = std::fs::set_permissions(&abs, perm);
+                std::fs::rename(&abs, &dest)?;
+                copies.push(dest.strip_prefix(&root).map(crate::store::git_path).unwrap_or_default());
+            }
+            Ok(_) => continue, // klasör ya da bağlantı olmuş: dokunmuyoruz
+            Err(_) => {}       // silinmiş: geri koyacağız
+        }
+        if let Some(dir) = abs.parent() {
+            std::fs::create_dir_all(dir)?;
+        }
+        crate::space::ensure(&root, data.len() as u64)?;
+        sw.record(Path::new(&rel), blake3::hash(data).into());
+        let tmp = crate::writer::write_temp(abs.parent().unwrap_or(&root), data)?;
+        if entry.filemode() as u32 == crate::writer::EXEC_MODE {
+            crate::writer::set_exec(&tmp, true);
+        }
+        if let Err(e) = std::fs::rename(&tmp, &abs) {
+            let _ = std::fs::remove_file(&tmp);
+            return Err(e.into());
+        }
+        set_readonly(&root, &rel, true);
+        reverted.push(rel);
+    }
+    Ok((reverted, copies))
 }
 
 /// Kilitli dosyanın salt okunur özniteliğini ayarlar (dosya yoksa ya da klasörse dokunmaz).
@@ -2876,7 +3183,7 @@ fn rank(s: &FolderState) -> u8 {
         FolderState::DiskFull { .. } | FolderState::Error { .. } => 7,
         FolderState::Waiting { .. } => 6,
         FolderState::PeerConflict => 5,
-        FolderState::Manual { .. } | FolderState::Paused { .. } => 4,
+        FolderState::Manual { .. } | FolderState::Paused { .. } | FolderState::WaitingWifi { .. } => 4,
         FolderState::Synced { .. } => 3,
         FolderState::Syncing => 2,
         FolderState::PeerOffline => 1,
@@ -2969,6 +3276,8 @@ async fn run_and_handle(
         let (paths, more) = cap_list(sending.clone());
         inner.emit(EngineEvent::Uploading { folder: f.id, paths, more });
     }
+    // Ekip alanında herkes kendi dosyasını yazıyor (sohbet, üyelik); izinler sadece klasörler için.
+    let (readonly_peers, me_readonly) = if f.internal { (HashSet::new(), false) } else { inner.edit_rights() };
     let res = {
         let side = Side {
             store: &mut *store,
@@ -2980,6 +3289,8 @@ async fn run_and_handle(
             paused_for_conflict: paused,
             // Otomatik senkron kapalıysa dışarıdan başlatılan oturum hiçbir şey değiştiremez.
             manual_paused: incoming && !auto,
+            readonly_peers,
+            me_readonly,
         };
         // İlerleme en fazla ~4 kez/sn bildirilir.
         let last = Mutex::new(Instant::now() - Duration::from_secs(1));
@@ -3100,6 +3411,15 @@ fn handle_outcome(inner: &Inner, f: &Folder, store: &mut Store, out: Result<Sess
             }
         }
         Ok(SessionOutcome::PeerPaused) => FolderState::PeerConflict,
+        Ok(SessionOutcome::ReadOnly) => {
+            // Bu cihazda eskiden (izin varken) yapılıp gönderilmemiş değişiklikler var; ekip artık almıyor.
+            // Hiçbir şey silinmiyor, bu cihazın geçmişinde duruyor.
+            let mut st = f.st.lock().unwrap();
+            st.retry_at = Some(now + MAX_BACKOFF);
+            FolderState::Error {
+                message: "Bu klasörde dosya değiştirme iznin yok; bu cihazdaki değişiklikler ekibe gönderilmedi (Geçmiş'te duruyor).".into(),
+            }
+        }
         // Karşıda otomatik senkron kapalı: bu üye kendisi senkronlayınca alacak.
         Ok(SessionOutcome::PeerManual) => FolderState::Synced { at: now_secs() },
         Ok(SessionOutcome::Aborted { .. }) => {
@@ -3147,6 +3467,7 @@ fn handle_outcome(inner: &Inner, f: &Folder, store: &mut Store, out: Result<Sess
     } else {
         // Uzaktan gelen yazma dosyayı yeniden yazılabilir bırakmış olabilir: kilidi tekrar uygula.
         inner.apply_locks();
+        inner.apply_view_only(Some(f.id));
     }
     (state, ok)
 }
@@ -3155,6 +3476,7 @@ fn handle_outcome(inner: &Inner, f: &Folder, store: &mut Store, out: Result<Sess
 fn after_team_sync(inner: &Inner) {
     inner.refresh_peers();
     inner.apply_locks();
+    inner.apply_view_only(None);
     inner.emit(EngineEvent::TeamChanged);
     let Some(t) = inner.team_folder() else { return };
     let view = team::read_view(&t.root);

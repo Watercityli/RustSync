@@ -66,7 +66,10 @@ export type ChatMsg = {
   deleted?: boolean;
   reactions?: ChatReaction[];
 };
-export type Role = "member" | "admin" | "owner";
+export type Role = "viewer" | "member" | "admin" | "owner";
+/** Bir rolün yapabildikleri (sahip her şeyi yapar). Motor da uygular, sadece arayüzde gizlenmiyor. */
+export type Perms = { edit: boolean; share: boolean; lock: boolean; chat: boolean };
+export type RolePerms = { viewer: Perms; member: Perms; admin: Perms };
 export type PauseInfo = { paused: boolean; until: number | null };
 /** KB/sn; 0 = sınırsız. */
 export type SpeedLimits = { up_kbps: number; down_kbps: number };
@@ -122,7 +125,7 @@ export type Diff = { before: string | null; after: string | null; binary: boolea
 export type WorkingOn = { folder: string; paths: string[] };
 export type Member = { id: string; name: string; me: boolean; online: boolean | null; in_voice: boolean; voice_connected: boolean; screen?: ScreenInfo | null; camera?: ScreenInfo | null; working: WorkingOn[]; folders: string[]; role: Role; joined_at: number };
 export type TeamFolder = { id: string; name: string; shared_by: string; joined: boolean; mine: boolean; synced_by: string[] };
-export type Team = { id: string; name: string; members: Member[]; folders: TeamFolder[]; settings: TeamSettings; my_role: Role; can_manage: boolean; can_invite: boolean; locks?: FileLock[] };
+export type Team = { id: string; name: string; members: Member[]; folders: TeamFolder[]; settings: TeamSettings; my_role: Role; can_manage: boolean; can_invite: boolean; locks?: FileLock[]; perms?: RolePerms; my_perms?: Perms };
 export type Invite = { ticket: string; expires_at: number };
 
 /** Ek gövdesi: 4 bayt bilgi uzunluğu + bilgi JSON + dosya baytları (komut tarafında açılır). */
@@ -234,6 +237,9 @@ export const api = {
   forgetProfile: (id: string) => invoke<void>("forget_profile", { id }),
   setRole: (memberId: string, role: Role) => invoke<void>("set_role", { memberId, role }),
   setTeamSettings: (settings: TeamSettings) => invoke<void>("set_team_settings", { settings }),
+  setRolePerms: (perms: RolePerms) => invoke<void>("set_role_perms", { perms }),
+  /** Davet kodunun QR'ı (SVG metni). */
+  inviteQr: (code: string) => invoke<string>("invite_qr", { code }),
 };
 
 export function decode(b: number[] | null): string {

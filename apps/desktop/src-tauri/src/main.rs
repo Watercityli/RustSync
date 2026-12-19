@@ -441,7 +441,7 @@ fn level_of(s: &FolderState) -> Option<TrayLevel> {
         FolderState::Waiting { .. } | FolderState::Syncing | FolderState::Pending { .. } => TrayLevel::Busy,
         FolderState::Conflict { .. } | FolderState::PeerConflict | FolderState::Error { .. } | FolderState::DiskFull { .. } => TrayLevel::Conflict,
         FolderState::Manual { .. } => TrayLevel::Synced,
-        FolderState::Paused { .. } => TrayLevel::Paused,
+        FolderState::Paused { .. } | FolderState::WaitingWifi { .. } => TrayLevel::Paused,
         FolderState::PeerOffline => TrayLevel::Offline,
     })
 }
@@ -710,6 +710,8 @@ fn main() {
             commands::save_attachment,
             commands::set_role,
             commands::set_team_settings,
+            commands::set_role_perms,
+            commands::invite_qr,
             commands::set_auto_sync,
             commands::pause_sync,
             commands::get_speed_limits,

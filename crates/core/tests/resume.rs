@@ -65,7 +65,7 @@ fn noise(n: usize) -> Vec<u8> {
 }
 
 fn side<'a>(fx: &'a mut Fx, node: [u8; 32], wants: bool, sw: &'a SelfWrites) -> Side<'a> {
-    Side { store: &mut fx.store, folder: uuid::Uuid::nil(), node, wants_sync: wants, author: "x".into(), self_writes: sw, paused_for_conflict: false, manual_paused: false }
+    Side { store: &mut fx.store, folder: uuid::Uuid::nil(), node, wants_sync: wants, author: "x".into(), self_writes: sw, paused_for_conflict: false, manual_paused: false, readonly_peers: Default::default(), me_readonly: false }
 }
 
 fn partials(fx: &Fx) -> Vec<u64> {

@@ -8,6 +8,7 @@
   import Chat from "./lib/Chat.svelte";
   import Voice from "./lib/Voice.svelte";
   import Team from "./lib/Team.svelte";
+  import Approval from "./lib/Approval.svelte";
 
   onMount(() => {
     m.start();
@@ -73,6 +74,7 @@
       {/each}
     </nav>
   {/if}
+  <Approval />
   {#if m.toast}
     <div class="toast" class:bad={m.toast.kind === "error"} role="status">{m.toast.text}</div>
   {/if}

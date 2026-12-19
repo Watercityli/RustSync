@@ -14,7 +14,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Watercityli/rustsync/releases/latest"><img src="https://img.shields.io/badge/version-0.9.42-5b8cff" alt="Version 0.9.42" /></a>
+  <a href="https://github.com/Watercityli/rustsync/releases/latest"><img src="https://img.shields.io/badge/version-0.9.43-5b8cff" alt="Version 0.9.43" /></a>
   <img src="https://img.shields.io/badge/platform-Windows%20%C2%B7%20Linux%20%C2%B7%20macOS%20%C2%B7%20Android-5b8cff" alt="Platform: Windows · Linux · macOS · Android" />
   <img src="https://img.shields.io/badge/core-Rust-dea584" alt="Core: Rust" />
   <img src="https://img.shields.io/badge/UI-Tauri%202%20%2B%20Svelte%205-24c8db" alt="UI: Tauri 2 + Svelte 5" />
@@ -58,6 +58,17 @@ Ask OneDrive to share a single project folder and it starts backing up your Desk
 <summary><b>New in 0.9</b></summary>
 
 <details open>
+<summary><b>0.9.43</b></summary>
+
+- 📱 **Background sync on the phone:** Phone folders keep syncing while the app is closed (even after swiping it away from recents). Android shows this with a small RustSync notification. Turn it off in **Team → This phone → Sync in the background**. Android 15 and later allows at most 6 hours a day for this; after that it waits until you open the app.
+- 📶 **Wi-Fi only:** On mobile data, folders wait for Wi-Fi by default (chat and voice don't). Picking **Sync over mobile data** in the folder's **⋯** menu first tells you how much will download and asks. With **Wi-Fi and mobile data**, small downloads happen by themselves and bigger ones (above 10 MB, 50 MB, 200 MB, or always) are still asked about. Opening a big file on mobile data asks the same.
+- 👁️ **Viewer role:** The owner can make someone a **Viewer**: they look at and sync files but can't change them. This is enforced by the engine, not just the app: no device in the team accepts a viewer's changes, they can't upload from the phone or write while co-editing. A viewer's files are read-only; if they change one anyway, it goes back to the team's version and their edit stays next to it as a "(senin değişikliğin)" copy.
+- 🎚️ **Adjustable role permissions:** In **Team → What can roles do?** the owner turns changing files, sharing folders, locking files and writing in chat on or off for viewers, members and admins. Existing teams work as before (the defaults are the same).
+- 🔳 **Invite by QR:** The invite window now shows the code as a QR too. On the phone tap **Join with invite → Scan QR** and point the camera at it; no need to type the 5 boxes.
+
+</details>
+
+<details>
 <summary><b>0.9.42</b></summary>
 
 - 🖥️ **Watch screens on the phone:** While in the voice channel, tap **Watch** next to someone sharing their screen in the **Voice** tab to watch it on the phone.
@@ -894,7 +905,7 @@ rustsync/
 
 ## Status
 
-Version **0.9.42**. More than 200 automated tests run on Linux, Windows and macOS for every push, and the Windows, Linux, macOS and Android apps are built on every push too. What they verify:
+Version **0.9.43**. More than 200 automated tests run on Linux, Windows and macOS for every push, and the Windows, Linux, macOS and Android apps are built on every push too. What they verify:
 
 - **Data integrity:** Every kind of file (binary, empty, large, Unicode-named, paths over 260 characters) arrives bit for bit. A transfer cut off midway completes intact after the app reopens. Simultaneous edits are never lost; an update to a locked file on Windows is written once the lock is released.
 - **Sync:** Merging, conflicts, interrupted and concurrent syncs, syncing after old versions are cleaned up, randomized stress tests on 2 and 3 devices (everyone converges, no version is lost) and end-to-end team sync between three engines over a real network. The stress tests can run with more scenarios on demand (`FUZZ_SEEDS=1000 cargo test --release -p rustsync-core --test fuzz`).

@@ -17,10 +17,18 @@
   // Süre arayüzde dolduysa motorun kapanış olayını beklemeden geçersiz göster.
   const expired = $derived(app.invite.kind === "open" && left === 0);
   let copied = $state(false);
+  // Kodun QR'ı: telefon kamerayla okutup katılsın, 5 kutuya yazmakla uğraşmasın.
+  let qr = $state("");
 
   const ticket = $derived(app.invite.kind === "open" ? app.invite.invite.ticket : "");
   // Kod 5 kutu: RSxxx-xxxxx-xxxxx-xxxxx-xxxxx. Hepsi görünür, sesli de okunabilir.
   const groups = $derived(ticket.split("-").filter(Boolean));
+  $effect(() => {
+    const code = ticket;
+    qr = "";
+    if (!code) return;
+    api.inviteQr(code).then((s) => { if (code === ticket) qr = s; }).catch(() => (qr = ""));
+  });
 
   async function copy() {
     if (!ticket) return;
@@ -68,6 +76,14 @@
           </div>
         </div>
       </div>
+
+      {#if qr}
+        <div class="qr">
+          <!-- SVG'yi motor kendisi üretiyor (dışarıdan gelen bir şey değil) -->
+          <div class="qr-img" aria-label={t("Davet kodunun QR'ı")} role="img">{@html qr}</div>
+          <p class="muted">{t("Telefonda RustSync'te «Davetle katıl» > «QR okut»a bas ve kamerayı buna tut.")}</p>
+        </div>
+      {/if}
 
       <button class="primary big" onclick={copy}>
         {#if copied}
@@ -129,6 +145,10 @@
   .chip { font-family: ui-monospace, "Cascadia Code", Consolas, monospace; font-size: 15px; letter-spacing: 0.06em; padding: 5px 8px; border-radius: 7px; background: var(--ink); border: 1px solid var(--line); color: var(--text); }
   .chip.pre { color: var(--accent-hi); border-color: rgba(91, 140, 255, 0.35); }
 
+  .qr { display: flex; gap: 16px; align-items: center; }
+  .qr-img { width: 148px; height: 148px; flex: none; padding: 6px; border-radius: 12px; background: #fff; }
+  .qr-img :global(svg) { width: 100%; height: 100%; display: block; }
+  .qr p { margin: 0; font-size: 13px; line-height: 1.5; }
   .big { display: inline-flex; justify-content: center; align-items: center; gap: 8px; height: 42px; font-size: 14px; }
   .facts { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; font-size: 12.5px; color: var(--muted); }
   .facts li { display: flex; gap: 8px; align-items: center; }

@@ -17,6 +17,15 @@ use std::sync::{Arc, Mutex};
 use tauri::State;
 use uuid::Uuid;
 
+/// İzleyici (ya da sahibin dosya değiştirme iznini kapattığı rol) telefondan da dosya ekleyip silemez.
+/// Motor zaten geri alıyor ve ekibe göndermiyor; burada baştan söyleyelim ki boşuna uğraşmasın.
+fn duzenleyebilir(app: &App) -> CmdResult<()> {
+    match app.engine.team() {
+        Some(t) if !t.my_perms.edit => Err("Bu ekipte dosya değiştirme iznin yok (izleyicisin).".into()),
+        _ => Ok(()),
+    }
+}
+
 /// Her klasörün son durumu (motor olaylarından); arayüz açılınca buradan okur.
 pub type States = Arc<Mutex<HashMap<Uuid, FolderState>>>;
 
@@ -204,6 +213,7 @@ pub async fn m_local_read(app: State<'_, App>, folder_id: String, path: String) 
 /// Aynı ad varsa "ad (2).jpg" olur, var olan dosyanın üstüne asla yazılmaz. Kaydedilen göreli yolu döner.
 #[tauri::command]
 pub async fn m_add_file(app: State<'_, App>, folder_id: String, dir: String, name: String) -> CmdResult<String> {
+    duzenleyebilir(&app)?;
     let root = folder_root(&app, uuid(&folder_id)?)?;
     let rel_dir = safe_rel(&dir)?;
     let target_dir = root.join(&rel_dir);
@@ -232,6 +242,7 @@ pub async fn m_add_file(app: State<'_, App>, folder_id: String, dir: String, nam
 /// Telefonda yeni alt klasör.
 #[tauri::command]
 pub fn m_new_dir(app: State<'_, App>, folder_id: String, dir: String, name: String) -> CmdResult<String> {
+    duzenleyebilir(&app)?;
     let root = folder_root(&app, uuid(&folder_id)?)?;
     let rel_dir = safe_rel(&dir)?;
     let dest = free_name(&root.join(&rel_dir), &safe_name(&name), false);
@@ -242,6 +253,7 @@ pub fn m_new_dir(app: State<'_, App>, folder_id: String, dir: String, name: Stri
 /// Dosyayı ya da klasörü siler (ekipte de silinir; geçmişte durur, geri getirilebilir).
 #[tauri::command]
 pub async fn m_delete(app: State<'_, App>, folder_id: String, path: String) -> CmdResult<()> {
+    duzenleyebilir(&app)?;
     let root = folder_root(&app, uuid(&folder_id)?)?;
     let rel = safe_rel(&path)?;
     if rel.as_os_str().is_empty() {
@@ -255,6 +267,7 @@ pub async fn m_delete(app: State<'_, App>, folder_id: String, path: String) -> C
 /// Yeniden adlandırır (aynı klasörde). Yeni ad doluysa hata.
 #[tauri::command]
 pub async fn m_rename(app: State<'_, App>, folder_id: String, path: String, name: String) -> CmdResult<String> {
+    duzenleyebilir(&app)?;
     let root = folder_root(&app, uuid(&folder_id)?)?;
     let rel = safe_rel(&path)?;
     let name = safe_name(&name);
@@ -365,6 +378,7 @@ pub async fn m_file_history(app: State<'_, App>, folder_id: String, path: String
 /// Bir sürüme döner (dosya ya da tüm klasör). Hiçbir şey silinmez: şu anki hâl de geçmişte kalır.
 #[tauri::command]
 pub async fn m_restore(app: State<'_, App>, folder_id: String, commit_id: String, path: Option<String>) -> CmdResult<()> {
+    duzenleyebilir(&app)?;
     let path = path.map(|p| safe_rel(&p)).transpose()?;
     app.engine.restore(uuid(&folder_id)?, oid(&commit_id)?, path).await.map_err(err)
 }

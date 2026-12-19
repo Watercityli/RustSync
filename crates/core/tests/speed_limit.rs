@@ -145,12 +145,12 @@ async fn full_sync_session_under_both_limits_keeps_files_intact() {
     let (ra, rb) = tokio::time::timeout(Duration::from_secs(60), async {
         tokio::join!(
             async {
-                let r = run_session(Side { store: &mut fa.store, folder, node: a.node_id(), wants_sync: false, author: "A".into(), self_writes: &swa, paused_for_conflict: false, manual_paused: false }, &mut sa).await;
+                let r = run_session(Side { store: &mut fa.store, folder, node: a.node_id(), wants_sync: false, author: "A".into(), self_writes: &swa, paused_for_conflict: false, manual_paused: false, readonly_peers: Default::default(), me_readonly: false }, &mut sa).await;
                 sa.close().await;
                 r
             },
             async {
-                let r = run_session(Side { store: &mut fb.store, folder, node: b.node_id(), wants_sync: true, author: "B".into(), self_writes: &swb, paused_for_conflict: false, manual_paused: false }, &mut sb).await;
+                let r = run_session(Side { store: &mut fb.store, folder, node: b.node_id(), wants_sync: true, author: "B".into(), self_writes: &swb, paused_for_conflict: false, manual_paused: false, readonly_peers: Default::default(), me_readonly: false }, &mut sb).await;
                 sb.close().await;
                 r
             }

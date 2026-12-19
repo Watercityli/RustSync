@@ -31,6 +31,8 @@ enum Req {
     Get { folder: [u8; 16], path: String, offset: u64 },
     // Yeni türler hep sona eklenir (eski sürümle sıra bozulmasın).
     Put { folder: [u8; 16], dir: String, name: String, size: u64 },
+    /// 0.9.43: telefonda "şu kadar inecek" demek için. `haves`: telefondaki son commit'ler (yeniden eskiye).
+    Pending { folder: [u8; 16], haves: Vec<[u8; 20]> },
 }
 
 #[derive(Serialize, Deserialize, Debug)]
@@ -42,6 +44,8 @@ enum Resp {
     Ready,
     /// Yüklenen dosya bu yolla kaydedildi.
     Saved(String),
+    /// İnecek toplam bayt ve dosya sayısı.
+    Pending { bytes: u64, files: u64 },
 }
 
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
@@ -55,7 +59,7 @@ pub struct RemoteEntry {
 /// Masaüstü tarafı: üyelerden gelen bakma isteklerine cevap verir.
 pub fn spawn_server(engine: Engine) {
     tokio::spawn(async move {
-        while let Ok((_peer, conn)) = engine.net_ref().accept_remote().await {
+        while let Ok((peer, conn)) = engine.net_ref().accept_remote().await {
             let engine = engine.clone();
             tokio::spawn(async move {
                 // Bir bağlantıda art arda birçok istek gelebilir.
@@ -63,7 +67,7 @@ pub fn spawn_server(engine: Engine) {
                     let Ok(Ok((s, r))) = tokio::time::timeout(Duration::from_secs(120), conn.accept_bi()).await else { break };
                     let engine = engine.clone();
                     tokio::spawn(async move {
-                        let _ = serve(&engine, s, r).await;
+                        let _ = serve(&engine, peer, s, r).await;
                     });
                 }
                 conn.close(0u32.into(), b"");
@@ -115,7 +119,7 @@ pub fn clean_name(name: &str) -> String {
 }
 
 /// `dir` içinde boş bir ad bulur: "ad.uzantı", "ad (2).uzantı", ...
-fn free_name(dir: &Path, name: &str) -> Result<PathBuf> {
+pub(crate) fn free_name(dir: &Path, name: &str) -> Result<PathBuf> {
     let p = Path::new(name);
     let (stem, ext) = match (p.file_stem().and_then(|x| x.to_str()), p.extension().and_then(|x| x.to_str())) {
         (Some(st), Some(e)) if !st.is_empty() => (st.to_string(), format!(".{e}")),
@@ -190,7 +194,7 @@ async fn serve_put(engine: &Engine, s: &mut SendStream, r: &mut RecvStream, fold
     Ok(())
 }
 
-async fn serve(engine: &Engine, mut s: SendStream, mut r: RecvStream) -> Result<()> {
+async fn serve(engine: &Engine, peer: [u8; 32], mut s: SendStream, mut r: RecvStream) -> Result<()> {
     let req: Req = postcard::from_bytes(&tokio::time::timeout(IDLE, read_frame(&mut r)).await??)?;
     match req {
         Req::List { folder, dir } => {
@@ -251,6 +255,20 @@ async fn serve(engine: &Engine, mut s: SendStream, mut r: RecvStream) -> Result<
             s.finish()?;
             let _ = tokio::time::timeout(Duration::from_secs(10), s.stopped()).await;
         }
+        Req::Put { .. } if !engine.can_edit(&peer) => {
+            // İzleyici (ya da izni kapatılmış üye) telefondan dosya ekleyemez.
+            write_frame(&mut s, &postcard::to_allocvec(&Resp::No("Bu ekipte dosya ekleme iznin yok.".into()))?).await?;
+            s.finish()?;
+        }
+        Req::Pending { folder, haves } => {
+            let haves: Vec<git2::Oid> = haves.iter().take(64).filter_map(|h| git2::Oid::from_bytes(h).ok()).collect();
+            let resp = match engine.outgoing_size(Uuid::from_bytes(folder), &haves).await {
+                Ok((bytes, files)) => Resp::Pending { bytes, files },
+                Err(_) => Resp::No("Bu klasör bu bilgisayarda yok.".into()),
+            };
+            write_frame(&mut s, &postcard::to_allocvec(&resp)?).await?;
+            s.finish()?;
+        }
         Req::Put { folder, dir, name, size } => {
             serve_put(engine, &mut s, &mut r, Uuid::from_bytes(folder), &dir, &name, size).await?;
             s.finish()?;
@@ -305,6 +323,21 @@ async fn ask(engine: &Engine, folder: Uuid, req: &Req) -> Result<(SendStream, Re
         bail!("Klasörü tutan bilgisayar yüklemeyi kabul etmedi. Orada RustSync 0.9.7 ya da yenisi olmalı.");
     }
     Err(last)
+}
+
+/// Bu klasörde ekipteki bir bilgisayardan inecek olan: (bayt, dosya sayısı).
+pub async fn pending(engine: &Engine, folder: Uuid) -> Result<(u64, u64)> {
+    let haves: Vec<[u8; 20]> = engine
+        .recent_commits(folder, 32)
+        .await?
+        .into_iter()
+        .map(|o| <[u8; 20]>::try_from(o.as_bytes()).unwrap_or([0; 20]))
+        .collect();
+    let (_, _, resp) = ask(engine, folder, &Req::Pending { folder: *folder.as_bytes(), haves }).await?;
+    match resp {
+        Resp::Pending { bytes, files } => Ok((bytes, files)),
+        _ => bail!("beklenmeyen cevap"),
+    }
 }
 
 /// Ekip klasöründe bir dizinin içeriği (klasörü tutan bir üyeden).

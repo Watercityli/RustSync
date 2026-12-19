@@ -313,6 +313,9 @@
       <button type="button" class="x" aria-label={t("Vazgeç")} onclick={() => (attStop = true)}>×</button>
     </div>
   {/if}
+  {#if m.team?.my_perms && !m.team.my_perms.chat}
+    <p class="noperm">{t("Bu ekipte sohbete yazma iznin yok.")}</p>
+  {:else}
   <form class="compose" onsubmit={(e) => (e.preventDefault(), send())}>
     {#if !editing}
       <button type="button" class="clip" aria-label={t("Dosya ya da fotoğraf ekle")} disabled={!!att} onclick={() => picker?.click()}>
@@ -325,6 +328,7 @@
       <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
     </button>
   </form>
+  {/if}
   {#if menu}
     {@const c = menu}
     <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
@@ -345,6 +349,7 @@
 </section>
 
 <style>
+  .noperm { margin: 0; padding: 14px 16px calc(14px + env(safe-area-inset-bottom)); border-top: 1px solid var(--line); color: var(--muted); font-size: 13.5px; text-align: center; }
   .chat { display: flex; flex-direction: column; height: 100%; min-height: 0; }
   .sbar { display: flex; align-items: center; gap: 8px; padding: 6px 10px 0; }
   .sbar .grow { flex: 1; }

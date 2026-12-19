@@ -21,6 +21,13 @@
   const expired = $derived(m.invite.kind === "open" && left === 0);
   const ticket = $derived(m.invite.kind === "open" ? m.invite.invite.ticket : "");
   const groups = $derived(ticket.split("-").filter(Boolean));
+  // Başka bir telefon bu QR'ı «QR okut» ile okutup katılabilir.
+  let qr = $state("");
+  $effect(() => {
+    const code = ticket;
+    qr = "";
+    if (code) api.inviteQr(code).then((s) => { if (code === ticket) qr = s; }).catch(() => {});
+  });
   let copied = $state(false);
 
   async function copy() {
@@ -73,6 +80,10 @@
           {#each groups as g, i (i)}<span class="chip" class:pre={i === 0}>{g}</span>{/each}
         </div>
       </div>
+      {#if qr}
+        <!-- SVG'yi motor üretiyor (dışarıdan gelen bir şey değil) -->
+        <div class="qr" role="img" aria-label={t("Davet kodunun QR'ı")}>{@html qr}</div>
+      {/if}
       <div class="row">
         <button class="primary big" onclick={copy}>{copied ? t("Kopyalandı") : t("Kodu kopyala")}</button>
         {#if canShare()}<button class="big" onclick={share}>{t("Paylaş")}</button>{/if}
@@ -106,6 +117,8 @@
 </div>
 
 <style>
+  .qr { width: 180px; height: 180px; align-self: center; padding: 8px; border-radius: 14px; background: #fff; }
+  .qr :global(svg) { width: 100%; height: 100%; display: block; }
   .backdrop { position: fixed; inset: 0; z-index: 30; background: rgba(5, 7, 12, 0.72); display: flex; align-items: flex-end; }
   .sheet { width: 100%; box-sizing: border-box; display: flex; flex-direction: column; gap: 14px; padding: 10px 18px calc(20px + env(safe-area-inset-bottom)); background: var(--ink-2); border-top: 1px solid var(--line-strong); border-radius: 20px 20px 0 0; max-height: 92vh; overflow: auto; }
   .grip { align-self: center; width: 40px; height: 4px; border-radius: 2px; background: var(--line-strong); }

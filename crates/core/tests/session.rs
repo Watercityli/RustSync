@@ -13,11 +13,11 @@ async fn sync(a: &mut Fx, a_wants: bool, b: &mut Fx, b_wants: bool) -> (SessionO
     let swa = SelfWrites::default();
     let swb = SelfWrites::default();
     let fa = run_session(
-        Side { store: &mut a.store, folder: uuid::Uuid::nil(), node: NA, wants_sync: a_wants, author: "A".into(), self_writes: &swa, paused_for_conflict: false, manual_paused: false },
+        Side { store: &mut a.store, folder: uuid::Uuid::nil(), node: NA, wants_sync: a_wants, author: "A".into(), self_writes: &swa, paused_for_conflict: false, manual_paused: false, readonly_peers: Default::default(), me_readonly: false },
         sa,
     );
     let fb = run_session(
-        Side { store: &mut b.store, folder: uuid::Uuid::nil(), node: NB, wants_sync: b_wants, author: "B".into(), self_writes: &swb, paused_for_conflict: false, manual_paused: false },
+        Side { store: &mut b.store, folder: uuid::Uuid::nil(), node: NB, wants_sync: b_wants, author: "B".into(), self_writes: &swb, paused_for_conflict: false, manual_paused: false, readonly_peers: Default::default(), me_readonly: false },
         sb,
     );
     let (ra, rb) = tokio::join!(fa, fb);
@@ -141,8 +141,8 @@ async fn paused_peer_skips_sync() {
     b.commit(&["n.txt"]).unwrap();
     let (sa, sb) = tokio::io::duplex(1 << 20);
     let sw = SelfWrites::default();
-    let fa = run_session(Side { store: &mut a.store, folder: uuid::Uuid::nil(), node: NA, wants_sync: false, author: "A".into(), self_writes: &sw, paused_for_conflict: true, manual_paused: false }, sa);
-    let fb = run_session(Side { store: &mut b.store, folder: uuid::Uuid::nil(), node: NB, wants_sync: true, author: "B".into(), self_writes: &sw, paused_for_conflict: false, manual_paused: false }, sb);
+    let fa = run_session(Side { store: &mut a.store, folder: uuid::Uuid::nil(), node: NA, wants_sync: false, author: "A".into(), self_writes: &sw, paused_for_conflict: true, manual_paused: false, readonly_peers: Default::default(), me_readonly: false }, sa);
+    let fb = run_session(Side { store: &mut b.store, folder: uuid::Uuid::nil(), node: NB, wants_sync: true, author: "B".into(), self_writes: &sw, paused_for_conflict: false, manual_paused: false, readonly_peers: Default::default(), me_readonly: false }, sb);
     let (ra, rb) = tokio::join!(fa, fb);
     assert!(matches!(ra.unwrap(), SessionOutcome::Paused));
     assert!(matches!(rb.unwrap(), SessionOutcome::PeerPaused));
@@ -172,7 +172,7 @@ async fn interrupted_session_recovers_on_next_sync() {
         send(&mut sb, &pack_msg).await.unwrap();
         drop(sb);
     };
-    let fa = run_session(Side { store: &mut a.store, folder: uuid::Uuid::nil(), node: NA, wants_sync: true, author: "A".into(), self_writes: &sw, paused_for_conflict: false, manual_paused: false }, sa);
+    let fa = run_session(Side { store: &mut a.store, folder: uuid::Uuid::nil(), node: NA, wants_sync: true, author: "A".into(), self_writes: &sw, paused_for_conflict: false, manual_paused: false, readonly_peers: Default::default(), me_readonly: false }, sa);
     let (_ra, ()) = tokio::join!(fa, fake_b);
     // İki taraf da kendi HEAD'iyle tutarlı
     for fx in [&a, &b] {
@@ -233,8 +233,8 @@ async fn manual_peer_rejects_incoming() {
     a.commit(&["n.txt"]).unwrap();
     let (sa, sb) = tokio::io::duplex(1 << 20);
     let sw = SelfWrites::default();
-    let fa = run_session(Side { store: &mut a.store, folder: uuid::Uuid::nil(), node: NA, wants_sync: true, author: "A".into(), self_writes: &sw, paused_for_conflict: false, manual_paused: false }, sa);
-    let fb = run_session(Side { store: &mut b.store, folder: uuid::Uuid::nil(), node: NB, wants_sync: false, author: "B".into(), self_writes: &sw, paused_for_conflict: false, manual_paused: true }, sb);
+    let fa = run_session(Side { store: &mut a.store, folder: uuid::Uuid::nil(), node: NA, wants_sync: true, author: "A".into(), self_writes: &sw, paused_for_conflict: false, manual_paused: false, readonly_peers: Default::default(), me_readonly: false }, sa);
+    let fb = run_session(Side { store: &mut b.store, folder: uuid::Uuid::nil(), node: NB, wants_sync: false, author: "B".into(), self_writes: &sw, paused_for_conflict: false, manual_paused: true, readonly_peers: Default::default(), me_readonly: false }, sb);
     let (ra, rb) = tokio::join!(fa, fb);
     assert!(matches!(ra.unwrap(), SessionOutcome::PeerManual));
     assert!(matches!(rb.unwrap(), SessionOutcome::Paused));
@@ -329,4 +329,76 @@ async fn new_peer_can_join_after_prune() {
     assert_eq!(c.store.head(), a.store.head());
     assert_eq!(c.read("f.txt").unwrap(), "surum 5\n");
     assert_eq!(c.store.history(100).unwrap().len(), a.store.history(100).unwrap().len());
+}
+
+// ── 0.9.43: değiştirme izni olmayan üye (izleyici) ──
+
+/// A yazabilir, B izleyici. İki taraf da ekip listesine bakıp aynı şeyi bilir.
+async fn sync_ro(a: &mut Fx, b: &mut Fx, a_ro: bool, b_ro: bool) -> (SessionOutcome, SessionOutcome) {
+    let (sa, sb) = tokio::io::duplex(1 << 20);
+    let (swa, swb) = (SelfWrites::default(), SelfWrites::default());
+    let ro: std::collections::HashSet<[u8; 32]> = [(a_ro, NA), (b_ro, NB)].into_iter().filter(|(r, _)| *r).map(|(_, n)| n).collect();
+    let fa = run_session(
+        Side { store: &mut a.store, folder: uuid::Uuid::nil(), node: NA, wants_sync: true, author: "A".into(), self_writes: &swa, paused_for_conflict: false, manual_paused: false, readonly_peers: ro.clone(), me_readonly: a_ro },
+        sa,
+    );
+    let fb = run_session(
+        Side { store: &mut b.store, folder: uuid::Uuid::nil(), node: NB, wants_sync: true, author: "B".into(), self_writes: &swb, paused_for_conflict: false, manual_paused: false, readonly_peers: ro, me_readonly: b_ro },
+        sb,
+    );
+    let (ra, rb) = tokio::join!(fa, fb);
+    (ra.unwrap(), rb.unwrap())
+}
+
+#[tokio::test]
+async fn viewer_gets_editors_changes() {
+    let (mut a, mut b) = based().await;
+    a.write("yeni.txt", "öğretmenden");
+    a.commit(&["yeni.txt"]).unwrap();
+    let (ra, rb) = sync_ro(&mut a, &mut b, false, true).await;
+    assert!(matches!(ra, SessionOutcome::Synced { .. }), "{ra:?}");
+    assert!(matches!(rb, SessionOutcome::Synced { .. }), "{rb:?}");
+    assert_eq!(a.store.head(), b.store.head());
+    assert_eq!(b.read("yeni.txt").unwrap(), "öğretmenden");
+}
+
+#[tokio::test]
+async fn editor_never_takes_viewers_changes() {
+    // A, B'yi izleyici biliyor; B ise eski/kurcalanmış bir uygulama gibi davranıyor.
+    let (mut a, mut b) = based().await;
+    let before = a.store.head();
+    b.write("f.txt", "silindi gibi\n");
+    b.write("kotu.txt", "x");
+    b.commit(&["f.txt", "kotu.txt"]).unwrap();
+    let (sa, sb) = tokio::io::duplex(1 << 20);
+    let (swa, swb) = (SelfWrites::default(), SelfWrites::default());
+    let ro: std::collections::HashSet<[u8; 32]> = [NB].into_iter().collect();
+    let fa = run_session(
+        Side { store: &mut a.store, folder: uuid::Uuid::nil(), node: NA, wants_sync: false, author: "A".into(), self_writes: &swa, paused_for_conflict: false, manual_paused: false, readonly_peers: ro, me_readonly: false },
+        sa,
+    );
+    // B eski/kurcalanmış: kendini yazabilir sanıyor ve senkron istiyor.
+    let fb = run_session(
+        Side { store: &mut b.store, folder: uuid::Uuid::nil(), node: NB, wants_sync: true, author: "B".into(), self_writes: &swb, paused_for_conflict: false, manual_paused: false, readonly_peers: Default::default(), me_readonly: false },
+        sb,
+    );
+    let (ra, rb) = tokio::join!(fa, fb);
+    let ra = ra.unwrap();
+    assert!(matches!(ra, SessionOutcome::NothingToDo), "{ra:?}");
+    assert!(matches!(rb, Ok(SessionOutcome::ReadOnly)), "{rb:?}");
+    assert_eq!(a.store.head(), before);
+    assert_eq!(a.read("f.txt").unwrap(), "a\nb\nc\nd\ne\n");
+    assert!(a.read("kotu.txt").is_none());
+}
+
+#[tokio::test]
+async fn two_viewers_do_not_exchange() {
+    let (mut a, mut b) = based().await;
+    a.write("x.txt", "1");
+    a.commit(&["x.txt"]).unwrap();
+    let before = b.store.head();
+    let (ra, rb) = sync_ro(&mut a, &mut b, true, true).await;
+    assert!(matches!(ra, SessionOutcome::NothingToDo), "{ra:?}");
+    assert!(matches!(rb, SessionOutcome::NothingToDo), "{rb:?}");
+    assert_eq!(b.store.head(), before);
 }

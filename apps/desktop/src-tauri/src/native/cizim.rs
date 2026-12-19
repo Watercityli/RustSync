@@ -140,6 +140,7 @@ impl Durum {
             Some(FolderState::PeerOffline) => t("Çevrim içi üye yok"),
             Some(FolderState::Manual { pending }) => t(if *pending { "Elle, gönderilmedi" } else { "Elle senkron" }),
             Some(FolderState::Paused { pending, .. }) => t(if *pending { "Duraklatıldı, gönderilmedi" } else { "Duraklatıldı" }),
+            Some(FolderState::WaitingWifi { pending }) => t(if *pending { "Wi-Fi bekleniyor, gönderilmedi" } else { "Wi-Fi bekleniyor" }),
             Some(FolderState::Pending { paths }) => tv("{n} dosya kilitli", &[("n", &paths.len().to_string())]),
             Some(FolderState::DiskFull { .. }) => t("Diskte yer yok"),
             Some(FolderState::Error { .. }) => t("Hata"),
@@ -474,6 +475,8 @@ impl Durum {
             Some(FolderState::PeerOffline) => t(if digerleri.is_empty() { "Bu klasörde henüz başka üye yok" } else { "Ekipte çevrim içi kimse yok" }),
             Some(FolderState::Manual { pending }) => t(if *pending { "Gönderilmeyi bekleyen değişiklik var" } else { "Otomatik senkron kapalı" }),
             Some(FolderState::Paused { .. }) => t("Senkron duraklatıldı"),
+            // Bilgisayarda olmaz (sadece telefonda mobil veride), yine de boş kalmasın.
+            Some(FolderState::WaitingWifi { .. }) => t("Wi-Fi bekleniyor"),
             Some(FolderState::Pending { paths }) => tv("{n} dosya kilitli", &[("n", &paths.len().to_string())]),
             Some(FolderState::DiskFull { .. }) => t("Diskte yer kalmadı"),
             Some(FolderState::Error { .. }) => t("Senkron yapılamadı"),

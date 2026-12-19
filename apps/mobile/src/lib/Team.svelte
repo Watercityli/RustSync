@@ -1,6 +1,6 @@
 <script lang="ts">
   import { t, i18n } from "../../../desktop/src/lib/i18n.svelte";
-  import { api, bytes, type Member, type Role } from "./api";
+  import { api, bytes, type Member, type Perms, type Role, type RolePerms } from "./api";
   import Avatar from "../../../desktop/src/lib/Avatar.svelte";
   import { m } from "./state.svelte";
   import { getVersion } from "@tauri-apps/api/app";
@@ -18,8 +18,29 @@
 
   // Bilgisayardaki Ekip ayarlarıyla aynı kurallar: sahip yönetici atar, sahip ve yöneticiler
   // üye çıkarır, adı ve kuralları değiştirir. Telefon artık ekibin sahibi de olabilir.
-  const RANK: Record<Role, number> = { member: 0, admin: 1, owner: 2 };
-  const ROLE_NAME: Record<Role, string> = { owner: "Sahip", admin: "Yönetici", member: "Üye" };
+  const RANK: Record<Role, number> = { viewer: -1, member: 0, admin: 1, owner: 2 };
+  const ROLE_NAME: Record<Role, string> = { owner: "Sahip", admin: "Yönetici", member: "Üye", viewer: "İzleyici" };
+  // Rol izinleri (bilgisayardaki tablonun aynısı; sahip değiştirir). Motorun varsayılanı:
+  const DEFAULT_PERMS: RolePerms = {
+    viewer: { edit: false, share: false, lock: false, chat: true },
+    member: { edit: true, share: true, lock: true, chat: true },
+    admin: { edit: true, share: true, lock: true, chat: true },
+  };
+  const PERM_ROWS: { key: keyof Perms; label: string }[] = [
+    { key: "edit", label: "Dosyaları değiştirme" },
+    { key: "share", label: "Klasör paylaşma" },
+    { key: "lock", label: "Dosya kilitleme" },
+    { key: "chat", label: "Sohbete yazma" },
+  ];
+  const ROLES = ["viewer", "member", "admin"] as const;
+  const perms = $derived(m.team?.perms ?? DEFAULT_PERMS);
+  function togglePerm(role: keyof RolePerms, key: keyof Perms) {
+    const next: RolePerms = { viewer: { ...perms.viewer }, member: { ...perms.member }, admin: { ...perms.admin } };
+    next[role][key] = !next[role][key];
+    run(() => api.setRolePerms(next), t("İzinler değişti; ekipteki herkese gidiyor."));
+  }
+  // Mobil veride bundan büyükse sor (MB). 0: her zaman.
+  const ASK = [0, 10, 50, 200] as const;
   const KEEP = [null, 3, 5, 10, 25, 50, 100] as const;
 
   const team = $derived(m.team!);
@@ -71,7 +92,8 @@
   }
   function setRole(p: Member, role: Role) {
     sheet = null;
-    run(() => api.setRole(p.id, role), role === "admin" ? t("{name} artık yönetici.", { name: p.name }) : t("{name} artık üye.", { name: p.name }));
+    const msg = role === "admin" ? t("{name} artık yönetici.", { name: p.name }) : role === "viewer" ? t("{name} artık izleyici: dosyalara bakabilir, değiştiremez.", { name: p.name }) : t("{name} artık üye.", { name: p.name });
+    run(() => api.setRole(p.id, role), msg);
   }
   function kick(p: Member) {
     if (!confirmKick) {
@@ -191,6 +213,24 @@
     {#if !team.can_manage}<p class="faint small pad">{t("Sadece sahip ve yöneticiler değiştirebilir")}</p>{/if}
   </div>
 
+  <h3 class="sub">{t("Roller ne yapabilir?")}</h3>
+  <div class="list">
+    <table class="perm">
+      <thead><tr><th></th>{#each ROLES as r (r)}<th>{t(ROLE_NAME[r])}</th>{/each}</tr></thead>
+      <tbody>
+        {#each PERM_ROWS as row (row.key)}
+          <tr>
+            <td>{t(row.label)}</td>
+            {#each ROLES as r (r)}
+              <td><button class="pc" class:on={perms[r][row.key]} role="switch" aria-checked={perms[r][row.key]} aria-label={t("{role}: {perm}", { role: t(ROLE_NAME[r]), perm: t(row.label) })} disabled={!isOwner || busy} onclick={() => togglePerm(r, row.key)}>{perms[r][row.key] ? "✓" : "–"}</button></td>
+            {/each}
+          </tr>
+        {/each}
+      </tbody>
+    </table>
+    <p class="faint small pad">{isOwner ? t("Sahip her şeyi yapar. Kutulara basarak değiştir.") : t("Sadece sahip değiştirebilir")}</p>
+  </div>
+
   <h3 class="sub">{t("Bu telefon")}</h3>
   <div class="list">
     <div class="item">
@@ -208,6 +248,24 @@
           <button class:on={d.id === "off" ? !dnd.on : false} onclick={() => dnd.set(d.id)}>{t(d.label)}</button>
         {/each}
       </div>
+    </div>
+    <div class="rule">
+      <span class="nm">{t("Arka planda senkron")}<br /><span class="faint small">{t("Uygulama kapalıyken de klasörler senkronlansın. Android bildirim çubuğunda küçük bir RustSync bildirimi durur.")}</span></span>
+      <button class="toggle" class:on={m.net.background} role="switch" aria-checked={m.net.background} aria-label={t("Arka planda senkron")} onclick={() => m.saveNet({ background: !m.net.background })}><span class="knob"></span>{m.net.background ? t("Açık") : t("Kapalı")}</button>
+    </div>
+    <div class="rule col">
+      <span class="nm">{t("Mobil veri")}{#if m.net.metered} <span class="faint small">· {t("şu an mobil veridesin")}</span>{/if}</span>
+      <div class="seg wrap">
+        <button class:on={m.net.wifi_only} onclick={() => m.saveNet({ wifi_only: true })}>{t("Sadece Wi-Fi")}</button>
+        <button class:on={!m.net.wifi_only} onclick={() => m.saveNet({ wifi_only: false })}>{t("Wi-Fi ve mobil veri")}</button>
+      </div>
+      <span class="faint small">{t("Mobil veride şundan büyükse sor")}</span>
+      <div class="seg wrap">
+        {#each ASK as a (a)}
+          <button class:on={m.net.ask_mb === a} onclick={() => m.saveNet({ ask_mb: a })}>{a === 0 ? t("Her zaman sor") : `${a} MB`}</button>
+        {/each}
+      </div>
+      <span class="faint small">{m.net.wifi_only ? t("Mobil veride klasörler Wi-Fi'yı bekler; klasör menüsünden «Mobil veriyle senkronla» dersen önce ne kadar ineceği sorulur.") : t("Mobil veride bundan küçük indirmeler kendiliğinden iner, büyükler için boyutu söyleyip sorar. Büyük dosya açarken de aynı.")}</span>
     </div>
     <div class="rule col">
       <span class="nm">{t("Hız sınırı")}</span>
@@ -247,8 +305,12 @@
       </div>
       {#if isOwner && p.role === "member"}
         <button class="act" disabled={busy} onclick={() => setRole(p, "admin")}>{t("Yönetici yap")}</button>
+        <button class="act" disabled={busy} onclick={() => setRole(p, "viewer")}>{t("İzleyici yap")}</button>
       {:else if isOwner && p.role === "admin"}
         <button class="act" disabled={busy} onclick={() => setRole(p, "member")}>{t("Üyeliğe indir")}</button>
+        <button class="act" disabled={busy} onclick={() => setRole(p, "viewer")}>{t("İzleyici yap")}</button>
+      {:else if isOwner && p.role === "viewer"}
+        <button class="act" disabled={busy} onclick={() => setRole(p, "member")}>{t("Üye yap")}</button>
       {/if}
       {#if canRemove(p)}
         <button class="act bad" disabled={busy} onclick={() => kick(p)}>{confirmKick ? t("Emin misin? Çıkar") : t("Ekipten çıkar")}</button>
@@ -273,6 +335,13 @@
   .big { height: 48px; font-size: 15px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
   .role { font-size: 11.5px; font-weight: 600; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--line); color: var(--muted); white-space: nowrap; }
   .r-owner { color: #f5c451; border-color: rgba(245, 196, 81, 0.4); }
+  .r-viewer { color: #a8e6cf; border-color: rgba(61, 220, 151, 0.35); }
+  .perm { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+  .perm th { font-size: 11.5px; font-weight: 600; color: var(--muted); padding: 10px 4px 6px; }
+  .perm td { padding: 6px 4px; border-top: 1px solid var(--line); text-align: center; }
+  .perm td:first-child { text-align: left; padding-left: 12px; }
+  .pc { width: 38px; height: 34px; padding: 0; border-radius: 9px; font-size: 14px; color: var(--muted); background: var(--ink); }
+  .pc.on { color: var(--ok); border-color: rgba(61, 220, 151, 0.4); }
   .r-admin { color: var(--accent-hi); border-color: rgba(91, 140, 255, 0.4); }
   .sub { margin: 8px 0 -4px; font-size: 12px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--faint); }
   /* tek çerçeveli liste: satırlar arasında ince çizgi */

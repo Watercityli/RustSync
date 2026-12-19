@@ -1,3 +1,4 @@
+use std::collections::HashSet;
 use std::path::PathBuf;
 
 use git2::Oid;
@@ -24,6 +25,11 @@ pub struct Side<'a> {
     pub paused_for_conflict: bool,
     /// Bu klasörde otomatik senkron kapalı ve kullanıcı senkron istemedi: gelen değişiklik kabul edilmez.
     pub manual_paused: bool,
+    /// Dosya değiştirme izni olmayan üyeler (izleyici gibi). Onlardan yeni değişiklik kabul edilmez,
+    /// sadece bizdekini alırlar. Ekip alanında (sohbet, üyeler) boş: orada herkes kendi dosyasını yazar.
+    pub readonly_peers: HashSet<[u8; 32]>,
+    /// Bu cihazın kendisi değiştiremiyor: hep alan taraf olur, bir şey göndermez.
+    pub me_readonly: bool,
 }
 
 #[derive(Debug, Clone)]
@@ -37,6 +43,8 @@ pub enum SessionOutcome {
     PeerPaused,
     /// Karşı tarafta bu klasörün otomatik senkronu kapalı.
     PeerManual,
+    /// Karşı taraf bizim değişikliklerimizi kabul etmedi: bu klasörde değiştirme iznimiz yok.
+    ReadOnly,
     /// Kullanıcı bu dosyayı değiştirmiş (ya da commit'lenmemiş değişiklik var); hiçbir şey ezilmedi.
     Aborted { changed: PathBuf },
     Pending(Vec<PathBuf>),
@@ -100,7 +108,7 @@ pub async fn run_session_with<S: AsyncRead + AsyncWrite + Unpin>(
     mut stream: S,
     progress: Option<crate::protocol::ProgressFn>,
 ) -> Result<SessionOutcome> {
-    let Side { store, folder, node, wants_sync, author, self_writes, paused_for_conflict, manual_paused } = side;
+    let Side { store, folder, node, wants_sync, author, self_writes, paused_for_conflict, manual_paused, readonly_peers, me_readonly } = side;
     let my_head = store.head();
 
     // 1) Tanışma
@@ -126,6 +134,27 @@ pub async fn run_session_with<S: AsyncRead + AsyncWrite + Unpin>(
     if my_head == peer_head {
         return Ok(SessionOutcome::NothingToDo);
     }
+    // İzinler. Değiştirme izni olmayan biriyle (izleyici) senkronda sadece biz veririz, ondan yeni bir şey almayız.
+    // Kim ne yaparsa yapsın (eski sürüm, elle kurcalanmış uygulama) onun yaptığı değişiklik ekibe giremez.
+    let peer_ro = readonly_peers.contains(&peer_node);
+    if peer_ro && me_readonly {
+        // İkimiz de değiştiremiyoruz: değişiklikler sadece yazabilenlerden gelsin, birbirimizden alıp vermeyelim.
+        return Ok(SessionOutcome::NothingToDo);
+    }
+    if peer_ro {
+        // Onun elindeki her şey bizde olmalı (bizim geçmişimizin bir parçası). Fazlası varsa o kendi
+        // değişikliğidir; almıyoruz, nedenini de söylüyoruz.
+        let ok = match (peer_head, my_head) {
+            (None, _) => true,
+            (Some(h), Some(mine)) => store.repo().find_commit(h).is_ok() && store.repo().graph_descendant_of(mine, h).unwrap_or(false),
+            (Some(_), None) => false,
+        };
+        if !ok {
+            let _ = send(&mut stream, &Msg::Error("readonly".into())).await;
+            let _ = tokio::time::timeout(std::time::Duration::from_secs(5), recv(&mut stream)).await;
+            return Ok(SessionOutcome::NothingToDo);
+        }
+    }
 
     // 2) Sahip olunanlar
     let have: Vec<[u8; 20]> = match my_head {
@@ -137,6 +166,7 @@ pub async fn run_session_with<S: AsyncRead + AsyncWrite + Unpin>(
         Msg::Have { commits } => commits.iter().map(to_oid).collect(),
         Msg::Error(e) if e == "paused" => return Ok(SessionOutcome::PeerPaused),
         Msg::Error(e) if e == "manual" => return Ok(SessionOutcome::PeerManual),
+        Msg::Error(e) if e == "readonly" => return Ok(SessionOutcome::ReadOnly),
         m => anyhow::bail!("beklenmeyen mesaj: {m:?}"),
     };
 
@@ -152,8 +182,16 @@ pub async fn run_session_with<S: AsyncRead + AsyncWrite + Unpin>(
         crate::protocol::exchange_wanted(&mut stream, store, my_head, peer_head).await.context("eksik içerik alışverişi")?;
     }
 
-    // 4) Birleştirme yalnızca yöneticide
-    if is_leader(&node, wants_sync, &peer_node, peer_wants) {
+    // 4) Birleştirme yalnızca yöneticide. Değiştiremeyen taraf hep alan taraftır (iki taraf da aynı ekip
+    //    listesine baktığı için aynı kararı verir).
+    let leader = if peer_ro {
+        true
+    } else if me_readonly {
+        false
+    } else {
+        is_leader(&node, wants_sync, &peer_node, peer_wants)
+    };
+    if leader {
         let Some(theirs) = peer_head else {
             // Karşı taraf boş: bizimkini alsın.
             let h = my_head.unwrap();

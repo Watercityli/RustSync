@@ -1,5 +1,6 @@
 import { listen } from "@tauri-apps/api/event";
-import { api, type Chat, type FolderState, type Invite, type LocalFolder, type Status } from "./api";
+import { api, type Approval, type Chat, type FolderState, type Invite, type LocalFolder, type NetSettings, type Status } from "./api";
+import { androidBackground } from "./android";
 import { t } from "../../../desktop/src/lib/i18n.svelte";
 import { dnd } from "../../../desktop/src/lib/dnd.svelte";
 
@@ -26,6 +27,28 @@ class MobileState {
   /** Bir klasörde dosyalar değişti (gelen ya da giden): açık liste yenilensin. Sayaç. */
   changedTick = $state(0);
   inviteOpen = $state(false);
+  /** Ağ ayarları ve şu an mobil veride mi. */
+  net = $state<NetSettings>({ wifi_only: true, ask_mb: 10, background: true, metered: false });
+  /** Mobil veride cevap bekleyen "şu kadar inecek" soruları. */
+  approvals = $state<Approval[]>([]);
+  /** Ekranın altında evet/hayır sorusu (mobil veride büyük dosya açarken gibi). */
+  question = $state<{ text: string; yes: string; answer: (ok: boolean) => void } | null>(null);
+  ask(text: string, yes: string): Promise<boolean> {
+    return new Promise((res) => {
+      this.question?.answer(false);
+      this.question = { text, yes, answer: (ok) => { this.question = null; res(ok); } };
+    });
+  }
+  /** Mobil veride ve bu boyut eşiği aşıyorsa sor (ask_mb 0: her zaman). Wi-Fi'da hep evet. */
+  async okOnMobile(size: number, text: string): Promise<boolean> {
+    if (!this.net.metered) return true;
+    if (this.net.ask_mb > 0 && size <= this.net.ask_mb * 1024 * 1024) return true;
+    return this.ask(text, t("İndir"));
+  }
+  /** Şu an dosya değiştirebiliyor muyuz (izleyici değilse). */
+  get canEdit() {
+    return this.team?.my_perms?.edit ?? true;
+  }
   private toastTimer: ReturnType<typeof setTimeout> | undefined;
   private refreshing: Promise<void> | null = null;
 
@@ -48,11 +71,42 @@ class MobileState {
   /** Telefondaki klasör listesini yeniden okur. */
   async loadFolders() {
     this.folders = await api.folders().catch(() => this.folders);
+    this.syncBackground();
     const ps = await api.pauseState().catch(() => null);
     if (ps) this.paused = ps.paused ? { until: ps.until } : null;
   }
 
+  /** Arka plan servisi: ayar açıksa ve telefonda senkron klasör varsa çalışsın (boşuna bildirim durmasın). */
+  syncBackground() {
+    androidBackground(this.net.background && this.folders.length > 0);
+  }
+
+  async loadNet() {
+    this.net = await api.netSettings().catch(() => this.net);
+    this.approvals = await api.approvals().catch(() => this.approvals);
+    this.syncBackground();
+  }
+
+  async saveNet(next: Partial<NetSettings>) {
+    const n = { ...this.net, ...next };
+    try {
+      await api.setNetSettings(n.wifi_only, n.ask_mb, n.background);
+      this.net = n;
+      this.syncBackground();
+    } catch (e) {
+      this.notify(String(e), "error");
+    }
+  }
+
   async start() {
+    await this.loadNet();
+    await listen<boolean>("ag-degisti", (e) => {
+      this.net = { ...this.net, metered: !!e.payload };
+      if (!e.payload) this.approvals = [];
+    });
+    await listen<Approval>("onay-gerek", (e) => {
+      this.approvals = [...this.approvals.filter((a) => a.folder !== e.payload.folder), e.payload];
+    });
     await this.refresh();
     await this.loadFolders();
     if (this.team) this.chat = await api.chat().catch(() => []);
@@ -81,6 +135,10 @@ class MobileState {
       }
       if (kind === "Delivered") this.changedTick++;
       if (kind === "PauseChanged" && typeof p === "object") this.paused = p.paused ? { until: (p.until as number | null) ?? null } : null;
+      if (kind === "ReadOnlyReverted" && typeof p === "object") {
+        const copy = String((p.copies as string[] | undefined)?.[0] ?? "");
+        if (copy) this.notify(t("Bu klasörde dosya değiştirme iznin yok; değişikliğin geri alındı, yazdığın \"{copy}\" olarak duruyor.", { copy }), "error");
+      }
       if (kind === "ChatChanged") this.reloadChat();
       else if (kind === "Chat" && typeof p === "object") {
         const c = (typeof p.type === "string" ? p : p.Chat) as Chat;

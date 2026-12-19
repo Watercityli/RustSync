@@ -152,11 +152,11 @@ async fn sync_pair(nodes: &mut [Node], i: usize, j: usize, wi: bool, wj: bool) -
     };
     let (sa, sb) = tokio::io::duplex(1 << 16);
     let fa = run_session(
-        Side { store: &mut a.fx.store, folder: uuid::Uuid::nil(), node: a.node, wants_sync: wi, author: "a".into(), self_writes: &a.sw, paused_for_conflict: a.conflict.is_some(), manual_paused: false },
+        Side { store: &mut a.fx.store, folder: uuid::Uuid::nil(), node: a.node, wants_sync: wi, author: "a".into(), self_writes: &a.sw, paused_for_conflict: a.conflict.is_some(), manual_paused: false, readonly_peers: Default::default(), me_readonly: false },
         sa,
     );
     let fb = run_session(
-        Side { store: &mut b.fx.store, folder: uuid::Uuid::nil(), node: b.node, wants_sync: wj, author: "b".into(), self_writes: &b.sw, paused_for_conflict: b.conflict.is_some(), manual_paused: false },
+        Side { store: &mut b.fx.store, folder: uuid::Uuid::nil(), node: b.node, wants_sync: wj, author: "b".into(), self_writes: &b.sw, paused_for_conflict: b.conflict.is_some(), manual_paused: false, readonly_peers: Default::default(), me_readonly: false },
         sb,
     );
     let (ra, rb) = tokio::join!(fa, fb);

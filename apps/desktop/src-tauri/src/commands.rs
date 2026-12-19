@@ -427,6 +427,18 @@ pub async fn set_team_settings(engine: CurEngine, settings: rustsync_core::team:
     engine.set_team_settings(settings).await.map_err(err)
 }
 
+/// Rollerin izinleri (sadece sahip). Motor da uygular: izni olmayanın değişikliğini hiçbir cihaz almaz.
+#[tauri::command]
+pub async fn set_role_perms(engine: CurEngine, perms: rustsync_core::team::RolePerms) -> CmdResult<()> {
+    engine.set_role_perms(perms).await.map_err(err)
+}
+
+/// Davet kodunun QR'ı (SVG). Telefon kamerayla okutup katılıyor.
+#[tauri::command]
+pub fn invite_qr(code: String) -> CmdResult<String> {
+    rustsync_core::qr::svg(&code).map_err(err)
+}
+
 #[tauri::command(async)]
 pub fn get_chat(engine: CurEngine, limit: usize) -> Vec<ChatDto> {
     engine.chat(limit)

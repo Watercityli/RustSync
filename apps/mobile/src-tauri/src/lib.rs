@@ -2,6 +2,7 @@
 //! ama klasörleri indirmez: dosyalara, klasörü tutan bir bilgisayardan bakar (bkz. `rustsync_core::remote`).
 //! Sohbet ve ses masaüstüyle aynı yoldan gider.
 
+mod ag;
 mod goruntu;
 mod klasor;
 
@@ -145,6 +146,18 @@ async fn m_set_role(app: State<'_, App>, member_id: String, role: rustsync_core:
 #[tauri::command]
 async fn m_set_team_settings(app: State<'_, App>, settings: rustsync_core::team::TeamSettings) -> CmdResult<()> {
     app.engine.set_team_settings(settings).await.map_err(err)
+}
+
+/// Rollerin izinleri (sadece sahip).
+#[tauri::command]
+async fn m_set_role_perms(app: State<'_, App>, perms: rustsync_core::team::RolePerms) -> CmdResult<()> {
+    app.engine.set_role_perms(perms).await.map_err(err)
+}
+
+/// Davet kodunun QR'ı (SVG). Başka bir telefon bunu okutup katılabilir.
+#[tauri::command]
+fn m_invite_qr(code: String) -> CmdResult<String> {
+    rustsync_core::qr::svg(&code).map_err(err)
 }
 
 /// Bütün sohbet geçmişinde arar (diskten okur, ana iş parçacığını tutmasın).
@@ -492,6 +505,8 @@ pub fn run() {
                     let _ = handle.emit("engine-event", &ev);
                 }
             });
+            // Ağ türüne göre senkron (mobil veride bekle/sor) ve uygulama kapalıyken senkron ayarı.
+            ag::baslat(engine.clone(), &data, app.handle().clone(), states.clone());
             let root = klasor::sync_root(app.handle());
             // Telefondaki klasörlerin dosyaları uygulamanın içinde de açılabilsin (resim, video).
             let _ = app.asset_protocol_scope().allow_directory(&root, true);
@@ -512,6 +527,13 @@ pub fn run() {
             m_remove_member,
             m_set_role,
             m_set_team_settings,
+            m_set_role_perms,
+            m_invite_qr,
+            ag::m_net_settings,
+            ag::m_set_net_settings,
+            ag::m_pending_download,
+            ag::m_approvals,
+            ag::m_answer_approval,
             search_chat,
             get_chat,
             send_chat,
@@ -586,6 +608,24 @@ pub fn run() {
             goruntu::control_release,
             goruntu::control_input
         ])
-        .run(tauri::generate_context!())
-        .expect("RustSync açılamadı");
+        .build(tauri::generate_context!())
+        .expect("RustSync açılamadı")
+        .run(|_app, _ev| {
+            // Android: arka plan senkronu açıkken uygulama son kartlardan kaydırılıp kapatılsa da süreç ön plan
+            // servisiyle ayakta kalıyor. O zaman Tauri "pencere kalmadı, çık" demesin; motor çalışmaya devam etsin.
+            // Kullanıcı uygulamayı yeniden açınca yeni ekran için pencereyi biz kuruyoruz (yoksa boş kalır).
+            #[cfg(target_os = "android")]
+            match _ev {
+                tauri::RunEvent::ExitRequested { api, .. } => api.prevent_exit(),
+                tauri::RunEvent::ActivityRequested { activity_id, .. } => {
+                    use std::sync::atomic::{AtomicU32, Ordering};
+                    static N: AtomicU32 = AtomicU32::new(1);
+                    let label = format!("main-{}", N.fetch_add(1, Ordering::SeqCst));
+                    let _ = tauri::WebviewWindowBuilder::new(_app, label, tauri::WebviewUrl::App("index.html".into()))
+                        .activity_id(activity_id)
+                        .build();
+                }
+                _ => {}
+            }
+        });
 }

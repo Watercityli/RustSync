@@ -5989,6 +5989,12 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "d55d956fa96f5ec02be2e13af0e20391a5aa83d6a074e3ad368959d0fab299ea"
 
 [[package]]
+name = "qrcode"
+version = "0.14.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "d68782463e408eb1e668cf6152704bd856c78c5b6417adaee3203d8f4c1fc9ec"
+
+[[package]]
 name = "quick-error"
 version = "2.0.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -6517,7 +6523,7 @@ dependencies = [
 
 [[package]]
 name = "rustsync"
-version = "0.9.42"
+version = "0.9.43"
 dependencies = [
  "anyhow",
  "chrono",
@@ -6545,7 +6551,7 @@ dependencies = [
 
 [[package]]
 name = "rustsync-capture"
-version = "0.9.42"
+version = "0.9.43"
 dependencies = [
  "openh264",
  "serde",
@@ -6555,7 +6561,7 @@ dependencies = [
 
 [[package]]
 name = "rustsync-core"
-version = "0.9.42"
+version = "0.9.43"
 dependencies = [
  "anyhow",
  "blake3",
@@ -6568,6 +6574,7 @@ dependencies = [
  "iroh",
  "notify",
  "postcard",
+ "qrcode",
  "rand 0.8.8",
  "serde",
  "serde_json",
@@ -6580,7 +6587,7 @@ dependencies = [
 
 [[package]]
 name = "rustsync-mobile"
-version = "0.9.42"
+version = "0.9.43"
 dependencies = [
  "blake3",
  "git2",

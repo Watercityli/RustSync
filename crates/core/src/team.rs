@@ -11,6 +11,8 @@
 //! - `attachments/<node>/<id>-<ad>`  sohbet ekleri (gönderen yazar, değişmez)
 //! - `roles/<node>.json`             rol atamaları (sadece sahip yazar; hedef başına en yeni geçerli)
 //! - `settings/<node>.json`          ekip ayarları (sahip/yönetici yazar; en yeni geçerli)
+//! - `perms/<node>.json`             rollerin izinleri (sadece sahip yazar; en yeni geçerli). Ayrı dosya, çünkü eski
+//!                                   sürümdeki bir yönetici ayarları yazınca bu alan bilmediği için silinirdi.
 //!
 //! Okuyucular hoşgörülüdür: birleştirmede iki kayıt yan yana gelirse ilki, bozuk satırlar atlanır.
 
@@ -112,9 +114,11 @@ pub enum ChatOpKind {
 pub const MAX_REACTION_KINDS: usize = 20;
 pub const MAX_EMOJI_CHARS: usize = 16;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+/// Sıra önemli: küçükten büyüğe yetki. İzleyici en altta, dosyalara bakar ama (varsayılan olarak) değiştiremez.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Role {
+    Viewer,
     Member,
     Admin,
     Owner,
@@ -158,6 +162,68 @@ struct RolesFile {
 struct RoleGrant {
     role: Role,
     at: i64,
+    /// İzleyici. Dosyaya "role": "viewer" yazsak eski sürümler bütün rol dosyasını okuyamaz, yöneticiler bile
+    /// onlarda üyeye düşerdi. O yüzden rolü "member" yazıp yanına bu işareti koyuyoruz: eski sürüm onu
+    /// üye sanar (eskisi gibi çalışır), yenisi izleyici bilir.
+    #[serde(default, skip_serializing_if = "is_false")]
+    viewer: bool,
+}
+
+fn is_false(b: &bool) -> bool {
+    !*b
+}
+
+/// Bir rolün yapabildikleri. Sahip her şeyi yapar; diğer rollerinkini sahip ayarlar.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Perms {
+    /// Klasörlerdeki dosyaları değiştirme, ekleme, silme (telefondan yükleme ve birlikte düzenleme de).
+    #[serde(default = "yes")]
+    pub edit: bool,
+    /// Ekibe yeni klasör paylaşma.
+    #[serde(default = "yes")]
+    pub share: bool,
+    /// Dosya kilitleme.
+    #[serde(default = "yes")]
+    pub lock: bool,
+    /// Sohbete yazma.
+    #[serde(default = "yes")]
+    pub chat: bool,
+}
+
+impl Perms {
+    pub const ALL: Perms = Perms { edit: true, share: true, lock: true, chat: true };
+    /// İzleyicinin varsayılanı: bakar ve sohbet eder, değiştirmez.
+    pub const VIEWER: Perms = Perms { edit: false, share: false, lock: false, chat: true };
+}
+
+fn viewer_default() -> Perms {
+    Perms::VIEWER
+}
+fn all_default() -> Perms {
+    Perms::ALL
+}
+
+/// Rollere göre izinler (sahip hariç; sahip hep her şeyi yapar).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RolePerms {
+    #[serde(default = "viewer_default")]
+    pub viewer: Perms,
+    #[serde(default = "all_default")]
+    pub member: Perms,
+    #[serde(default = "all_default")]
+    pub admin: Perms,
+}
+
+impl Default for RolePerms {
+    fn default() -> Self {
+        RolePerms { viewer: Perms::VIEWER, member: Perms::ALL, admin: Perms::ALL }
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+struct PermsFile {
+    perms: RolePerms,
+    at: i64,
 }
 
 #[derive(Debug, Clone, Default)]
@@ -170,6 +236,8 @@ pub struct TeamView {
     pub settings: TeamSettings,
     /// Geçerli dosya kilitleri (dosya başına en fazla bir tane).
     pub locks: Vec<FileLock>,
+    /// Rollerin izinleri (sahip ayarlar).
+    pub perms: RolePerms,
 }
 
 /// Bir dosyanın kilidi: sahibi dışındaki herkeste dosya salt okunurdur.
@@ -242,8 +310,33 @@ impl TeamView {
     pub fn can_manage(&self, node: &[u8; 32]) -> bool {
         self.role(node) >= Role::Admin
     }
+    /// İzleyici davet edemez; üye ekip ayarı açıksa edebilir.
     pub fn can_invite(&self, node: &[u8; 32]) -> bool {
-        self.can_manage(node) || self.settings.members_can_invite
+        match self.role(node) {
+            Role::Viewer => false,
+            Role::Member => self.settings.members_can_invite,
+            _ => true,
+        }
+    }
+    pub fn perms_of(&self, node: &[u8; 32]) -> Perms {
+        perms_for(&self.perms, self.role(node))
+    }
+    /// Klasörlerdeki dosyaları değiştirebilir mi. Hayırsa onun gönderdiği değişiklikleri kimse kabul etmez.
+    pub fn can_edit(&self, node: &[u8; 32]) -> bool {
+        self.perms_of(node).edit
+    }
+    /// Bu klasörlerde dosya değiştiremeyen üyeler (senkronda onlardan değişiklik alınmaz).
+    pub fn readonly_members(&self) -> std::collections::HashSet<[u8; 32]> {
+        self.members.iter().map(|m| m.node).filter(|n| !self.can_edit(n)).collect()
+    }
+}
+
+fn perms_for(p: &RolePerms, role: Role) -> Perms {
+    match role {
+        Role::Owner => Perms::ALL,
+        Role::Admin => p.admin,
+        Role::Member => p.member,
+        Role::Viewer => p.viewer,
     }
 }
 
@@ -333,10 +426,21 @@ pub fn write_folder(root: &Path, f: &SharedFolder) -> Result<PathBuf> {
 pub fn write_role(root: &Path, writer: [u8; 32], target: [u8; 32], role: Role, at: i64) -> Result<PathBuf> {
     let rel = format!("roles/{}.json", hex(&writer));
     let mut f: RolesFile = first_json(&root.join(&rel)).unwrap_or_default();
-    f.grants.insert(hex(&target), RoleGrant { role, at });
+    let grant = match role {
+        Role::Viewer => RoleGrant { role: Role::Member, at, viewer: true },
+        r => RoleGrant { role: r, at, viewer: false },
+    };
+    f.grants.insert(hex(&target), grant);
     let mut v = serde_json::to_vec_pretty(&f)?;
     v.push(b'\n');
     put(root, &rel, &v)
+}
+
+/// Rollerin izinlerini yazar (sadece sahip; okuyucu da başkasınınkini yok sayar).
+pub fn write_perms(root: &Path, writer: [u8; 32], perms: &RolePerms, at: i64) -> Result<PathBuf> {
+    let mut v = serde_json::to_vec_pretty(&PermsFile { perms: *perms, at })?;
+    v.push(b'\n');
+    put(root, &format!("perms/{}.json", hex(&writer)), &v)
 }
 
 /// Ekip ayarlarını yazar (sahip/yönetici).
@@ -441,8 +545,9 @@ pub fn read_view(root: &Path) -> TeamView {
         let Some(f) = first_json::<RolesFile>(&p) else { continue };
         for (t, g) in f.grants {
             let Some(t) = unhex(&t) else { continue };
+            let role = if g.viewer && g.role == Role::Member { Role::Viewer } else { g.role };
             if latest.get(&t).is_none_or(|(at, _)| g.at > *at) {
-                latest.insert(t, (g.at, g.role));
+                latest.insert(t, (g.at, role));
             }
         }
     }
@@ -485,6 +590,21 @@ pub fn read_view(root: &Path) -> TeamView {
             }
         }
     }
+    // Rol izinleri: sahiplerin en yeni kaydı.
+    let mut perms = RolePerms::default();
+    let mut best = i64::MIN;
+    for (n, p) in list(&root.join("perms")) {
+        let Some(writer) = n.strip_suffix(".json").and_then(unhex) else { continue };
+        if !owners.contains(&writer) {
+            continue;
+        }
+        if let Some(f) = first_json::<PermsFile>(&p) {
+            if f.at > best {
+                best = f.at;
+                perms = f.perms;
+            }
+        }
+    }
     let mut folders: Vec<SharedFolder> = list(&root.join("folders"))
         .into_iter()
         .filter_map(|(n, p)| {
@@ -513,6 +633,10 @@ pub fn read_view(root: &Path) -> TeamView {
     let mut best_lock: HashMap<String, FileLock> = HashMap::new();
     for (n, p) in list(&root.join("locks")) {
         let Some(owner) = n.strip_suffix(".json").and_then(unhex) else { continue };
+        // Kilitleme izni olmayanın kilidi sayılmaz (izin sonradan kapatıldıysa kilitleri de düşer).
+        if !perms_for(&perms, role_of(&owner)).lock {
+            continue;
+        }
         let Some(f) = first_json::<LocksFile>(&p) else { continue };
         for (k, l) in f.locks {
             if breaks.get(&k).is_some_and(|b| *b >= l.at) {
@@ -533,7 +657,7 @@ pub fn read_view(root: &Path) -> TeamView {
     locks.sort_by(|a, b| (a.folder, &a.path).cmp(&(b.folder, &b.path)));
 
     roles.retain(|n, _| members.iter().any(|m| &m.node == n));
-    TeamView { name, members, removed, folders, roles, settings, locks }
+    TeamView { name, members, removed, folders, roles, settings, locks, perms }
 }
 
 /// Aramada büyük/küçük harf ve Türkçe harf farkı olmasın: "İlk", "ilk", "Ilk" ve "şart" ile "sart" aynı sayılır.

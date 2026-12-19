@@ -4,6 +4,7 @@
 
 type Bridge = {
   share?: (text: string) => void;
+  arkaPlan?: (on: boolean) => void;
   openFile?: (path: string, mime: string) => boolean;
   shareFile?: (path: string, mime: string) => boolean;
 };
@@ -18,6 +19,15 @@ export function androidShare(text: string) {
     bridge()?.share?.(text);
   } catch {
     /* köprü yoksa bir şey yapma */
+  }
+}
+
+/** Arka plan senkronu servisini açar/kapatır (Android bildirim çubuğunda küçük bir bildirim). */
+export function androidBackground(on: boolean) {
+  try {
+    bridge()?.arkaPlan?.(on);
+  } catch {
+    /* eski APK */
   }
 }
 

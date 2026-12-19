@@ -1,6 +1,12 @@
 import { Channel, invoke } from "@tauri-apps/api/core";
 
-export type Role = "owner" | "admin" | "member";
+export type Role = "owner" | "admin" | "member" | "viewer";
+export type Perms = { edit: boolean; share: boolean; lock: boolean; chat: boolean };
+export type RolePerms = { viewer: Perms; member: Perms; admin: Perms };
+/** Telefonun ağ ayarları (bkz. src-tauri/src/ag.rs). ask_mb 0: mobil veride her zaman sor. */
+export type NetSettings = { wifi_only: boolean; ask_mb: number; background: boolean; metered: boolean };
+/** Mobil veride "şu kadar inecek, indirilsin mi?" sorusu. bytes yoksa boyut öğrenilemedi. */
+export type Approval = { folder: string; bytes: number | null; files: number | null };
 export type Member = {
   id: string; name: string; me: boolean; online: boolean | null; in_voice: boolean; voice_connected: boolean; folders: string[];
   role: Role; joined_at: number;
@@ -12,7 +18,7 @@ export type TeamFolder = { id: string; name: string; shared_by: string; joined: 
 export type TeamSettings = { keep_versions: number | null; members_can_invite: boolean };
 export type Team = {
   id: string; name: string; members: Member[]; folders: TeamFolder[];
-  settings: TeamSettings; my_role: Role; can_manage: boolean; can_invite: boolean;
+  settings: TeamSettings; my_role: Role; can_manage: boolean; can_invite: boolean; perms?: RolePerms; my_perms?: Perms;
   locks?: Lock[];
 };
 export type Lock = { folder: string; path: string; owner: string; owner_name: string; at: number; mine: boolean };
@@ -35,6 +41,7 @@ export type FolderState =
   | { type: "Waiting"; remaining_secs: number } | { type: "Synced"; at: number }
   | { type: "Conflict"; conflicts: unknown[] } | { type: "Manual"; pending: boolean }
   | { type: "Paused"; until: number | null; pending: boolean } | { type: "Pending"; paths: string[] }
+  | { type: "WaitingWifi"; pending: boolean }
   | { type: "DiskFull"; need: number; free: number } | { type: "Error"; message: string };
 /** Telefonda senkronlanan klasör. */
 export type LocalFolder = { id: string; name: string; path: string; auto_sync: boolean; state: FolderState | null };
@@ -60,6 +67,14 @@ export const api = {
   removeMember: (memberId: string) => invoke<void>("m_remove_member", { memberId }),
   setRole: (memberId: string, role: Role) => invoke<void>("m_set_role", { memberId, role }),
   setTeamSettings: (settings: TeamSettings) => invoke<void>("m_set_team_settings", { settings }),
+  setRolePerms: (perms: RolePerms) => invoke<void>("m_set_role_perms", { perms }),
+  inviteQr: (code: string) => invoke<string>("m_invite_qr", { code }),
+  netSettings: () => invoke<NetSettings>("m_net_settings"),
+  setNetSettings: (wifiOnly: boolean, askMb: number, background: boolean) => invoke<void>("m_set_net_settings", { wifiOnly, askMb, background }),
+  /** Bu klasörde bilgisayardan inecek: [bayt, dosya]. */
+  pendingDownload: (folder: string) => invoke<[number, number]>("m_pending_download", { folder }),
+  approvals: () => invoke<Approval[]>("m_approvals"),
+  answerApproval: (folder: string, yes: boolean) => invoke<void>("m_answer_approval", { folder, yes }),
   searchChat: (query: string, limit = 100) => invoke<Chat[]>("search_chat", { query, limit }),
   chat: (limit = 300) => invoke<Chat[]>("get_chat", { limit }),
   send: (text: string, replyTo?: string | null) => invoke<Chat>("send_chat", { text, replyTo: replyTo ?? null }),

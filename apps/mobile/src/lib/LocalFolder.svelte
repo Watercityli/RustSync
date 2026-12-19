@@ -77,6 +77,7 @@
       case "Conflict": return t("Çakışma var");
       case "Manual": return st.pending ? t("Otomatik senkron kapalı · bekleyen değişiklik var") : t("Otomatik senkron kapalı");
       case "Paused": return t("Duraklatıldı");
+      case "WaitingWifi": return st.pending ? t("Wi-Fi bekleniyor, gönderilmedi") : t("Wi-Fi bekleniyor");
       case "DiskFull": return t("Telefonda yer yok; yer açılınca kendiliğinden sürer ({size} gerekiyor)", { size: bytes(st.need) });
       case "Error": return st.message;
       default: return t("Hazır");
@@ -259,6 +260,19 @@
     menu = false;
     await api.syncNow(lf.id).catch((e) => m.notify(String(e), "error"));
   }
+  // Mobil veride elle senkron: önce bilgisayara "ne kadar inecek" diye soruyoruz, boyutu söyleyip onay alıyoruz.
+  async function syncMobile() {
+    menu = false;
+    let text: string;
+    try {
+      const [b, n] = await api.pendingDownload(lf.id);
+      if (b === 0) return syncNow();
+      text = t("Mobil veride {size} inecek ({n} dosya). İndirilsin mi?", { size: bytes(b), n });
+    } catch {
+      text = t("Mobil veride senkronlansın mı? İnecek boyut öğrenilemedi (bilgisayar açık değil ya da eski sürüm).");
+    }
+    if (await m.ask(text, t("İndir"))) await syncNow();
+  }
   async function toggleAuto() {
     menu = false;
     try {
@@ -302,13 +316,18 @@
       <span class="nm">{crumbs.length ? crumbs[crumbs.length - 1] : lf.name}</span>
       <span class="sub" class:bad>{crumbs.length ? `${lf.name}/${crumbs.slice(0, -1).join("/")}` : stateText()}</span>
     </div>
-    <button class="back" onclick={() => picker?.click()} aria-label={t("Bu klasöre dosya ekle")} title={t("Bu klasöre dosya ekle")}>
-      <svg width="22" height="22" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v10M3 8h10" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" /></svg>
-    </button>
+    {#if m.canEdit}
+      <button class="back" onclick={() => picker?.click()} aria-label={t("Bu klasöre dosya ekle")} title={t("Bu klasöre dosya ekle")}>
+        <svg width="22" height="22" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v10M3 8h10" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" /></svg>
+      </button>
+    {/if}
     <button class="back" onclick={() => (menu = true)} aria-label={t("Klasör işlemleri")}>⋯</button>
     <input bind:this={picker} class="hidden" type="file" multiple onchange={pick} />
   </div>
 
+  {#if !m.canEdit}
+    <p class="viewer">{t("İzleyicisin: dosyalara bakabilirsin, değiştiremezsin.")}</p>
+  {/if}
   {#if conflicts.length}
     <div class="conf">
       <p><b>{t("Aynı dosyalar iki yerde değişti.")}</b> {t("Her dosya için hangisinin kalacağını seç. Satır satır birleştirmek için bilgisayarı kullan.")}</p>
@@ -435,8 +454,12 @@
         <button class="act bad" onclick={leave}>{t("Telefonda senkronu bırak")}</button>
         <button class="act" onclick={() => (confirmLeave = false)}>{t("Vazgeç")}</button>
       {:else}
-        <button class="act" onclick={syncNow}>{t("Şimdi senkronla")}</button>
-        <button class="act" onclick={() => { menu = false; newDirName = ""; }}>{t("Yeni klasör")}</button>
+        {#if m.net.metered && st?.type === "WaitingWifi"}
+          <button class="act" onclick={syncMobile}>{t("Mobil veriyle senkronla")}</button>
+        {:else}
+          <button class="act" onclick={syncNow}>{t("Şimdi senkronla")}</button>
+        {/if}
+        {#if m.canEdit}<button class="act" onclick={() => { menu = false; newDirName = ""; }}>{t("Yeni klasör")}</button>{/if}
         <button class="act" onclick={() => { menu = false; history = { path: null }; }}>{t("Klasör geçmişi")}</button>
         <button class="act" onclick={() => { menu = false; deleted = true; }}>{t("Silinenler")}</button>
         <button class="act" onclick={() => { menu = false; select = true; }}>{t("Bu telefona inenler")}</button>
@@ -476,6 +499,7 @@
 {#if select}<PhoneSelect folderId={lf.id} onclose={() => { select = false; load(); }} />{/if}
 
 <style>
+  .viewer { margin: 8px 12px 0; padding: 10px 12px; border-radius: 12px; font-size: 13.5px; color: #a8e6cf; background: rgba(61, 220, 151, 0.08); border: 1px solid rgba(61, 220, 151, 0.3); }
   .browse { display: flex; flex-direction: column; height: 100%; min-height: 0; }
   .top, .vtop { display: flex; align-items: center; gap: 6px; padding: 10px 8px 10px 6px; border-bottom: 1px solid var(--line); }
   .back { width: 44px; height: 44px; padding: 0; font-size: 22px; border: none; background: transparent; color: var(--accent-hi); flex: none; display: grid; place-items: center; }
