@@ -66,6 +66,7 @@ Ask OneDrive to share a single project folder and it starts backing up your Desk
 - 🗑️ **Deleted files:** The folder's new **Deleted** tab shows every file deleted in that folder that's gone now, with who deleted it and when. **Restore** puts it back as it was before deletion; you can select several and restore them at once. On the phone it's in the folder's **⋯** menu.
 - 🔎 **File search across folders:** Type part of a file name in the **Ctrl+K** box; matching files in all folders appear under **Files**, and picking one shows it in File Explorer. On the phone, the box at the top of the **Files** tab searches the folders on the phone.
 - 🖼️ **Image changes:** When an image changed in history, its old and new versions show side by side; **Overlay** lets you compare with a slider. On the phone too, in the image's version history.
+- 🚦 A folder's **Excluded** rules can be edited on the phone; **Team → This phone** has a speed limit for upload and download.
 - 🔕 **Do not disturb:** Silence chat and sync notifications for 1 hour, 3 hours, until tomorrow morning or until you turn it off; meanwhile you only hear about @mentions. **Settings → App** or Ctrl+K; on the phone **Team → This phone**. On the phone, new messages now show a short notice when you're outside the chat tab.
 
 </details>

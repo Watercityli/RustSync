@@ -64,6 +64,7 @@ OneDrive'a tek bir proje klasörünü paylaştırmak isterken o Masaüstü'nü, 
 - 🗑️ **Silinenler:** Klasörün yeni **Silinenler** sekmesinde o klasörde silinmiş ve şu an olmayan bütün dosyalar, kimin ne zaman sildiğiyle tek ekranda. **Geri getir** dosyayı silinmeden önceki hâliyle geri koyar; birkaçını seçip birden de getirebilirsin. Telefonda klasörün **⋯** menüsünde.
 - 🔎 **Klasörlerde dosya arama:** **Ctrl+K** kutusuna dosya adının bir kısmını yaz; bütün klasörlerdeki eşleşen dosyalar **Dosyalar** başlığıyla çıkar, seçince Dosya Gezgini'nde gösterilir. Telefonda **Dosyalar** sekmesinin üstündeki kutu telefondaki klasörlerde arar.
 - 🖼️ **Resim farkı:** Geçmişte değişen bir resmin eski ve yeni hâli yan yana görünüyor; **Üst üste** ile sürgüyle karşılaştırabilirsin. Telefonda da resmin sürüm geçmişinde yan yana.
+- 🚦 Telefonda klasörün **Hariç tutulanlar** kuralları düzenlenebiliyor; **Ekip → Bu telefon**'da yükleme ve indirme için hız sınırı var.
 - 🔕 **Rahatsız etme:** Sohbet ve senkron bildirimlerini 1 saat, 3 saat, yarın sabaha kadar ya da sen kapatana kadar sustur; bu sırada sadece biri seni @ ile anınca haber gelir. **Ayarlar → Uygulama** ya da Ctrl+K; telefonda **Ekip → Bu telefon**. Telefonda sohbet sekmesi dışındayken yeni mesajlar artık kısa bir bildirimle görünüyor.
 
 </details>
