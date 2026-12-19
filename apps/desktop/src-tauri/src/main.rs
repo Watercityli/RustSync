@@ -260,11 +260,13 @@ fn yerlestir(w: &tauri::WebviewWindow, g: native::Geo) {
 /// açar. Kullanıcı ikinci bir pencere görmesin diye canlı pencere yerelin tam yerine oturuyor ve yerel
 /// gizleniyor; Genel sekmesine dönünce tersi oluyor (native_don). Pencere zaten varsa o ekrana geçer.
 pub(crate) fn canli_ac(app: &AppHandle, rota: &str) {
-    #[cfg(not(target_os = "macos"))]
     // yerel kapalıysa (tepside) da en son nerede durduysa orada açılsın, rastgele yerde değil;
     // ama canlı zaten öndeyse kullanıcının koyduğu yerde kalsın
-    let canli_onde = app.get_webview_window("canli").is_some_and(|w| w.is_visible().unwrap_or(false));
-    let geo = if native::acik() || !canli_onde { native::geometri() } else { None };
+    #[cfg(not(target_os = "macos"))]
+    let geo = {
+        let canli_onde = app.get_webview_window("canli").is_some_and(|w| w.is_visible().unwrap_or(false));
+        if native::acik() || !canli_onde { native::geometri() } else { None }
+    };
     #[cfg(not(target_os = "macos"))]
     if geo.is_some() {
         // Canlı zaten öndeyse (tepsiden ayarlar mesela) eski taban ve taşıma bilgisi kalsın.
