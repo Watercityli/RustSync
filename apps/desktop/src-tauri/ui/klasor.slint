@@ -539,6 +539,7 @@ export component KlasorSekmeleri inherits Rectangle {
         Sekme { ic: genis ? 14px : 10px; yazi: Dil.t("Çakışmalar"); aktif: Klasor.sekme == 3; rozet: Klasor.cakisma > 0 ? Klasor.cakisma : ""; tik => { Klasor.sekme-sec(3); } }
         Sekme { ic: genis ? 14px : 10px; yazi: Dil.t("Bu bilgisayara inenler"); aktif: Klasor.sekme == 4; tik => { Klasor.sekme-sec(4); } }
         Sekme { ic: genis ? 14px : 10px; yazi: Dil.t("Hariç tutulanlar"); aktif: Klasor.sekme == 5; tik => { Klasor.sekme-sec(5); } }
+        Sekme { ic: genis ? 14px : 10px; yazi: Dil.t("Silinenler"); aktif: Klasor.sekme == 6; tik => { Klasor.sekme-sec(6); } }
         }
     }
     Rectangle { y: parent.height - 1px; height: 1px; background: Tema.line; }

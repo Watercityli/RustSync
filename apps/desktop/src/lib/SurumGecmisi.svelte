@@ -4,6 +4,8 @@
   // Geri dönüş asla bir şey sildirmez: motor seçilen hâli yeni bir sürüm olarak yazar, şu anki hâl geçmişte kalır.
   import { api, ago, bytes, dayLabel, type Diff, type FileVersion } from "./api";
   import { lineDiff } from "./linediff";
+  import ImageDiff from "./ImageDiff.svelte";
+  const IMG = /\.(png|jpe?g|gif|webp|bmp|svg|avif|ico)$/i;
   import { app } from "./state.svelte";
   import { t, i18n } from "./i18n.svelte";
 
@@ -142,7 +144,9 @@
               <span class="faint small">{t("Şu anki hâli kaybolmaz, geçmişte yeni bir sürüm olarak kalır.")}</span>
             {/if}
           </div>
-          {#if !diff}
+          {#if IMG.test(target.path) && sel.available}
+            <ImageDiff folder={target.folder} commit={sel.id} path={target.path} />
+          {:else if !diff}
             <p class="muted small">{sel.kind === "deleted" ? "" : t("Yükleniyor…")}</p>
           {:else if diff.too_large}
             <p class="muted small">{t("Dosya çok büyük (2 MB üstü); farkı burada gösterilmiyor. Geri dönebilirsin.")}</p>

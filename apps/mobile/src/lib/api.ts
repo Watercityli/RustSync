@@ -26,6 +26,8 @@ export type Chat = {
   edited_at?: number | null;
   deleted?: boolean;
   reactions?: ChatReaction[];
+  /** Beni ya da herkesi anıyor (@ad, @herkes). */
+  mentions_me?: boolean;
 };
 export type RemoteEntry = { name: string; path: string; is_dir: boolean; size: number };
 export type FolderState =
@@ -42,6 +44,8 @@ export type Commit = { id: string; author: string; time: number; merge: boolean;
 export type FileVersion = { id: string; author: string; time: number; kind: "added" | "modified" | "deleted"; size: number | null; available: boolean };
 export type Diff = { before: string | null; after: string | null; binary: boolean; too_large: boolean };
 export type ConflictItem = { path: string; kind: { type: "Text" | "Binary" | "DeleteModify"; deleted_by_us?: boolean } };
+export type DeletedFile = { path: string; commit: string; by: string; at: number; size: number | null; available: boolean };
+export type FileHit = { folder: string; path: string; is_dir: boolean; size: number | null; on_disk: boolean };
 export type SelectEntry = { name: string; path: string; is_dir: boolean; size: number | null; excluded: boolean; inherited: boolean; on_disk: boolean };
 
 export const api = {
@@ -100,6 +104,9 @@ export const api = {
   fileHistory: (folderId: string, path: string) => invoke<FileVersion[]>("m_file_history", { folderId, path }),
   restore: (folderId: string, commitId: string, path: string | null) => invoke<void>("m_restore", { folderId, commitId, path }),
   fileDiff: (folderId: string, commitId: string, path: string) => invoke<Diff>("m_file_diff", { folderId, commitId, path }),
+  deleted: (folderId: string) => invoke<DeletedFile[]>("m_deleted", { folderId }),
+  searchFiles: (query: string) => invoke<FileHit[]>("m_search_files", { query }),
+  fileBytes: (folderId: string, commitId: string, path: string, after: boolean) => invoke<ArrayBuffer>("m_file_bytes", { folderId, commitId, path, after }),
   conflicts: (folderId: string) => invoke<ConflictItem[]>("m_conflicts", { folderId }),
   resolve: (folderId: string, choices: [string, "mine" | "theirs" | "both"][]) => invoke<void>("m_resolve", { folderId, choices }),
   selectTree: (folderId: string, dir: string) => invoke<SelectEntry[]>("m_selective_tree", { folderId, dir }),

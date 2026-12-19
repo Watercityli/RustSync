@@ -5,7 +5,7 @@
   import { t, i18n } from "../../../desktop/src/lib/i18n.svelte";
   import { dayLabel } from "../../../desktop/src/lib/api";
   import { lineDiff } from "../../../desktop/src/lib/linediff";
-  import { api, bytes, type Commit, type Diff, type FileVersion } from "./api";
+  import { api, bytes, mime, type Commit, type Diff, type FileVersion } from "./api";
   import { m } from "./state.svelte";
 
   let { folderId, path, onclose }: { folderId: string; path: string | null; onclose: () => void } = $props();
@@ -36,11 +36,36 @@
   }
   load();
 
+  // Resim dosyasında farkı yan yana göster: önceki sürüm ve bu sürüm.
+  let imgs = $state<{ before: string | null; after: string | null; err: string | null } | null>(null);
+  const isImage = $derived(!!file && mime(file).startsWith("image/"));
+  function dropImgs() {
+    if (imgs?.before) URL.revokeObjectURL(imgs.before);
+    if (imgs?.after) URL.revokeObjectURL(imgs.after);
+    imgs = null;
+  }
+  $effect(() => () => dropImgs());
+  async function loadImgs(v: FileVersion) {
+    dropImgs();
+    const f = file!;
+    const type = mime(f);
+    const url = (b: ArrayBuffer) => (b.byteLength ? URL.createObjectURL(new Blob([b], { type })) : null);
+    try {
+      const [b, a] = await Promise.all([api.fileBytes(folderId, v.id, f, false), api.fileBytes(folderId, v.id, f, true)]);
+      if (sel !== v) return;
+      imgs = { before: url(b), after: url(a), err: null };
+    } catch (e) {
+      if (sel === v) imgs = { before: null, after: null, err: String(e) };
+    }
+  }
   async function pick(v: FileVersion) {
     sel = v;
     confirm = false;
     diff = null;
-    if (file) diff = await api.fileDiff(folderId, v.id, file).catch(() => null);
+    dropImgs();
+    if (!file) return;
+    if (isImage) loadImgs(v);
+    else diff = await api.fileDiff(folderId, v.id, file).catch(() => null);
   }
   const isCurrent = (v: FileVersion) => versions?.[0]?.id === v.id && v.kind !== "deleted";
   async function restore(v: FileVersion) {
@@ -107,7 +132,16 @@
           {confirm ? t("Emin misin? Dön") : sel.kind === "deleted" ? t("Silinmeden önceki hâlini geri getir") : t("Bu sürüme dön")}
         </button>
       {/if}
-      {#if diff?.too_large}<p class="muted">{t("Dosya farkı göstermek için çok büyük.")}</p>
+      {#if isImage}
+        {#if !imgs}<p class="muted">{t("Yükleniyor…")}</p>
+        {:else if imgs.err}<p class="muted">{imgs.err}</p>
+        {:else}
+          <div class="pair">
+            <figure><figcaption>{t("Önce")}</figcaption>{#if imgs.before}<img src={imgs.before} alt={t("Önce")} />{:else}<span class="none">{t("Yoktu")}</span>{/if}</figure>
+            <figure><figcaption>{t("Sonra")}</figcaption>{#if imgs.after}<img src={imgs.after} alt={t("Sonra")} />{:else}<span class="none">{t("Silindi")}</span>{/if}</figure>
+          </div>
+        {/if}
+      {:else if diff?.too_large}<p class="muted">{t("Dosya farkı göstermek için çok büyük.")}</p>
       {:else if diff?.binary}<p class="muted">{t("Bu dosya metin değil; farkı satır satır gösterilemiyor.")}</p>
       {:else if lines}
         <pre class="diff">{#each lines as l, i (i)}<span class={l.kind}>{l.kind === "add" ? "+ " : l.kind === "del" ? "- " : "  "}{l.text}</span>{/each}</pre>
@@ -176,6 +210,11 @@
   .card { display: flex; flex-direction: column; gap: 3px; padding: 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--ink-2); }
   .big { min-height: 50px; font-size: 15px; }
   .warn { background: var(--warn, #fb923c); border-color: transparent; }
+  .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .pair figure { margin: 0; display: flex; flex-direction: column; gap: 6px; padding: 8px; border-radius: 12px; border: 1px solid var(--line); background: var(--ink-2); min-width: 0; }
+  .pair figcaption { font-size: 12px; color: var(--muted); }
+  .pair img { width: 100%; height: auto; max-height: 50vh; object-fit: contain; border-radius: 6px; background: repeating-conic-gradient(#222 0 25%, #2a2a2a 0 50%) 0 0 / 16px 16px; }
+  .none { font-size: 13px; color: var(--faint); padding: 20px 0; text-align: center; }
   .diff { margin: 0; padding: 10px; border-radius: 10px; background: var(--ink-2); border: 1px solid var(--line); font-family: ui-monospace, monospace; font-size: 12px; line-height: 1.5; white-space: pre-wrap; word-break: break-word; }
   .diff .add { color: #6ee7a8; background: rgba(61, 220, 151, 0.08); display: block; }
   .diff .del { color: #fca5a5; background: rgba(248, 113, 113, 0.08); display: block; }

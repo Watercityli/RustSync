@@ -1,6 +1,7 @@
 import { listen } from "@tauri-apps/api/event";
 import { api, type Chat, type FolderState, type Invite, type LocalFolder, type Status } from "./api";
 import { t } from "../../../desktop/src/lib/i18n.svelte";
+import { dnd } from "../../../desktop/src/lib/dnd.svelte";
 
 export type Tab = "dosyalar" | "sohbet" | "ses" | "ekip";
 export type InviteState =
@@ -85,7 +86,13 @@ class MobileState {
         const c = (typeof p.type === "string" ? p : p.Chat) as Chat;
         if (!this.chat.some((x) => x.id === c.id)) {
           this.chat = [...this.chat.slice(-499), c];
-          if (this.tab !== "sohbet" && !c.mine) this.unread++;
+          if (this.tab !== "sohbet" && !c.mine) {
+            this.unread++;
+            // Bilgisayardaki gibi kısa bir haber; rahatsız etme açıkken sadece seslenilince.
+            const text = c.text.length > 80 ? c.text.slice(0, 80) + "…" : c.text || c.attachment?.name || "";
+            if (c.mentions_me) this.notify(t("{name} senden bahsetti: {text}", { name: c.name, text }));
+            else if (!dnd.on) this.notify(`${c.name}: ${text}`);
+          }
         }
       }
     });

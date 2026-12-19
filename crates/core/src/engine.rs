@@ -144,6 +144,18 @@ pub struct BrowseEntry {
     pub default_rule: bool,
 }
 
+/// Dosya aramasında bir sonuç.
+#[derive(Debug, Clone, Serialize)]
+pub struct FileHit {
+    pub folder: Uuid,
+    /// Kökten göreli, `/` ile.
+    pub path: String,
+    pub is_dir: bool,
+    pub size: Option<u64>,
+    /// Bu cihazda var mı (inenler seçiminde dışarıda bırakılmış olabilir).
+    pub on_disk: bool,
+}
+
 #[derive(Debug, Clone, Serialize)]
 pub struct TeamFolderDto {
     pub id: Uuid,
@@ -1213,6 +1225,40 @@ impl Engine {
         let f = self.inner.folder(id)?;
         let store = f.store.lock().await;
         store.history(limit)
+    }
+
+    /// Klasörde silinmiş ve şu an olmayan dosyalar (en yeni silinen başta). Önce diskteki kaydedilmemiş
+    /// değişiklikler sürüm olur ki az önce silinen dosya da listede olsun.
+    pub async fn deleted_files(&self, id: Uuid) -> Result<Vec<crate::store::DeletedFile>> {
+        let f = self.inner.folder(id)?;
+        commit_pending(&self.inner, &f).await;
+        let store = f.store.lock().await;
+        blocking(|| store.deleted_files(5_000))
+    }
+
+    /// Bu cihazdaki bütün klasörlerde adı `q` içeren dosyalar (ekibin son hâline göre).
+    pub async fn search_files(&self, q: &str, limit: usize) -> Vec<FileHit> {
+        let q = q.trim();
+        let mut out = Vec::new();
+        if q.chars().count() < 2 {
+            return out;
+        }
+        let folders: Vec<Arc<Folder>> = self.inner.folders.lock().unwrap().values().cloned().collect();
+        for f in folders {
+            if out.len() >= limit {
+                break;
+            }
+            let store = f.store.lock().await;
+            let root = f.root.clone();
+            let left = limit - out.len();
+            if let Ok(found) = blocking(|| store.find_by_name(q, left)) {
+                for h in found {
+                    let on_disk = root.join(&h.path).exists();
+                    out.push(FileHit { folder: f.id, path: h.path, is_dir: h.is_dir, size: h.size, on_disk });
+                }
+            }
+        }
+        out
     }
 
     /// Tek dosyanın sürüm geçmişi (en yenisi başta).

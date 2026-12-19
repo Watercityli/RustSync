@@ -268,3 +268,54 @@ fn same_content_committed_twice_and_large_files() {
     assert_eq!(fx.store.file_at(id, p("big.bin")).unwrap().unwrap().len(), big.len());
     assert_eq!(fx.store.file_at(id2, p("big2.bin")).unwrap().unwrap(), big);
 }
+
+/// Silinenler listesi: silinen ve hâlâ olmayan dosyalar, son silinişleriyle; geri gelen, taşınan ya da
+/// aynı adla yeniden oluşturulan dosya listede yok.
+#[test]
+fn deleted_files_lists_only_gone_files() {
+    let mut fx = Fx::new();
+    for f in ["a.txt", "b.txt", "c.txt", "d/e.txt", "tasinan.txt"] {
+        fx.write(f, f);
+    }
+    fx.commit(&["a.txt", "b.txt", "c.txt", "d/e.txt", "tasinan.txt"]).unwrap();
+    fx.rm("a.txt");
+    fx.rm("d/e.txt");
+    let del1 = fx.commit(&["a.txt", "d/e.txt"]).unwrap();
+    // b silinip geri geliyor: listede olmamalı.
+    fx.rm("b.txt");
+    fx.commit(&["b.txt"]).unwrap();
+    fx.write("b.txt", "b2");
+    fx.commit(&["b.txt"]).unwrap();
+    // Aynı içerikle taşınan dosya silinmiş sayılmaz.
+    fx.rm("tasinan.txt");
+    fx.write("yeni/tasinan.txt", "tasinan.txt");
+    fx.commit(&["tasinan.txt", "yeni/tasinan.txt"]).unwrap();
+    // a.txt yeniden oluşturulup tekrar siliniyor: son silinişi görünmeli.
+    fx.write("a.txt", "a2");
+    fx.commit(&["a.txt"]).unwrap();
+    fx.rm("a.txt");
+    let del2 = fx.commit(&["a.txt"]).unwrap();
+
+    let d = fx.store.deleted_files(100).unwrap();
+    let names: Vec<&str> = d.iter().map(|x| x.path.as_str()).collect();
+    assert_eq!(names, vec!["a.txt", "d/e.txt"], "sadece şu an olmayan dosyalar, en yeni başta");
+    assert_eq!(d[0].commit, del2);
+    assert_eq!(d[1].commit, del1);
+    assert_eq!(d[0].size, Some(2));
+    assert!(d.iter().all(|x| x.available));
+}
+
+#[test]
+fn find_by_name_searches_head_tree() {
+    let mut fx = Fx::new();
+    fx.write("Tasarim/Logo-Son.png", "x");
+    fx.write("src/logo.rs", "yy");
+    fx.write("notlar.txt", "z");
+    fx.commit(&["Tasarim/Logo-Son.png", "src/logo.rs", "notlar.txt"]).unwrap();
+    let mut r: Vec<String> = fx.store.find_by_name("LOGO", 10).unwrap().into_iter().map(|h| h.path).collect();
+    r.sort();
+    assert_eq!(r, vec!["Tasarim/Logo-Son.png".to_string(), "src/logo.rs".to_string()]);
+    let dirs = fx.store.find_by_name("tasar", 10).unwrap();
+    assert!(dirs.len() == 1 && dirs[0].is_dir && dirs[0].path == "Tasarim");
+    assert_eq!(fx.store.find_by_name("o", 1).unwrap().len(), 1, "sınır aşılmamalı");
+}

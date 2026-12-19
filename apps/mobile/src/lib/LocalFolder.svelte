@@ -9,10 +9,13 @@
   import { canOpenFiles, openWith, shareFile } from "./android";
   import Gecmis from "./Gecmis.svelte";
   import PhoneSelect from "./PhoneSelect.svelte";
+  import Silinenler from "./Silinenler.svelte";
 
-  let { lf, onback }: { lf: LocalFolder; onback: () => void } = $props();
+  // initDir/initFile: aramadan gelince o klasör açılır, dosya da hemen gösterilir.
+  let { lf, onback, initDir = "", initFile = null }: { lf: LocalFolder; onback: () => void; initDir?: string; initFile?: string | null } = $props();
 
-  let dir = $state("");
+  // svelte-ignore state_referenced_locally
+  let dir = $state(initDir);
   let entries = $state<BrowseEntry[]>([]);
   let loading = $state(false);
   let error = $state<string | null>(null);
@@ -49,7 +52,10 @@
     if (!dir) return onback();
     cd(crumbs.slice(0, -1).join("/"));
   }
-  load();
+  load().then(() => {
+    const e = initFile ? entries.find((x) => x.path === initFile) : null;
+    if (e) view(e);
+  });
   // Senkron bitince ya da dosya gelince açık klasör tazelensin.
   let lastTick = m.changedTick;
   $effect(() => {
@@ -135,6 +141,7 @@
   let renaming = $state<string | null>(null);
   let history = $state<{ path: string | null } | null>(null);
   let select = $state(false);
+  let deleted = $state(false);
   let menu = $state(false);
   let confirmLeave = $state(false);
   let deleteCopy = $state(false);
@@ -260,7 +267,7 @@
   // Android geri tuşu: önce açık pencere, sonra üst klasör.
   $effect(() => {
     const onPop = (ev: Event) => {
-      if (history || select) return; // onlar kendi geri tuşlarını dinliyor
+      if (history || select || deleted) return; // onlar kendi geri tuşlarını dinliyor
       if (open) open = null;
       else if (sheet) sheet = null;
       else if (menu) menu = false;
@@ -415,6 +422,7 @@
         <button class="act" onclick={syncNow}>{t("Şimdi senkronla")}</button>
         <button class="act" onclick={() => { menu = false; newDirName = ""; }}>{t("Yeni klasör")}</button>
         <button class="act" onclick={() => { menu = false; history = { path: null }; }}>{t("Klasör geçmişi")}</button>
+        <button class="act" onclick={() => { menu = false; deleted = true; }}>{t("Silinenler")}</button>
         <button class="act" onclick={() => { menu = false; select = true; }}>{t("Bu telefona inenler")}</button>
         <button class="act" onclick={toggleAuto}>{lf.auto_sync ? t("Otomatik senkronu kapat") : t("Otomatik senkronu aç")}</button>
         <button class="act bad" onclick={() => (confirmLeave = true)}>{t("Telefonda senkronu bırak")}</button>
@@ -436,6 +444,7 @@
 {/if}
 
 {#if history}<Gecmis folderId={lf.id} path={history.path} onclose={() => { history = null; load(); }} />{/if}
+{#if deleted}<Silinenler folderId={lf.id} onclose={() => { deleted = false; load(); }} />{/if}
 {#if select}<PhoneSelect folderId={lf.id} onclose={() => { select = false; load(); }} />{/if}
 
 <style>

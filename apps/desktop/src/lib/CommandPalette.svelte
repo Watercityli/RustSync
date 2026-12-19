@@ -4,6 +4,7 @@
   import { voice } from "./voice.svelte";
   import { t } from "./i18n.svelte";
   import { osText } from "./os";
+  import { dnd } from "./dnd.svelte";
 
   let { onclose, onshare }: { onclose: () => void; onshare: () => void } = $props();
   let q = $state("");
@@ -23,6 +24,7 @@
         { id: "sync", group: cur.name, label: t("Şimdi senkronla"), hint: "Ctrl+Enter", run: () => api.syncNow(cur.id) },
         { id: "hist", group: cur.name, label: t("Geçmişi göster"), run: () => { app.tab = "gecmis"; app.open("klasor"); } },
         { id: "conf", group: cur.name, label: t("Çakışmalar"), run: () => { app.tab = "cakisma"; app.open("klasor"); } },
+        { id: "del", group: cur.name, label: t("Silinenler"), run: () => { app.tab = "silinenler"; app.open("klasor"); } },
         { id: "ign", group: cur.name, label: t("Hariç tutulanlar"), run: () => { app.tab = "haric"; app.open("klasor"); } },
         { id: "exp", group: cur.name, label: osText.openIn(), run: () => app.openFolder(cur.id) },
         { id: "auto", group: cur.name, label: cur.auto_sync ? t("Otomatik senkronu kapat") : t("Otomatik senkronu aç"), run: () => app.toggleAuto(cur.id) },
@@ -48,6 +50,13 @@
             { id: "pam", group: t("Senkron"), label: t("Senkronu yarın sabaha kadar duraklat"), run: () => app.pauseSync("morning") },
             { id: "pinf", group: t("Senkron"), label: t("Senkronu ben sürdürene kadar duraklat"), run: () => app.pauseSync(0) },
           ]),
+      ...(dnd.on
+        ? [{ id: "dndoff", group: t("Bildirimler"), label: t("Rahatsız etmeyi kapat"), hint: dnd.label(), run: () => dnd.set("off") }]
+        : [
+            { id: "dnd1", group: t("Bildirimler"), label: t("1 saat rahatsız etme"), run: () => dnd.set("1h") },
+            { id: "dndam", group: t("Bildirimler"), label: t("Yarın sabaha kadar rahatsız etme"), run: () => dnd.set("morning") },
+            { id: "dndinf", group: t("Bildirimler"), label: t("Ben kapatana kadar rahatsız etme"), run: () => dnd.set("forever") },
+          ]),
       { id: "set", group: t("Uygulama"), label: t("Ayarlar"), hint: "Ctrl+,", run: () => app.openSettings("genel") },
       { id: "sound", group: t("Uygulama"), label: t("Ses ve mikrofon ayarları"), run: () => app.openSettings("ses") },
       { id: "upd", group: t("Uygulama"), label: t("Güncellemeleri denetle"), run: () => app.checkUpdate(false) },
@@ -55,8 +64,34 @@
     return list;
   });
 
+  // Dosya adıyla arama: bütün klasörlerde (ekibin son hâli). Komutların altında "Dosyalar" olarak çıkar;
+  // seçince dosya Dosya Gezgini'nde gösterilir.
+  let files = $state<Cmd[]>([]);
+  let fseq = 0;
+  $effect(() => {
+    const query = q.trim();
+    const my = ++fseq;
+    if (query.length < 2) {
+      files = [];
+      return;
+    }
+    const timer = setTimeout(async () => {
+      const hits = await api.searchFiles(query).catch(() => []);
+      if (my !== fseq) return;
+      const name = (id: string) => app.settings?.folders.find((f) => f.id === id)?.name ?? "";
+      files = hits.map((h) => ({
+        id: `file:${h.folder}:${h.path}`,
+        group: t("Dosyalar"),
+        label: `${h.is_dir ? "📁 " : ""}${name(h.folder)}/${h.path}`,
+        hint: h.on_disk ? undefined : t("bu bilgisayarda yok"),
+        run: () => (h.on_disk ? api.revealFile(h.folder, h.path).catch((e) => app.notify(String(e), "error")) : ((app.selected = h.folder), (app.tab = "secici"), app.open("klasor"))),
+      }));
+    }, 200);
+    return () => clearTimeout(timer);
+  });
+
   const norm = (s: string) => s.toLocaleLowerCase("tr").normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/ı/g, "i");
-  const shown = $derived(q.trim() ? cmds.filter((c) => norm(`${c.group} ${c.label}`).includes(norm(q.trim()))) : cmds);
+  const shown = $derived(q.trim() ? [...cmds.filter((c) => norm(`${c.group} ${c.label}`).includes(norm(q.trim()))), ...files] : cmds);
 
   $effect(() => {
     void q;
@@ -83,7 +118,7 @@
   <div class="pal" role="dialog" aria-modal="true" aria-label={t("Komut paleti")}>
     <div class="search">
       <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.6" fill="none" stroke="currentColor" stroke-width="1.5" /><path d="m10.5 10.5 3.5 3.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" /></svg>
-      <input bind:this={input} bind:value={q} onkeydown={key} placeholder={t("Klasöre git ya da bir komut yaz…")} aria-label={t("Komut ara")} />
+      <input bind:this={input} bind:value={q} onkeydown={key} placeholder={t("Klasöre git, dosya ara ya da bir komut yaz…")} aria-label={t("Komut ara")} />
       <kbd>Esc</kbd>
     </div>
     <ul role="listbox">

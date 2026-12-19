@@ -453,6 +453,7 @@ pub fn bagla(p: &AnaPencere, m: &Modeller) {
                 3 => "cakisma",
                 4 => "secici",
                 5 => "haric",
+                6 => "silinenler",
                 _ => return,
             };
             canli_ac(&format!("klasor/{id}/{ad}"));

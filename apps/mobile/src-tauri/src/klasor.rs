@@ -369,6 +369,30 @@ pub async fn m_restore(app: State<'_, App>, folder_id: String, commit_id: String
     app.engine.restore(uuid(&folder_id)?, oid(&commit_id)?, path).await.map_err(err)
 }
 
+/// Silinmiş ve şu an olmayan dosyalar.
+#[tauri::command]
+pub async fn m_deleted(app: State<'_, App>, folder_id: String) -> CmdResult<Vec<rustsync_core::store::DeletedFile>> {
+    app.engine.deleted_files(uuid(&folder_id)?).await.map_err(err)
+}
+
+/// Telefondaki bütün klasörlerde adla arama.
+#[tauri::command]
+pub async fn m_search_files(app: State<'_, App>, query: String) -> CmdResult<Vec<rustsync_core::engine::FileHit>> {
+    Ok(app.engine.search_files(&query, 200).await)
+}
+
+/// Bir sürümdeki dosyanın içeriği (resim farkı için). En fazla 20 MB.
+#[tauri::command]
+pub async fn m_file_bytes(app: State<'_, App>, folder_id: String, commit_id: String, path: String, after: bool) -> CmdResult<tauri::ipc::Response> {
+    let (fid, cid, path) = (uuid(&folder_id)?, oid(&commit_id)?, safe_rel(&path)?);
+    let (sb, sa) = app.engine.file_sizes(fid, cid, &path).await.map_err(err)?;
+    if (if after { sa } else { sb }).unwrap_or(0) > 20 * 1024 * 1024 {
+        return Err("Resim telefonda göstermek için çok büyük.".into());
+    }
+    let (b, a) = app.engine.file_diff(fid, cid, &path).await.map_err(err)?;
+    Ok(tauri::ipc::Response::new((if after { a } else { b }).unwrap_or_default()))
+}
+
 #[derive(Serialize)]
 pub struct DiffDto {
     before: Option<String>,

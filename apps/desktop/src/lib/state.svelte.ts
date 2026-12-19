@@ -2,6 +2,7 @@ import { listen } from "@tauri-apps/api/event";
 import { invoke } from "@tauri-apps/api/core";
 import { api, bytes, type ProfileInfo, type ChatMsg, type EngineEvent, type FolderState, type Invite, type Settings, type Skipped, type Team, type Transfer, type PauseInfo } from "./api";
 import { checkForUpdate, installUpdate, currentVersion, type UpdateState } from "./update";
+import { dnd } from "./dnd.svelte";
 import { t, i18n } from "./i18n.svelte";
 import { canli, yerliYenile, yerliHatalar } from "./canli";
 
@@ -29,7 +30,7 @@ function saveErrors(list: ErrorEntry[]) {
   }
 }
 export type View = "klasor" | "sohbet" | "etkinlik" | "ayarlar";
-export type Tab = "genel" | "dosyalar" | "gecmis" | "cakisma" | "secici" | "haric";
+export type Tab = "genel" | "dosyalar" | "gecmis" | "cakisma" | "secici" | "haric" | "silinenler";
 export type SettingsTab = "genel" | "ses" | "ekip" | "klasor";
 export type InviteState =
   | { kind: "none" }
@@ -316,7 +317,7 @@ class AppState {
 
   /** Senkron başladı, değişen dosyalar karşıya gidiyor. Aynı anahtarla gelen "yüklendi" bunun yerine geçer. */
   private onUploading(folder: string, paths: string[], more: number) {
-    if (paths.length === 0) return;
+    if (paths.length === 0 || dnd.on) return;
     this.notify(t("{files} karşı tarafa yükleniyor…", { files: this.describeFiles(paths, more) }), "sync", undefined, `sync:${folder}`);
   }
 
@@ -325,7 +326,7 @@ class AppState {
     const parts: string[] = [];
     if (sent.length) parts.push(t("{files} karşıya yüklendi.", { files: this.describeFiles(sent, sentMore) }));
     if (received.length) parts.push(t("{files} bu bilgisayara geldi.", { files: this.describeFiles(received, receivedMore) }));
-    if (!parts.length) {
+    if (!parts.length || dnd.on) {
       // "Yükleniyor" yazısı açık kaldıysa onu kapat.
       const old = this.notices.find((n) => n.key === `sync:${folder}`);
       if (old) this.dismiss(old.id);
@@ -642,6 +643,8 @@ class AppState {
         }
         if (this.view !== "sohbet" && !m.mine) {
           this.unread += 1;
+          // Rahatsız etme açıkken sadece seslenince haber ver; okunmamış sayısı yine artar.
+          if (dnd.on) break;
           // Aynı kişinin mesajları tek bildirimde toplanır.
           const key = `chat:${m.from}`;
           const n = (this.chatCounts.get(key) ?? 0) + 1;

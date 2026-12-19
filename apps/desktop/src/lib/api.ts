@@ -33,6 +33,8 @@ export type InputEvent =
   | { t: "btn"; b: number; down: boolean }
   | { t: "wheel"; dx: number; dy: number }
   | { t: "key"; code: string; down: boolean };
+export type DeletedFile = { path: string; commit: string; by: string; at: number; size: number | null; available: boolean };
+export type FileHit = { folder: string; path: string; is_dir: boolean; size: number | null; on_disk: boolean };
 export type SelectEntry = { name: string; path: string; is_dir: boolean; size: number | null; excluded: boolean; inherited: boolean; on_disk: boolean };
 export type BrowseEntry = { name: string; path: string; is_dir: boolean; size: number | null; ignored: boolean; rule: string | null; default_rule: boolean };
 export type VoicePeerStats = { id: string; connected: boolean; sent: number; received: number; send_errors: number; last_error: string | null; max_datagram: number | null; connects: number };
@@ -168,6 +170,9 @@ export const api = {
   unshareFolder: (folderId: string) => invoke<void>("unshare_folder", { folderId }),
   joinShared: (folderId: string, path: string) => invoke<string>("join_shared", { folderId, path }),
   revealFile: (folderId: string, path: string) => invoke<void>("reveal_file", { folderId, path }),
+  deleted: (folderId: string) => invoke<DeletedFile[]>("get_deleted", { folderId }),
+  searchFiles: (query: string, limit = 60) => invoke<FileHit[]>("search_files", { query, limit }),
+  fileBytes: (folderId: string, commitId: string, path: string, after: boolean) => invoke<ArrayBuffer>("get_file_bytes", { folderId, commitId, path, after }),
   addFolder: (path: string, asSource: boolean, id?: string) => invoke<string>("add_folder", { path, asSource, id }),
   removeFolder: (folderId: string) => invoke<void>("remove_folder", { folderId }),
   history: (folderId: string, limit = 200) => invoke<Commit[]>("get_history", { folderId, limit }),

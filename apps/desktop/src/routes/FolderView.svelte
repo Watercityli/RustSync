@@ -6,6 +6,7 @@
   import Gecmis from "./Gecmis.svelte";
   import Cakisma from "./Cakisma.svelte";
   import Haric from "./Haric.svelte";
+  import Silinenler from "./Silinenler.svelte";
   import Secici from "./Secici.svelte";
   import Dosyalar from "./Dosyalar.svelte";
 
@@ -33,6 +34,7 @@
     { id: "cakisma", label: "Çakışmalar" },
     { id: "secici", label: "Bu bilgisayara inenler" },
     { id: "haric", label: "Hariç tutulanlar" },
+    { id: "silinenler", label: "Silinenler" },
   ];
 
   function toggleAuto() {
@@ -129,6 +131,7 @@
     {:else if app.tab === "gecmis"}<Gecmis />
     {:else if app.tab === "secici"}<Secici />
     {:else if app.tab === "haric"}<Haric />
+    {:else if app.tab === "silinenler"}<Silinenler />
     {:else}<Cakisma />{/if}
   </div>
 {/if}

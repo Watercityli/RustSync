@@ -1,6 +1,8 @@
 <script lang="ts">
   import { api, ago, dayLabel, stateKey, type Change, type Commit, type Diff } from "../lib/api";
   import { lineDiff } from "../lib/linediff";
+  import ImageDiff from "../lib/ImageDiff.svelte";
+  const IMG = /\.(png|jpe?g|gif|webp|bmp|svg|avif|ico)$/i;
   import { app } from "../lib/state.svelte";
   import { t, i18n } from "../lib/i18n.svelte";
   import { osText } from "../lib/os";
@@ -189,7 +191,9 @@
           <button onclick={restoreFile}>{sel.change.kind === "deleted" ? t("Dosyayı geri getir") : t("Bu hâline geri yükle")}</button>
         </div>
       </div>
-      {#if !diff}
+      {#if IMG.test(sel.change.path)}
+        <ImageDiff folder={app.selected!} commit={sel.commit.id} path={sel.change.path} />
+      {:else if !diff}
         <p class="muted">{t("Yükleniyor…")}</p>
       {:else if diff.too_large}
         <p class="muted">{t("Dosya çok büyük (2 MB üstü); farkı burada gösterilmiyor. Geri yükleyebilirsin.")}</p>

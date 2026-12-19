@@ -1,7 +1,7 @@
 <script lang="ts">
   import { Channel, convertFileSrc } from "@tauri-apps/api/core";
   import { t } from "../../../desktop/src/lib/i18n.svelte";
-  import { api, bytes, isText, mime, upLocked, type RemoteEntry, type TeamFolder } from "./api";
+  import { api, bytes, isText, mime, upLocked, type FileHit, type RemoteEntry, type TeamFolder } from "./api";
   import { m } from "./state.svelte";
   import LocalFolderView from "./LocalFolder.svelte";
   import JoinSheet from "./JoinSheet.svelte";
@@ -19,6 +19,33 @@
   const folders = $derived(m.team?.folders ?? []);
   // Telefonda senkronlanan klasörler: bunlar telefondaki kopyadan açılır.
   let localId = $state<string | null>(null);
+  // Aramadan açılınca: klasördeki alt dizin ve gösterilecek dosya.
+  let localAt = $state<{ dir: string; file: string | null }>({ dir: "", file: null });
+  let fq = $state("");
+  let hits = $state<FileHit[] | null>(null);
+  let hitSeq = 0;
+  let hitTimer: ReturnType<typeof setTimeout> | undefined;
+  function onFind(e: Event) {
+    const q = (e.currentTarget as HTMLInputElement).value.trim();
+    clearTimeout(hitTimer);
+    if (q.length < 2) {
+      hits = null;
+      return;
+    }
+    const my = ++hitSeq;
+    hitTimer = setTimeout(async () => {
+      const r = await api.searchFiles(q).catch(() => []);
+      if (my === hitSeq) hits = r;
+    }, 250);
+  }
+  function openHit(h: FileHit) {
+    const parts = h.path.split("/");
+    localAt = h.is_dir ? { dir: h.path, file: null } : { dir: parts.slice(0, -1).join("/"), file: h.path };
+    localId = h.folder;
+    fq = "";
+    hits = null;
+  }
+  const folderName = (id: string) => m.folders.find((x) => x.id === id)?.name ?? "";
   const local = $derived(localId ? (m.folders.find((x) => x.id === localId) ?? null) : null);
   const lfOf = (id: string) => m.folders.find((x) => x.id === id);
   // Ekip listesinde artık olmayan ama telefonda duran klasörler de görünsün.
@@ -261,10 +288,29 @@
 </script>
 
 {#if local}
-  <LocalFolderView lf={local} onback={() => (localId = null)} />
+  {#key local.id + localAt.dir + (localAt.file ?? "")}
+    <LocalFolderView lf={local} initDir={localAt.dir} initFile={localAt.file} onback={() => { localId = null; localAt = { dir: "", file: null }; }} />
+  {/key}
 {:else if !folder}
   <section class="pad scrollpad">
     <h2>{t("Klasörler")}</h2>
+    {#if m.folders.length}
+      <input class="find" placeholder={t("Telefondaki klasörlerde dosya ara")} bind:value={fq} oninput={onFind} enterkeyhint="search" />
+    {/if}
+    {#if hits}
+      <ul class="list">
+        {#each hits as h (h.folder + h.path)}
+          <li>
+            <button class="item" onclick={() => openHit(h)}>
+              <span class="ic">{h.is_dir ? "📁" : "📄"}</span>
+              <span class="txt"><span class="nm">{h.path.split("/").pop()}</span><span class="sub">{folderName(h.folder)}/{h.path.split("/").slice(0, -1).join("/")}{#if h.size !== null} · {bytes(h.size)}{/if}{#if !h.on_disk} · {t("telefonda yok")}{/if}</span></span>
+              <span class="chev" aria-hidden="true">›</span>
+            </button>
+          </li>
+        {/each}
+        {#if !hits.length}<li class="none muted">{t("Sonuç yok.")}</li>{/if}
+      </ul>
+    {/if}
     {#if !folders.length && !orphans.length}
       <p class="muted">{t("Ekipte henüz paylaşılan klasör yok. Bir bilgisayardan ya da aşağıdan telefondan klasör paylaşınca burada görünür.")}</p>
     {:else}
@@ -444,6 +490,8 @@
 
 <style>
   .pad { padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+  .find { height: 44px; font-size: 15px; }
+  .none { padding: 14px 16px; }
   .scrollpad { height: 100%; overflow: auto; box-sizing: border-box; }
   .scrollpad > * { flex-shrink: 0; }
   .sub.on { color: var(--ok, #3ddc97); }

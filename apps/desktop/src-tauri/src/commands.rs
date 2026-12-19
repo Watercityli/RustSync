@@ -204,6 +204,30 @@ pub async fn resolve_conflicts(
     engine.resolve(uuid(&folder_id)?, res).await.map_err(err)
 }
 
+/// Klasörde silinmiş ve şu an olmayan dosyalar (silinenler listesi).
+#[tauri::command]
+pub async fn get_deleted(engine: CurEngine, folder_id: String) -> CmdResult<Vec<rustsync_core::store::DeletedFile>> {
+    engine.deleted_files(uuid(&folder_id)?).await.map_err(err)
+}
+
+/// Bütün klasörlerde adla dosya arama.
+#[tauri::command]
+pub async fn search_files(engine: CurEngine, query: String, limit: usize) -> Vec<rustsync_core::engine::FileHit> {
+    engine.search_files(&query, limit.min(300)).await
+}
+
+/// Bir sürümdeki dosyanın içeriği (`after`: bu sürüm, değilse bir öncekisi); resim farkı için. En fazla 40 MB.
+#[tauri::command]
+pub async fn get_file_bytes(engine: CurEngine, folder_id: String, commit_id: String, path: String, after: bool) -> CmdResult<tauri::ipc::Response> {
+    let (fid, cid, path) = (uuid(&folder_id)?, oid(&commit_id)?, PathBuf::from(path));
+    let (sb, sa) = engine.file_sizes(fid, cid, &path).await.map_err(err)?;
+    if (if after { sa } else { sb }).unwrap_or(0) > 40 * 1024 * 1024 {
+        return Err("Resim çok büyük.".into());
+    }
+    let (b, a) = engine.file_diff(fid, cid, &path).await.map_err(err)?;
+    Ok(tauri::ipc::Response::new((if after { a } else { b }).unwrap_or_default()))
+}
+
 #[tauri::command]
 pub async fn restore(
     engine: CurEngine,

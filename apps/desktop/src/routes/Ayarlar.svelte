@@ -2,6 +2,7 @@
   import { enable, disable, isEnabled } from "@tauri-apps/plugin-autostart";
   import { api, bytes } from "../lib/api";
   import { app } from "../lib/state.svelte";
+  import { dnd, type DndMode } from "../lib/dnd.svelte";
   import VoiceSettings from "../lib/VoiceSettings.svelte";
   import TeamSettings from "../lib/TeamSettings.svelte";
   import { i18n, t, type Lang } from "../lib/i18n.svelte";
@@ -144,6 +145,20 @@
         <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 6h9v3.5a3.5 3.5 0 0 1-3.5 3.5H6a3.5 3.5 0 0 1-3.5-3.5z M11.5 7h.8a1.7 1.7 0 0 1 0 3.4h-1" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" /><path d="M5.5 2.5c-.5.8.5 1.2 0 2M8 2.5c-.5.8.5 1.2 0 2" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" /></svg>
         {t("Destek ol")}
       </button>
+    </div>
+    <div class="row between">
+      <div>
+        <div>{t("Rahatsız etme")} <span class="faint small">· {dnd.label()}</span></div>
+        <div class="faint small">{t("Sohbet ve senkron bildirimleri susar; sadece biri @ ile seslenince haber gelir. Okunmamış sayısı yine artar.")}</div>
+      </div>
+      <select aria-label={t("Rahatsız etme")} value={dnd.on ? "" : "off"} onchange={(e) => { const v = (e.currentTarget as HTMLSelectElement).value as DndMode; if (v) dnd.set(v); }}>
+        {#if dnd.on}<option value="">{dnd.label()}</option>{/if}
+        <option value="off">{t("Kapalı")}</option>
+        <option value="1h">{t("1 saat")}</option>
+        <option value="3h">{t("3 saat")}</option>
+        <option value="morning">{t("Yarın sabaha kadar")}</option>
+        <option value="forever">{t("Ben kapatana kadar")}</option>
+      </select>
     </div>
     <div class="row between">
       <div>

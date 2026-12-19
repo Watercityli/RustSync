@@ -38,6 +38,29 @@ pub struct CommitInfo {
     pub changed: Vec<FileChange>,
 }
 
+/// Silinmiş bir dosya (silinenler listesi için).
+#[derive(Debug, Clone, serde::Serialize)]
+pub struct DeletedFile {
+    /// Kökten göreli, `/` ile.
+    pub path: String,
+    /// Silindiği commit; geri getirmek için `restore` bununla çağrılır (silinmeden önceki hâl gelir).
+    #[serde(serialize_with = "ser_oid")]
+    pub commit: Oid,
+    pub by: String,
+    pub at: i64,
+    pub size: Option<u64>,
+    /// İçerik hâlâ depoda mı (saklama sınırıyla budanmışsa geri getirilemez).
+    pub available: bool,
+}
+
+/// Adla aramada bulunan dosya ya da klasör.
+#[derive(Debug, Clone, serde::Serialize)]
+pub struct FoundFile {
+    pub path: String,
+    pub is_dir: bool,
+    pub size: Option<u64>,
+}
+
 /// Tek bir dosyanın bir sürümü (sürüm geçmişi ekranı için).
 #[derive(Debug, Clone, serde::Serialize)]
 pub struct FileVersion {
@@ -602,6 +625,87 @@ impl Store {
             .into_iter()
             .filter(|ch| vs_theirs.contains(&ch.path))
             .collect())
+    }
+
+    /// Silinmiş ve şu an klasörde olmayan dosyalar, en yeni silineni başta. Her dosya bir kez (son silinişi).
+    /// Taşınan (aynı içerikle başka yola giden) dosyalar silinmiş sayılmaz. En fazla `scan` commit'e bakılır;
+    /// içerik okunmaz, sadece ağaçlar karşılaştırılır.
+    pub fn deleted_files(&self, scan: usize) -> Result<Vec<DeletedFile>> {
+        let mut out: Vec<DeletedFile> = Vec::new();
+        let Some(head) = self.head() else { return Ok(out) };
+        let head_tree = self.repo.find_commit(head)?.tree()?;
+        let mut seen = HashSet::new();
+        let mut walk = self.repo.revwalk()?;
+        walk.set_sorting(Sort::TIME | Sort::TOPOLOGICAL)?;
+        walk.push(head)?;
+        let odb = self.repo.odb()?;
+        for id in walk.take(scan) {
+            let c = self.repo.find_commit(id?)?;
+            // Birleştirmede silinen dosya, silindiği asıl commit'te zaten görünüyor.
+            if c.parent_count() != 1 {
+                continue;
+            }
+            let parent = c.parent(0)?.tree()?;
+            let tree = c.tree()?;
+            let mut diff = self.repo.diff_tree_to_tree(Some(&parent), Some(&tree), None)?;
+            let mut fo = git2::DiffFindOptions::new();
+            fo.renames(true).exact_match_only(true);
+            diff.find_similar(Some(&mut fo))?;
+            for d in diff.deltas() {
+                if d.status() != git2::Delta::Deleted {
+                    continue;
+                }
+                let Some(p) = d.old_file().path() else { continue };
+                let key = p.to_string_lossy().replace('\\', "/");
+                if !seen.insert(key.clone()) {
+                    continue;
+                }
+                // Sonradan geri gelmiş ya da aynı adla yeniden oluşturulmuşsa silinmiş değil.
+                if head_tree.get_path(p).is_ok() {
+                    continue;
+                }
+                let blob = d.old_file().id();
+                let (size, available) = match odb.read_header(blob) {
+                    Ok((n, _)) => (Some(n as u64), true),
+                    Err(_) => (None, false),
+                };
+                out.push(DeletedFile {
+                    path: key,
+                    commit: c.id(),
+                    by: c.author().name().unwrap_or("").to_string(),
+                    at: c.time().seconds(),
+                    size,
+                    available,
+                });
+            }
+        }
+        Ok(out)
+    }
+
+    /// Klasörün son hâlinde adı `q` içeren dosya ve klasörler (büyük/küçük harf fark etmez).
+    pub fn find_by_name(&self, q: &str, limit: usize) -> Result<Vec<FoundFile>> {
+        let mut out = Vec::new();
+        let Some(head) = self.head() else { return Ok(out) };
+        let q = q.to_lowercase();
+        let tree = self.repo.find_commit(head)?.tree()?;
+        let odb = self.repo.odb()?;
+        let walked = tree.walk(git2::TreeWalkMode::PreOrder, |dir, e| {
+            if out.len() >= limit {
+                return git2::TreeWalkResult::Abort;
+            }
+            let Some(name) = e.name() else { return git2::TreeWalkResult::Ok };
+            if name.to_lowercase().contains(&q) {
+                let is_dir = e.kind() == Some(ObjectType::Tree);
+                let size = if is_dir { None } else { odb.read_header(e.id()).ok().map(|(n, _)| n as u64) };
+                out.push(FoundFile { path: format!("{dir}{name}"), is_dir, size });
+            }
+            git2::TreeWalkResult::Ok
+        });
+        // Sınıra varınca yürüyüşü bilerek kesiyoruz; git2 bunu hata olarak döndürüyor.
+        if out.len() < limit {
+            walked?;
+        }
+        Ok(out)
     }
 
     /// Dosyanın bir commit'teki boyutu (içeriği okumadan).

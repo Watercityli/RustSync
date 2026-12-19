@@ -328,7 +328,7 @@
     if (canli && ready && ekipVardi === false && var_) setTimeout(() => yerliyeDon(null, app.membersOpen), 1200);
     if (ready) ekipVardi = var_;
   });
-  const SEKMELER: Tab[] = ["genel", "dosyalar", "gecmis", "cakisma", "secici", "haric"];
+  const SEKMELER: Tab[] = ["genel", "dosyalar", "gecmis", "cakisma", "secici", "haric", "silinenler"];
   async function git(rota: string) {
     if (!ready) return; // init bitince onMount'taki çağrı ilk rotayı açar
     const [bas, a, b] = rota.split("/");

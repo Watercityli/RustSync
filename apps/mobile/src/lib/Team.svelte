@@ -5,6 +5,13 @@
   import { m } from "./state.svelte";
   import { getVersion } from "@tauri-apps/api/app";
   import InviteSheet from "./InviteSheet.svelte";
+  import { dnd, type DndMode } from "../../../desktop/src/lib/dnd.svelte";
+  const DND: { id: DndMode; label: string }[] = [
+    { id: "off", label: "Kapalı" },
+    { id: "1h", label: "1 saat" },
+    { id: "morning", label: "Sabaha kadar" },
+    { id: "forever", label: "Sürekli" },
+  ];
 
   let version = $state("");
   getVersion().then((v) => (version = v)).catch(() => {});
@@ -179,6 +186,15 @@
       <div class="seg">
         <button class:on={i18n.lang === "tr"} onclick={() => i18n.set("tr")}>Türkçe</button>
         <button class:on={i18n.lang === "en"} onclick={() => i18n.set("en")}>English</button>
+      </div>
+    </div>
+    <div class="rule col">
+      <span class="nm">{t("Rahatsız etme")}{#if dnd.on} <span class="faint small">· {dnd.label()}</span>{/if}</span>
+      <span class="faint small">{t("Sohbet bildirimleri susar; sadece biri @ ile seslenince haber gelir.")}</span>
+      <div class="seg wrap">
+        {#each DND as d (d.id)}
+          <button class:on={d.id === "off" ? !dnd.on : false} onclick={() => dnd.set(d.id)}>{t(d.label)}</button>
+        {/each}
       </div>
     </div>
     <button class="item link" onclick={clear}>{t("Açılan dosyaların önbelleğini temizle")}</button>
