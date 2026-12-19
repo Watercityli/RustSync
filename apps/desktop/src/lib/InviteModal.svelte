@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { odakla } from "./odak";
   import { api } from "./api";
   import { app } from "./state.svelte";
   import { t } from "./i18n.svelte";
@@ -41,7 +42,7 @@
 </script>
 
 <div class="backdrop" role="presentation" onclick={close}>
-  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="inv-t" tabindex="-1" onclick={(e) => e.stopPropagation()} onkeydown={(e) => e.key === "Escape" && close()}>
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="inv-t" tabindex="-1" use:odakla onclick={(e) => e.stopPropagation()} onkeydown={(e) => e.key === "Escape" && close()}>
     <header>
       <div class="badge" aria-hidden="true">
         <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M19 8v6M22 11h-6"/></svg>

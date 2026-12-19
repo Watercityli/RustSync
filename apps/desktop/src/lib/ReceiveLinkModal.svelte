@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { odakla } from "./odak";
   import { Channel } from "@tauri-apps/api/core";
   import { api, bytes, type LinkPeek } from "./api";
   import { t } from "./i18n.svelte";
@@ -72,7 +73,7 @@
 </script>
 
 <div class="backdrop" role="presentation" onclick={() => phase !== "receiving" && onclose()}>
-  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="rcv-t" tabindex="-1" onclick={(e) => e.stopPropagation()} onkeydown={(e) => e.key === "Escape" && phase !== "receiving" && onclose()}>
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="rcv-t" tabindex="-1" use:odakla onclick={(e) => e.stopPropagation()} onkeydown={(e) => e.key === "Escape" && phase !== "receiving" && onclose()}>
     <header>
       <div class="badge" aria-hidden="true">
         <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 10l5 5 5-5"/><path d="M5 21h14"/></svg>

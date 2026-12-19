@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { odakla } from "./odak";
   // Tek bir dosyanın bütün sürümleri, zaman çizgisinde. Dosya Gezgini'nde sağ tık ya da Geçmiş ekranından açılır.
   // Geri dönüş asla bir şey sildirmez: motor seçilen hâli yeni bir sürüm olarak yazar, şu anki hâl geçmişte kalır.
   import { api, ago, bytes, dayLabel, type Diff, type FileVersion } from "./api";
@@ -83,7 +84,7 @@
 </script>
 
 <div class="backdrop" role="presentation" onclick={close}>
-  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="sg-t" tabindex="-1" onclick={(e) => e.stopPropagation()} onkeydown={(e) => e.key === "Escape" && close()}>
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="sg-t" tabindex="-1" use:odakla onclick={(e) => e.stopPropagation()} onkeydown={(e) => e.key === "Escape" && close()}>
     <header>
       <div class="ttl">
         <h2 id="sg-t">{t("Sürüm geçmişi")}</h2>

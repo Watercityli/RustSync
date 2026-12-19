@@ -1,4 +1,5 @@
 <script lang="ts" module>
+  import { odakla } from "./odak";
   // Aynı ek birden çok kez çizilse de bir kez okunur. Bellek şişmesin diye en son kullanılan
   // 12 ek tutulur; eskileri bırakılır (yeniden görünürlerse tekrar okunur).
   const MAX = 12;
@@ -108,7 +109,7 @@
     {#if url}<img src={url} alt={a.name} loading="lazy" decoding="async" />{:else if failed}<span class="miss">{t("Ek açılamadı.")} <span class="link" role="button" tabindex="0" onclick={(e) => { e.stopPropagation(); retry(); }} onkeydown={(e) => e.key === "Enter" && retry()}>{t("Tekrar dene")}</span></span>{:else}<span class="ph" title={tries ? t("Ek henüz gelmedi, bekleniyor…") : undefined}></span>{/if}
   </button>
   {#if zoom && url}
-    <div class="lightbox" role="presentation" onclick={() => (zoom = false)} onkeydown={(e) => e.key === "Escape" && (zoom = false)}>
+    <div class="lightbox" role="presentation" tabindex="-1" use:odakla onclick={() => (zoom = false)} onkeydown={(e) => e.key === "Escape" && (zoom = false)}>
       <img src={url} alt={a.name} />
       <div class="lb-bar" role="presentation" onclick={(e) => e.stopPropagation()}>
         <span>{a.name} · {bytes(a.size)}</span>
