@@ -688,6 +688,7 @@ To send a file to someone who isn't on the team:
 - **Upload:** Inside a folder, tap the up-arrow icon at the top and pick files on the phone. They go one by one: first prepared on the phone, then sent to the computer; each shows its progress in the list and ✕ cancels it. The file lands on an online computer that holds the folder (it's dropped if the checksum doesn't match), gets a new name if the name is taken, and then sync takes it to everyone. In history, that computer shows as the one that added it. Up to 4 GB.
 - **Chat:** Read and write in the team chat; open photo attachments. The magnifier at the top right searches the whole chat history.
 - **Voice:** Join the voice channel; it asks for microphone permission the first time. Android may cut audio when the app goes to the background.
+- **Deleted and search:** A folder's **⋯** menu on the phone has **Deleted**: deleted files come back with one tap. The box at the top of the **Files** tab searches file names in all folders on the phone. An image's version history shows the old and new versions side by side.
 - **Video:** While in the voice channel, the **Video** part of the **Voice** tab lets you **Watch** someone sharing their screen, see cameras, or turn on the phone's camera with **Turn on camera** (it asks for camera permission the first time). If the person you watch allows it, **Request control** lets you use their computer with your finger: a tap is a click, a drag is a drag, a two-finger swipe scrolls. Keyboard keys aren't sent from the phone.
 - **Team:** The same as Team settings on the computer. **Invite** creates the RS code; copy it or send it with Android's **Share** menu (WhatsApp, Telegram…). Tap a member to make them an admin or remove them from the team (depending on your role). Change the team name, whether members can invite, and how many old versions are kept.
 
@@ -716,6 +717,18 @@ For the whole folder:
 1. In the **History** tab, each version lists how many lines were added and removed in which file.
 2. Click a file to see the diff.
 3. **Restore this version** for one file, or **Revert to this version** for the whole folder. The restored state is itself a new version, so you can undo it.
+
+**Bringing back a deleted file:** The folder's **Deleted** tab lists every file deleted in that folder that's gone now, with who deleted it and when. **Restore** puts the file back as it was before deletion; you can also tick several and click **Restore selected**.
+
+**If an image changed:** Click an image (png, jpg, webp, gif, svg…) in History or in version history to see the old and new versions **Side by side**; pick **Overlay** and drag the slider to compare.
+
+### Searching files
+
+Type part of a file name in the **Ctrl+K** box: matching files in all folders appear under **Files** below the commands, and picking one shows it in File Explorer. On the phone, the search box at the top of the **Files** tab searches the folders on the phone.
+
+### Do not disturb
+
+**Settings → App → Do not disturb** (or Ctrl+K → "disturb") silences chat and sync notifications for 1 hour, 3 hours, until tomorrow morning or until you turn it off. Meanwhile you only hear about messages that @mention you or @everyone; the unread count still goes up and no message is lost. On the phone: **Team → This phone → Do not disturb**.
 
 ### Pausing sync
 

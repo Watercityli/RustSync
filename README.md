@@ -746,6 +746,7 @@ Ekipte olmayan birine bir dosya göndermek için:
 - **Yükleme:** Bir klasörün içindeyken üstteki yukarı ok simgesine bas ve telefondan dosya seç. Seçilenler sırayla gider: önce telefonda hazırlanır, sonra bilgisayara gönderilir; her birinin ilerlemesi listede görünür, istersen ✕ ile vazgeçersin. Dosya klasörü tutan açık bir bilgisayara iner (özeti tutmazsa atılır), aynı ad varsa yeni bir ad alır, sonra senkronla herkese gider. Geçmişte o dosyayı ekleyen olarak o bilgisayar görünür. En fazla 4 GB.
 - **Sohbet:** Ekip sohbetini okur ve yazarsın; fotoğraf eklerini açarsın. Sağ üstteki büyüteçle bütün sohbet geçmişinde ararsın.
 - **Ses:** Ses kanalına katılırsın; mikrofon izni ilk seferde sorulur. Uygulama arka plana alınınca Android sesi kesebilir.
+- **Silinenler ve arama:** Telefondaki klasörün **⋯** menüsünde **Silinenler** var: silinen dosyalar tek dokunuşla geri gelir. **Dosyalar** sekmesinin üstündeki kutu telefondaki bütün klasörlerde dosya adıyla arar. Bir resmin sürüm geçmişinde eski ve yeni hâli yan yana görünür.
 - **Görüntü:** Ses kanalındayken **Ses** sekmesindeki **Görüntü** bölümünden ekran paylaşanı **İzle**, kameraları gör ya da **Kamerayı aç** ile telefonun kamerasını göster (kamera izni ilk seferde sorulur). İzlediğin kişi izin verirse **Kontrol iste** ile bilgisayarını parmağınla kullanırsın: dokunmak tıklama, sürüklemek sürükleme, iki parmakla kaydırmak tekerlek. Telefondan klavye tuşu gönderilmez.
 - **Ekip:** Bilgisayardaki Ekip ayarlarının aynısı. **Davet et** ile RS kodunu oluşturur, kopyalar ya da Android'in **Paylaş** menüsüyle (WhatsApp, Telegram…) gönderirsin. Bir üyeye dokununca yönetici yapabilir ya da ekipten çıkarabilirsin (rolüne göre). Ekip adını, üyelerin davet edip edemeyeceğini ve kaç eski sürüm saklanacağını buradan değiştirirsin.
 
@@ -774,6 +775,18 @@ Tüm klasör için:
 1. **Geçmiş** sekmesinde her sürümün altında hangi dosyada kaç satır eklenip silindiği yazar.
 2. Dosyaya tıkla, farkı gör.
 3. **Bu hâline geri yükle** ya da tüm klasör için **Bu sürüme döndür**. Döndüğün hâl de yeni bir sürüm olur, istersen geri alırsın.
+
+**Silinen bir dosyayı geri getirmek:** Klasörün **Silinenler** sekmesinde o klasörde silinmiş ve şu an olmayan her dosya, kimin ne zaman sildiğiyle listelenir. **Geri getir** dosyayı silinmeden önceki hâliyle geri koyar; birkaçını işaretleyip **Seçilenleri geri getir** de diyebilirsin.
+
+**Resim değiştiyse:** Geçmişte ya da sürüm geçmişinde bir resme (png, jpg, webp, gif, svg…) tıklayınca eski ve yeni hâli **Yan yana** görünür; **Üst üste** seçip sürgüyle aradaki farkı karşılaştırırsın.
+
+### Dosya aramak
+
+**Ctrl+K** ile açılan kutuya dosya adının bir kısmını yaz: komutların altında **Dosyalar** başlığıyla bütün klasörlerdeki eşleşen dosyalar çıkar, seçince dosya Dosya Gezgini'nde gösterilir. Telefonda **Dosyalar** sekmesinin en üstündeki arama kutusu telefondaki klasörlerde arar.
+
+### Rahatsız etme
+
+**Ayarlar → Uygulama → Rahatsız etme** (ya da Ctrl+K → "rahatsız") ile sohbet ve senkron bildirimlerini 1 saat, 3 saat, yarın sabaha kadar ya da sen kapatana kadar susturursun. Bu sırada sadece biri seni @ ile anınca ya da @herkes yazınca haber gelir; okunmamış sayısı yine artar, hiçbir mesaj kaybolmaz. Telefonda **Ekip → Bu telefon → Rahatsız etme**.
 
 ### Senkronu duraklatmak
 
