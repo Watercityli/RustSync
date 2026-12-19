@@ -44,15 +44,38 @@ activity.write_text(
     pkg
     + """
 
+import android.content.Intent
 import android.graphics.Color
 import android.os.Bundle
 import android.view.View
+import android.webkit.JavascriptInterface
+import android.webkit.WebView
 import androidx.activity.SystemBarStyle
 import androidx.activity.enableEdgeToEdge
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 
 class MainActivity : TauriActivity() {
+  // Sayfaya Android'in kendi pencerelerini açan küçük bir köprü (src/lib/android.ts). Sadece zararsız
+  // işler: paylaş menüsü. Sayfa kendi içeriğimiz; dışarıdan site yüklenmiyor.
+  inner class Bridge {
+    @JavascriptInterface
+    fun share(text: String) {
+      runOnUiThread {
+        val send = Intent(Intent.ACTION_SEND).apply {
+          type = "text/plain"
+          putExtra(Intent.EXTRA_TEXT, text)
+        }
+        startActivity(Intent.createChooser(send, null))
+      }
+    }
+  }
+
+  override fun onWebViewCreate(webView: WebView) {
+    super.onWebViewCreate(webView)
+    webView.addJavascriptInterface(Bridge(), "RustSyncAndroid")
+  }
+
   override fun onCreate(savedInstanceState: Bundle?) {
     // Uygulama koyu: durum ve gezinme çubuğu simgeleri her zaman açık renk.
     enableEdgeToEdge(

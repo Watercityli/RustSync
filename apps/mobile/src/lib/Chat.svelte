@@ -101,6 +101,49 @@
     el?.scrollIntoView({ block: "center", behavior: "smooth" });
   }
   let pressTimer: ReturnType<typeof setTimeout> | null = null;
+
+  // Sohbette arama (bilgisayardaki gibi bütün geçmişte). Sonuca dokununca mesaj ekrandaysa oraya gidilir.
+  let searchOpen = $state(false);
+  let query = $state("");
+  let found = $state<Chat[] | null>(null);
+  let searchSeq = 0;
+  let searchTimer: ReturnType<typeof setTimeout> | undefined;
+  function onQuery(e: Event) {
+    clearTimeout(searchTimer);
+    // bind:value bu olaydan sonra güncellenebiliyor; değeri doğrudan kutudan al.
+    const q = (e.currentTarget as HTMLInputElement).value.trim();
+    if (q.length < 2) {
+      found = null;
+      return;
+    }
+    const seq = ++searchSeq;
+    searchTimer = setTimeout(async () => {
+      const r = await api.searchChat(q).catch(() => []);
+      if (seq === searchSeq) found = r.reverse();
+    }, 250);
+  }
+  function closeSearch() {
+    searchOpen = false;
+    query = "";
+    found = null;
+  }
+  function goTo(c: Chat) {
+    if (!m.chat.some((x) => x.id === c.id)) {
+      m.notify(t("Bu mesaj çok eski; ekranda yüklü olanların dışında."));
+      return;
+    }
+    closeSearch();
+    tick().then(() => jump(c.id));
+  }
+  $effect(() => {
+    if (!searchOpen) return;
+    const back = (ev: Event) => {
+      ev.preventDefault();
+      closeSearch();
+    };
+    window.addEventListener("rustsync-back", back);
+    return () => window.removeEventListener("rustsync-back", back);
+  });
   function pressStart(c: Chat) {
     pressTimer = setTimeout(() => openMenu(c), 450);
   }
@@ -198,7 +241,30 @@
 </script>
 
 <section class="chat">
-  <div class="msgs" bind:this={list} onscroll={onScroll}>
+  <div class="sbar">
+    {#if searchOpen}
+      <!-- svelte-ignore a11y_autofocus -->
+      <input class="sq" bind:value={query} oninput={onQuery} placeholder={t("Sohbette ara")} autofocus enterkeyhint="search" />
+      <button class="sb" aria-label={t("Kapat")} onclick={closeSearch}>✕</button>
+    {:else}
+      <span class="grow"></span>
+      <button class="sb" aria-label={t("Sohbette ara")} onclick={() => (searchOpen = true)}>
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" /></svg>
+      </button>
+    {/if}
+  </div>
+  {#if searchOpen && found}
+    <div class="found">
+      {#if !found.length}<p class="muted empty">{t("Sonuç yok.")}</p>{/if}
+      {#each found as c (c.id)}
+        <button class="hit" onclick={() => goTo(c)}>
+          <span class="hm"><b style="color:{tone(c.from)}">{c.name}</b> <span class="faint">{dayLabel(c.at)} {time(c.at)}</span></span>
+          <span class="ht">{short(c.text || c.attachment?.name || "", 140)}</span>
+        </button>
+      {/each}
+    </div>
+  {/if}
+  <div class="msgs" bind:this={list} onscroll={onScroll} class:hidden={searchOpen && !!found}>
     {#if !m.chat.length}
       <p class="muted empty">{t("Henüz mesaj yok. İlk mesajı sen yaz.")}</p>
     {/if}
@@ -280,6 +346,15 @@
 
 <style>
   .chat { display: flex; flex-direction: column; height: 100%; min-height: 0; }
+  .sbar { display: flex; align-items: center; gap: 8px; padding: 6px 10px 0; }
+  .sbar .grow { flex: 1; }
+  .sb { width: 38px; height: 38px; min-height: 0; padding: 0; display: grid; place-items: center; border-radius: 10px; background: transparent; border-color: transparent; color: var(--muted); }
+  .sq { flex: 1; height: 40px; font-size: 15px; }
+  .found { flex: 1; min-height: 0; overflow: auto; padding: 8px 12px; display: flex; flex-direction: column; gap: 6px; }
+  .hit { all: unset; box-sizing: border-box; display: flex; flex-direction: column; gap: 3px; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--ink-2); }
+  .hm { font-size: 12.5px; }
+  .ht { font-size: 14.5px; word-break: break-word; }
+  .msgs.hidden { display: none; }
   .msgs { flex: 1; min-height: 0; overflow: auto; padding: 12px 12px 4px; display: flex; flex-direction: column; gap: 4px; -webkit-overflow-scrolling: touch; }
   .empty { margin: auto; }
   .day { align-self: center; margin: 10px 0 4px; font-size: 11.5px; color: var(--faint); }

@@ -97,6 +97,55 @@ async fn react_chat(app: State<'_, App>, id: String, emoji: String, on: bool) ->
     app.engine.react_chat(&id, &emoji, on).await.map_err(err)
 }
 
+// --- Ekip işleri: telefon da ekip kurar, davet eder, yönetir (bilgisayardakiyle aynı motor çağrıları). ---
+
+/// Yeni ekip kurar; telefon ekibin sahibi olur.
+#[tauri::command]
+async fn m_create_team(app: State<'_, App>, name: String) -> CmdResult<()> {
+    let name = name.trim();
+    if name.is_empty() {
+        return Err("Ekibe bir ad ver.".into());
+    }
+    app.engine.create_team(name).await.map(|_| ()).map_err(err)
+}
+
+#[tauri::command]
+async fn m_rename_team(app: State<'_, App>, name: String) -> CmdResult<()> {
+    app.engine.rename_team(name.trim()).await.map_err(err)
+}
+
+/// RS ile başlayan 5 kutuluk kod; 2 dakika geçerli, tek kullanımlık.
+#[tauri::command]
+async fn m_create_invite(app: State<'_, App>) -> CmdResult<rustsync_core::engine::Invite> {
+    app.engine.create_invite().await.map_err(err)
+}
+
+#[tauri::command]
+fn m_cancel_invite(app: State<'_, App>) {
+    app.engine.cancel_invite();
+}
+
+#[tauri::command]
+async fn m_remove_member(app: State<'_, App>, member_id: String) -> CmdResult<()> {
+    app.engine.remove_member(&member_id).await.map_err(err)
+}
+
+#[tauri::command]
+async fn m_set_role(app: State<'_, App>, member_id: String, role: rustsync_core::team::Role) -> CmdResult<()> {
+    app.engine.set_role(&member_id, role).await.map_err(err)
+}
+
+#[tauri::command]
+async fn m_set_team_settings(app: State<'_, App>, settings: rustsync_core::team::TeamSettings) -> CmdResult<()> {
+    app.engine.set_team_settings(settings).await.map_err(err)
+}
+
+/// Bütün sohbet geçmişinde arar (diskten okur, ana iş parçacığını tutmasın).
+#[tauri::command(async)]
+fn search_chat(app: State<'_, App>, query: String, limit: usize) -> Vec<ChatDto> {
+    app.engine.search_chat(&query, limit.min(500))
+}
+
 #[tauri::command]
 fn read_attachment(app: State<'_, App>, path: String) -> CmdResult<Response> {
     app.engine.read_attachment(&path).map(Response::new).map_err(err)
@@ -428,6 +477,14 @@ pub fn run() {
             m_set_name,
             m_join,
             m_leave,
+            m_create_team,
+            m_rename_team,
+            m_create_invite,
+            m_cancel_invite,
+            m_remove_member,
+            m_set_role,
+            m_set_team_settings,
+            search_chat,
             get_chat,
             send_chat,
             edit_chat,

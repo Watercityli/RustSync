@@ -1,14 +1,94 @@
 <script lang="ts">
   import { t, i18n } from "../../../desktop/src/lib/i18n.svelte";
-  import { api, bytes } from "./api";
+  import { api, bytes, type Member, type Role } from "./api";
   import Avatar from "../../../desktop/src/lib/Avatar.svelte";
   import { m } from "./state.svelte";
   import { getVersion } from "@tauri-apps/api/app";
+  import InviteSheet from "./InviteSheet.svelte";
 
   let version = $state("");
   getVersion().then((v) => (version = v)).catch(() => {});
 
+  // Bilgisayardaki Ekip ayarlarıyla aynı kurallar: sahip yönetici atar, sahip ve yöneticiler
+  // üye çıkarır, adı ve kuralları değiştirir. Telefon artık ekibin sahibi de olabilir.
+  const RANK: Record<Role, number> = { member: 0, admin: 1, owner: 2 };
+  const ROLE_NAME: Record<Role, string> = { owner: "Sahip", admin: "Yönetici", member: "Üye" };
+  const KEEP = [null, 3, 5, 10, 25, 50, 100] as const;
+
+  const team = $derived(m.team!);
+  const members = $derived(
+    [...(team?.members ?? [])].sort((a, b) => RANK[b.role ?? "member"] - RANK[a.role ?? "member"] || Number(b.me) - Number(a.me) || a.name.localeCompare(b.name, "tr")),
+  );
+  const online = $derived(members.filter((p) => p.me || p.online === true).length);
+  const isOwner = $derived(team?.my_role === "owner");
+
+  let teamName = $state("");
+  $effect(() => {
+    teamName = m.team?.name ?? "";
+  });
+  let busy = $state(false);
+  let sheet = $state<Member | null>(null);
+  let confirmKick = $state(false);
   let confirmLeave = $state(false);
+
+  function canRemove(p: Member) {
+    return !p.me && team.can_manage && p.role !== "owner" && RANK[team.my_role] >= RANK[p.role];
+  }
+  const canAct = (p: Member) => (isOwner && !p.me && p.role !== "owner") || canRemove(p);
+  function joined(at: number) {
+    if (!at) return "";
+    return new Date(at * (at > 1e12 ? 1 : 1000)).toLocaleDateString(i18n.locale, { day: "numeric", month: "short", year: "numeric" });
+  }
+
+  async function run(f: () => Promise<unknown>, ok?: string) {
+    busy = true;
+    try {
+      await f();
+      await m.refresh();
+      if (ok) m.notify(ok);
+    } catch (e) {
+      m.notify(String(e), "error");
+    } finally {
+      busy = false;
+    }
+  }
+  function rename() {
+    const n = teamName.trim();
+    if (!n || n === team.name) return;
+    run(() => api.renameTeam(n), t("Ekip adı değişti."));
+  }
+  function openSheet(p: Member) {
+    if (!canAct(p)) return;
+    sheet = p;
+    confirmKick = false;
+  }
+  function setRole(p: Member, role: Role) {
+    sheet = null;
+    run(() => api.setRole(p.id, role), role === "admin" ? t("{name} artık yönetici.", { name: p.name }) : t("{name} artık üye.", { name: p.name }));
+  }
+  function kick(p: Member) {
+    if (!confirmKick) {
+      confirmKick = true;
+      return;
+    }
+    sheet = null;
+    run(() => api.removeMember(p.id), t("{name} ekipten çıkarıldı. Artık bu ekibin klasörlerine bağlanamaz.", { name: p.name }));
+  }
+  function setKeep(k: number | null) {
+    if (k === team.settings.keep_versions) return;
+    run(
+      () => api.setTeamSettings({ ...team.settings, keep_versions: k }),
+      k === null ? t("Tüm sürümler saklanacak.") : t("Her dosyanın son {n} sürümü saklanacak; eskileri boştayken temizlenir.", { n: k }),
+    );
+  }
+  function toggleInvite() {
+    run(() => api.setTeamSettings({ ...team.settings, members_can_invite: !team.settings.members_can_invite }));
+  }
+  function invite() {
+    m.inviteOpen = true;
+    if (m.invite.kind !== "open") m.newInvite();
+  }
+
   async function leave() {
     try {
       await api.leave();
@@ -19,29 +99,78 @@
       m.notify(String(e), "error");
     }
   }
-  const members = $derived(m.team?.members ?? []);
-  const online = $derived(members.filter((p) => p.me || p.online === true).length);
   async function clear() {
     const n = await api.clearCache().catch(() => 0);
     m.notify(t("{size} yer açıldı.", { size: bytes(n) }));
   }
+
+  $effect(() => {
+    if (!sheet) return;
+    const back = (ev: Event) => {
+      ev.preventDefault();
+      sheet = null;
+    };
+    window.addEventListener("rustsync-back", back);
+    return () => window.removeEventListener("rustsync-back", back);
+  });
 </script>
 
+{#if team}
 <section class="team">
-  <!-- Ekip adı zaten üst çubukta; burada üye sayısı ve tek parça bir liste yeter (her üye ayrı kart kalabalıktı). -->
   <div class="head">
-    <h2>{t("Ekip")}</h2>
-    <p class="muted">{t("{n} üye", { n: members.length })} · {t("{n} çevrim içi", { n: online })}</p>
+    <div class="crest" aria-hidden="true">{team.name.slice(0, 1).toUpperCase()}</div>
+    <div class="grow">
+      {#if team.can_manage}
+        <input class="rename" bind:value={teamName} maxlength="60" aria-label={t("Ekip adı")} onkeydown={(e) => e.key === "Enter" && (e.currentTarget as HTMLInputElement).blur()} onblur={rename} />
+      {:else}
+        <h2>{team.name}</h2>
+      {/if}
+      <p class="muted">{t("{n} üye", { n: members.length })} · {t("{n} çevrim içi", { n: online })} · <span class="role r-{team.my_role}">{t(ROLE_NAME[team.my_role])}</span></p>
+    </div>
   </div>
+  {#if team.can_invite}
+    <button class="primary big" onclick={invite}>
+      <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14" /></svg>
+      {t("Davet et")}
+    </button>
+  {/if}
+
+  <h3 class="sub">{t("Üyeler")}</h3>
   <ul class="list">
     {#each members as p (p.id)}
       <li>
-        <Avatar id={p.id} name={p.name} size={34} online={p.me ? true : p.online === true} />
-        <span class="nm">{p.name}</span>
-        {#if p.me}<span class="faint small">{t("bu telefon")}</span>{:else if p.online !== true}<span class="faint small">{t("Çevrim dışı")}</span>{/if}
+        <button class="mrow" disabled={!canAct(p)} onclick={() => openSheet(p)}>
+          <Avatar id={p.id} name={p.name} size={34} online={p.me ? true : p.online === true} />
+          <span class="who">
+            <span class="nm">{p.name}{#if p.me}<span class="faint">&nbsp;{t("(sen)")}</span>{/if}</span>
+            <span class="faint small">
+              {p.me ? t("bu telefon") : p.online ? t("Çevrim içi") : p.online === false ? t("Çevrim dışı") : t("Bakılıyor")}{#if p.joined_at}&nbsp;· {joined(p.joined_at)}{/if}
+            </span>
+          </span>
+          {#if p.role && p.role !== "member"}<span class="role r-{p.role}">{t(ROLE_NAME[p.role])}</span>{/if}
+          {#if canAct(p)}<span class="dots" aria-hidden="true">⋯</span>{/if}
+        </button>
       </li>
     {/each}
   </ul>
+
+  <h3 class="sub">{t("Ekip kuralları")}</h3>
+  <div class="list">
+    <div class="rule">
+      <span class="nm">{t("Üyeler davet edebilsin")}</span>
+      <button class="toggle" class:on={team.settings.members_can_invite} role="switch" aria-checked={team.settings.members_can_invite} aria-label={t("Üyeler davet edebilsin")} disabled={!team.can_manage || busy} onclick={toggleInvite}><span class="knob"></span>{team.settings.members_can_invite ? t("Açık") : t("Kapalı")}</button>
+    </div>
+    <div class="rule col">
+      <span class="nm">{t("Sürüm geçmişi")}</span>
+      <span class="faint small">{t("Her dosyanın kaç eski sürümü tutulsun? Az tutmak yer kazandırır. Son 48 saatin sürümleri ve dosyaların şu anki hâli her zaman korunur.")}</span>
+      <div class="seg wrap" role="radiogroup" aria-label={t("Saklanacak sürüm sayısı")}>
+        {#each KEEP as k (k)}
+          <button role="radio" aria-checked={team.settings.keep_versions === k} class:on={team.settings.keep_versions === k} disabled={!team.can_manage || busy} onclick={() => setKeep(k)}>{k === null ? t("Hepsi") : k}</button>
+        {/each}
+      </div>
+    </div>
+    {#if !team.can_manage}<p class="faint small pad">{t("Sadece sahip ve yöneticiler değiştirebilir")}</p>{/if}
+  </div>
 
   <h3 class="sub">{t("Bu telefon")}</h3>
   <div class="list">
@@ -57,7 +186,7 @@
 
   {#if confirmLeave}
     <div class="confirm">
-      <p>{t("Bu telefon ekipten çıkar. Bilgisayarlardaki dosyalara bir şey olmaz; tekrar katılmak için yeni davet kodu gerekir.")}</p>
+      <p>{isOwner ? t("Ekibin sahibi sensin. Ayrılırsan ekip diğer üyelerle sürer; tekrar katılmak için yeni davet kodu gerekir.") : t("Bu telefon ekipten çıkar. Bilgisayarlardaki dosyalara bir şey olmaz; tekrar katılmak için yeni davet kodu gerekir.")}</p>
       <div class="row">
         <button onclick={() => (confirmLeave = false)}>{t("Vazgeç")}</button>
         <button class="danger" onclick={leave}>{t("Ekipten ayrıl")}</button>
@@ -66,28 +195,77 @@
   {:else}
     <button class="danger" onclick={() => (confirmLeave = true)}>{t("Ekipten ayrıl")}</button>
   {/if}
-  <p class="faint small">RustSync {version}</p>
+  <p class="faint small center">RustSync {version}</p>
 </section>
+{/if}
+
+{#if sheet}
+  {@const p = sheet}
+  <div class="backdrop" role="presentation" onclick={() => (sheet = null)}>
+    <div class="sheet" role="dialog" aria-modal="true" tabindex="-1" onclick={(e) => e.stopPropagation()} onkeydown={(e) => e.key === "Escape" && (sheet = null)}>
+      <span class="grip" aria-hidden="true"></span>
+      <div class="sh-head">
+        <Avatar id={p.id} name={p.name} size={40} online={p.online === true} />
+        <div><b>{p.name}</b><div class="faint small">{t(ROLE_NAME[p.role])}</div></div>
+      </div>
+      {#if isOwner && p.role === "member"}
+        <button class="act" disabled={busy} onclick={() => setRole(p, "admin")}>{t("Yönetici yap")}</button>
+      {:else if isOwner && p.role === "admin"}
+        <button class="act" disabled={busy} onclick={() => setRole(p, "member")}>{t("Üyeliğe indir")}</button>
+      {/if}
+      {#if canRemove(p)}
+        <button class="act bad" disabled={busy} onclick={() => kick(p)}>{confirmKick ? t("Emin misin? Çıkar") : t("Ekipten çıkar")}</button>
+      {/if}
+      <button class="act" onclick={() => (sheet = null)}>{t("Vazgeç")}</button>
+    </div>
+  </div>
+{/if}
+
+{#if m.inviteOpen}<InviteSheet />{/if}
 
 <style>
-  .team { display: flex; flex-direction: column; gap: 14px; padding: 18px 16px; height: 100%; overflow: auto; }
-  .head h2 { margin: 0; }
-  .head p { margin: 2px 0 0; font-size: 13.5px; }
+  .team { display: flex; flex-direction: column; gap: 14px; padding: 18px 16px; height: 100%; overflow: auto; box-sizing: border-box; }
+  .team > * { flex-shrink: 0; }
+  .head { display: flex; align-items: center; gap: 14px; }
+  .crest { width: 50px; height: 50px; border-radius: 14px; display: grid; place-items: center; font-family: var(--display); font-size: 23px; font-weight: 700; color: #fff; background: linear-gradient(135deg, var(--accent), #3a5fd0); flex: none; }
+  .grow { flex: 1; min-width: 0; }
+  .head h2 { margin: 0; font-size: 21px; }
+  .head p { margin: 3px 0 0; font-size: 13px; }
+  .rename { width: 100%; box-sizing: border-box; font-family: var(--display); font-size: 20px; font-weight: 650; height: 38px; padding: 0 8px; margin-left: -9px; border: 1px solid transparent; background: transparent; border-radius: 9px; }
+  .rename:focus { border-color: var(--accent); background: var(--ink); outline: none; }
+  .big { height: 48px; font-size: 15px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+  .role { font-size: 11.5px; font-weight: 600; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--line); color: var(--muted); white-space: nowrap; }
+  .r-owner { color: #f5c451; border-color: rgba(245, 196, 81, 0.4); }
+  .r-admin { color: var(--accent-hi); border-color: rgba(91, 140, 255, 0.4); }
   .sub { margin: 8px 0 -4px; font-size: 12px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--faint); }
   /* tek çerçeveli liste: satırlar arasında ince çizgi */
   .list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: 14px; background: var(--ink-2); overflow: hidden; }
   .list > * + * { border-top: 1px solid var(--line); }
-  .list li, .item { display: flex; align-items: center; gap: 12px; padding: 10px 14px; min-height: 52px; box-sizing: border-box; }
+  .mrow { all: unset; box-sizing: border-box; width: 100%; display: flex; align-items: center; gap: 12px; padding: 9px 14px; min-height: 58px; }
+  .mrow:not(:disabled):active { background: rgba(255, 255, 255, 0.04); }
+  .who { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+  .dots { color: var(--muted); font-size: 18px; padding: 0 2px; }
+  .item, .rule { display: flex; align-items: center; gap: 12px; padding: 10px 14px; min-height: 52px; box-sizing: border-box; }
+  .rule.col { flex-direction: column; align-items: stretch; gap: 8px; padding: 12px 14px; }
+  .pad { padding: 8px 14px; margin: 0; }
   .item.link { all: unset; box-sizing: border-box; display: flex; align-items: center; padding: 0 14px; min-height: 52px; font-size: 15px; width: 100%; }
-  .item + .item.link { border-top: 1px solid var(--line); }
   .item.link:active { background: rgba(255, 255, 255, 0.04); }
   .nm { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 15px; }
   .seg { display: flex; gap: 4px; padding: 3px; border-radius: 10px; background: var(--ink); border: 1px solid var(--line); }
-  .seg button { min-height: 0; height: 32px; padding: 0 12px; border: 0; background: transparent; font-size: 13.5px; }
+  .seg.wrap { flex-wrap: wrap; }
+  .seg button { min-height: 0; height: 34px; padding: 0 12px; border: 0; background: transparent; font-size: 13.5px; flex: 1; }
   .seg button.on { color: #fff; background: var(--accent); }
-  button { min-height: 46px; }
+  .danger { min-height: 46px; }
   .confirm { display: flex; flex-direction: column; gap: 10px; padding: 12px; border-radius: 12px; border: 1px solid rgba(248, 113, 113, 0.4); background: rgba(248, 113, 113, 0.06); }
+  .confirm p { margin: 0; }
   .row { display: flex; gap: 8px; }
-  .row button { flex: 1; }
-  .small { text-align: center; font-size: 12px; }
+  .row button { flex: 1; min-height: 46px; }
+  .small { font-size: 12px; }
+  .center { text-align: center; }
+  .backdrop { position: fixed; inset: 0; z-index: 30; background: rgba(5, 7, 12, 0.72); display: flex; align-items: flex-end; }
+  .sheet { width: 100%; box-sizing: border-box; display: flex; flex-direction: column; gap: 8px; padding: 10px 16px calc(18px + env(safe-area-inset-bottom)); background: var(--ink-2); border-top: 1px solid var(--line-strong); border-radius: 20px 20px 0 0; }
+  .grip { align-self: center; width: 40px; height: 4px; border-radius: 2px; background: var(--line-strong); margin-bottom: 4px; }
+  .sh-head { display: flex; align-items: center; gap: 12px; padding: 4px 2px 8px; }
+  .act { min-height: 50px; font-size: 15px; }
+  .act.bad { color: var(--bad); border-color: rgba(248, 113, 113, 0.4); }
 </style>

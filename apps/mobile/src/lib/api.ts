@@ -1,8 +1,17 @@
 import { Channel, invoke } from "@tauri-apps/api/core";
 
-export type Member = { id: string; name: string; me: boolean; online: boolean | null; in_voice: boolean; voice_connected: boolean; folders: string[] };
-export type TeamFolder = { id: string; name: string; shared_by: string; joined: boolean; synced_by: string[] };
-export type Team = { id: string; name: string; members: Member[]; folders: TeamFolder[] };
+export type Role = "owner" | "admin" | "member";
+export type Member = {
+  id: string; name: string; me: boolean; online: boolean | null; in_voice: boolean; voice_connected: boolean; folders: string[];
+  role: Role; joined_at: number;
+};
+export type TeamFolder = { id: string; name: string; shared_by: string; joined: boolean; mine?: boolean; synced_by: string[] };
+export type TeamSettings = { keep_versions: number | null; members_can_invite: boolean };
+export type Team = {
+  id: string; name: string; members: Member[]; folders: TeamFolder[];
+  settings: TeamSettings; my_role: Role; can_manage: boolean; can_invite: boolean;
+};
+export type Invite = { ticket: string; expires_at: number };
 export type Status = { name: string; me: string; team: Team | null };
 export type Attachment = { name: string; path: string; size: number; mime: string; kind: string; duration_ms?: number };
 export type ChatReaction = { emoji: string; count: number; mine: boolean; names: string[] };
@@ -20,6 +29,14 @@ export const api = {
   setName: (name: string) => invoke<void>("m_set_name", { name }),
   join: (code: string) => invoke<void>("m_join", { code }),
   leave: () => invoke<void>("m_leave"),
+  createTeam: (name: string) => invoke<void>("m_create_team", { name }),
+  renameTeam: (name: string) => invoke<void>("m_rename_team", { name }),
+  createInvite: () => invoke<Invite>("m_create_invite"),
+  cancelInvite: () => invoke<void>("m_cancel_invite"),
+  removeMember: (memberId: string) => invoke<void>("m_remove_member", { memberId }),
+  setRole: (memberId: string, role: Role) => invoke<void>("m_set_role", { memberId, role }),
+  setTeamSettings: (settings: TeamSettings) => invoke<void>("m_set_team_settings", { settings }),
+  searchChat: (query: string, limit = 100) => invoke<Chat[]>("search_chat", { query, limit }),
   chat: (limit = 300) => invoke<Chat[]>("get_chat", { limit }),
   send: (text: string, replyTo?: string | null) => invoke<Chat>("send_chat", { text, replyTo: replyTo ?? null }),
   edit: (id: string, text: string) => invoke<Chat>("edit_chat", { id, text }),

@@ -714,13 +714,14 @@ Ekipte olmayan birine bir dosya göndermek için:
 ### Telefon (Android)
 
 1. [Son sürümün](https://github.com/Watercityli/rustsync/releases/latest) altındaki `RustSync-Android.apk` dosyasını telefonuna indir ve kur (Android 8 ya da üstü). Telefon bilinmeyen kaynaktan kurulum için izin isteyebilir.
-2. Bilgisayardaki RustSync'te **Davet et**'e bas, telefonda adını yaz ve RS ile başlayan kodu 5 kutuya gir.
+2. Ekipteki bir cihazda **Davet et**'e bas, telefonda adını yaz ve RS ile başlayan kodu 5 kutuya gir. Ya da telefonda **Ekip kur** sekmesinden yeni bir ekip kur; telefon ekibin sahibi olur.
 3. Alttaki sekmeler: **Dosyalar**, **Sohbet**, **Ses**, **Ekip**.
 
 - **Dosyalar:** Paylaşılan klasörleri gezersin. Dosyalar telefona inmez; açtığın dosya ekipteki, o klasörü tutan ve açık olan bir bilgisayardan doğrulanarak gelir. Fotoğraf, video, ses ve 2 MB'a kadar metin dosyaları uygulamanın içinde açılır. 2 GB'a kadar dosya açılır. Açılanlar en fazla 1 GB'lık bir önbellekte durur (dolunca en eskiler silinir), **Ekip → Açılan dosyaların önbelleğini temizle** ile hepsi silinir. Klasörü tutan bilgisayarların hepsi kapalıysa bunu söyler.
 - **Yükleme:** Bir klasörün içindeyken üstteki yukarı ok simgesine bas ve telefondan dosya seç. Seçilenler sırayla gider: önce telefonda hazırlanır, sonra bilgisayara gönderilir; her birinin ilerlemesi listede görünür, istersen ✕ ile vazgeçersin. Dosya klasörü tutan açık bir bilgisayara iner (özeti tutmazsa atılır), aynı ad varsa yeni bir ad alır, sonra senkronla herkese gider. Geçmişte o dosyayı ekleyen olarak o bilgisayar görünür. En fazla 4 GB.
-- **Sohbet:** Ekip sohbetini okur ve yazarsın; fotoğraf eklerini açarsın.
+- **Sohbet:** Ekip sohbetini okur ve yazarsın; fotoğraf eklerini açarsın. Sağ üstteki büyüteçle bütün sohbet geçmişinde ararsın.
 - **Ses:** Ses kanalına katılırsın; mikrofon izni ilk seferde sorulur. Uygulama arka plana alınınca Android sesi kesebilir.
+- **Ekip:** Bilgisayardaki Ekip ayarlarının aynısı. **Davet et** ile RS kodunu oluşturur, kopyalar ya da Android'in **Paylaş** menüsüyle (WhatsApp, Telegram…) gönderirsin. Bir üyeye dokununca yönetici yapabilir ya da ekipten çıkarabilirsin (rolüne göre). Ekip adını, üyelerin davet edip edemeyeceğini ve kaç eski sürüm saklanacağını buradan değiştirirsin.
 
 Telefon klasörleri senkronlamaz ve var olan dosyaları değiştirmez; bakar ve yeni dosya yükler. Ekran paylaşımı, kamera, uzaktan kontrol ve birlikte düzenleme şimdilik sadece bilgisayarda.
 

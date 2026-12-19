@@ -656,13 +656,14 @@ To send a file to someone who isn't on the team:
 ### Phone (Android)
 
 1. Download `RustSync-Android.apk` from the [latest release](https://github.com/Watercityli/rustsync/releases/latest) to your phone and install it (Android 8 or later). The phone may ask you to allow installs from this source.
-2. In RustSync on your computer click **Invite**; on the phone type your name and enter the code that starts with RS into the 5 boxes.
+2. On any device in the team click **Invite**; on the phone type your name and enter the code that starts with RS into the 5 boxes. Or create a new team on the phone under **Create team**; the phone becomes its owner.
 3. Tabs at the bottom: **Files**, **Chat**, **Voice**, **Team**.
 
 - **Files:** Browse the shared folders. Files aren't downloaded to the phone; the one you open comes, verified, from a team computer that holds that folder and is online. Photos, videos, audio and text files up to 2 MB open inside the app. Files up to 2 GB open. Opened files sit in a cache of at most 1 GB (the oldest go when it fills), and **Team → Clear the cache of opened files** removes them all. If every computer holding the folder is off, it tells you.
 - **Upload:** Inside a folder, tap the up-arrow icon at the top and pick files on the phone. They go one by one: first prepared on the phone, then sent to the computer; each shows its progress in the list and ✕ cancels it. The file lands on an online computer that holds the folder (it's dropped if the checksum doesn't match), gets a new name if the name is taken, and then sync takes it to everyone. In history, that computer shows as the one that added it. Up to 4 GB.
-- **Chat:** Read and write in the team chat; open photo attachments.
+- **Chat:** Read and write in the team chat; open photo attachments. The magnifier at the top right searches the whole chat history.
 - **Voice:** Join the voice channel; it asks for microphone permission the first time. Android may cut audio when the app goes to the background.
+- **Team:** The same as Team settings on the computer. **Invite** creates the RS code; copy it or send it with Android's **Share** menu (WhatsApp, Telegram…). Tap a member to make them an admin or remove them from the team (depending on your role). Change the team name, whether members can invite, and how many old versions are kept.
 
 The phone doesn't sync folders or change existing files; it looks and uploads new files. Screen sharing, camera, remote control and editing together are on the computer only for now.
 

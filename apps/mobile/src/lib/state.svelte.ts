@@ -1,7 +1,12 @@
 import { listen } from "@tauri-apps/api/event";
-import { api, type Chat, type Status } from "./api";
+import { api, type Chat, type Invite, type Status } from "./api";
+import { t } from "../../../desktop/src/lib/i18n.svelte";
 
 export type Tab = "dosyalar" | "sohbet" | "ses" | "ekip";
+export type InviteState =
+  | { kind: "none" }
+  | { kind: "open"; invite: Invite }
+  | { kind: "closed"; reason: "used" | "expired" | "failed" | "cancelled" };
 
 class MobileState {
   ready = $state(false);
@@ -11,6 +16,9 @@ class MobileState {
   /** Okunmamış sohbet mesajı sayısı (sohbet sekmesi açık değilken). */
   unread = $state(0);
   toast = $state<{ text: string; kind: "ok" | "error" } | null>(null);
+  /** Davet kodu penceresi (bilgisayardakiyle aynı mantık: 2 dakika, tek kullanımlık). */
+  invite = $state<InviteState>({ kind: "none" });
+  inviteOpen = $state(false);
   private toastTimer: ReturnType<typeof setTimeout> | undefined;
   private refreshing: Promise<void> | null = null;
 
@@ -40,6 +48,13 @@ class MobileState {
       // bu yüzden telefonda yeni mesajlar uygulama yeniden açılana kadar görünmüyordu). İkisini de anlıyoruz.
       const kind = typeof p === "string" ? p : typeof p.type === "string" ? p.type : Object.keys(p)[0];
       if (kind === "TeamChanged" || kind === "PeerOnline" || kind === "InviteClosed") this.refresh();
+      if (kind === "InviteClosed" && typeof p === "object" && this.invite.kind === "open") {
+        // Kod kullanıldıysa yeni gelen birkaç saniye içinde üye listesinde belirir.
+        const r = String(p.reason ?? "");
+        const reason = r === "used" ? "used" : r.startsWith("failed") ? "failed" : r === "cancelled" ? "cancelled" : "expired";
+        this.invite = { kind: "closed", reason };
+        if (reason === "used") this.notify(t("Davet kodu kullanıldı; yeni üye ekibe katılıyor."));
+      }
       if (kind === "ChatChanged") this.reloadChat();
       else if (kind === "Chat" && typeof p === "object") {
         const c = (typeof p.type === "string" ? p : p.Chat) as Chat;
@@ -77,6 +92,16 @@ class MobileState {
       }
     })();
     return this.refreshing;
+  }
+
+  /** Yeni davet kodu ister; öncekini geçersiz kılar. */
+  async newInvite() {
+    try {
+      this.invite = { kind: "open", invite: await api.createInvite() };
+    } catch (e) {
+      this.invite = { kind: "none" };
+      this.notify(String(e), "error");
+    }
   }
 
   notify(text: string, kind: "ok" | "error" = "ok") {
