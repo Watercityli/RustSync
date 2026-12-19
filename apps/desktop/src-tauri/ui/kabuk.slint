@@ -155,8 +155,9 @@ component EkipSecici inherits Rectangle {
                     sat := TouchArea {
                         mouse-cursor: pointer;
                         clicked => {
-                            menu.close();
+                            // önce çağır sonra kapat: popup kapanınca içindeki p/k boşalıyor, id "" gidiyordu
                             Kabuk.ekip-sec(p.id);
+                            menu.close();
                         }
                     }
                 }
@@ -241,6 +242,8 @@ component KlasorSatir inherits Rectangle {
     background: aktif ? #ffffff13 : ta.has-hover ? #ffffff0b : transparent;
     border-width: aktif ? 1px : 0px;
     border-color: Tema.line;
+    // Menü satırlarında önce işlemi çağırıp sonra kapatıyoruz: kapatınca popup yok oluyor ve ardından
+    // okunan k.id boş geliyordu, menüdeki hiçbir işlem çalışmıyordu.
     menu := PopupWindow {
         x: parent.width - 30px;
         y: parent.height - 2px;
@@ -253,12 +256,12 @@ component KlasorSatir inherits Rectangle {
                 Text { text: k.ad; color: Tema.faint; font-size: 11.5px; font-weight: 600; height: 26px; vertical-alignment: center; x: 10px; overflow: elide; width: parent.width - 20px; }
                 if !kaldir-sor: VerticalLayout {
                     spacing: 1px;
-                    MenuSatiri { ikon: Ikonlar.sync; yazi: Dil.t("Şimdi senkronla"); tik => { menu.close(); Kabuk.klasor-islem(k.id, "senkron"); } }
-                    MenuSatiri { ikon: Ikonlar.folder; yazi: Dil.t("Klasörü aç"); tik => { menu.close(); Kabuk.klasor-islem(k.id, "ac"); } }
-                    MenuSatiri { ikon: Ikonlar.sync; yazi: k.otomatik ? Dil.t("Otomatik senkronu kapat") : Dil.t("Otomatik senkronu aç"); tik => { menu.close(); Kabuk.klasor-islem(k.id, "otomatik"); } }
-                    MenuSatiri { ikon: Ikonlar.gecmis; yazi: Dil.t("Geçmişi göster"); tik => { menu.close(); Kabuk.klasor-islem(k.id, "gecmis"); } }
-                    MenuSatiri { ikon: Ikonlar.eye-off; yazi: Dil.t("Hariç tutulanlar"); tik => { menu.close(); Kabuk.klasor-islem(k.id, "haric"); } }
-                    MenuSatiri { ikon: Ikonlar.ayarlar; yazi: Dil.t("Klasör ayarları"); tik => { menu.close(); Kabuk.klasor-islem(k.id, "ayarlar"); } }
+                    MenuSatiri { ikon: Ikonlar.sync; yazi: Dil.t("Şimdi senkronla"); tik => { Kabuk.klasor-islem(k.id, "senkron"); menu.close(); } }
+                    MenuSatiri { ikon: Ikonlar.folder; yazi: Dil.t("Klasörü aç"); tik => { Kabuk.klasor-islem(k.id, "ac"); menu.close(); } }
+                    MenuSatiri { ikon: Ikonlar.sync; yazi: k.otomatik ? Dil.t("Otomatik senkronu kapat") : Dil.t("Otomatik senkronu aç"); tik => { Kabuk.klasor-islem(k.id, "otomatik"); menu.close(); } }
+                    MenuSatiri { ikon: Ikonlar.gecmis; yazi: Dil.t("Geçmişi göster"); tik => { Kabuk.klasor-islem(k.id, "gecmis"); menu.close(); } }
+                    MenuSatiri { ikon: Ikonlar.eye-off; yazi: Dil.t("Hariç tutulanlar"); tik => { Kabuk.klasor-islem(k.id, "haric"); menu.close(); } }
+                    MenuSatiri { ikon: Ikonlar.ayarlar; yazi: Dil.t("Klasör ayarları"); tik => { Kabuk.klasor-islem(k.id, "ayarlar"); menu.close(); } }
                     Cizgi { }
                     MenuSatiri { ikon: Ikonlar.trash; tehlike: true; yazi: Dil.t("RustSync'ten kaldır…"); tik => { kaldir-sor = true; } }
                 }
@@ -269,13 +272,13 @@ component KlasorSatir inherits Rectangle {
                         tehlike: true;
                         yazi: Dil.t("RustSync'ten kaldır");
                         alt: Dil.t("Bu bilgisayarda hiçbir ekipte senkronlanmaz. Ekiptekiler devam eder.");
-                        tik => { menu.close(); kaldir-sor = false; Kabuk.klasor-islem(k.id, "kaldir"); }
+                        tik => { Kabuk.klasor-islem(k.id, "kaldir"); kaldir-sor = false; menu.close(); }
                     }
                     if k.benim: MenuSatiri {
                         tehlike: true;
                         yazi: Dil.t("Kaldır ve paylaşımı herkes için kapat");
                         alt: Dil.t("Ekip listesinden de kalkar, kimse yeni katılamaz.");
-                        tik => { menu.close(); kaldir-sor = false; Kabuk.klasor-islem(k.id, "kaldir-paylasim"); }
+                        tik => { Kabuk.klasor-islem(k.id, "kaldir-paylasim"); kaldir-sor = false; menu.close(); }
                     }
                     MenuSatiri { yazi: Dil.t("Vazgeç"); tik => { kaldir-sor = false; } }
                 }
