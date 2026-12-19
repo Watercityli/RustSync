@@ -14,7 +14,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Watercityli/rustsync/releases/latest"><img src="https://img.shields.io/badge/version-0.9.39-5b8cff" alt="Version 0.9.39" /></a>
+  <a href="https://github.com/Watercityli/rustsync/releases/latest"><img src="https://img.shields.io/badge/version-0.9.40-5b8cff" alt="Version 0.9.40" /></a>
   <img src="https://img.shields.io/badge/platform-Windows%20%C2%B7%20Linux%20%C2%B7%20macOS%20%C2%B7%20Android-5b8cff" alt="Platform: Windows · Linux · macOS · Android" />
   <img src="https://img.shields.io/badge/core-Rust-dea584" alt="Core: Rust" />
   <img src="https://img.shields.io/badge/UI-Tauri%202%20%2B%20Svelte%205-24c8db" alt="UI: Tauri 2 + Svelte 5" />
@@ -58,6 +58,16 @@ Ask OneDrive to share a single project folder and it starts backing up your Desk
 <summary><b>New in 0.9</b></summary>
 
 <details open>
+<summary><b>0.9.40</b></summary>
+
+- 📱 **Create a team from the phone:** The phone's start screen now has **Join with invite** and **Create team**. A team you create on the phone is owned by the phone; add computers and other phones with an invite code.
+- 🔑 **Invite from the phone:** **Invite** in the **Team** tab creates the same RS code as on the computer (2 minutes, single use, time left shown in a ring). Copy it or send it with Android's **Share** menu to WhatsApp, Telegram or SMS.
+- 👥 **Team management on the phone:** Members' roles and join dates are shown. Tap a member to **Make admin**, **Demote to member** or **Remove from team**, depending on your role. The team name, "Members can invite" and the number of kept versions can be changed from the phone too.
+- 🔎 **Chat search on the phone:** The magnifier at the top right of chat searches the whole history; tap a result to jump to the message.
+
+</details>
+
+<details>
 <summary><b>0.9.39</b></summary>
 
 - ⎋ The invite, version history, send-by-link and receive-by-link windows, and the enlarged image in chat now close with Escape; before, you had to click inside them first.
@@ -840,7 +850,7 @@ rustsync/
 
 ## Status
 
-Version **0.9.39**. More than 200 automated tests run on Linux, Windows and macOS for every push, and the Windows, Linux, macOS and Android apps are built on every push too. What they verify:
+Version **0.9.40**. More than 200 automated tests run on Linux, Windows and macOS for every push, and the Windows, Linux, macOS and Android apps are built on every push too. What they verify:
 
 - **Data integrity:** Every kind of file (binary, empty, large, Unicode-named, paths over 260 characters) arrives bit for bit. A transfer cut off midway completes intact after the app reopens. Simultaneous edits are never lost; an update to a locked file on Windows is written once the lock is released.
 - **Sync:** Merging, conflicts, interrupted and concurrent syncs, syncing after old versions are cleaned up, randomized stress tests on 2 and 3 devices (everyone converges, no version is lost) and end-to-end team sync between three engines over a real network. The stress tests can run with more scenarios on demand (`FUZZ_SEEDS=1000 cargo test --release -p rustsync-core --test fuzz`).

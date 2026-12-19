@@ -6517,7 +6517,7 @@ dependencies = [
 
 [[package]]
 name = "rustsync"
-version = "0.9.39"
+version = "0.9.40"
 dependencies = [
  "anyhow",
  "chrono",
@@ -6545,7 +6545,7 @@ dependencies = [
 
 [[package]]
 name = "rustsync-capture"
-version = "0.9.39"
+version = "0.9.40"
 dependencies = [
  "openh264",
  "serde",
@@ -6555,7 +6555,7 @@ dependencies = [
 
 [[package]]
 name = "rustsync-core"
-version = "0.9.39"
+version = "0.9.40"
 dependencies = [
  "anyhow",
  "blake3",
@@ -6580,7 +6580,7 @@ dependencies = [
 
 [[package]]
 name = "rustsync-mobile"
-version = "0.9.39"
+version = "0.9.40"
 dependencies = [
  "blake3",
  "rustsync-core",
