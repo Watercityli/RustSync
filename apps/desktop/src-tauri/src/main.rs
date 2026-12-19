@@ -261,7 +261,10 @@ fn yerlestir(w: &tauri::WebviewWindow, g: native::Geo) {
 /// gizleniyor; Genel sekmesine dönünce tersi oluyor (native_don). Pencere zaten varsa o ekrana geçer.
 pub(crate) fn canli_ac(app: &AppHandle, rota: &str) {
     #[cfg(not(target_os = "macos"))]
-    let geo = if native::acik() { native::geometri() } else { None };
+    // yerel kapalıysa (tepside) da en son nerede durduysa orada açılsın, rastgele yerde değil;
+    // ama canlı zaten öndeyse kullanıcının koyduğu yerde kalsın
+    let canli_onde = app.get_webview_window("canli").is_some_and(|w| w.is_visible().unwrap_or(false));
+    let geo = if native::acik() || !canli_onde { native::geometri() } else { None };
     #[cfg(not(target_os = "macos"))]
     if geo.is_some() {
         // Canlı zaten öndeyse (tepsiden ayarlar mesela) eski taban ve taşıma bilgisi kalsın.
@@ -465,13 +468,19 @@ pub(crate) fn update_tray(app: &AppHandle, ev: &EngineEvent) {
 fn main() {
     let app = tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|app, args, _cwd| {
-            show_window(app);
+            // Gezginden "sürüm geçmişi" ile gelindiyse doğrudan o ekranı aç; önce yereli gösterince
+            // yerel bir an görünüp kayboluyordu.
             #[cfg(not(target_os = "macos"))]
             if explorer::open_from_args(app, &args) {
                 canli_ac(app, "surum");
+            } else {
+                show_window(app);
             }
             #[cfg(target_os = "macos")]
-            explorer::open_from_args(app, &args);
+            {
+                show_window(app);
+                explorer::open_from_args(app, &args);
+            }
         }))
         .plugin(tauri_plugin_autostart::init(tauri_plugin_autostart::MacosLauncher::LaunchAgent, Some(vec!["--hidden"])))
         .plugin(tauri_plugin_dialog::init())
@@ -571,8 +580,10 @@ fn main() {
 
             #[cfg(not(target_os = "macos"))]
             {
-                native::baslat(app.handle(), !gizli);
-                if app.state::<explorer::PendingHistory>().0.lock().unwrap().is_some() {
+                // gezginden sürüm geçmişiyle açıldıysa yerel gizli başlasın, sadece o ekran gelsin
+                let gecmis = app.state::<explorer::PendingHistory>().0.lock().unwrap().is_some();
+                native::baslat(app.handle(), !gizli && !gecmis);
+                if gecmis {
                     canli_ac(app.handle(), "surum");
                 }
             }
