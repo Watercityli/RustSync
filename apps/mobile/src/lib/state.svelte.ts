@@ -1,5 +1,5 @@
 import { listen } from "@tauri-apps/api/event";
-import { api, type Chat, type Invite, type Status } from "./api";
+import { api, type Chat, type FolderState, type Invite, type LocalFolder, type Status } from "./api";
 import { t } from "../../../desktop/src/lib/i18n.svelte";
 
 export type Tab = "dosyalar" | "sohbet" | "ses" | "ekip";
@@ -18,6 +18,12 @@ class MobileState {
   toast = $state<{ text: string; kind: "ok" | "error" } | null>(null);
   /** Davet kodu penceresi (bilgisayardakiyle aynı mantık: 2 dakika, tek kullanımlık). */
   invite = $state<InviteState>({ kind: "none" });
+  /** Telefonda senkronlanan klasörler (bilgisayardaki gibi gerçek kopya). */
+  folders = $state<LocalFolder[]>([]);
+  /** Senkron duraklatıldıysa bitiş zamanı (null: sürdürülene kadar). */
+  paused = $state<{ until: number | null } | null>(null);
+  /** Bir klasörde dosyalar değişti (gelen ya da giden): açık liste yenilensin. Sayaç. */
+  changedTick = $state(0);
   inviteOpen = $state(false);
   private toastTimer: ReturnType<typeof setTimeout> | undefined;
   private refreshing: Promise<void> | null = null;
@@ -38,8 +44,16 @@ class MobileState {
     if (this.chat.some((x) => x.reply?.id === c.id)) this.reloadChat();
   }
 
+  /** Telefondaki klasör listesini yeniden okur. */
+  async loadFolders() {
+    this.folders = await api.folders().catch(() => this.folders);
+    const ps = await api.pauseState().catch(() => null);
+    if (ps) this.paused = ps.paused ? { until: ps.until } : null;
+  }
+
   async start() {
     await this.refresh();
+    await this.loadFolders();
     if (this.team) this.chat = await api.chat().catch(() => []);
     this.ready = true;
     await listen<Record<string, unknown> | string>("engine-event", (e) => {
@@ -55,6 +69,17 @@ class MobileState {
         this.invite = { kind: "closed", reason };
         if (reason === "used") this.notify(t("Davet kodu kullanıldı; yeni üye ekibe katılıyor."));
       }
+      if (kind === "TeamChanged") this.loadFolders();
+      if (kind === "State" && typeof p === "object") {
+        const id = String(p.folder);
+        const st = p.state as FolderState;
+        const f = this.folders.find((x) => x.id === id);
+        if (f) f.state = st;
+        else this.loadFolders();
+        if (st.type === "Synced") this.changedTick++;
+      }
+      if (kind === "Delivered") this.changedTick++;
+      if (kind === "PauseChanged" && typeof p === "object") this.paused = p.paused ? { until: (p.until as number | null) ?? null } : null;
       if (kind === "ChatChanged") this.reloadChat();
       else if (kind === "Chat" && typeof p === "object") {
         const c = (typeof p.type === "string" ? p : p.Chat) as Chat;

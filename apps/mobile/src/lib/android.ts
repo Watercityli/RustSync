@@ -4,9 +4,8 @@
 
 type Bridge = {
   share?: (text: string) => void;
-  hasAllFiles?: () => boolean;
-  askAllFiles?: () => void;
   openFile?: (path: string, mime: string) => boolean;
+  shareFile?: (path: string, mime: string) => boolean;
 };
 
 const bridge = (): Bridge | undefined => (window as unknown as { RustSyncAndroid?: Bridge }).RustSyncAndroid;
@@ -19,5 +18,25 @@ export function androidShare(text: string) {
     bridge()?.share?.(text);
   } catch {
     /* köprü yoksa bir şey yapma */
+  }
+}
+
+export const canOpenFiles = () => typeof bridge()?.openFile === "function";
+
+/** Dosyayı telefondaki başka bir uygulamayla açar (galeri, PDF okuyucu...). Açamazsa false. */
+export function openWith(path: string, mime: string): boolean {
+  try {
+    return bridge()?.openFile?.(path, mime) ?? false;
+  } catch {
+    return false;
+  }
+}
+
+/** Dosyayı Android'in Paylaş menüsüyle gönderir. */
+export function shareFile(path: string, mime: string): boolean {
+  try {
+    return bridge()?.shareFile?.(path, mime) ?? false;
+  } catch {
+    return false;
   }
 }

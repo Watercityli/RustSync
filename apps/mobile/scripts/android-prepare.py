@@ -37,6 +37,36 @@ if "windowSoftInputMode" not in text:
     manifest.write_text(text, encoding="utf-8")
     print("klavye ayarı eklendi")
 
+# Telefondaki senkron klasörlerinin dosyaları başka uygulamalarla açılabilsin (galeri, PDF okuyucu, Word...).
+# Android dosya yolu yerine geçici izinli bir content:// adresi ister; bunu FileProvider veriyor. Sadece
+# uygulamanın kendi alanları paylaşılır.
+xml = root / "app/src/main/res/xml"
+xml.mkdir(parents=True, exist_ok=True)
+(xml / "rustsync_dosyalar.xml").write_text(
+    """<?xml version="1.0" encoding="utf-8"?>
+<paths>
+  <external-files-path name="klasorler" path="RustSync/" />
+  <cache-path name="onbellek" path="dosyalar/" />
+</paths>
+""",
+    encoding="utf-8",
+)
+text = manifest.read_text(encoding="utf-8")
+if "androidx.core.content.FileProvider" not in text:
+    provider = """        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.dosyalar"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/rustsync_dosyalar" />
+        </provider>
+"""
+    text = text.replace("</application>", provider + "    </application>", 1)
+    manifest.write_text(text, encoding="utf-8")
+    print("dosya paylaşımı eklendi")
+
 activity = next(root.joinpath("app/src/main/java").rglob("MainActivity.kt"))
 old = activity.read_text(encoding="utf-8")
 pkg = re.search(r"^package\s+[\w.]+", old, re.M).group(0)
@@ -44,6 +74,7 @@ activity.write_text(
     pkg
     + """
 
+import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.graphics.Color
 import android.os.Bundle
@@ -52,13 +83,56 @@ import android.webkit.JavascriptInterface
 import android.webkit.WebView
 import androidx.activity.SystemBarStyle
 import androidx.activity.enableEdgeToEdge
+import androidx.core.content.FileProvider
 import androidx.core.view.ViewCompat
+import java.io.File
 import androidx.core.view.WindowInsetsCompat
 
 class MainActivity : TauriActivity() {
   // Sayfaya Android'in kendi pencerelerini açan küçük bir köprü (src/lib/android.ts). Sadece zararsız
-  // işler: paylaş menüsü. Sayfa kendi içeriğimiz; dışarıdan site yüklenmiyor.
+  // işler: paylaş menüsü, dosyayı başka uygulamayla açma. Sayfa kendi içeriğimiz; dışarıdan site yüklenmiyor.
+  // Dosya sadece uygulamanın kendi alanındaysa açılır (FileProvider başka yeri zaten vermez).
   inner class Bridge {
+    private fun uri(path: String) = FileProvider.getUriForFile(this@MainActivity, "$packageName.dosyalar", File(path))
+
+    @JavascriptInterface
+    fun openFile(path: String, mime: String): Boolean {
+      return try {
+        val u = uri(path)
+        runOnUiThread {
+          val view = Intent(Intent.ACTION_VIEW).apply {
+            setDataAndType(u, mime.ifEmpty { "*/*" })
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+          }
+          try {
+            startActivity(Intent.createChooser(view, null))
+          } catch (_: ActivityNotFoundException) {
+          }
+        }
+        true
+      } catch (_: Exception) {
+        false
+      }
+    }
+
+    @JavascriptInterface
+    fun shareFile(path: String, mime: String): Boolean {
+      return try {
+        val u = uri(path)
+        runOnUiThread {
+          val send = Intent(Intent.ACTION_SEND).apply {
+            type = mime.ifEmpty { "*/*" }
+            putExtra(Intent.EXTRA_STREAM, u)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+          }
+          startActivity(Intent.createChooser(send, null))
+        }
+        true
+      } catch (_: Exception) {
+        false
+      }
+    }
+
     @JavascriptInterface
     fun share(text: String) {
       runOnUiThread {

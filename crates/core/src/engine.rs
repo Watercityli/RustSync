@@ -896,7 +896,27 @@ impl Engine {
 
     /// `as_source`: bu bilgisayar klasörün kaynağı (takıma paylaşılır). Değilse klasör boş olmalı ve `id` takımdaki kimliktir.
     pub async fn add_folder(&self, path: PathBuf, as_source: bool, id: Option<Uuid>) -> Result<Uuid> {
+        self.add_folder_except(path, as_source, id, Vec::new()).await
+    }
+
+    /// `add_folder` gibi ama `exclude` yolları ilk senkrondan önce bu cihaz için dışarıda bırakılır (telefon:
+    /// "sadece seçtiklerimi indir"). Yollar `set_local_exclude` biçiminde: klasörler `/` ile biter.
+    pub async fn add_folder_except(&self, path: PathBuf, as_source: bool, id: Option<Uuid>, exclude: Vec<String>) -> Result<Uuid> {
         anyhow::ensure!(!self.inner.closed.load(Ordering::SeqCst), "ekip değiştiriliyor");
+        let now = now_secs();
+        let mut local: Vec<crate::config::LocalExclude> = Vec::new();
+        for p in exclude {
+            let dir = p.ends_with('/') || p.ends_with('\\');
+            let clean = p.replace('\\', "/").trim_matches('/').to_string();
+            if clean.is_empty() {
+                continue;
+            }
+            crate::writer::validate_path(Path::new(&clean))?;
+            let e = if dir { format!("{clean}/") } else { clean };
+            if !local.iter().any(|l| l.path == e) {
+                local.push(crate::config::LocalExclude { path: e, at: now });
+            }
+        }
         std::fs::create_dir_all(&path)?;
         if !as_source && !dir_is_empty(&path) {
             anyhow::bail!("klasör boş değil");
@@ -905,6 +925,7 @@ impl Engine {
         if let Some(id) = id {
             cfg.id = id;
         }
+        cfg.local_exclude = local;
         {
             let s = self.inner.settings.lock().unwrap();
             if s.folders.iter().any(|f| f.id == cfg.id) {
@@ -1001,6 +1022,11 @@ impl Engine {
     /// Ekipteki bir klasöre katılır. Seçilen klasör boşsa oraya, doluysa içinde klasörün adıyla
     /// yeni bir alt klasör açılıp oraya (mevcut dosyalara asla dokunulmaz). Katılınan yolu döner.
     pub async fn join_shared(&self, id: Uuid, parent: PathBuf) -> Result<PathBuf> {
+        self.join_shared_except(id, parent, Vec::new()).await
+    }
+
+    /// `join_shared` gibi; `exclude` yolları bu cihaza hiç inmez (bkz. `add_folder_except`).
+    pub async fn join_shared_except(&self, id: Uuid, parent: PathBuf, exclude: Vec<String>) -> Result<PathBuf> {
         let name = self
             .team()
             .and_then(|t| t.folders.into_iter().find(|f| f.id == id).map(|f| f.name))
@@ -1019,7 +1045,7 @@ impl Engine {
             }
             t
         };
-        self.add_folder(target.clone(), false, Some(id)).await?;
+        self.add_folder_except(target.clone(), false, Some(id), exclude).await?;
         Ok(target)
     }
 

@@ -23,6 +23,21 @@ export type Chat = {
   reactions?: ChatReaction[];
 };
 export type RemoteEntry = { name: string; path: string; is_dir: boolean; size: number };
+export type FolderState =
+  | { type: "Idle" } | { type: "Syncing" } | { type: "PeerOffline" } | { type: "PeerConflict" }
+  | { type: "Waiting"; remaining_secs: number } | { type: "Synced"; at: number }
+  | { type: "Conflict"; conflicts: unknown[] } | { type: "Manual"; pending: boolean }
+  | { type: "Paused"; until: number | null; pending: boolean } | { type: "Pending"; paths: string[] }
+  | { type: "DiskFull"; need: number; free: number } | { type: "Error"; message: string };
+/** Telefonda senkronlanan klasör. */
+export type LocalFolder = { id: string; name: string; path: string; auto_sync: boolean; state: FolderState | null };
+export type BrowseEntry = { name: string; path: string; is_dir: boolean; size: number | null; ignored: boolean };
+export type Change = { path: string; kind: "added" | "modified" | "deleted" | "renamed"; from: string | null };
+export type Commit = { id: string; author: string; time: number; merge: boolean; changed: Change[] };
+export type FileVersion = { id: string; author: string; time: number; kind: "added" | "modified" | "deleted"; size: number | null; available: boolean };
+export type Diff = { before: string | null; after: string | null; binary: boolean; too_large: boolean };
+export type ConflictItem = { path: string; kind: { type: "Text" | "Binary" | "DeleteModify"; deleted_by_us?: boolean } };
+export type SelectEntry = { name: string; path: string; is_dir: boolean; size: number | null; excluded: boolean; inherited: boolean; on_disk: boolean };
 
 export const api = {
   status: () => invoke<Status>("m_status"),
@@ -57,6 +72,33 @@ export const api = {
   upCancel: () => invoke<void>("up_cancel"),
   upChat: (name: string, text?: string) => invoke<Chat>("up_chat", { name, text: text || null }),
   resume: () => invoke<void>("m_resume"),
+  // --- Telefonda klasör senkronu ---
+  folders: () => invoke<LocalFolder[]>("m_folders"),
+  joinFolder: (folderId: string, exclude: string[]) => invoke<string>("m_join_folder", { folderId, exclude }),
+  shareFolder: (name: string) => invoke<string>("m_share_folder", { name }),
+  leaveFolder: (folderId: string, deleteCopy: boolean) => invoke<void>("m_leave_folder", { folderId, deleteCopy }),
+  browse: (folderId: string, dir: string) => invoke<BrowseEntry[]>("m_browse", { folderId, dir }),
+  localPath: (folderId: string, path: string) => invoke<string>("m_local_path", { folderId, path }),
+  localRead: (folderId: string, path: string) => invoke<ArrayBuffer>("m_local_read", { folderId, path }),
+  addFile: (folderId: string, dir: string, name: string) => invoke<string>("m_add_file", { folderId, dir, name }),
+  newDir: (folderId: string, dir: string, name: string) => invoke<string>("m_new_dir", { folderId, dir, name }),
+  del: (folderId: string, path: string) => invoke<void>("m_delete", { folderId, path }),
+  rename: (folderId: string, path: string, name: string) => invoke<string>("m_rename", { folderId, path, name }),
+  syncNow: (folderId: string) => invoke<void>("m_sync_now", { folderId }),
+  setAutoSync: (folderId: string, on: boolean) => invoke<void>("m_set_auto_sync", { folderId, on }),
+  pause: (secs: number) => invoke<number | null>("m_pause", { secs }),
+  resumeSync: () => invoke<void>("m_resume_sync"),
+  pauseState: () => invoke<{ paused: boolean; until: number | null }>("m_pause_state"),
+  history: (folderId: string, limit = 100) => invoke<Commit[]>("m_history", { folderId, limit }),
+  fileHistory: (folderId: string, path: string) => invoke<FileVersion[]>("m_file_history", { folderId, path }),
+  restore: (folderId: string, commitId: string, path: string | null) => invoke<void>("m_restore", { folderId, commitId, path }),
+  fileDiff: (folderId: string, commitId: string, path: string) => invoke<Diff>("m_file_diff", { folderId, commitId, path }),
+  conflicts: (folderId: string) => invoke<ConflictItem[]>("m_conflicts", { folderId }),
+  resolve: (folderId: string, choices: [string, "mine" | "theirs" | "both"][]) => invoke<void>("m_resolve", { folderId, choices }),
+  selectTree: (folderId: string, dir: string) => invoke<SelectEntry[]>("m_selective_tree", { folderId, dir }),
+  setLocalExclude: (folderId: string, paths: string[], freeSpace: boolean) => invoke<void>("m_set_local_exclude", { folderId, paths, freeSpace }),
+  localExclude: (folderId: string) => invoke<string[]>("m_local_exclude", { folderId }),
+  storage: () => invoke<[string, number | null]>("m_storage"),
   clearCache: () => invoke<number>("m_clear_cache"),
 };
 

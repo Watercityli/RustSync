@@ -646,6 +646,39 @@ async fn selective_sync_skips_excluded_and_never_deletes_for_others() {
     b.engine.shutdown().await;
 }
 
+/// Telefon "sadece seçtiklerimi indir" ile katılır: dışarıda bırakılan klasör ilk senkronda bile inmez,
+/// ekipte de silinmiş sayılmaz; sonradan işaretlenince iner.
+#[tokio::test]
+async fn join_with_exclude_never_downloads_excluded() {
+    let mut a = engine().await;
+    let mut b = engine().await;
+    pair(&mut a, &mut b).await;
+    let (_ta, da) = folder_dir();
+    std::fs::create_dir_all(da.join("videolar")).unwrap();
+    std::fs::write(da.join("videolar/v.bin"), "v1").unwrap();
+    std::fs::write(da.join("notlar.txt"), "n1").unwrap();
+    let id = a.engine.add_folder(da.clone(), true, None).await.unwrap();
+    a.engine.set_debounce(id, 1, 3).await.unwrap();
+    let bb = b.engine.clone();
+    until(20, "klasör takım listesinde", || bb.team().is_some_and(|t| t.folders.iter().any(|f| f.id == id))).await;
+    let (_tb, db) = folder_dir();
+    let target = b.engine.join_shared_except(id, db.join("Ortak"), vec!["videolar/".into()]).await.unwrap();
+    b.engine.set_debounce(id, 1, 3).await.unwrap();
+    until(20, "notlar B'ye", || target.join("notlar.txt").exists()).await;
+    tokio::time::sleep(Duration::from_secs(3)).await;
+    assert!(!target.join("videolar").exists(), "dışarıda bırakılan klasör hiç inmemeli");
+    assert_eq!(b.engine.local_exclude(id).unwrap(), vec!["videolar/".to_string()]);
+    assert_eq!(std::fs::read_to_string(da.join("videolar/v.bin")).unwrap(), "v1", "A'daki dosyaya dokunulmamalı");
+    // B'de yeni bir not yazılınca A'ya gider, videolar A'da kalır.
+    std::fs::write(target.join("telefon.txt"), "t1").unwrap();
+    until(20, "telefon notu A'ya", || da.join("telefon.txt").exists()).await;
+    assert!(da.join("videolar/v.bin").exists(), "B'nin indirmemesi A'da silme sayılmamalı");
+    b.engine.set_local_exclude(id, vec![]).await.unwrap();
+    until(20, "videolar sonradan iner", || std::fs::read_to_string(target.join("videolar/v.bin")).ok().as_deref() == Some("v1")).await;
+    a.engine.shutdown().await;
+    b.engine.shutdown().await;
+}
+
 #[tokio::test]
 async fn screen_share_reaches_only_watchers_and_asks_for_keyframe() {
     use rustsync_core::engine::{ScreenEvent, ScreenInfo};

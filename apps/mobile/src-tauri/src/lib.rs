@@ -2,26 +2,32 @@
 //! ama klasörleri indirmez: dosyalara, klasörü tutan bir bilgisayardan bakar (bkz. `rustsync_core::remote`).
 //! Sohbet ve ses masaüstüyle aynı yoldan gider.
 
-use rustsync_core::engine::{ChatDto, Engine, TeamDto};
+mod klasor;
+
+use rustsync_core::engine::{ChatDto, Engine, EngineEvent, TeamDto};
 use rustsync_core::net::NetMode;
 use std::path::PathBuf;
 use tauri::ipc::{Channel, InvokeBody, InvokeResponseBody, Request, Response};
 use tauri::{Emitter, Manager, State};
 use uuid::Uuid;
 
-type CmdResult<T> = Result<T, String>;
+pub(crate) type CmdResult<T> = Result<T, String>;
 
-fn err<E: std::fmt::Display>(e: E) -> String {
+pub(crate) fn err<E: std::fmt::Display>(e: E) -> String {
     e.to_string()
 }
 
-fn uuid(s: &str) -> CmdResult<Uuid> {
+pub(crate) fn uuid(s: &str) -> CmdResult<Uuid> {
     Uuid::parse_str(s).map_err(err)
 }
 
-struct App {
+pub(crate) struct App {
     engine: Engine,
     cache: PathBuf,
+    /// Senkron klasörlerinin kökü (bkz. klasor.rs).
+    root: PathBuf,
+    /// Klasörlerin son durumu.
+    states: klasor::States,
     /// Önizleme kapatılınca süren indirme bırakılır (yarım parça kalır, sonra kaldığı yerden devam eder).
     fetch_gen: std::sync::atomic::AtomicU64,
     /// Yükleme: arayüz seçilen dosyayı parça parça buraya yazar, sonra bilgisayara gönderilir. Aynı anda bir tane.
@@ -39,7 +45,7 @@ struct Upload {
 /// Telefona indirilip açılabilecek en büyük dosya.
 const MAX_PREVIEW: u64 = 2 * 1024 * 1024 * 1024;
 /// İçeriği arayüze bellekte gönderilen en büyük dosya (metin ve yedek önizleme).
-const MAX_INLINE: u64 = 64 * 1024 * 1024;
+pub(crate) const MAX_INLINE: u64 = 64 * 1024 * 1024;
 
 #[derive(serde::Serialize)]
 struct Status {
@@ -285,7 +291,7 @@ fn up_begin(app: State<'_, App>, size: u64) -> CmdResult<()> {
     Ok(())
 }
 
-fn rand_u64() -> u64 {
+pub(crate) fn rand_u64() -> u64 {
     let t = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap_or_default();
     u64::from(t.subsec_nanos()) ^ t.as_secs().rotate_left(32) ^ u64::from(std::process::id())
 }
@@ -346,6 +352,18 @@ async fn up_send(app: State<'_, App>, folder_id: String, dir: String, name: Stri
     };
     let _ = tokio::fs::remove_file(&path).await;
     res
+}
+
+/// Hazırlanan dosyayı (tam yazıldıysa) alır; yolu döner. Yarım kalmışsa siler.
+pub(crate) fn take_upload(app: &App) -> CmdResult<PathBuf> {
+    let mut cur = app.upload.lock().unwrap();
+    let up = cur.take().ok_or("yükleme başlamamış")?;
+    if up.written != up.size {
+        let _ = std::fs::remove_file(&up.path);
+        return Err("dosya telefonda tam okunamadı".into());
+    }
+    up.file.sync_all().map_err(err)?;
+    Ok(up.path)
 }
 
 /// Telefonda hazırlanan dosyayı sohbete ek olarak gönderir (her tür dosya; en fazla 100 MB).
@@ -462,14 +480,23 @@ pub fn run() {
                 let _ = engine.set_device_name("Telefon");
             }
             let handle = app.handle().clone();
+            let states: klasor::States = Default::default();
+            let st = states.clone();
             tauri::async_runtime::spawn(async move {
                 while let Some(ev) = rx.recv().await {
+                    // Klasör durumlarını sakla: Dosyalar ekranı açılınca son durumu buradan okur.
+                    if let EngineEvent::State { folder, state } = &ev {
+                        st.lock().unwrap().insert(*folder, state.clone());
+                    }
                     let _ = handle.emit("engine-event", &ev);
                 }
             });
+            let root = klasor::sync_root(app.handle());
+            // Telefondaki klasörlerin dosyaları uygulamanın içinde de açılabilsin (resim, video).
+            let _ = app.asset_protocol_scope().allow_directory(&root, true);
             // Önceki açılıştan yarım kalan yükleme parçaları gitsin.
             let _ = std::fs::remove_dir_all(cache.join("yukle"));
-            app.manage(App { engine, cache, fetch_gen: Default::default(), upload: Default::default(), up_gen: Default::default() });
+            app.manage(App { engine, cache, root, states, fetch_gen: Default::default(), upload: Default::default(), up_gen: Default::default() });
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -507,7 +534,33 @@ pub fn run() {
             voice_send,
             voice_ipc_stats,
             ptt_watch,
-            ptt_stop
+            ptt_stop,
+            klasor::m_folders,
+            klasor::m_join_folder,
+            klasor::m_share_folder,
+            klasor::m_leave_folder,
+            klasor::m_browse,
+            klasor::m_local_path,
+            klasor::m_local_read,
+            klasor::m_add_file,
+            klasor::m_new_dir,
+            klasor::m_delete,
+            klasor::m_rename,
+            klasor::m_sync_now,
+            klasor::m_set_auto_sync,
+            klasor::m_pause,
+            klasor::m_resume_sync,
+            klasor::m_pause_state,
+            klasor::m_history,
+            klasor::m_file_history,
+            klasor::m_restore,
+            klasor::m_file_diff,
+            klasor::m_conflicts,
+            klasor::m_resolve,
+            klasor::m_selective_tree,
+            klasor::m_set_local_exclude,
+            klasor::m_local_exclude,
+            klasor::m_storage
         ])
         .run(tauri::generate_context!())
         .expect("RustSync açılamadı");
