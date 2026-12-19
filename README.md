@@ -377,7 +377,6 @@ OneDrive'a tek bir proje klasörünü paylaştırmak isterken o Masaüstü'nü, 
 <details>
 <summary>0.9.3</summary>
 
-- 🔒 Telefonda da dosya kilitlenip açılabiliyor (dosyanın ⋯ menüsü); kilitli dosyanın yanında kimin kilitlediği yazıyor.
 - ⏸️ **Senkronu duraklat:** Durum çubuğundaki **Duraklat**, tepsi menüsü ya da komut paleti ile senkronu 30 dakika, 1 saat, 3 saat, yarın sabaha (08:00) kadar ya da sen sürdürene kadar durdurabilirsin. Süre dolunca kendiliğinden devam eder, uygulamayı kapatıp açsan da duraklatma kalır. Bu sırada kaydettiğin her şey yine sürüm olarak tutulur, ekip sohbeti çalışmaya devam eder; **Sürdür** deyince bekleyen değişiklikler gönderilir.
 
 </details>
