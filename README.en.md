@@ -14,7 +14,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Watercityli/rustsync/releases/latest"><img src="https://img.shields.io/badge/version-0.9.40-5b8cff" alt="Version 0.9.40" /></a>
+  <a href="https://github.com/Watercityli/rustsync/releases/latest"><img src="https://img.shields.io/badge/version-0.9.41-5b8cff" alt="Version 0.9.41" /></a>
   <img src="https://img.shields.io/badge/platform-Windows%20%C2%B7%20Linux%20%C2%B7%20macOS%20%C2%B7%20Android-5b8cff" alt="Platform: Windows · Linux · macOS · Android" />
   <img src="https://img.shields.io/badge/core-Rust-dea584" alt="Core: Rust" />
   <img src="https://img.shields.io/badge/UI-Tauri%202%20%2B%20Svelte%205-24c8db" alt="UI: Tauri 2 + Svelte 5" />
@@ -58,6 +58,20 @@ Ask OneDrive to share a single project folder and it starts backing up your Desk
 <summary><b>New in 0.9</b></summary>
 
 <details open>
+<summary><b>0.9.41</b></summary>
+
+- 📲 **Real folder sync on the phone:** The phone now joins folders like a computer. In **Files**, tap **Download** next to a folder, pick the subfolders you want, and they come to the phone; files you add, change or delete on the phone go to everyone, and other people's changes come to the phone.
+- ➕ **Add, delete and rename from the phone:** In a folder on the phone, add from the gallery or files with **+**; an existing file is never overwritten, a taken name becomes "name (2)". A file's **⋯** menu opens it in another app, shares it with Android's Share menu, and shows version history, rename and delete.
+- 🕘 **History and restore on the phone:** Folder history and file versions, with line-by-line changes for text files. **Restore this version** deletes nothing; a deleted file comes back as it was before deletion.
+- ⚖️ **Conflicts on the phone:** If the same file changed in two places, pick **Mine / Theirs / Both** for each file.
+- 📦 **On this phone:** Choose which subfolders stay on the phone; you can delete the phone copy of what you untick to free space, it isn't deleted in the team. Any unsaved edit on the phone is saved as a version before deletion.
+- 📁 **Share a folder from the phone:** Create a new folder on the phone and share it with the team.
+- 🔒 Files can be locked and unlocked on the phone too (the file's ⋯ menu); a locked file shows who locked it.
+- ⏸️ Sync can be paused on the phone too, for an hour or until you resume.
+
+</details>
+
+<details>
 <summary><b>0.9.40</b></summary>
 
 - 📱 **Create a team from the phone:** The phone's start screen now has **Join with invite** and **Create team**. A team you create on the phone is owned by the phone; add computers and other phones with an invite code.
@@ -851,7 +865,7 @@ rustsync/
 
 ## Status
 
-Version **0.9.40**. More than 200 automated tests run on Linux, Windows and macOS for every push, and the Windows, Linux, macOS and Android apps are built on every push too. What they verify:
+Version **0.9.41**. More than 200 automated tests run on Linux, Windows and macOS for every push, and the Windows, Linux, macOS and Android apps are built on every push too. What they verify:
 
 - **Data integrity:** Every kind of file (binary, empty, large, Unicode-named, paths over 260 characters) arrives bit for bit. A transfer cut off midway completes intact after the app reopens. Simultaneous edits are never lost; an update to a locked file on Windows is written once the lock is released.
 - **Sync:** Merging, conflicts, interrupted and concurrent syncs, syncing after old versions are cleaned up, randomized stress tests on 2 and 3 devices (everyone converges, no version is lost) and end-to-end team sync between three engines over a real network. The stress tests can run with more scenarios on demand (`FUZZ_SEEDS=1000 cargo test --release -p rustsync-core --test fuzz`).

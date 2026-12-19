@@ -14,7 +14,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Watercityli/rustsync/releases/latest"><img src="https://img.shields.io/badge/s%C3%BCr%C3%BCm-0.9.40-5b8cff" alt="Sürüm 0.9.40" /></a>
+  <a href="https://github.com/Watercityli/rustsync/releases/latest"><img src="https://img.shields.io/badge/s%C3%BCr%C3%BCm-0.9.41-5b8cff" alt="Sürüm 0.9.41" /></a>
   <img src="https://img.shields.io/badge/platform-Windows%20%C2%B7%20Linux%20%C2%B7%20macOS%20%C2%B7%20Android-5b8cff" alt="Platform: Windows · Linux · macOS · Android" />
   <img src="https://img.shields.io/badge/%C3%A7ekirdek-Rust-dea584" alt="Çekirdek: Rust" />
   <img src="https://img.shields.io/badge/aray%C3%BCz-Tauri%202%20%2B%20Svelte%205-24c8db" alt="Arayüz: Tauri 2 + Svelte 5" />
@@ -56,6 +56,20 @@ OneDrive'a tek bir proje klasörünü paylaştırmak isterken o Masaüstü'nü, 
 <summary><b>0.9'da gelenler</b></summary>
 
 <details open>
+<summary><b>0.9.41</b></summary>
+
+- 📲 **Telefonda gerçek klasör senkronu:** Telefon artık klasörlere bilgisayar gibi katılıyor. **Dosyalar**'da klasörün yanındaki **İndir** ile istediğin alt klasörleri seçip telefona indir; telefonda eklediğin, değiştirdiğin, sildiğin dosyalar herkese gider, başkalarının değişiklikleri telefona iner.
+- ➕ **Telefondan dosya ekle, sil, yeniden adlandır:** Telefondaki klasörde **+** ile galeriden ya da dosyalardan ekle; var olan dosyanın üstüne asla yazılmaz, aynı ad varsa "ad (2)" olur. Dosyanın **⋯** menüsünde başka uygulamayla açma, Android'in Paylaş menüsü, sürüm geçmişi, yeniden adlandırma ve silme var.
+- 🕘 **Telefonda geçmiş ve geri dönüş:** Klasör geçmişi ve dosyanın sürümleri, metin dosyalarında satır satır farkla. **Bu sürüme dön** hiçbir şeyi silmez; silinen dosyayı silinmeden önceki hâliyle geri getirir.
+- ⚖️ **Telefonda çakışma:** Aynı dosya iki yerde değiştiyse her dosya için **Benimki / Onunki / İkisi de** seçilir.
+- 📦 **Bu telefona inenler:** Hangi alt klasörlerin telefonda duracağını seç; kaldırdıklarının telefondaki kopyasını silip yer açabilirsin, ekipte silinmez. Telefonda kaydedilmemiş bir düzenleme varsa silmeden önce sürüm olarak saklanır.
+- 📁 **Telefondan klasör paylaş:** Telefonda yeni bir klasör açıp ekiple paylaşabilirsin.
+- 🔒 Telefonda da dosya kilitlenip açılabiliyor (dosyanın ⋯ menüsü); kilitli dosyanın yanında kimin kilitlediği yazıyor.
+- ⏸️ Telefonda da senkronu 1 saatliğine ya da sen açana kadar duraklatabilirsin.
+
+</details>
+
+<details>
 <summary><b>0.9.40</b></summary>
 
 - 📱 **Telefondan ekip kur:** Telefonun açılış ekranında artık **Davetle katıl** ve **Ekip kur** var. Telefondan kurduğun ekibin sahibi telefon olur; bilgisayarları ve diğer telefonları davet kodu ile eklersin.
@@ -363,6 +377,7 @@ OneDrive'a tek bir proje klasörünü paylaştırmak isterken o Masaüstü'nü, 
 <details>
 <summary>0.9.3</summary>
 
+- 🔒 Telefonda da dosya kilitlenip açılabiliyor (dosyanın ⋯ menüsü); kilitli dosyanın yanında kimin kilitlediği yazıyor.
 - ⏸️ **Senkronu duraklat:** Durum çubuğundaki **Duraklat**, tepsi menüsü ya da komut paleti ile senkronu 30 dakika, 1 saat, 3 saat, yarın sabaha (08:00) kadar ya da sen sürdürene kadar durdurabilirsin. Süre dolunca kendiliğinden devam eder, uygulamayı kapatıp açsan da duraklatma kalır. Bu sırada kaydettiğin her şey yine sürüm olarak tutulur, ekip sohbeti çalışmaya devam eder; **Sürdür** deyince bekleyen değişiklikler gönderilir.
 
 </details>
@@ -919,7 +934,7 @@ rustsync/
 
 ## Durum
 
-Sürüm **0.9.40**. 200'den fazla otomatik test her gönderimde Linux'ta, Windows'ta ve macOS'ta çalışır; Windows, Linux, macOS ve Android uygulamaları da her gönderimde derlenir. Neleri doğruladıkları:
+Sürüm **0.9.41**. 200'den fazla otomatik test her gönderimde Linux'ta, Windows'ta ve macOS'ta çalışır; Windows, Linux, macOS ve Android uygulamaları da her gönderimde derlenir. Neleri doğruladıkları:
 
 - **Veri bütünlüğü:** Her türden dosya (ikili, boş, büyük, Unicode adlı, 260 karakteri aşan yollu) bit bit aynı gider. Yarıda kopan aktarım, uygulama yeniden açılınca kaldığı yerden bozulmadan tamamlanır. Aynı anda yapılan değişikliklerin hiçbiri kaybolmaz; Windows'ta kilitli dosyaya gelen sürüm kilit kalkınca yazılır.
 - **Senkron:** Birleştirme, çakışma, yarıda kesilen ve eşzamanlı senkron, eski sürümler temizlendikten sonra senkron, 2 ve 3 cihazlı rastgele stres testleri (herkes aynı sonuca varır, hiçbir sürüm kaybolmaz) ve üç motorun gerçek ağ üzerinden uçtan uca ekip senkronu. Stres testleri istenirse daha çok senaryoyla çalıştırılabilir (`FUZZ_SEEDS=1000 cargo test --release -p rustsync-core --test fuzz`).
