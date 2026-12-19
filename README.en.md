@@ -63,6 +63,7 @@ Ask OneDrive to share a single project folder and it starts backing up your Desk
 - 🎯 **No jump when switching:** Going between the native and web screens no longer shifts the sidebar, title, tabs or buttons; both screens line up.
 - 📏 **Narrow window:** When the window gets narrow the members panel closes by itself, the folder header buttons move to a second line, cards stack and tabs scroll; nothing overlaps.
 - 👥 If you closed the members panel, it stays closed when the screen changes.
+- ⌨️ **Shortcuts:** The light native screen now handles Ctrl+K for the command palette, Ctrl+Enter to sync, Ctrl+, for settings and Ctrl+1–4 for screens. The search box said "Ctrl K" but it did nothing before.
 - 🧾 In History's file details the buttons wrap in narrow space, so "Restore this version" is no longer cut off.
 
 </details>

@@ -61,6 +61,7 @@ OneDrive'a tek bir proje klasörünü paylaştırmak isterken o Masaüstü'nü, 
 - 🎯 **Geçişte kayma yok:** Yerel ekranla web ekranı arasında gidip gelirken kenar çubuğu, başlık, sekmeler ve düğmeler artık yerinden oynamıyor; iki ekran aynı hizada.
 - 📏 **Dar pencere:** Pencere daraltılınca üyeler paneli kendiliğinden kapanıyor, klasör başlığındaki düğmeler alt satıra iniyor, kartlar alt alta diziliyor ve sekmeler kaydırılabiliyor; hiçbir şey birbirinin üstüne binmiyor.
 - 👥 Üyeler panelini kapattıysan ekran değişince kapalı kalıyor.
+- ⌨️ **Kısayollar:** Hafif ekranda da Ctrl+K komut paleti, Ctrl+Enter senkron, Ctrl+, ayarlar, Ctrl+1–4 ekranlar çalışıyor. Arama kutusunda "Ctrl K" yazıyordu ama önceden bir şey yapmıyordu.
 - 🧾 Geçmiş'teki dosya ayrıntısında düğmeler dar alanda alt satıra iniyor, "Bu hâline geri yükle" artık kesilmiyor.
 
 </details>
