@@ -1,4 +1,6 @@
 <script lang="ts">
+  import EmojiPicker from "../../../desktop/src/lib/EmojiPicker.svelte";
+  import { QUICK, remember } from "../../../desktop/src/lib/emoji";
   import { tick } from "svelte";
   import { t, i18n } from "../../../desktop/src/lib/i18n.svelte";
   import { api, bytes, upLocked, type Chat } from "./api";
@@ -47,7 +49,9 @@
     };
   });
   // Mesaja uzun basınca (ya da dokununca) işlem menüsü: tepki, yanıtla, düzenle, sil.
-  const QUICK = ["👍", "❤️", "😂", "🎉", "😮", "😢", "🙏", "🔥"];
+  // Hızlı tepkiler ve tam seçici bilgisayardakiyle aynı (lib/emoji.ts).
+  let more = $state(false);
+  let popped = $state("");
   let menu = $state<Chat | null>(null);
   let replyTo = $state<Chat | null>(null);
   let editing = $state<Chat | null>(null);
@@ -57,11 +61,18 @@
   function openMenu(c: Chat) {
     if (c.deleted) return;
     menu = c;
+    more = false;
     confirmDel = false;
   }
   async function react(c: Chat, emoji: string) {
     menu = null;
     const on = !(c.reactions ?? []).some((r) => r.emoji === emoji && r.mine);
+    more = false;
+    if (on) {
+      remember(emoji);
+      popped = `${c.id}/${emoji}`;
+      setTimeout(() => { if (popped === `${c.id}/${emoji}`) popped = ""; }, 400);
+    }
     try {
       m.updateChat(await api.react(c.id, emoji, on));
     } catch (e) {
@@ -294,8 +305,13 @@
         {#if c.reactions?.length}
           <div class="reacts">
             {#each c.reactions as r (r.emoji)}
-              <button type="button" class="rc" class:on={r.mine} aria-pressed={r.mine} onclick={() => react(c, r.emoji)}>{r.emoji} {r.count}</button>
+              <button type="button" class="rc" class:on={r.mine} class:pop={popped === `${c.id}/${r.emoji}`} aria-pressed={r.mine} onclick={() => react(c, r.emoji)}><span class="e">{r.emoji}</span><span class="n">{r.count}</span></button>
             {/each}
+            {#if !c.deleted}
+              <button type="button" class="rc add" aria-label={t("Tepki ekle")} onclick={() => { openMenu(c); more = true; }}>
+                <svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><circle cx="7" cy="8.5" r="5" fill="none" stroke="currentColor" stroke-width="1.4" /><path d="M5.2 9.8c.5.6 1.1.9 1.8.9s1.3-.3 1.8-.9M5.4 7h.01M8.6 7h.01M12.5 1.5v4M10.5 3.5h4" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" /></svg>
+              </button>
+            {/if}
           </div>
         {/if}
       </div>
@@ -334,13 +350,36 @@
     <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
     <div class="sheet-bg" onclick={() => (menu = null)}>
       <div class="sheet" role="menu" tabindex="-1" onclick={(e) => e.stopPropagation()}>
-        <div class="emojis">
-          {#each QUICK as e (e)}<button type="button" role="menuitem" onclick={() => react(c, e)}>{e}</button>{/each}
-        </div>
-        <button type="button" role="menuitem" onclick={() => reply(c)}>↩ {t("Yanıtla")}</button>
-        {#if c.mine}<button type="button" role="menuitem" onclick={() => edit(c)}>✎ {t("Düzenle")}</button>{/if}
-        {#if c.mine || canManage}
-          <button type="button" role="menuitem" class="danger" onclick={() => remove(c)}>🗑 {confirmDel ? t("Silmek için tekrar bas") : t("Sil")}</button>
+        <span class="grip" aria-hidden="true"></span>
+        {#if more}
+          <EmojiPicker compact mine={(c.reactions ?? []).filter((r) => r.mine).map((r) => r.emoji)} onpick={(e) => react(c, e)} />
+        {:else}
+          <div class="emojis">
+            {#each QUICK as e (e)}
+              <button type="button" role="menuitem" class:on={(c.reactions ?? []).some((r) => r.emoji === e && r.mine)} aria-label={t("{e} ile tepki ver", { e })} onclick={() => react(c, e)}>{e}</button>
+            {/each}
+            <button type="button" class="more" role="menuitem" aria-label={t("Başka tepki")} onclick={() => (more = true)}>
+              <svg viewBox="0 0 16 16" width="20" height="20" aria-hidden="true"><path d="M8 3.5v9M3.5 8h9" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" /></svg>
+            </button>
+          </div>
+          <div class="acts">
+            <button type="button" role="menuitem" onclick={() => reply(c)}>
+              <svg viewBox="0 0 16 16" width="18" height="18" aria-hidden="true"><path d="M6.5 4 3 7.5 6.5 11M3.5 7.5h6a3.5 3.5 0 0 1 3.5 3.5v1" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" /></svg>
+              {t("Yanıtla")}
+            </button>
+            {#if c.mine}
+              <button type="button" role="menuitem" onclick={() => edit(c)}>
+                <svg viewBox="0 0 16 16" width="18" height="18" aria-hidden="true"><path d="M10.5 2.8l2.7 2.7L6 12.7l-3.3.6.6-3.3z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" /></svg>
+                {t("Düzenle")}
+              </button>
+            {/if}
+            {#if c.mine || canManage}
+              <button type="button" role="menuitem" class="danger" onclick={() => remove(c)}>
+                <svg viewBox="0 0 16 16" width="18" height="18" aria-hidden="true"><path d="M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.6 8.5h5.8l.6-8.5M7 7v4M9 7v4" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" /></svg>
+                {confirmDel ? t("Silmek için tekrar bas") : t("Sil")}
+              </button>
+            {/if}
+          </div>
         {/if}
         <button type="button" class="ghost" onclick={() => (menu = null)}>{t("Vazgeç")}</button>
       </div>
@@ -382,19 +421,33 @@
   .bubble { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
   .bubble.gone .del { font-style: italic; color: var(--faint); font-size: 14px; }
   .quote { display: block; max-width: 100%; padding: 4px 8px; border: none; border-left: 3px solid rgba(91, 140, 255, 0.6); border-radius: 6px; background: rgba(255, 255, 255, 0.05); color: var(--muted); font-size: 12.5px; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .reacts { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 3px; }
-  .rc { padding: 2px 9px; min-height: 28px; border: 1px solid var(--line); border-radius: 999px; background: var(--ink-3); color: var(--text); font-size: 13px; }
-  .rc.on { border-color: rgba(91, 140, 255, 0.6); background: rgba(91, 140, 255, 0.2); }
+  .reacts { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; margin-top: 4px; }
+  .mine .reacts { justify-content: flex-end; }
+  .rc { display: inline-flex; align-items: center; gap: 5px; height: 30px; padding: 0 10px 0 8px; border: 1px solid var(--line); border-radius: 999px; background: var(--ink-2); color: var(--text); -webkit-tap-highlight-color: transparent; }
+  .rc .e { font-size: 16px; line-height: 1; }
+  .rc .n { font-size: 12.5px; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--muted); }
+  .rc.on { border-color: rgba(91, 140, 255, 0.55); background: rgba(91, 140, 255, 0.16); }
+  .rc.on .n { color: var(--accent-hi); }
+  .rc.pop { animation: rc-pop 360ms cubic-bezier(0.3, 1.6, 0.5, 1); }
+  @keyframes rc-pop { 40% { transform: scale(1.18); } }
+  .rc.add { width: 34px; padding: 0; justify-content: center; color: var(--faint); }
   .bar { display: flex; align-items: center; gap: 8px; padding: 6px 10px; border-top: 1px solid var(--line); background: var(--ink-2); font-size: 13px; }
   .bar .grow { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .bar .x { width: 34px; height: 34px; padding: 0; border: none; background: none; color: var(--muted); font-size: 20px; }
   .sheet-bg { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.45); display: flex; align-items: flex-end; z-index: 50; }
   .sheet { width: 100%; padding: 12px 12px calc(12px + env(safe-area-inset-bottom)); border-radius: 18px 18px 0 0; background: var(--ink-2); border-top: 1px solid var(--line); display: flex; flex-direction: column; gap: 6px; }
-  .sheet > button { min-height: 48px; text-align: left; padding: 0 14px; border-radius: 12px; font-size: 16px; }
-  .sheet .danger { color: var(--bad, #f87171); }
+  .grip { width: 40px; height: 4px; border-radius: 2px; background: var(--line-strong); align-self: center; margin-bottom: 4px; }
+  .acts { display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
+  .acts button { display: flex; align-items: center; gap: 12px; min-height: 50px; padding: 0 16px; border: none; border-radius: 0; background: transparent; text-align: left; font-size: 16px; color: var(--text); }
+  .acts button + button { border-top: 1px solid var(--line); }
+  .acts button svg { color: var(--muted); flex: none; }
+  .acts .danger, .acts .danger svg { color: var(--bad, #f87171); }
   .sheet .ghost { text-align: center; background: transparent; border-color: transparent; color: var(--muted); }
-  .emojis { display: flex; justify-content: space-between; padding: 4px 2px 8px; }
-  .emojis button { width: 42px; height: 42px; padding: 0; border: none; border-radius: 50%; background: var(--ink-3); font-size: 22px; }
+  .emojis { display: flex; justify-content: space-between; padding: 2px 2px 10px; }
+  .emojis button { width: 44px; height: 44px; padding: 0; border: 1px solid transparent; border-radius: 50%; background: var(--ink-3); font-size: 23px; display: grid; place-items: center; transition: transform 120ms cubic-bezier(0.3, 1.4, 0.5, 1); }
+  .emojis button:active { transform: scale(0.88); }
+  .emojis button.on { border-color: rgba(91, 140, 255, 0.55); background: rgba(91, 140, 255, 0.18); }
+  .emojis .more { color: var(--muted); }
   .compose { display: flex; gap: 8px; padding: 8px 10px; border-top: 1px solid var(--line); background: var(--ink-2); }
   .compose input { flex: 1; height: 46px; font-size: 16px; border-radius: 23px; padding: 0 16px; }
   .compose .clip { background: transparent; border-color: transparent; color: var(--muted); }

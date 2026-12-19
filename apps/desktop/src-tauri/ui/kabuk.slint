@@ -536,15 +536,25 @@ export component KenarCubugu inherits Rectangle {
     }
 }
 
+// Pencere düğmeleri eskisi gibi (0.9.31'e kadarki web başlığı): yuvarlak bir kapsülün içinde üç küçük
+// hap düğme; kapat'ın üstüne gelince kırmızı olur, basınca biraz koyulaşır.
 component PencereDugme inherits Rectangle {
     in property <string> ikon;
     in property <bool> kapat: false;
     callback tik();
-    width: 46px;
-    height: 38px;
-    background: ta.has-hover ? (kapat ? #e81123 : #ffffff14) : transparent;
-    Ikon { yol: ikon; boy: 14px; kalinlik: 1.5px; renk: ta.has-hover ? (kapat ? #ffffff : Tema.text) : Tema.muted; }
-    ta := TouchArea { clicked => { tik(); } }
+    width: 30px;
+    height: 22px;
+    border-radius: 11px;
+    background: ta.pressed ? (kapat ? #c93a3f : #ffffff1f) : ta.has-hover ? (kapat ? #e5484d : #ffffff14) : transparent;
+    animate background { duration: 150ms; }
+    Ikon {
+        yol: ikon;
+        boy: ta.pressed ? 11px : 13px;
+        kalinlik: 1.5px;
+        renk: ta.has-hover ? (kapat ? #ffffff : Tema.text) : Tema.muted;
+        animate boy { duration: 120ms; }
+    }
+    ta := TouchArea { mouse-cursor: pointer; clicked => { tik(); } }
 }
 
 // Başlık çubuğu: sürüklenir, üye paneli düğmesi, güncelleme rozeti, pencere düğmeleri
@@ -598,11 +608,25 @@ export component BaslikCubugu inherits Rectangle {
             }
             gt := TouchArea { mouse-cursor: pointer; clicked => { Kabuk.guncelleme-tik(); } }
         }
-        HorizontalLayout {
-            padding-left: 4px;
-            PencereDugme { ikon: Ikonlar.minus; tik => { Kabuk.kucult(); } }
-            PencereDugme { ikon: Kabuk.buyutulmus ? Ikonlar.restore : Ikonlar.expand; tik => { Kabuk.buyut(); } }
-            PencereDugme { ikon: Ikonlar.close; kapat: true; tik => { Kabuk.kapat(); } }
+        Rectangle {
+            width: wc.preferred-width + 8px;
+            Rectangle {
+                x: 4px;
+                y: (parent.height - self.height) / 2;
+                width: wc.preferred-width;
+                height: 28px;
+                border-radius: 14px;
+                border-width: 1px;
+                border-color: Tema.line;
+                background: #ffffff06;
+                wc := HorizontalLayout {
+                    padding: 2px;
+                    spacing: 2px;
+                    PencereDugme { ikon: Ikonlar.minus; tik => { Kabuk.kucult(); } }
+                    PencereDugme { ikon: Kabuk.buyutulmus ? Ikonlar.restore : Ikonlar.expand; tik => { Kabuk.buyut(); } }
+                    PencereDugme { ikon: Ikonlar.close; kapat: true; tik => { Kabuk.kapat(); } }
+                }
+            }
         }
     }
 }

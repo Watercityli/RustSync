@@ -3,6 +3,8 @@
   import { api, clock, bytes, type Attachment, type ChatMsg } from "../lib/api";
   import { app } from "../lib/state.svelte";
   import Avatar from "../lib/Avatar.svelte";
+  import EmojiPicker from "../lib/EmojiPicker.svelte";
+  import { QUICK, remember } from "../lib/emoji";
   import ChatAttachment from "../lib/ChatAttachment.svelte";
   import { t, i18n } from "../lib/i18n.svelte";
   import { voice } from "../lib/voice.svelte";
@@ -22,7 +24,8 @@
 
   // ---- Yanıtla, düzenle, sil, tepki ----
   // Discord'daki gibi: mesajın üstüne gelince sağda küçük bir araç çubuğu çıkıyor.
-  const QUICK = ["👍", "❤️", "😂", "🎉", "😮", "😢", "🙏", "🔥", "👀", "✅"];
+  // Az önce tepki eklenen çip bir kez "zıplasın" (mesaj kimliği + emoji).
+  let popped = $state("");
   let replyTo = $state<ChatMsg | null>(null);
   let editing = $state<string | null>(null);
   let editText = $state("");
@@ -69,6 +72,11 @@
   async function react(m: ChatMsg, emoji: string) {
     emojiFor = null;
     const on = !(m.reactions ?? []).some((r) => r.emoji === emoji && r.mine);
+    if (on) {
+      remember(emoji);
+      popped = `${m.id}/${emoji}`;
+      setTimeout(() => { if (popped === `${m.id}/${emoji}`) popped = ""; }, 400);
+    }
     try {
       app.updateChat(await api.reactChat(m.id, emoji, on));
     } catch (e) {
@@ -143,6 +151,8 @@
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "f") {
       e.preventDefault();
       openSearch();
+    } else if (e.key === "Escape" && emojiFor) {
+      emojiFor = null;
     } else if (e.key === "Escape" && searchOpen) {
       closeSearch();
     }
@@ -416,7 +426,7 @@
   }
 </script>
 
-<svelte:window onkeydown={onWinKey} />
+<svelte:window onkeydown={onWinKey} onpointerdown={(e) => { if (emojiFor && !(e.target as HTMLElement).closest(".emoji-pop, .tools, .rc.add")) emojiFor = null; }} />
 
 <section class="chat">
   <header>
@@ -490,22 +500,42 @@
               {#if m.reactions?.length}
                 <div class="reacts">
                   {#each m.reactions as r (r.emoji)}
-                    <button type="button" class="rc" class:mine={r.mine} title={r.names.join(", ")} aria-pressed={r.mine} aria-label={t("{e} tepkisi, {n} kişi", { e: r.emoji, n: r.count })} onclick={() => react(m, r.emoji)}>{r.emoji} <span class="num">{r.count}</span></button>
+                    <button type="button" class="rc" class:mine={r.mine} class:pop={popped === `${m.id}/${r.emoji}`} title={r.names.join(", ")} aria-pressed={r.mine} aria-label={t("{e} tepkisi, {n} kişi", { e: r.emoji, n: r.count })} onclick={() => react(m, r.emoji)}><span class="e">{r.emoji}</span><span class="num">{r.count}</span></button>
                   {/each}
+                  {#if !m.deleted}
+                    <button type="button" class="rc add" title={t("Tepki ekle")} aria-label={t("Tepki ekle")} onclick={() => { emojiFor = emojiFor === m.id ? null : m.id; confirmDel = null; }}>
+                      <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><circle cx="7" cy="8.5" r="5" fill="none" stroke="currentColor" stroke-width="1.4" /><path d="M5.2 9.8c.5.6 1.1.9 1.8.9s1.3-.3 1.8-.9M5.4 7h.01M8.6 7h.01M12.5 1.5v4M10.5 3.5h4" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" /></svg>
+                    </button>
+                  {/if}
                 </div>
               {/if}
               {#if !m.deleted && editing !== m.id}
                 <div class="tools" role="toolbar" aria-label={t("Mesaj işlemleri")}>
-                  <button type="button" title={t("Tepki ver")} aria-label={t("Tepki ver")} onclick={() => { emojiFor = emojiFor === m.id ? null : m.id; confirmDel = null; }}>☺</button>
-                  <button type="button" title={t("Yanıtla")} aria-label={t("Yanıtla")} onclick={() => startReply(m)}>↩</button>
-                  {#if m.mine && m.text !== undefined}<button type="button" title={t("Düzenle")} aria-label={t("Düzenle")} onclick={() => startEdit(m)}>✎</button>{/if}
+                  {#each QUICK.slice(0, 3) as e (e)}
+                    <button type="button" class="qk" title={t("{e} ile tepki ver", { e })} aria-label={t("{e} ile tepki ver", { e })} onclick={() => react(m, e)}>{e}</button>
+                  {/each}
+                  <button type="button" class:on={emojiFor === m.id} title={t("Başka tepki")} aria-label={t("Başka tepki")} aria-expanded={emojiFor === m.id} onclick={() => { emojiFor = emojiFor === m.id ? null : m.id; confirmDel = null; }}>
+                    <svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><circle cx="7" cy="8.5" r="5" fill="none" stroke="currentColor" stroke-width="1.4" /><path d="M5.2 9.8c.5.6 1.1.9 1.8.9s1.3-.3 1.8-.9M5.4 7h.01M8.6 7h.01M12.5 1.5v4M10.5 3.5h4" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" /></svg>
+                  </button>
+                  <span class="sep" aria-hidden="true"></span>
+                  <button type="button" title={t("Yanıtla")} aria-label={t("Yanıtla")} onclick={() => startReply(m)}>
+                    <svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><path d="M6.5 4 3 7.5 6.5 11M3.5 7.5h6a3.5 3.5 0 0 1 3.5 3.5v1" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" /></svg>
+                  </button>
+                  {#if m.mine && m.text !== undefined}
+                    <button type="button" title={t("Düzenle")} aria-label={t("Düzenle")} onclick={() => startEdit(m)}>
+                      <svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><path d="M10.5 2.8l2.7 2.7L6 12.7l-3.3.6.6-3.3z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" /></svg>
+                    </button>
+                  {/if}
                   {#if m.mine || canManage}
-                    <button type="button" class:danger={confirmDel === m.id} title={confirmDel === m.id ? t("Silmek için tekrar bas") : t("Sil")} aria-label={t("Sil")} onclick={() => remove(m)}>{confirmDel === m.id ? t("Sil?") : "🗑"}</button>
+                    <button type="button" class="del" class:danger={confirmDel === m.id} title={confirmDel === m.id ? t("Silmek için tekrar bas") : t("Sil")} aria-label={t("Sil")} onclick={() => remove(m)}>
+                      {#if confirmDel === m.id}{t("Sil?")}{:else}<svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><path d="M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.6 8.5h5.8l.6-8.5M7 7v4M9 7v4" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" /></svg>{/if}
+                    </button>
                   {/if}
                 </div>
                 {#if emojiFor === m.id}
-                  <div class="emojis" role="menu" aria-label={t("Tepki seç")}>
-                    {#each QUICK as e (e)}<button type="button" role="menuitem" onclick={() => react(m, e)}>{e}</button>{/each}
+                  <!-- svelte-ignore a11y_click_events_have_key_events -->
+                  <div class="emoji-pop" role="presentation" onclick={(e) => e.stopPropagation()}>
+                    <EmojiPicker mine={(m.reactions ?? []).filter((r) => r.mine).map((r) => r.emoji)} onpick={(e) => react(m, e)} />
                   </div>
                 {/if}
               {/if}
@@ -640,18 +670,32 @@
   .mention.me { background: rgba(251, 146, 60, 0.16); color: var(--warn); border-radius: 4px; padding: 0 3px; }
   .m { border-radius: 8px; transition: background-color 0.6s; position: relative; padding-right: 4px; }
   .m:hover, .m.hot { background: rgba(255, 255, 255, 0.025); }
-  .tools { position: absolute; top: -14px; right: 4px; display: none; gap: 2px; padding: 2px; border: 1px solid var(--line); border-radius: 9px; background: var(--ink-3); z-index: 2; }
+  /* Mesajın üstündeki araç çubuğu: 3 hızlı tepki, daha fazlası, sonra yanıtla/düzenle/sil. Hepsi aynı çizgide ikon. */
+  .tools { position: absolute; top: -17px; right: 6px; display: none; align-items: center; gap: 1px; padding: 3px; border: 1px solid var(--line-strong); border-radius: 11px; background: var(--ink-3); box-shadow: 0 8px 22px -8px rgba(0, 0, 0, 0.55); z-index: 2; animation: tools-in 120ms ease-out; }
   .m:hover .tools, .m.hot .tools, .m:focus-within .tools { display: flex; }
-  .tools button { width: 28px; height: 26px; padding: 0; border: none; border-radius: 7px; background: transparent; color: var(--muted); font-size: 14px; line-height: 1; }
-  .tools button:hover { background: var(--ink-2); color: var(--text); }
-  .tools button.danger { width: auto; padding: 0 8px; color: #fff; background: var(--bad); font-size: 12px; }
-  .emojis { position: absolute; top: 14px; right: 4px; display: flex; flex-wrap: wrap; gap: 2px; max-width: 220px; padding: 4px; border: 1px solid var(--line); border-radius: 10px; background: var(--ink-3); z-index: 3; }
-  .emojis button { width: 34px; height: 32px; padding: 0; border: none; border-radius: 7px; background: transparent; font-size: 18px; }
-  .emojis button:hover { background: var(--accent-soft); }
-  .reacts { display: flex; flex-wrap: wrap; gap: 4px; margin: 3px 0 1px; }
-  .rc { display: inline-flex; align-items: center; gap: 4px; padding: 1px 8px; border: 1px solid var(--line); border-radius: 999px; background: var(--ink-2); color: var(--text); font-size: 13px; }
-  .rc.mine { border-color: rgba(91, 140, 255, 0.6); background: var(--accent-soft); }
-  .rc .num { font-size: 12px; color: var(--muted); }
+  .tools button { width: 28px; height: 28px; padding: 0; border: none; border-radius: 8px; background: transparent; color: var(--muted); display: grid; place-items: center; line-height: 1; transition: background 120ms, color 120ms, transform 120ms cubic-bezier(0.3, 1.4, 0.5, 1); }
+  .tools button:hover, .tools button.on { background: rgba(255, 255, 255, 0.07); color: var(--text); }
+  .tools .qk { font-size: 16px; }
+  .tools .qk:hover { transform: scale(1.2); background: transparent; }
+  .tools .del:hover { color: var(--bad); }
+  .tools button.danger { width: auto; padding: 0 9px; color: #fff; background: var(--bad); font-size: 12px; font-weight: 600; }
+  .sep { width: 1px; height: 16px; margin: 0 3px; background: var(--line-strong); }
+  .emoji-pop { position: absolute; top: 16px; right: 6px; z-index: 4; border: 1px solid var(--line-strong); border-radius: 14px; background: var(--ink-3); box-shadow: 0 18px 40px -12px rgba(0, 0, 0, 0.6); animation: pop-in 140ms cubic-bezier(0.2, 1, 0.4, 1); transform-origin: top right; }
+  @keyframes tools-in { from { opacity: 0; transform: translateY(3px); } }
+  @keyframes pop-in { from { opacity: 0; transform: scale(0.94) translateY(-4px); } }
+  .reacts { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; margin: 5px 0 2px; }
+  .rc { display: inline-flex; align-items: center; gap: 5px; height: 26px; padding: 0 9px 0 7px; border: 1px solid var(--line); border-radius: 999px; background: rgba(255, 255, 255, 0.03); color: var(--text); font-size: 14px; transition: border-color 120ms, background 120ms, transform 120ms; }
+  .rc:hover { border-color: var(--line-strong); background: rgba(255, 255, 255, 0.06); }
+  .rc .e { font-size: 15px; line-height: 1; }
+  .rc .num { font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--muted); }
+  .rc.mine { border-color: rgba(91, 140, 255, 0.55); background: rgba(91, 140, 255, 0.14); }
+  .rc.mine .num { color: var(--accent-hi); }
+  .rc.pop { animation: rc-pop 360ms cubic-bezier(0.3, 1.6, 0.5, 1); }
+  @keyframes rc-pop { 40% { transform: scale(1.18); } }
+  .rc.add { width: 30px; padding: 0; justify-content: center; color: var(--faint); opacity: 0; }
+  .m:hover .rc.add, .m.hot .rc.add, .rc.add:focus-visible { opacity: 1; }
+  .rc.add:hover { color: var(--text); }
+  @media (prefers-reduced-motion: reduce) { .tools, .emoji-pop, .rc.pop { animation: none; } }
   .quote { display: flex; align-items: center; gap: 6px; max-width: 100%; padding: 0; margin: 0 0 2px; border: none; background: transparent; color: var(--text); font: inherit; font-size: 12.5px; text-align: left; overflow: hidden; white-space: nowrap; }
   .quote:disabled { cursor: default; }
   .quote .muted { overflow: hidden; text-overflow: ellipsis; }

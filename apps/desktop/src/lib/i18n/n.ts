@@ -22,6 +22,15 @@ const en: Record<string, string> = {
   "Rol ve izin atama": "Assign roles and permissions",
   "İzleyici dosyalara bakar ve senkronlar ama değiştiremez; bilgisayarında dosyalar salt okunur olur. Yine de değiştirirse dosya ekipteki hâline döner, onun yazdığı yanında kopya olarak kalır.": "A viewer can look at and sync files but can't change them; their files are read-only. If they change one anyway, it goes back to the team's version and their edit stays next to it as a copy.",
   "Bu klasörde dosya değiştirme iznin yok; değişikliğin geri alındı, yazdığın \"{copy}\" olarak duruyor.": "You can't change files in this folder; your change was undone and what you wrote is kept as \"{copy}\".",
+  // Sohbet tepkileri
+  "Tepki ekle": "Add reaction",
+  "{e} ile tepki ver": "React with {e}",
+  "Başka tepki": "More reactions",
+  "Son kullanılanlar": "Recently used",
+  "Yüzler": "Faces",
+  "Eller": "Hands",
+  "Kalpler": "Hearts",
+  "İşler": "Work & symbols",
   // Telefon
   "QR okut": "Scan QR",
   "Kamerayı bilgisayardaki QR'a tut": "Point the camera at the QR on the computer",

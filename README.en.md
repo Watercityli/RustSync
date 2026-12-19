@@ -14,7 +14,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Watercityli/rustsync/releases/latest"><img src="https://img.shields.io/badge/version-0.9.43-5b8cff" alt="Version 0.9.43" /></a>
+  <a href="https://github.com/Watercityli/rustsync/releases/latest"><img src="https://img.shields.io/badge/version-0.9.44-5b8cff" alt="Version 0.9.44" /></a>
   <img src="https://img.shields.io/badge/platform-Windows%20%C2%B7%20Linux%20%C2%B7%20macOS%20%C2%B7%20Android-5b8cff" alt="Platform: Windows · Linux · macOS · Android" />
   <img src="https://img.shields.io/badge/core-Rust-dea584" alt="Core: Rust" />
   <img src="https://img.shields.io/badge/UI-Tauri%202%20%2B%20Svelte%205-24c8db" alt="UI: Tauri 2 + Svelte 5" />
@@ -58,6 +58,14 @@ Ask OneDrive to share a single project folder and it starts backing up your Desk
 <summary><b>New in 0.9</b></summary>
 
 <details open>
+<summary><b>0.9.44</b></summary>
+
+- 🪟 **Window buttons as before:** Minimize, maximize and close at the top right are small pill buttons inside a rounded capsule again; close turns red on hover.
+- 😀 **New reaction picker:** The bar above a message has three quick reactions plus the full picker; reply, edit and delete are matching line icons now. The picker is grouped (faces, hands, hearts, work & symbols) with your recently used ones on top. Reactions you gave are marked, a new reaction pops in, and the small button next to reactions adds one too. On the phone, a long press shows big quick reactions and **+** opens the same picker.
+
+</details>
+
+<details>
 <summary><b>0.9.43</b></summary>
 
 - 📱 **Background sync on the phone:** Phone folders keep syncing while the app is closed (even after swiping it away from recents). Android shows this with a small RustSync notification. Turn it off in **Team → This phone → Sync in the background**. Android 15 and later allows at most 6 hours a day for this; after that it waits until you open the app.
@@ -905,7 +913,7 @@ rustsync/
 
 ## Status
 
-Version **0.9.43**. More than 200 automated tests run on Linux, Windows and macOS for every push, and the Windows, Linux, macOS and Android apps are built on every push too. What they verify:
+Version **0.9.44**. More than 200 automated tests run on Linux, Windows and macOS for every push, and the Windows, Linux, macOS and Android apps are built on every push too. What they verify:
 
 - **Data integrity:** Every kind of file (binary, empty, large, Unicode-named, paths over 260 characters) arrives bit for bit. A transfer cut off midway completes intact after the app reopens. Simultaneous edits are never lost; an update to a locked file on Windows is written once the lock is released.
 - **Sync:** Merging, conflicts, interrupted and concurrent syncs, syncing after old versions are cleaned up, randomized stress tests on 2 and 3 devices (everyone converges, no version is lost) and end-to-end team sync between three engines over a real network. The stress tests can run with more scenarios on demand (`FUZZ_SEEDS=1000 cargo test --release -p rustsync-core --test fuzz`).
