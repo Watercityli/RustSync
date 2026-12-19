@@ -274,5 +274,7 @@ const en: Record<string, string> = {
   "Değiştirildi": "Modified",
   "Silindi": "Deleted",
   "Yeniden adlandırıldı": "Renamed",
+  "Mikrofon kapatıldı.": "Microphone muted.",
+  "Mikrofon açıldı.": "Microphone unmuted.",
 };
 export default en;

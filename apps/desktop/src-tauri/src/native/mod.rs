@@ -44,6 +44,7 @@ enum Is {
     Guncelleme(guncelleme::Durum),
     Gizle,
     Don(Option<Geo>, Option<uuid::Uuid>, Option<bool>),
+    Bildir(String, Option<String>),
 }
 
 /// Pencerenin ekrandaki yeri (fiziksel piksel). Canlı pencere yerelin tam yerine bunu kullanarak oturuyor.
@@ -128,6 +129,7 @@ fn isle(is: Is) {
         Is::Guncelleme(g) => durumla(|d| d.guncelleme(g)),
         Is::Gizle => durumla(|d| d.kapat()),
         Is::Don(geo, klasor, uyeler) => durumla(move |d| d.don(geo, klasor, uyeler)),
+        Is::Bildir(yazi, anahtar) => durumla(move |d| d.bildir(yazi, 0, None, anahtar)),
     }
 }
 
@@ -187,6 +189,11 @@ pub fn gizle() {
 /// Canlı pencereden yerelde de olan bir ekrana dönüldü: yereli o pencerenin yerinde aç.
 pub fn don(geo: Option<Geo>, klasor: Option<uuid::Uuid>, uyeler: Option<bool>) {
     gonder(Is::Don(geo, klasor, uyeler));
+}
+
+/// Canlı pencere (gizliyken bile) yerelde kısa bir bildirim göstersin, mesela mikrofon kapandı.
+pub fn bildir(yazi: String, anahtar: Option<String>) {
+    gonder(Is::Bildir(yazi, anahtar));
 }
 
 pub fn ekip_degisti() {

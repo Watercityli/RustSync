@@ -25,7 +25,7 @@
   import { screenShare } from "./lib/screen.svelte";
   import ControlPrompt from "./lib/ControlPrompt.svelte";
   import { UserAttentionType } from "@tauri-apps/api/window";
-  import { canli, ilkRota, canliHazir, yerliyeDon, yerelUyeler } from "./lib/canli";
+  import { canli, ilkRota, canliHazir, yerliyeDon, yerelUyeler, yereldeBildir } from "./lib/canli";
   import type { Tab } from "./lib/state.svelte";
   // Başka bir sayfaya geçince izleme biter (görüntü ana alanı kaplıyor).
   let lastView = "";
@@ -274,7 +274,14 @@
       sonAnahtar = anahtar();
       rotaHazir = true;
     }).then((f) => (un = f)).catch(() => {});
-    return () => un?.();
+    // Yerel öndeyken Ctrl+Shift+M: ses burada çalışıyor, mikrofonu burada çevirip yerelde haber ver.
+    let un2: (() => void) | undefined;
+    listen("ses-sustur", () => {
+      if (!voice.joined) return;
+      voice.toggleMute();
+      yereldeBildir(t(voice.muted ? "Mikrofon kapatıldı." : "Mikrofon açıldı."), "ses-sustur");
+    }).then((f) => (un2 = f)).catch(() => {});
+    return () => { un?.(); un2?.(); };
   });
   const anahtar = () => `${app.view}|${app.tab}|${app.selected ?? ""}`;
   // Kullanıcı burada Genel sekmesine (Pano) geçti: o ekran yerelde var, oraya dön.

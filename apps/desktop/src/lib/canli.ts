@@ -58,3 +58,8 @@ export async function yerelUyeler(): Promise<boolean | null> {
     return null;
   }
 }
+
+/** Yerel pencere öndeyken (bu pencere gizli) yerelde kısa bir bildirim göster. */
+export function yereldeBildir(yazi: string, anahtar?: string) {
+  invoke("native_bildir", { yazi, anahtar }).catch(() => {});
+}

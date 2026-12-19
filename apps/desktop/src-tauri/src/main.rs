@@ -390,6 +390,15 @@ fn show_window(app: &AppHandle) {
     }
 }
 
+/// Canlı pencere arkadayken olan bir şeyi (mikrofon kapandı gibi) yerelde bildirim olarak göster.
+#[tauri::command]
+fn native_bildir(yazi: String, anahtar: Option<String>) {
+    #[cfg(not(target_os = "macos"))]
+    native::bildir(yazi, anahtar);
+    #[cfg(target_os = "macos")]
+    let _ = (yazi, anahtar);
+}
+
 /// Canlı pencerede dil değişti: yerel pencere de aynı dile geçsin.
 #[tauri::command]
 fn native_dil(dil: String) {
@@ -599,6 +608,7 @@ fn main() {
             low_memory_get,
             low_memory_set,
             native_dil,
+            native_bildir,
             native_yenile,
             native_hatalar_al,
             canli_hazir,

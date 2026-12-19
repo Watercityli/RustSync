@@ -446,6 +446,13 @@ pub fn bagla(p: &AnaPencere, m: &Modeller) {
     });
     k.on_ses_ac(|| canli_ac("ses"));
     k.on_palet_ac(|| canli_ac("palet"));
+    // Ctrl+Shift+M: ses kanalı arkadaki canlı pencerede çalışıyor, mikrofonu orada aç/kapat
+    k.on_sessiz(|| {
+        use tauri::Emitter;
+        if let Some(w) = app().get_webview_window("canli") {
+            let _ = w.emit("ses-sustur", ());
+        }
+    });
     k.on_klasor_islem(|id, islem| {
         if let Some(id) = uuid(&id) {
             durumla(move |d| klasor_islem(d, id, &islem));
