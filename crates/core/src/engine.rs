@@ -2338,6 +2338,11 @@ impl Engine {
         self.inner.voice.screen.watched()
     }
 
+    /// Ağ yetişemediği için atılan yayın karesi sayısı (kodlayıcı bit hızını buna göre ayarlıyor).
+    pub fn screen_drops(&self) -> u64 {
+        self.inner.voice.screen.drops()
+    }
+
     pub fn screen_send(&self, key: bool, ts: u64, data: &[u8]) {
         self.inner.voice.screen.send(key, ts, data);
     }

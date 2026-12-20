@@ -259,7 +259,7 @@ class Camera {
         return;
       }
     }
-    if (r.dec.decodeQueueSize > 3 && !key) {
+    if (r.dec.decodeQueueSize > 8 && !key) {
       this.askKey(peer, r);
       return;
     }

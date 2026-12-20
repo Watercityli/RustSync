@@ -42,8 +42,7 @@
   li { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-top: 1px solid var(--line); }
   li:first-child { border-top: 0; }
   .nm { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .toggle { display: inline-flex; align-items: center; gap: 8px; min-width: 116px; justify-content: flex-start; font-size: 12.5px; padding: 4px 10px 4px 4px; border-radius: 999px; }
-  .knob { width: 18px; height: 18px; border-radius: 50%; background: var(--line-strong); transition: transform 0.15s, background 0.15s; }
-  .toggle.on { color: var(--accent-hi); border-color: var(--accent); background: var(--accent-soft); }
-  .toggle.on .knob { background: var(--accent); }
+  /* Anahtar ve düğmenin görünüşü app.css'teki ortak .toggle'dan geliyor. Eskiden burada .knob'u yeniden
+     tanımlamıştım, ortak kuralla çakışıp topuz yazının üstüne biniyordu; sadece genişliği sabitliyoruz. */
+  .toggle { flex: none; min-width: 128px; font-size: 13px; }
 </style>

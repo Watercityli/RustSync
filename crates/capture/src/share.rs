@@ -52,6 +52,11 @@ pub trait Sink: Send + Sync + 'static {
     fn chunk(&self, chunk: &Chunk);
     /// Kodlamaya değer mi: en az bir izleyen ya da kendi yayınını izleme açık.
     fn wanted(&self) -> bool;
+    /// Ağ yetişemediği için atılan kare sayısı (sadece artar). Artınca kodlayıcı bit hızını kısar,
+    /// bir süre sorun çıkmazsa yavaş yavaş geri açar. Bilmeyen sink 0 döner, bit hızı sabit kalır.
+    fn drops(&self) -> u64 {
+        0
+    }
     /// Yakalama kendiliğinden bitti (kullanıcı durdurduğunda çağrılmaz).
     fn ended(&self, reason: EndReason);
 }
@@ -233,8 +238,53 @@ fn new_encoder(info: &StreamInfo) -> Option<Encoder> {
     Encoder::with_api_config(OpenH264API::from_source(), cfg).ok()
 }
 
+/// Uyarlanan bit hızı. Ağ kare atınca hemen %60'a iner (en az tabanın dörtte biri), 3 saniye sorunsuz
+/// geçerse %15 artar, tabanı geçmez. Pencere değiştirince ya da zayıf Wi-Fi'de donmak yerine kısa bir
+/// süre biraz bulanık görünüyor, sonra kendini topluyor.
+struct Rate {
+    base: u32,
+    cur: u32,
+    drops: u64,
+    calm_since: Instant,
+}
+
+impl Rate {
+    fn new(base: u32, drops: u64) -> Self {
+        Rate { base, cur: base, drops, calm_since: Instant::now() }
+    }
+
+    /// Yeni bit hızı gerekiyorsa döner.
+    fn step(&mut self, drops: u64) -> Option<u32> {
+        let now = Instant::now();
+        if drops > self.drops {
+            self.drops = drops;
+            self.calm_since = now;
+            let next = ((self.cur as f64 * 0.6) as u32).max(self.base / 4);
+            return (next != self.cur).then(|| {
+                self.cur = next;
+                next
+            });
+        }
+        if self.cur < self.base && now.duration_since(self.calm_since) >= Duration::from_secs(3) {
+            self.calm_since = now;
+            self.cur = ((self.cur as f64 * 1.15) as u32).min(self.base);
+            return Some(self.cur);
+        }
+        None
+    }
+}
+
+fn set_bitrate(e: &mut Encoder, bps: u32) {
+    let mut info = openh264_sys2::SBitrateInfo { iLayer: openh264_sys2::SPATIAL_LAYER_ALL, iBitrate: bps as i32 };
+    // SAFETY: kodlayıcı kurulu; bit hızı çalışırken değiştirilebilen bir ayar (openh264'ün kendi örneği de böyle).
+    unsafe {
+        e.raw_api().set_option(openh264_sys2::ENCODER_OPTION_BITRATE, &mut info as *mut _ as *mut std::ffi::c_void);
+    }
+}
+
 fn encode_loop(shared: Arc<Shared>, opts: Options, sink: Arc<dyn Sink>) {
     let start = Instant::now();
+    let mut rate: Option<Rate> = None;
     let mut enc: Option<Encoder> = None;
     let mut info: Option<StreamInfo> = None;
     // Son kodlanan kare: ekran durağansa anahtar kare isteğinde bunu tekrar kodluyoruz.
@@ -299,6 +349,8 @@ fn encode_loop(shared: Arc<Shared>, opts: Options, sink: Arc<dyn Sink>) {
 
         if enc.is_none() {
             enc = new_encoder(info.as_ref().unwrap());
+            let i = info.as_ref().unwrap();
+            rate = Some(Rate::new(bitrate(i.height, i.fps), sink.drops()));
             key = true;
             if enc.is_none() {
                 shared.stopped.store(true, Ordering::Relaxed);
@@ -307,6 +359,9 @@ fn encode_loop(shared: Arc<Shared>, opts: Options, sink: Arc<dyn Sink>) {
             }
         }
         let e = enc.as_mut().unwrap();
+        if let Some(bps) = rate.as_mut().and_then(|r| r.step(sink.drops())) {
+            set_bitrate(e, bps);
+        }
         if key {
             e.force_intra_frame();
         }
@@ -322,5 +377,39 @@ fn encode_loop(shared: Arc<Shared>, opts: Options, sink: Arc<dyn Sink>) {
         }
         let is_key = matches!(ft, FrameType::IDR | FrameType::I);
         sink.chunk(&Chunk { key: is_key, ts, data });
+    }
+}
+
+#[cfg(test)]
+mod rate_tests {
+    use super::*;
+
+    #[test]
+    fn bit_hizi_kare_atilinca_iner_ama_dibe_vurmaz() {
+        let mut r = Rate::new(4_000_000, 0);
+        // Sorun yokken dokunma.
+        assert_eq!(r.step(0), None);
+        // Ağ kare attı: %60'a in.
+        assert_eq!(r.step(1), Some(2_400_000));
+        // Aynı sayı tekrar gelirse yeni düşüş yok.
+        assert_eq!(r.step(1), None);
+        // Üst üste atınca tabanın dörtte birinin altına inmez.
+        for d in 2..20 {
+            r.step(d);
+        }
+        assert_eq!(r.cur, 1_000_000);
+    }
+
+    #[test]
+    fn sakin_gecince_yavas_yavas_geri_acilir() {
+        let mut r = Rate::new(4_000_000, 0);
+        r.step(1);
+        r.calm_since = Instant::now() - Duration::from_secs(4);
+        assert_eq!(r.step(1), Some(2_760_000));
+        r.cur = 3_900_000;
+        r.calm_since = Instant::now() - Duration::from_secs(4);
+        assert_eq!(r.step(1), Some(4_000_000));
+        r.calm_since = Instant::now() - Duration::from_secs(4);
+        assert_eq!(r.step(1), None);
     }
 }

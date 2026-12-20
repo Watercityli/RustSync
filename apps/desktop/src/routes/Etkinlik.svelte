@@ -1,6 +1,7 @@
 <script lang="ts">
   import { untrack } from "svelte";
   import { api, dayLabel, stateKey, type Change, type Commit } from "../lib/api";
+  import Secim from "../lib/Secim.svelte";
   import { app } from "../lib/state.svelte";
   import Avatar from "../lib/Avatar.svelte";
   import { t, i18n } from "../lib/i18n.svelte";
@@ -81,14 +82,8 @@
       <p class="muted">{t("Ekipte son {n} günde kim hangi dosyayı değiştirdi.", { n: DAYS })}</p>
     </div>
     <div class="filters">
-      <select bind:value={who} aria-label={t("Kişi")}>
-        <option value="">{t("Herkes")}</option>
-        {#each people as p (p)}<option value={p}>{p === me ? t("{name} (sen)", { name: p }) : p}</option>{/each}
-      </select>
-      <select bind:value={where} aria-label={t("Klasör")}>
-        <option value="">{t("Tüm klasörler")}</option>
-        {#each folders as f (f.id)}<option value={f.id}>{f.name}</option>{/each}
-      </select>
+      <div class="pick"><Secim label={t("Kişi")} value={who} options={[{ value: "", label: t("Herkes") }, ...people.map((p) => ({ value: p, label: p === me ? t("{name} (sen)", { name: p }) : p }))]} onchange={(v) => (who = v)} /></div>
+      <div class="pick"><Secim label={t("Klasör")} value={where} options={[{ value: "", label: t("Tüm klasörler") }, ...folders.map((f) => ({ value: f.id, label: f.name }))]} onchange={(v) => (where = v)} /></div>
     </div>
   </header>
 
@@ -149,6 +144,7 @@
   h1 { margin: 0 0 4px; font-family: var(--display); font-size: 30px; letter-spacing: -0.02em; }
   .head p { margin: 0; }
   .filters { display: flex; gap: 8px; }
+  .pick { width: 180px; }
   .empty { padding: 40px 0; text-align: center; }
   .empty p { margin: 4px 0; }
   .feed { display: flex; flex-direction: column; gap: 26px; }

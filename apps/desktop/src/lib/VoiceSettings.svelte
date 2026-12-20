@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onDestroy, onMount } from "svelte";
+  import Secim from "./Secim.svelte";
   import { api, type VoicePeerStats } from "./api";
   import { app } from "./state.svelte";
   import { voice } from "./voice.svelte";
@@ -93,22 +94,14 @@
   {#if voice.joined}<div class="head"><span class="pill ok">{t("Ses kanalındasın: değişiklikler hemen uygulanır")}</span></div>{/if}
 
   <div class="grid">
-    <label class="field">
+    <div class="field">
       <span class="label">{t("Giriş aygıtı (mikrofon)")}</span>
-      <select value={s.inputId} onchange={(e) => voice.update({ inputId: e.currentTarget.value })}>
-        {#each voice.inputs.length ? voice.inputs : [{ id: "default", label: t("Varsayılan") }] as d (d.id)}
-          <option value={d.id}>{d.label}</option>
-        {/each}
-      </select>
-    </label>
-    <label class="field">
+      <Secim label={t("Giriş aygıtı (mikrofon)")} value={s.inputId} options={(voice.inputs.length ? voice.inputs : [{ id: "default", label: t("Varsayılan") }]).map((d) => ({ value: d.id, label: d.label }))} onchange={(v) => voice.update({ inputId: v })} />
+    </div>
+    <div class="field">
       <span class="label">{t("Çıkış aygıtı (hoparlör / kulaklık)")}</span>
-      <select value={s.outputId} onchange={(e) => voice.update({ outputId: e.currentTarget.value })}>
-        {#each voice.outputs.length ? voice.outputs : [{ id: "default", label: t("Varsayılan") }] as d (d.id)}
-          <option value={d.id}>{d.label}</option>
-        {/each}
-      </select>
-    </label>
+      <Secim label={t("Çıkış aygıtı (hoparlör / kulaklık)")} value={s.outputId} options={(voice.outputs.length ? voice.outputs : [{ id: "default", label: t("Varsayılan") }]).map((d) => ({ value: d.id, label: d.label }))} onchange={(v) => voice.update({ outputId: v })} />
+    </div>
     <label class="field">
       <span class="label">{t("Giriş ses düzeyi")} <span class="num val">%{s.inputVolume}</span></span>
       <input type="range" min="0" max="200" step="5" value={s.inputVolume} oninput={(e) => voice.update({ inputVolume: +e.currentTarget.value })} />
@@ -190,14 +183,19 @@
     </div>
   </div>
 
-  <label class="field">
+  <div class="field">
     <span class="label">{t("Ses kalitesi")}</span>
-    <select value={String(s.bitrate)} onchange={(e) => voice.update({ bitrate: +e.currentTarget.value })}>
-      <option value="24">{t("Düşük (24 kbit/s): zayıf internet için")}</option>
-      <option value="64">{t("Normal (64 kbit/s)")}</option>
-      <option value="128">{t("Yüksek (128 kbit/s): müzik, iyi mikrofon")}</option>
-    </select>
-  </label>
+    <Secim
+      label={t("Ses kalitesi")}
+      value={String(s.bitrate)}
+      options={[
+        { value: "24", label: t("Düşük (24 kbit/s): zayıf internet için") },
+        { value: "64", label: t("Normal (64 kbit/s)") },
+        { value: "128", label: t("Yüksek (128 kbit/s): müzik, iyi mikrofon") },
+      ]}
+      onchange={(v) => voice.update({ bitrate: +v })}
+    />
+  </div>
 
   {#if others.length}
     <div class="field">
@@ -266,7 +264,6 @@
   button.small { padding: 4px 10px; }
   button.on:not(.toggle) { color: var(--ok); border-color: rgba(61, 220, 151, 0.4); }
   .val { color: var(--text); margin-left: 4px; }
-  select { width: 100%; }
   input[type="range"] { width: 100%; accent-color: var(--accent); }
   .meter { position: relative; height: 10px; border-radius: 6px; background: rgba(255, 255, 255, 0.06); overflow: hidden; }
   .meter.idle { opacity: 0.5; }

@@ -670,10 +670,13 @@ object Ekran {
   @JvmStatic external fun basladi(w: Int, h: Int, fps: Int, profil: Int): Boolean
   @JvmStatic external fun kare(key: Boolean, ts: Long, veri: ByteArray): Boolean
   @JvmStatic external fun anahtarIstendi(): Boolean
+  @JvmStatic external fun atilan(): Long
   @JvmStatic external fun bitti()
 
   @Volatile var durum = "yok"
 }
+
+private const val TABAN_HIZ = 2_500_000
 
 class EkranServisi : Service() {
   private var mp: MediaProjection? = null
@@ -744,15 +747,23 @@ class EkranServisi : Service() {
     val w = ((dm.widthPixels * k).toInt() / 2) * 2
     val h = ((dm.heightPixels * k).toInt() / 2) * 2
     val fps = 30
+    val c = MediaCodec.createEncoderByType(MediaFormat.MIMETYPE_VIDEO_AVC)
+    // Sabit bit hızı (CBR) destekleniyorsa onu seç: değişken hızda kodlayıcı hareketli sahnede ani büyük
+    // kareler üretiyor, Wi-Fi yetişemeyince yayın donuyordu. Gerçek zamanlı öncelik de istiyoruz.
+    val cbr = try {
+      c.codecInfo.getCapabilitiesForType(MediaFormat.MIMETYPE_VIDEO_AVC).encoderCapabilities
+        .isBitrateModeSupported(MediaCodecInfo.EncoderCapabilities.BITRATE_MODE_CBR)
+    } catch (_: Exception) { false }
     val f = MediaFormat.createVideoFormat(MediaFormat.MIMETYPE_VIDEO_AVC, w, h).apply {
       setInteger(MediaFormat.KEY_COLOR_FORMAT, MediaCodecInfo.CodecCapabilities.COLOR_FormatSurface)
-      setInteger(MediaFormat.KEY_BIT_RATE, 2_500_000)
+      setInteger(MediaFormat.KEY_BIT_RATE, TABAN_HIZ)
       setInteger(MediaFormat.KEY_FRAME_RATE, fps)
       setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, 2)
+      if (cbr) setInteger(MediaFormat.KEY_BITRATE_MODE, MediaCodecInfo.EncoderCapabilities.BITRATE_MODE_CBR)
+      setInteger(MediaFormat.KEY_PRIORITY, 0)
       // Ekranda bir şey kıpırdamasa da arada kare gelsin; yeni izleyen boş ekranda kalmasın.
       setLong(MediaFormat.KEY_REPEAT_PREVIOUS_FRAME_AFTER, 300_000L)
     }
-    val c = MediaCodec.createEncoderByType(MediaFormat.MIMETYPE_VIDEO_AVC)
     c.configure(f, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
     val yuzey = c.createInputSurface()
     c.start()
@@ -770,10 +781,36 @@ class EkranServisi : Service() {
     val bilgi = MediaCodec.BufferInfo()
     var ayar: ByteArray? = null
     var basladi = false
+    // Uyarlanan bit hızı (masaüstündekiyle aynı mantık): ağ kare atınca %60'a in, 3 sn sorunsuz geçince
+    // %15 aç. Donmak yerine kısa bir süre biraz bulanık oluyor, sonra toparlanıyor.
+    var hiz = TABAN_HIZ
+    var atilan = 0L
+    var sakin = System.nanoTime()
+    var sonBakis = 0L
     try {
       while (calis) {
         if (basladi && Ekran.anahtarIstendi()) {
           c.setParameters(Bundle().apply { putInt(MediaCodec.PARAMETER_KEY_REQUEST_SYNC_FRAME, 0) })
+        }
+        val simdi = System.nanoTime()
+        if (basladi && simdi - sonBakis > 250_000_000L) {
+          sonBakis = simdi
+          val a = Ekran.atilan()
+          var yeni = hiz
+          if (a > atilan) {
+            atilan = a
+            sakin = simdi
+            yeni = maxOf(TABAN_HIZ / 4, (hiz * 0.6).toInt())
+          } else if (hiz < TABAN_HIZ && simdi - sakin > 3_000_000_000L) {
+            sakin = simdi
+            yeni = minOf(TABAN_HIZ, (hiz * 1.15).toInt())
+          }
+          if (yeni != hiz) {
+            hiz = yeni
+            try {
+              c.setParameters(Bundle().apply { putInt(MediaCodec.PARAMETER_KEY_VIDEO_BITRATE, hiz) })
+            } catch (_: Exception) {}
+          }
         }
         val i = c.dequeueOutputBuffer(bilgi, 100_000)
         if (i < 0) continue

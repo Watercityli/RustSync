@@ -1,7 +1,7 @@
 // Yakalayıcı yerine sentetik kareler itip kodlayıcının çıktısını gerçekten çözüyoruz.
 // Windows olmadan da yolun büyük kısmı burada denenmiş oluyor.
 
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
@@ -16,6 +16,7 @@ struct Rec {
     chunks: Mutex<Vec<Chunk>>,
     ended: Mutex<Option<EndReason>>,
     wanted: AtomicBool,
+    drops: AtomicU64,
 }
 
 impl Sink for Rec {
@@ -30,6 +31,9 @@ impl Sink for Rec {
     }
     fn ended(&self, r: EndReason) {
         *self.ended.lock().unwrap() = Some(r);
+    }
+    fn drops(&self) -> u64 {
+        self.drops.load(Ordering::Relaxed)
     }
 }
 
@@ -287,4 +291,32 @@ fn shrink_is_fast_on_big_windows() {
     println!("2560x1440 → {tw}x{th}: {took:?}");
     assert_eq!(px.len(), tw * th * 4);
     assert!(took < Duration::from_millis(250), "küçültme çok yavaş: {took:?}");
+}
+
+#[test]
+fn network_drops_lower_bitrate_without_breaking_the_stream() {
+    // Ağ kare atınca kodlayıcının bit hızı çalışırken kısılıyor; akış kopmamalı, kareler çözülmeye devam etmeli.
+    let rec = Arc::new(Rec::default());
+    rec.wanted.store(true, Ordering::Relaxed);
+    let (mut pipe, mut feed) = Pipeline::start(Options { res: 720, fps: 30 }, rec.clone());
+    for i in 0..20 {
+        if i % 4 == 3 {
+            rec.drops.fetch_add(1, Ordering::Relaxed);
+            pipe.request_key();
+        }
+        feed.push_bgra(&frame(1280, 720, i * 9), 1280, 720, 1280 * 4);
+        std::thread::sleep(Duration::from_millis(40));
+    }
+    assert!(wait_for(|| rec.chunks.lock().unwrap().len() >= 10), "paket gelmedi");
+    let chunks = rec.chunks.lock().unwrap().clone();
+    let mut dec = Decoder::new().unwrap();
+    let mut decoded = 0;
+    for c in &chunks {
+        if let Ok(Some(img)) = dec.decode(&c.data) {
+            assert_eq!(img.dimensions(), (1280, 720));
+            decoded += 1;
+        }
+    }
+    assert!(decoded >= 8, "çözülen kare: {decoded}");
+    pipe.stop();
 }

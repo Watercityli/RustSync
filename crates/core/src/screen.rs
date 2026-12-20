@@ -38,8 +38,10 @@ const MAX_MSG: usize = 8 * 1024 * 1024;
 /// Tek bir girdi iletisinin üst sınırı ve içindeki olay sayısı.
 const MAX_INPUT_MSG: usize = 64 * 1024;
 const MAX_INPUT_EVENTS: usize = 256;
-/// İzleyen başına bekleyen kare sayısı; dolarsa kareler atılır.
-const QUEUE: usize = 4;
+/// İzleyen başına bekleyen kare sayısı; dolarsa kareler atılır. 0.9.50'de 4'ten 8'e çıktı: pencere
+/// değiştirince ekranın hepsi değişiyor, o anki büyük kareler 4'lük kuyruğu hemen doldurup donmaya yol
+/// açıyordu. 8 kare 30 fps'de ~270 ms, kısa bir sıçramayı eritiyor; daha uzun sürerse bit hızı düşüyor.
+const QUEUE: usize = 8;
 /// Üye başına sıralı denetim kuyruğu. Girdi olayları da buradan gider, kolay kolay dolmaz.
 const CTL_QUEUE: usize = 1024;
 
@@ -146,6 +148,8 @@ struct Stream {
     /// Diğerlerinin yayınları.
     sharers: HashMap<[u8; 32], ScreenInfo>,
     last_key_req: Option<Instant>,
+    /// Ağ yetişemediği için atılan kare sayısı (hiç azalmaz). Kodlayıcı buna bakıp bit hızını düşürüyor.
+    drops: u64,
 }
 
 impl Stream {
@@ -360,6 +364,11 @@ impl ScreenHub {
         st.screen.mine.is_some() && !st.screen.watchers.is_empty()
     }
 
+    /// Yayınımızdan ağ yetişemediği için atılan kare sayısı. Sadece artar; kodlayıcı artışa bakar.
+    pub fn drops(&self) -> u64 {
+        self.st.lock().unwrap().screen.drops
+    }
+
     /// Kameramızı izleyen var mı?
     pub fn cam_watched(&self) -> bool {
         let st = self.st.lock().unwrap();
@@ -446,6 +455,7 @@ impl ScreenHub {
         }
         let m = frame_msg(FRAME, key, ts, data);
         if fan_out(&mut st.screen, key, &m) {
+            st.screen.drops += 1;
             st.ask_key(false);
         }
     }

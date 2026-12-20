@@ -1,6 +1,7 @@
 <script lang="ts">
   import { enable, disable, isEnabled } from "@tauri-apps/plugin-autostart";
   import { api, bytes } from "../lib/api";
+  import Secim from "../lib/Secim.svelte";
   import { app } from "../lib/state.svelte";
   import { dnd, type DndMode } from "../lib/dnd.svelte";
   import VoiceSettings from "../lib/VoiceSettings.svelte";
@@ -152,14 +153,21 @@
         <div>{t("Rahatsız etme")} <span class="faint small">· {dnd.label()}</span></div>
         <div class="faint small">{t("Sohbet ve senkron bildirimleri susar; sadece biri @ ile seslenince haber gelir. Okunmamış sayısı yine artar.")}</div>
       </div>
-      <select aria-label={t("Rahatsız etme")} value={dnd.on ? "" : "off"} onchange={(e) => { const v = (e.currentTarget as HTMLSelectElement).value as DndMode; if (v) dnd.set(v); }}>
-        {#if dnd.on}<option value="">{dnd.label()}</option>{/if}
-        <option value="off">{t("Kapalı")}</option>
-        <option value="1h">{t("1 saat")}</option>
-        <option value="3h">{t("3 saat")}</option>
-        <option value="morning">{t("Yarın sabaha kadar")}</option>
-        <option value="forever">{t("Ben kapatana kadar")}</option>
-      </select>
+      <div class="dnd-pick">
+        <Secim
+          label={t("Rahatsız etme")}
+          value={dnd.on ? "" : "off"}
+          options={[
+            ...(dnd.on ? [{ value: "", label: dnd.label() }] : []),
+            { value: "off", label: t("Kapalı") },
+            { value: "1h", label: t("1 saat") },
+            { value: "3h", label: t("3 saat") },
+            { value: "morning", label: t("Yarın sabaha kadar") },
+            { value: "forever", label: t("Ben kapatana kadar") },
+          ]}
+          onchange={(v) => v && dnd.set(v as DndMode)}
+        />
+      </div>
     </div>
     <div class="row between">
       <div>
@@ -227,12 +235,10 @@
     {:else}
     <div class="group panel">
       <div class="fpick">
-        <label class="field grow">
+        <div class="field grow">
           <span class="label">{t("Klasör")}</span>
-          <select value={folder.id} onchange={(e) => { app.selected = e.currentTarget.value; confirmRemove = false; }}>
-            {#each app.settings?.folders ?? [] as f (f.id)}<option value={f.id}>{f.name}</option>{/each}
-          </select>
-        </label>
+          <Secim label={t("Klasör")} value={folder.id} options={(app.settings?.folders ?? []).map((f) => ({ value: f.id, label: f.name }))} onchange={(v) => { app.selected = v; confirmRemove = false; }} />
+        </div>
         <button onclick={() => app.openFolder(folder.id)}>{osText.openIn()}</button>
       </div>
       <p class="faint path">{folder.path}</p>
@@ -284,7 +290,7 @@
   .stabs button:hover { color: var(--text); background: transparent; }
   .stabs button.active { color: var(--text); border-bottom-color: var(--accent); }
   .fpick { display: flex; gap: 10px; align-items: flex-end; }
-  select { width: 100%; }
+  .dnd-pick { flex: none; width: 210px; }
   .group { padding: 20px; display: flex; flex-direction: column; gap: 16px; }
   .path { font-size: 12.5px; margin-top: -8px; word-break: break-all; }
   .field { display: flex; flex-direction: column; gap: 6px; }

@@ -110,6 +110,10 @@ impl Sink for EngineSink {
         self.engine.screen_watched() || self.self_view.lock().unwrap().is_some()
     }
 
+    fn drops(&self) -> u64 {
+        self.engine.screen_drops()
+    }
+
     fn ended(&self, reason: EndReason) {
         self.engine.screen_stop();
         let why = match reason {

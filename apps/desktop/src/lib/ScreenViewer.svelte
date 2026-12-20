@@ -297,10 +297,12 @@
   .pick button.on { background: var(--accent-soft); color: var(--text); }
   .close { display: inline-flex; align-items: center; gap: 7px; font-size: 13px; padding: 6px 12px; }
   .body { position: relative; flex: 1; min-height: 0; display: flex; }
-  .stage { position: relative; flex: 1; min-width: 0; display: grid; place-items: center; background: #000; outline: none; }
+  .stage { position: relative; flex: 1; min-width: 0; min-height: 0; overflow: hidden; display: grid; place-items: center; background: #000; outline: none; }
   .stage.ctl { box-shadow: inset 0 0 0 2px var(--accent-hi); }
-  canvas { max-width: 100%; max-height: 100%; width: auto; height: auto; object-fit: contain; display: block; }
-  .stage:fullscreen canvas { width: 100%; height: 100%; }
+  /* Telefonun dik görüntüsünde sadece üst yarı görünüyordu: ızgara satırı tuvalin kendi yüksekliğine
+     uzuyor, max-height %100 de işe yaramıyordu. Tuval artık alanı tamamen kaplıyor, görüntü object-fit
+     ile oranı korunarak sığıyor (dik, yatık, hepsi). Fare konumu hesabı bu boşlukları zaten biliyor. */
+  canvas { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; display: block; }
   .live { margin-left: 8px; vertical-align: 2px; font-size: 9.5px; font-weight: 700; letter-spacing: 0.06em; padding: 3px 6px; border-radius: 5px; color: #fff; background: var(--accent); }
   .wait { position: absolute; display: flex; align-items: center; gap: 10px; color: var(--muted); font-size: 13px; }
   .spin { width: 14px; height: 14px; border-radius: 50%; border: 2px solid rgba(255, 255, 255, 0.15); border-top-color: var(--accent-hi); animation: sp 0.8s linear infinite; flex: none; }

@@ -731,6 +731,9 @@
   .badge { background: var(--bad); color: #1a0d0d; font-size: 11px; font-weight: 700; border-radius: 10px; padding: 0 6px; line-height: 17px; }
   main { flex: 1; overflow: auto; padding: 14px 40px 40px; min-width: 0; position: relative; }
   main.watching { overflow: hidden; }
+  /* Kaydırınca kartlar başlık çubuğunun altında keskin bir çizgiyle kesiliyordu ("üstü kesik" görünüyordu);
+     üst kenarda yumuşak bir solma var artık. Yayın izlerken kapalı, görüntüye dokunmasın. */
+  main:not(.watching) { mask-image: linear-gradient(to bottom, transparent 0, #000 16px); -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 16px); }
   .notices { position: fixed; right: 18px; bottom: 40px; display: flex; flex-direction: column; gap: 8px; max-width: 420px; z-index: 30; }
   .notice { display: flex; gap: 10px; align-items: center; padding: 11px 12px 11px 14px; border-radius: var(--r-md); background: rgba(20, 28, 46, 0.97); border: 1px solid var(--line); box-shadow: 0 14px 40px -18px rgba(0, 0, 0, 0.9); }
   .notice span { flex: 1; min-width: 0; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 3; line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }

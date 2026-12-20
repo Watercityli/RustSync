@@ -67,6 +67,12 @@ mod jni_ucu {
         b(ANAHTAR.swap(false, Ordering::SeqCst))
     }
 
+    /// Ağ yetişemediği için atılan kare sayısı; kodlayıcı artınca bit hızını kısıyor.
+    #[no_mangle]
+    pub extern "system" fn Java_dev_egun_rustsync_Ekran_atilan(_env: JNIEnv, _c: JClass) -> jlong {
+        crate::ag::motor().map_or(0, |m| m.screen_drops().min(i64::MAX as u64) as jlong)
+    }
+
     #[no_mangle]
     pub extern "system" fn Java_dev_egun_rustsync_Ekran_bitti(_env: JNIEnv, _c: JClass) {
         if let Some(m) = crate::ag::motor() {

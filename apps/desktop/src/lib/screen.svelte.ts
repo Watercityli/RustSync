@@ -325,7 +325,13 @@ class Screen {
         this.openSelf();
         return;
       }
-      if (d.decodeQueueSize > 3 && !key) return;
+      // Ara kareyi atıp sonrakini çözmek görüntüyü bozuyordu (kayan, lekeli kareler). Çok gerideysek
+      // atıyoruz ama o zaman temiz bir anahtar kareye kadar bekliyoruz.
+      if (d.decodeQueueSize > 10 && !key) {
+        this.selfWaitKey = true;
+        invoke("screen_request_key").catch(() => {});
+        return;
+      }
       const ts = Number(new DataView(b.buffer, b.byteOffset + 1, 8).getBigUint64(0));
       try {
         d.decode(new EncodedVideoChunk({ type: key ? "key" : "delta", timestamp: ts, data: b.subarray(9) }));
@@ -436,8 +442,21 @@ class Screen {
   /** İzlenen kişinin kodek bilgisi; arayüz ekip listesinden günceller. */
   codecFor: (peer: string) => string | null = () => null;
 
+  private lastKeyAsk = 0;
+  /** Anahtar kare bekliyorsak isteği tekrarla: ilk istek ya da cevabı yolda kaybolursa 4 saniyelik
+   *  düzenli anahtar kareyi beklemek "donma" gibi görünüyordu. En sık 700 ms'de bir. */
+  private askKey() {
+    const now = performance.now();
+    if (now - this.lastKeyAsk < 700) return;
+    this.lastKeyAsk = now;
+    invoke("screen_request_key").catch(() => {});
+  }
+
   private decode(key: boolean, ts: number, data: Uint8Array) {
-    if (this.waitingKey && !key) return;
+    if (this.waitingKey && !key) {
+      this.askKey();
+      return;
+    }
     const codec = this.watching ? this.codecFor(this.watching) : null;
     if (!codec || !this.ensureDecoder(codec)) return;
     const d = this.decoder!;
@@ -446,7 +465,7 @@ class Screen {
     if (d.decodeQueueSize > 10 && !key) {
       // Çözücü çok geride: araya kare sokmak görüntüyü bozar, anahtar kareye kadar bekle.
       this.waitingKey = true;
-      invoke("screen_request_key").catch(() => {});
+      this.askKey();
       return;
     }
     try {
@@ -454,7 +473,7 @@ class Screen {
       if (key) this.waitingKey = false;
     } catch {
       this.waitingKey = true;
-      invoke("screen_request_key").catch(() => {});
+      this.askKey();
     }
     this.counter.bytes += data.byteLength;
   }
