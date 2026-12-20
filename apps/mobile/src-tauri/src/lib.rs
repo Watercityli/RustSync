@@ -620,7 +620,12 @@ pub fn run() {
             goruntu::control_state,
             goruntu::control_request,
             goruntu::control_release,
-            goruntu::control_input
+            goruntu::control_input,
+            goruntu::control_answer,
+            goruntu::control_revoke,
+            goruntu::control_trusted,
+            goruntu::set_control_trusted,
+            goruntu::phone_control
         ])
         .build(tauri::generate_context!())
         .expect("RustSync açılamadı")

@@ -2343,6 +2343,11 @@ impl Engine {
         self.inner.voice.screen.drops()
     }
 
+    /// Yayın sesinden bir Opus paketi (sadece ekranımı izleyenlere).
+    pub fn screen_audio_send(&self, data: &[u8]) {
+        self.inner.voice.screen.audio_send(data);
+    }
+
     pub fn screen_send(&self, key: bool, ts: u64, data: &[u8]) {
         self.inner.voice.screen.send(key, ts, data);
     }

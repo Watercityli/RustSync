@@ -1,6 +1,7 @@
 <script lang="ts">
   // Kendi ekran paylaşımı seçicimiz. WebView2'nin gri penceresinin yerine geçiyor.
   // Önizlemeler sadece bu pencere açıkken çekiliyor; kapanınca hepsi bırakılıyor, RAM'de bir şey kalmıyor.
+  import { streamAudio } from "./streamAudio.svelte";
   import { onDestroy, onMount } from "svelte";
   import { app } from "./state.svelte";
   import { screenShare, FPS_CHOICES, type ScreenRes, type ScreenSource, type ScreenThumb } from "./screen.svelte";
@@ -317,6 +318,13 @@
             {/each}
           </div>
         </div>
+        {#if streamAudio.supported}
+          <label class="check aud">
+            <input type="checkbox" class="sr" checked={streamAudio.want} onchange={(e) => streamAudio.setWant(e.currentTarget.checked)} />
+            <span class="knob" aria-hidden="true"></span>
+            <span class="lab">{t("Bilgisayar sesini de paylaş")}</span>
+          </label>
+        {/if}
         <p class="hint faint">{t("Yavaş bilgisayarlarda 720p ve 30 fps daha akıcıdır.")}</p>
       </div>
       <div class="acts">
@@ -395,4 +403,5 @@
   :global(html.sp-open *:not(.spin)) { animation-play-state: paused !important; }
   @media (prefers-reduced-motion: reduce) { .spin { animation: none; } }
   @media (max-width: 640px) { footer { flex-direction: column; align-items: stretch; } .acts { justify-content: flex-end; } }
+  .aud { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; }
 </style>

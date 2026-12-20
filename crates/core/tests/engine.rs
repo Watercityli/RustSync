@@ -734,6 +734,22 @@ async fn screen_share_reaches_only_watchers_and_asks_for_keyframe() {
     assert_eq!(got[0], (true, 42, big));
     assert_eq!(got[1], (false, 43, b"delta".to_vec()));
 
+    // Yayın sesi de sadece izleyene, sırasıyla gelir.
+    a.engine.screen_audio_send(b"opus-0");
+    a.engine.screen_audio_send(b"opus-1");
+    let mut sesler = Vec::new();
+    while sesler.len() < 2 {
+        match tokio::time::timeout(Duration::from_secs(20), ev_b.recv()).await.expect("yayın sesi gelmedi") {
+            Some(ScreenEvent::Audio { peer, seq, data }) => {
+                assert_eq!(peer, a_id);
+                sesler.push((seq, data));
+            }
+            Some(_) => {}
+            None => panic!("kanal kapandı"),
+        }
+    }
+    assert_eq!(sesler, vec![(0, b"opus-0".to_vec()), (1, b"opus-1".to_vec())]);
+
     // İzlemeyi bırakınca kare gelmez; paylaşım bitince B de görür.
     b.engine.screen_watch(None).unwrap();
     tokio::time::sleep(Duration::from_millis(500)).await;

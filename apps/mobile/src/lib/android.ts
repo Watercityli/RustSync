@@ -16,6 +16,8 @@ type Bridge = {
   ekranBitir?: () => void;
   ekranDurum?: () => string;
   tamEkran?: (acik: boolean, yatay: boolean) => void;
+  kontrolServisiAcik?: () => boolean;
+  kontrolAyarlari?: () => void;
 };
 
 const bridge = (): Bridge | undefined => (window as unknown as { RustSyncAndroid?: Bridge }).RustSyncAndroid;
@@ -159,5 +161,26 @@ export function setFullscreen(on: boolean, landscape: boolean) {
     bridge()?.tamEkran?.(on, on && landscape);
   } catch {
     /* eski APK: sadece sayfa içi tam ekran */
+  }
+}
+
+/** Bu APK uzaktan kontrolü biliyor mu (0.9.51+). */
+export const canPhoneControl = () => typeof bridge()?.kontrolServisiAcik === "function";
+
+/** Android'in Erişilebilirlik ayarlarında "RustSync uzaktan kontrol" açık mı. */
+export function phoneControlServiceOn(): boolean {
+  try {
+    return !!bridge()?.kontrolServisiAcik?.();
+  } catch {
+    return false;
+  }
+}
+
+/** Erişilebilirlik ayarlarını açar; servisi kullanıcı kendisi açıyor. */
+export function openAccessibilitySettings() {
+  try {
+    bridge()?.kontrolAyarlari?.();
+  } catch {
+    /* eski APK */
   }
 }

@@ -6,7 +6,9 @@
   import { m } from "./state.svelte";
   import { camera } from "../../../desktop/src/lib/camera.svelte";
   import Stage from "./Stage.svelte";
-  import { canShareScreen, screenShareStart, screenShareState, screenShareStop, type ScreenState } from "./android";
+  import { canShareScreen, screenShareStart, screenShareState, screenShareStop, canPhoneControl, phoneControlServiceOn, openAccessibilitySettings, type ScreenState } from "./android";
+  import { invoke } from "@tauri-apps/api/core";
+  import type { ControlState } from "../../../desktop/src/lib/api";
 
   // Yayınlar: ekranını ya da kamerasını paylaşanlar. Telefon izler, kendi kamerasını da açabilir.
   const sharers = $derived(m.team?.members.filter((x) => !x.me && x.screen) ?? []);
@@ -19,15 +21,45 @@
   // Telefonun kendi ekranı: izin penceresi, sonra bildirim çubuğunda "paylaşıyorsun" bildirimi.
   // Durum Kotlin tarafında; açıkken sık, değilken seyrek okuyoruz.
   let mine = $state<ScreenState>(canShareScreen() ? screenShareState() : "yok");
+
+  // Telefonu uzaktan kontrol: Android'in erişilebilirlik servisi açık olmalı (kullanıcı Ayarlar'dan
+  // açıyor), bir de burada "izin ver" açık olmalı. İkisi de varsa yayın "kontrol edilebilir" duyuruluyor.
+  const KONTROL = "rustsync.telefon.kontrol";
+  let ctlWant = $state(localStorage.getItem(KONTROL) === "1");
+  let ctlService = $state(canPhoneControl() && phoneControlServiceOn());
+  let ctl = $state<ControlState>({ requests: [], controller: null, requested: null, controlling: null });
+  const ctlOn = $derived(ctlWant && ctlService);
+  $effect(() => {
+    if (canPhoneControl()) invoke("phone_control", { on: ctlOn }).catch(() => {});
+  });
+  function toggleCtl() {
+    ctlWant = !ctlWant;
+    localStorage.setItem(KONTROL, ctlWant ? "1" : "0");
+  }
+  const nameOf = (id: string) => m.team?.members.find((x) => x.id === id)?.name ?? t("Biri");
+  let always = $state<Record<string, boolean>>({});
+  async function answer(id: string, allow: boolean) {
+    if (allow && always[id]) await invoke("set_control_trusted", { peer: id, on: true }).catch(() => {});
+    await invoke("control_answer", { peer: id, allow }).catch((e) => m.notify(String(e), "error"));
+    ctl = (await invoke<ControlState>("control_state").catch(() => ctl)) ?? ctl;
+  }
+  async function revoke() {
+    await invoke("control_revoke").catch(() => {});
+    ctl = (await invoke<ControlState>("control_state").catch(() => ctl)) ?? ctl;
+  }
+
   $effect(() => {
     if (!canShareScreen()) return;
-    const id = setInterval(() => {
+    const id = setInterval(async () => {
       const prev = mine;
       mine = screenShareState();
       if (prev !== mine) {
         if (mine === "hata") m.notify(t("Ekran paylaşımı başlatılamadı. Ses kanalında olduğundan emin ol, tekrar dene."), "error");
         m.refresh();
       }
+      if (canPhoneControl()) ctlService = phoneControlServiceOn();
+      if (mine === "acik" && ctlOn) ctl = (await invoke<ControlState>("control_state").catch(() => ctl)) ?? ctl;
+      else if (ctl.requests.length || ctl.controller) ctl = { requests: [], controller: null, requested: null, controlling: null };
     }, 700);
     return () => clearInterval(id);
   });
@@ -84,6 +116,19 @@
           <span class="nm">{mine === "acik" ? t("Ekranını paylaşıyorsun") : t("Bu telefonun ekranı")}</span>
           <button class="mini" class:live={mine === "acik"} disabled={mine === "izin"} onclick={toggleScreen}>{mine === "acik" ? t("Durdur") : mine === "izin" ? t("İzin bekleniyor…") : t("Ekranımı paylaş")}</button>
         </li>
+        {#if canPhoneControl()}
+          <li class="ctl">
+            <span class="nm">
+              {t("Uzaktan kontrole izin ver")}
+              <small class="faint">{ctlService ? t("Açıkken izin verdiğin kişi ekranına dokunup yazabilir; her istek sorulur.") : t("Önce Android'in Erişilebilirlik ayarlarından \"RustSync uzaktan kontrol\"ü aç. Sadece ekranını paylaşırken ve burası açıkken çalışır.")}</small>
+            </span>
+            {#if ctlService}
+              <button class="toggle" class:on={ctlWant} role="switch" aria-checked={ctlWant} onclick={toggleCtl}><span class="knob"></span>{ctlWant ? t("Açık") : t("Kapalı")}</button>
+            {:else}
+              <button class="mini" onclick={openAccessibilitySettings}>{t("Ayarları aç")}</button>
+            {/if}
+          </li>
+        {/if}
       {/if}
       <li>
         <span class="nm">{camCount ? t("{n} kamera açık", { n: camCount }) : t("Kimsenin kamerası açık değil")}</span>
@@ -119,9 +164,41 @@
   <p class="faint small">{t("Uygulamayı arka plana alınca Android sesi kesebilir; konuşurken RustSync açık kalsın.")}</p>
 </section>
 
+{#if mine === "acik" && ctl.controller}
+  <div class="ctl-banner" role="status">
+    <span><b>{nameOf(ctl.controller)}</b> {t("telefonunu kontrol ediyor.")}</span>
+    <button class="primary" onclick={revoke}>{t("Geri al")}</button>
+  </div>
+{/if}
+{#if mine === "acik"}
+  {#each ctl.requests.filter((id) => id !== ctl.controller) as id (id)}
+    <div class="ctl-ask" role="alertdialog" aria-label={t("Kontrol isteği")}>
+      <Avatar id={id} name={nameOf(id)} size={34} />
+      <div class="txt">
+        <strong>{t("{name} telefonunu kontrol etmek istiyor", { name: nameOf(id) })}</strong>
+        <span>{t("İzin verirsen ekranına dokunup yazabilir. İstediğin an geri alırsın.")}</span>
+      </div>
+      <label class="always"><input type="checkbox" bind:checked={always[id]} /> {t("Bundan sonra {name} için sorma", { name: nameOf(id) })}</label>
+      <div class="btns">
+        <button onclick={() => answer(id, false)}>{t("Reddet")}</button>
+        <button class="primary" onclick={() => answer(id, true)}>{t("İzin ver")}</button>
+      </div>
+    </div>
+  {/each}
+{/if}
+
 {#if stage}<Stage peer={stage.peer} onclose={() => (stage = null)} />{/if}
 
 <style>
+  .ctl .nm { display: flex; flex-direction: column; gap: 3px; }
+  .ctl small { font-size: 12px; line-height: 1.4; }
+  .ctl .toggle { flex: none; }
+  .ctl-banner { position: fixed; left: 12px; right: 12px; top: calc(env(safe-area-inset-top, 0px) + 10px); z-index: 60; display: flex; align-items: center; gap: 10px; justify-content: space-between; padding: 10px 10px 10px 14px; border-radius: 14px; background: rgba(22, 60, 140, 0.96); color: #fff; font-size: 13.5px; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35); }
+  .ctl-ask { position: fixed; left: 12px; right: 12px; bottom: calc(env(safe-area-inset-bottom, 0px) + 84px); z-index: 61; display: grid; grid-template-columns: auto 1fr; gap: 10px 12px; padding: 14px; border-radius: 16px; background: var(--ink-2); border: 1px solid var(--line-strong); box-shadow: 0 16px 40px rgba(0, 0, 0, 0.45); }
+  .ctl-ask .txt { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+  .ctl-ask .txt span { font-size: 13px; color: var(--muted); line-height: 1.45; }
+  .ctl-ask .always { grid-column: 1 / -1; display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); }
+  .ctl-ask .btns { grid-column: 1 / -1; display: flex; justify-content: flex-end; gap: 8px; }
   .voice { display: flex; flex-direction: column; gap: 16px; padding: 18px 16px; height: 100%; overflow: auto; }
   /* Ekip ekranıyla aynı tek çerçeveli liste; konuşan kişi avatarındaki yeşil halkadan belli */
   .people { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: 14px; background: var(--ink-2); overflow: hidden; }

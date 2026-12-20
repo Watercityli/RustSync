@@ -33,6 +33,10 @@ const CTRL: u8 = 9;
 const CTRL_ANS: u8 = 10;
 /// İzleyen → paylaşan: fare ve klavye olayları (JSON dizisi).
 const INPUT: u8 = 11;
+/// Paylaşan → izleyen: yayın sesi `[sıra 2][opus]` (0.9.51). Eski sürümler bilmedikleri türü atlıyor.
+/// Görüntü kuyruğuna değil sıralı denetim kuyruğuna gidiyor: büyük bir anahtar karenin arkasında
+/// beklemesin, görüntü kuyruğu dolunca da atılmasın.
+const AUDIO: u8 = 12;
 /// Tek bir iletinin üst sınırı (1080p anahtar kare rahatça sığar).
 const MAX_MSG: usize = 8 * 1024 * 1024;
 /// Tek bir girdi iletisinin üst sınırı ve içindeki olay sayısı.
@@ -133,6 +137,8 @@ pub enum ScreenEvent {
     Control(ControlState),
     /// Ekranımı kontrol eden kişiden gelen fare/klavye olayları (çekirdek izni zaten denetledi).
     Input(Vec<InputEvent>),
+    /// İzlediğim yayının sesi (Opus paketi, sıra numarasıyla).
+    Audio { peer: String, seq: u16, data: Vec<u8> },
 }
 
 struct Watcher {
@@ -166,6 +172,8 @@ impl Stream {
 
 #[derive(Default)]
 struct State {
+    /// Yayın sesi paketlerinin sıra numarası.
+    audio_seq: u16,
     screen: Stream,
     cam: Stream,
     /// Ekranını izlediğim kişi (tek).
@@ -457,6 +465,29 @@ impl ScreenHub {
         if fan_out(&mut st.screen, key, &m) {
             st.screen.drops += 1;
             st.ask_key(false);
+        }
+    }
+
+    /// Yayın sesinden bir Opus paketi: sadece ekranımı izleyenlere gider.
+    pub fn audio_send(&self, data: &[u8]) {
+        if data.is_empty() || data.len() > 4000 {
+            return;
+        }
+        let mut st = self.st.lock().unwrap();
+        if st.screen.mine.is_none() || st.screen.watchers.is_empty() {
+            return;
+        }
+        let seq = st.audio_seq;
+        st.audio_seq = seq.wrapping_add(1);
+        let mut body = Vec::with_capacity(2 + data.len());
+        body.extend_from_slice(&seq.to_be_bytes());
+        body.extend_from_slice(data);
+        let m = msg(AUDIO, &body);
+        for peer in st.screen.watchers.keys() {
+            if let Some((_, q)) = st.ctl_q.get(peer) {
+                // Kuyruk doluysa bu paket gider; ses için beklemekten iyidir.
+                let _ = q.try_send(m.clone());
+            }
         }
     }
 
@@ -781,6 +812,13 @@ impl ScreenHub {
                     .collect();
                 if !events.is_empty() {
                     let _ = st.emit(ScreenEvent::Input(events));
+                }
+                false
+            }
+            AUDIO if body.len() >= 3 => {
+                if st.watching == Some(peer) {
+                    let seq = u16::from_be_bytes([body[0], body[1]]);
+                    let _ = st.emit(ScreenEvent::Audio { peer: id.to_string(), seq, data: body[2..].to_vec() });
                 }
                 false
             }

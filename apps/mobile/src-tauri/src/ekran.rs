@@ -3,8 +3,73 @@
 //! buraya geliyor, biz de masaüstündeki gibi motora veriyoruz. İzleyen tarafta hiçbir şey değişmiyor:
 //! bilgisayar da telefon da aynı yayını aynı kod çözücüyle izliyor.
 
-use rustsync_core::engine::ScreenInfo;
+use rustsync_core::engine::{InputEvent, ScreenInfo};
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Condvar, LazyLock, Mutex};
+use std::time::Duration;
+
+/// Kullanıcı "uzaktan kontrole izin ver"i açtı mı (erişilebilirlik servisi açıkken). Kapalıyken yayın
+/// "kontrol edilemez" diye duyuruluyor, çekirdek de kimsenin isteğini bize getirmiyor.
+static KONTROL: AtomicBool = AtomicBool::new(false);
+/// Son duyurduğumuz yayın; kontrol izni değişince aynı bilgiyle yeniden duyuruyoruz.
+static SON: Mutex<Option<ScreenInfo>> = Mutex::new(None);
+/// Kontrol edenin dokunuşları; erişilebilirlik servisi `girdiBekle` ile alıp uyguluyor.
+static GIRDI: LazyLock<(Mutex<Vec<InputEvent>>, Condvar)> = LazyLock::new(|| (Mutex::new(Vec::new()), Condvar::new()));
+
+pub fn kontrol_ayarla(on: bool) {
+    KONTROL.store(on, Ordering::SeqCst);
+    if !on {
+        GIRDI.0.lock().unwrap().clear();
+    }
+    let Some(m) = crate::ag::motor() else { return };
+    if !m.screen_sharing() {
+        return;
+    }
+    if let Some(i) = SON.lock().unwrap().clone() {
+        let _ = m.screen_start(ScreenInfo { control: on, ..i });
+    }
+}
+
+/// Çekirdek izni zaten denetledi (sadece izin verdiğimiz kişinin olayları gelir).
+pub fn girdi(ev: &[InputEvent]) {
+    if !KONTROL.load(Ordering::SeqCst) || ev.is_empty() {
+        return;
+    }
+    let (q, cv) = &*GIRDI;
+    let mut q = q.lock().unwrap();
+    // Servis kapalıysa birikmesin.
+    if q.len() > 512 {
+        q.clear();
+    }
+    q.extend_from_slice(ev);
+    cv.notify_one();
+}
+
+/// Daha önce haber vermediğimiz ilk kontrol isteğinin sahibinin adı (bildirim için).
+#[cfg_attr(not(target_os = "android"), allow(dead_code))]
+fn yeni_istek() -> Option<String> {
+    static GORULEN: Mutex<Vec<String>> = Mutex::new(Vec::new());
+    let m = crate::ag::motor()?;
+    let istekler = m.control_state().requests;
+    let mut g = GORULEN.lock().unwrap();
+    // Cevaplananları unut; aynı kişi sonra yeniden isterse yine haber verelim.
+    g.retain(|id| istekler.contains(id));
+    let yeni = istekler.into_iter().find(|id| !g.contains(id))?;
+    g.push(yeni.clone());
+    let ad = m.team().and_then(|t| t.members.into_iter().find(|x| x.id == yeni).map(|x| x.name));
+    Some(ad.unwrap_or_else(|| "Biri".into()))
+}
+
+/// En çok `bekle` kadar bekleyip biriken olayları verir.
+#[cfg_attr(not(target_os = "android"), allow(dead_code))]
+fn girdi_al(bekle: Duration) -> Vec<InputEvent> {
+    let (q, cv) = &*GIRDI;
+    let mut g = q.lock().unwrap();
+    if g.is_empty() {
+        g = cv.wait_timeout(g, bekle).unwrap().0;
+    }
+    std::mem::take(&mut *g)
+}
 
 /// Yeni izleyen geldi ya da kare kayboldu: kodlayıcı bir sonraki karede anahtar kare üretsin.
 static ANAHTAR: AtomicBool = AtomicBool::new(false);
@@ -23,7 +88,9 @@ fn codec_adi(profil: u32) -> String {
 fn basla(w: u32, h: u32, fps: u32, profil: u32) -> bool {
     let Some(m) = crate::ag::motor() else { return false };
     ANAHTAR.store(false, Ordering::SeqCst);
-    m.screen_start(ScreenInfo { width: w, height: h, fps, codec: codec_adi(profil), control: false }).is_ok()
+    let info = ScreenInfo { width: w, height: h, fps, codec: codec_adi(profil), control: KONTROL.load(Ordering::SeqCst) };
+    *SON.lock().unwrap() = Some(info.clone());
+    m.screen_start(info).is_ok()
 }
 
 #[cfg(target_os = "android")]
@@ -65,6 +132,26 @@ mod jni_ucu {
     #[no_mangle]
     pub extern "system" fn Java_dev_egun_rustsync_Ekran_anahtarIstendi(_env: JNIEnv, _c: JClass) -> jboolean {
         b(ANAHTAR.swap(false, Ordering::SeqCst))
+    }
+
+    /// Erişilebilirlik servisinin iş parçacığı burada bekliyor: kontrol edenin olayları JSON dizisi
+    /// olarak döner, yarım saniyede bir şey gelmezse null.
+    #[no_mangle]
+    pub extern "system" fn Java_dev_egun_rustsync_Ekran_girdiBekle<'a>(env: JNIEnv<'a>, _c: JClass<'a>) -> jni::sys::jstring {
+        let ev = girdi_al(std::time::Duration::from_millis(500));
+        if ev.is_empty() {
+            return std::ptr::null_mut();
+        }
+        let json = serde_json::to_string(&ev).unwrap_or_default();
+        env.new_string(json).map(|s| s.into_raw()).unwrap_or(std::ptr::null_mut())
+    }
+
+    #[no_mangle]
+    pub extern "system" fn Java_dev_egun_rustsync_Ekran_yeniIstek<'a>(env: JNIEnv<'a>, _c: JClass<'a>) -> jni::sys::jstring {
+        match yeni_istek() {
+            Some(ad) => env.new_string(ad).map(|s| s.into_raw()).unwrap_or(std::ptr::null_mut()),
+            None => std::ptr::null_mut(),
+        }
     }
 
     /// Ağ yetişemediği için atılan kare sayısı; kodlayıcı artınca bit hızını kısıyor.

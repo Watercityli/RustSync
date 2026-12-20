@@ -14,7 +14,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Watercityli/rustsync/releases/latest"><img src="https://img.shields.io/badge/version-0.9.50-5b8cff" alt="Version 0.9.50" /></a>
+  <a href="https://github.com/Watercityli/rustsync/releases/latest"><img src="https://img.shields.io/badge/version-0.9.51-5b8cff" alt="Version 0.9.51" /></a>
   <img src="https://img.shields.io/badge/platform-Windows%20%C2%B7%20Linux%20%C2%B7%20macOS%20%C2%B7%20Android-5b8cff" alt="Platform: Windows · Linux · macOS · Android" />
   <img src="https://img.shields.io/badge/core-Rust-dea584" alt="Core: Rust" />
   <img src="https://img.shields.io/badge/UI-Tauri%202%20%2B%20Svelte%205-24c8db" alt="UI: Tauri 2 + Svelte 5" />
@@ -58,6 +58,14 @@ Ask OneDrive to share a single project folder and it starts backing up your Desk
 <summary><b>New in 0.9</b></summary>
 
 <details open>
+<summary><b>0.9.51</b></summary>
+
+- 🔊 **Screen share audio:** When you share your screen from the computer, whatever is playing (games, videos, music) now goes to the people watching too. The picker has a **Share computer audio too** box, on by default. RustSync's own sound (voice channel, notifications) isn't captured, so people in the channel don't hear themselves echoed. Only the people watching the stream hear it, played as a separate source. For now on Windows 10 (2004) and later; a phone doesn't send its own audio but hears it while watching.
+- 📱 **Remote control for phones:** While a phone shares its screen, the person you allow can now tap, scroll and type on it (right click is Back). Turn on "RustSync remote control" once in Android's **Accessibility** settings and switch on **Allow remote control** on the voice screen; both are off by default. If someone asks for control while you're in another app, you get a notification; allow or decline in RustSync. "Don't ask again" and **Take back** work like on the computer.
+
+</details>
+
+<details>
 <summary><b>0.9.50</b></summary>
 
 - 🎞️ **Screen share no longer freezes:** Switching windows while sharing made the stream stutter. There were three causes and all three are fixed: Windows' browser engine (WebView2) slowed the RustSync window down when another window covered it, now it doesn't; the big frames that come when the whole screen changes filled the small send queue, which is now twice as long; and if the network still can't keep up, the encoder lowers the bitrate right away and slowly raises it again after 3 calm seconds. So instead of freezing it gets a bit blurry for a moment and recovers. Keyframe requests are now repeated while the picture is waiting.
@@ -974,7 +982,7 @@ rustsync/
 
 ## Status
 
-Version **0.9.50**. More than 200 automated tests run on Linux, Windows and macOS for every push, and the Windows, Linux, macOS and Android apps are built on every push too. What they verify:
+Version **0.9.51**. More than 200 automated tests run on Linux, Windows and macOS for every push, and the Windows, Linux, macOS and Android apps are built on every push too. What they verify:
 
 - **Data integrity:** Every kind of file (binary, empty, large, Unicode-named, paths over 260 characters) arrives bit for bit. A transfer cut off midway completes intact after the app reopens. Simultaneous edits are never lost; an update to a locked file on Windows is written once the lock is released.
 - **Sync:** Merging, conflicts, interrupted and concurrent syncs, syncing after old versions are cleaned up, randomized stress tests on 2 and 3 devices (everyone converges, no version is lost) and end-to-end team sync between three engines over a real network. The stress tests can run with more scenarios on demand (`FUZZ_SEEDS=1000 cargo test --release -p rustsync-core --test fuzz`).

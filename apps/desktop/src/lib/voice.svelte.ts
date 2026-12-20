@@ -637,6 +637,17 @@ class VoiceState {
     this.stats.received++;
     const id = new TextDecoder().decode(b.subarray(0, 64));
     const seq = (b[64] << 8) | b[65];
+    this.play(id, seq, b.subarray(66), true);
+  }
+
+  /** İzlediğim yayının sesi: oynatıcıda ayrı bir kaynak gibi çalıyor (üyenin kendi sesinden bağımsız).
+   *  Ses kanalında değilsem (oynatıcı yok) çalınmaz. */
+  streamAudio(peer: string, seq: number, data: Uint8Array) {
+    if (!this.ctx || !this.player || this.deafened) return;
+    this.play(`${peer}:yayin`, seq, data, false);
+  }
+
+  private play(id: string, seq: number, data: Uint8Array, voiceSrc: boolean) {
     // Aynı paket iki kez gelirse (yeniden bağlanma sırasında olabilir) ikinciyi çalma.
     const last = this.lastSeq.get(id);
     if (last !== undefined && ((seq - last) & 0xffff) === 0) return;
@@ -649,7 +660,8 @@ class VoiceState {
           a.copyTo(pcm, { planeIndex: 0, format: "f32-planar" });
           a.close();
           this.stats.decoded++;
-          if (rms(pcm) > 0.01) {
+          // Yayın sesi (oyun, müzik) konuşma sayılmaz: yankı koruması mikrofonu sürekli kısmasın.
+          if (voiceSrc && rms(pcm) > 0.01) {
             this.lastHeard.set(id, performance.now());
             // Yankı koruması: karşı taraf konuşuyor, kısa süre mikrofon eşiğini yükselt.
             this.remoteUntil = performance.now() + ECHO_HOLD_MS;
@@ -671,7 +683,7 @@ class VoiceState {
     if (!q) this.decSeqs.set(id, (q = []));
     q.push(seq);
     if (q.length > 64) q.splice(0, q.length - 64);
-    dec.decode(new EncodedAudioChunk({ type: "key", timestamp: seq * 20000, data: b.subarray(66) }));
+    dec.decode(new EncodedAudioChunk({ type: "key", timestamp: seq * 20000, data }));
   }
 
   // ---------------- Bas-konuş ----------------

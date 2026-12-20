@@ -25,6 +25,9 @@ pub struct NativeShare {
     /// Şu an paylaşılan kaynak (`w:…`/`m:…`); uzaktan kontrolde girdiyi buraya basıyoruz.
     source: Mutex<Option<String>>,
     injector: Mutex<Option<rustsync_capture::input::Injector>>,
+    /// Yayın sesi (bilgisayarın çaldığı ses). Sadece Windows'ta var.
+    #[cfg(windows)]
+    audio: Mutex<Option<rustsync_capture::sound::SystemAudio>>,
 }
 
 impl NativeShare {
@@ -73,6 +76,9 @@ impl NativeShare {
         if let Some(c) = cap {
             c.stop();
         }
+        // Görüntü bitince ses de biter (düşünce yakalama iş parçacığı kapanıyor).
+        #[cfg(windows)]
+        drop(self.audio.lock().unwrap().take());
     }
 }
 
@@ -196,4 +202,62 @@ pub fn screen_self_view(state: tauri::State<'_, NativeShare>, on_frame: Channel<
 #[tauri::command]
 pub fn screen_self_view_off(state: tauri::State<'_, NativeShare>) {
     *state.self_view.lock().unwrap() = None;
+}
+
+/// Yayın sesini başlatır: ham örnekler (48 kHz, stereo, f32 LE) bu kanala gelir, arayüz Opus'a çevirip
+/// `screen_audio_send` ile geri yollar.
+#[tauri::command]
+pub async fn screen_audio_start(state: tauri::State<'_, NativeShare>, on_pcm: Channel<InvokeResponseBody>) -> CmdResult<()> {
+    #[cfg(windows)]
+    {
+        let a = tauri::async_runtime::spawn_blocking(move || {
+            rustsync_capture::sound::SystemAudio::start(move |pcm: &[f32]| {
+                let mut b = Vec::with_capacity(pcm.len() * 4);
+                for v in pcm {
+                    b.extend_from_slice(&v.to_le_bytes());
+                }
+                let _ = on_pcm.send(InvokeResponseBody::Raw(b));
+            })
+        })
+        .await
+        .map_err(|e| e.to_string())??;
+        // Eskisi varsa (kaynak değişti) yenisi gelince düşsün.
+        let old = state.audio.lock().unwrap().replace(a);
+        if let Some(o) = old {
+            let _ = tauri::async_runtime::spawn_blocking(move || drop(o)).await;
+        }
+        Ok(())
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = (state, on_pcm);
+        Err("Yayın sesi şimdilik sadece Windows'ta var.".into())
+    }
+}
+
+#[tauri::command]
+pub async fn screen_audio_stop(state: tauri::State<'_, NativeShare>) -> CmdResult<()> {
+    #[cfg(windows)]
+    {
+        let a = state.audio.lock().unwrap().take();
+        if let Some(a) = a {
+            let _ = tauri::async_runtime::spawn_blocking(move || drop(a)).await;
+        }
+    }
+    #[cfg(not(windows))]
+    let _ = state;
+    Ok(())
+}
+
+/// Arayüzün kodladığı bir yayın sesi paketi (Opus). Ham bayt ya da yedek yolda JSON dizisi gelebilir.
+#[tauri::command]
+pub fn screen_audio_send(engine: CurEngine, request: tauri::ipc::Request<'_>) {
+    match request.body() {
+        tauri::ipc::InvokeBody::Raw(b) => engine.screen_audio_send(b),
+        tauri::ipc::InvokeBody::Json(v) => {
+            if let Some(b) = rustsync_core::ipc::json_bytes(v) {
+                engine.screen_audio_send(&b);
+            }
+        }
+    }
 }

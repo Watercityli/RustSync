@@ -530,7 +530,8 @@ pub async fn voice_join(
 
 /// Ekran paylaşımı, kamera ve uzaktan kontrol olayları arayüze ham baytlarla gidiyor:
 /// `[0][üye 64][anahtar][zaman 8][kare]` ekran karesi, `[1]` ekran için anahtar kare iste,
-/// `[2][üye 64][anahtar][zaman 8][kare]` kamera karesi, `[3][json]` kontrol durumu, `[4]` kamera için anahtar kare iste.
+/// `[2][üye 64][anahtar][zaman 8][kare]` kamera karesi, `[3][json]` kontrol durumu, `[4]` kamera için anahtar kare iste,
+/// `[5][üye 64][sıra 2][opus]` izlenen yayının sesi.
 #[tauri::command]
 pub async fn screen_subscribe(
     engine: CurEngine,
@@ -572,6 +573,15 @@ pub async fn screen_subscribe(
                 ScreenEvent::Input(v) => {
                     share.inject(&v);
                     continue;
+                }
+                // İzlediğim yayının sesi: `[5][üye 64][sıra 2][opus]`.
+                ScreenEvent::Audio { peer, seq, data } => {
+                    let mut b = Vec::with_capacity(67 + data.len());
+                    b.push(5);
+                    b.extend_from_slice(peer.as_bytes());
+                    b.extend_from_slice(&seq.to_be_bytes());
+                    b.extend_from_slice(&data);
+                    b
                 }
             };
             if on_event.send(tauri::ipc::InvokeResponseBody::Raw(b)).is_err() {

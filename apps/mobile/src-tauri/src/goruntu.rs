@@ -27,6 +27,15 @@ pub async fn screen_subscribe(app: State<'_, App>, on_event: Channel<InvokeRespo
                     b
                 }
                 ScreenEvent::CamKeyRequest => vec![4],
+                // Bilgisayarın yayın sesi: telefonda da izlerken duyulsun.
+                ScreenEvent::Audio { peer, seq, data } => {
+                    let mut b = Vec::with_capacity(67 + data.len());
+                    b.push(5);
+                    b.extend_from_slice(peer.as_bytes());
+                    b.extend_from_slice(&seq.to_be_bytes());
+                    b.extend_from_slice(&data);
+                    b
+                }
                 ScreenEvent::Control(c) => {
                     let mut b = vec![3];
                     b.extend_from_slice(&serde_json::to_vec(&c).unwrap_or_default());
@@ -37,8 +46,12 @@ pub async fn screen_subscribe(app: State<'_, App>, on_event: Channel<InvokeRespo
                     crate::ekran::anahtar_iste();
                     continue;
                 }
-                // Telefon uzaktan kontrol edilemiyor; gelen girdi bize ait değil.
-                _ => continue,
+                // Telefonu kontrol eden kişinin dokunuşları: erişilebilirlik servisi telefonda uyguluyor
+                // (izin kapalıysa ekran.rs hiç almıyor).
+                ScreenEvent::Input(v) => {
+                    crate::ekran::girdi(&v);
+                    continue;
+                }
             };
             if on_event.send(InvokeResponseBody::Raw(b)).is_err() {
                 break;
@@ -133,4 +146,37 @@ pub async fn control_release(app: State<'_, App>) -> CmdResult<()> {
 #[tauri::command]
 pub fn control_input(app: State<'_, App>, events: Vec<InputEvent>) -> bool {
     app.engine.control_input(&events)
+}
+
+/// Paylaşan olarak (telefon): kontrol isteğine izin ver ya da reddet.
+#[tauri::command]
+pub async fn control_answer(app: State<'_, App>, peer: String, allow: bool) -> CmdResult<()> {
+    app.engine.control_answer(&peer, allow).map_err(err)
+}
+
+/// Paylaşan olarak: kontrolü geri al.
+#[tauri::command]
+pub async fn control_revoke(app: State<'_, App>) -> CmdResult<()> {
+    app.engine.control_revoke();
+    Ok(())
+}
+
+#[tauri::command]
+pub fn control_trusted(app: State<'_, App>) -> Vec<String> {
+    app.engine.control_trusted()
+}
+
+#[tauri::command]
+pub fn set_control_trusted(app: State<'_, App>, peer: String, on: bool) -> CmdResult<()> {
+    app.engine.set_control_trusted(&peer, on).map_err(err)
+}
+
+/// Telefon ekranı paylaşılırken uzaktan kontrole izin var mı (erişilebilirlik servisi açıksa).
+/// Kapatınca o an kontrol eden de bırakılır.
+#[tauri::command]
+pub fn phone_control(app: State<'_, App>, on: bool) {
+    crate::ekran::kontrol_ayarla(on);
+    if !on {
+        app.engine.control_revoke();
+    }
 }

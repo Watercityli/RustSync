@@ -1,3 +1,5 @@
+import { streamAudio } from "./streamAudio.svelte";
+import { voice } from "./voice.svelte";
 import { Channel, invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { t } from "./i18n.svelte";
@@ -116,6 +118,14 @@ class Screen {
       case 4:
         this.onCamKey();
         return;
+      // 5: izlediğim yayının sesi `[5][üye 64][sıra 2][opus]`.
+      case 5: {
+        if (b.length < 68) return;
+        const peer = new TextDecoder().decode(b.subarray(1, 65));
+        if (peer !== this.watching) return;
+        voice.streamAudio(peer, (b[65] << 8) | b[66], b.subarray(67));
+        return;
+      }
     }
     if ((b[0] !== 0 && b[0] !== 2) || b.length < 74) return;
     const peer = new TextDecoder().decode(b.subarray(1, 65));
@@ -268,6 +278,12 @@ class Screen {
       await invoke("screen_share_start", { source: source.id, res, fps });
       this.source = source;
       this.sharing = true;
+      // Bilgisayar sesi de istenmişse başlat; açılmazsa görüntü yine gider, sadece haber veriyoruz.
+      if (streamAudio.want) {
+        streamAudio.start().then(() => {
+          if (streamAudio.error) this.error = t("Görüntü paylaşılıyor ama bilgisayar sesi açılamadı: {error}", { error: streamAudio.error });
+        });
+      } else streamAudio.stop();
       // Başka kaynağa geçtiysek açık önizleme yeni yayından devam etsin.
       if (this.selfView !== "off") await this.openSelf();
     } catch (e) {
@@ -278,6 +294,7 @@ class Screen {
   }
 
   private cleanupShare() {
+    streamAudio.stop();
     this.closeSelf();
     this.selfView = "off";
     this.source = null;

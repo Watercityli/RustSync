@@ -9,6 +9,10 @@ pub mod share;
 #[cfg(windows)]
 mod win;
 
+/// Yayın sesi: bilgisayarın çaldığı ses (RustSync'in kendisi hariç). Sadece Windows'ta.
+#[cfg(windows)]
+pub mod sound;
+
 use std::sync::Arc;
 
 use serde::Serialize;

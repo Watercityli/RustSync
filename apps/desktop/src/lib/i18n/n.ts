@@ -128,5 +128,17 @@ const en: Record<string, string> = {
   "Şimdilik sadece dinliyorsun, mikrofonu arka planda tekrar açmayı deniyorum.": "For now you're only listening; I keep trying to open the microphone in the background.",
   "Mikrofon açılamadı, dinleme modundasın": "Microphone unavailable, you're listening only",
   dinliyor: "listening",
+  // 0.9.51: yayın sesi
+  "Bilgisayar sesini de paylaş": "Share computer audio too",
+  "Görüntü paylaşılıyor ama bilgisayar sesi açılamadı: {error}": "Your screen is being shared, but computer audio couldn't start: {error}",
+  // 0.9.51: telefona uzaktan kontrol
+  "Uzaktan kontrole izin ver": "Allow remote control",
+  "Açıkken izin verdiğin kişi ekranına dokunup yazabilir; her istek sorulur.": "While on, the person you allow can tap and type on your screen; every request is asked.",
+  "Önce Android'in Erişilebilirlik ayarlarından \"RustSync uzaktan kontrol\"ü aç. Sadece ekranını paylaşırken ve burası açıkken çalışır.": "First turn on \"RustSync remote control\" in Android's Accessibility settings. It only works while you share your screen and this is on.",
+  "Ayarları aç": "Open settings",
+  "telefonunu kontrol ediyor.": "is controlling your phone.",
+  "Geri al": "Take back",
+  "{name} telefonunu kontrol etmek istiyor": "{name} wants to control your phone",
+  "İzin verirsen ekranına dokunup yazabilir. İstediğin an geri alırsın.": "If you allow it, they can tap and type on your screen. You can take it back any time.",
 };
 export default en;
