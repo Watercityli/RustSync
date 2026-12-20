@@ -327,10 +327,17 @@
         noiseSuppression: vs.noiseSuppression,
         autoGainControl: vs.autoGain,
       });
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: want(vs.inputId) }).catch((e) => {
-        if (vs.inputId !== "default") return navigator.mediaDevices.getUserMedia({ audio: want() });
-        throw e;
-      });
+      // Mikrofon başka uygulamadaysa ya da ayarları kaldıramıyorsa sırayla gevşet: seçili → varsayılan → ayarsız.
+      const gum = (audio: MediaTrackConstraints | true) => navigator.mediaDevices.getUserMedia({ audio });
+      const stream = await gum(want(vs.inputId))
+        .catch((e) => {
+          if ((e as { name?: string })?.name === "NotAllowedError") throw e;
+          return vs.inputId !== "default" ? gum(want()) : Promise.reject(e);
+        })
+        .catch((e) => {
+          if ((e as { name?: string })?.name === "NotAllowedError") throw e;
+          return gum(true);
+        });
       const mime = ["audio/webm;codecs=opus", "audio/webm", "audio/ogg;codecs=opus"].find((m) => MediaRecorder.isTypeSupported(m)) ?? "";
       recorder = new MediaRecorder(stream, mime ? { mimeType: mime, audioBitsPerSecond: 32000 } : undefined);
       chunks = [];

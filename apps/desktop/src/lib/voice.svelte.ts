@@ -115,6 +115,10 @@ class VoiceState {
   /** Konuşan üyeler. */
   speaking = $state<Record<string, boolean>>({});
   error = $state<string | null>(null);
+  /** Mikrofon açılamadı ama kanaldayız: sadece dinliyoruz, arka planda tekrar deniyoruz. */
+  micDown = $state(false);
+  private micRetry: ReturnType<typeof setInterval> | null = null;
+  private micBusy = false;
   settings = $state<VoiceSettings>(load());
   inputs = $state<Device[]>([]);
   outputs = $state<Device[]>([]);
@@ -221,8 +225,14 @@ class VoiceState {
       try {
         await this.openMic();
         await this.applySink();
+        if (this.micDown) {
+          this.micDown = false;
+          this.error = null;
+          this.stopMicRetry();
+        }
       } catch (e) {
-        this.error = micError(e);
+        if (this.joined) this.micFailed(e);
+        else this.error = micError(e);
       }
     }
   }
@@ -324,35 +334,72 @@ class VoiceState {
     };
   }
 
+  /** Mikrofonu ne olursa olsun açmaya çalışır. Windows'ta başka bir uygulama (Discord, tarayıcıdaki
+   *  bir görüşme...) aygıtı tutuyorsa ya da sürücü bizim istediğimiz ayarları (tek kanal, 48 kHz, yankı
+   *  engelleme) kaldıramıyorsa "NotReadableError" geliyor. O yüzden sırayla gittikçe gevşeyen
+   *  istekler deniyoruz: önce tam ayarlarla, sonra ayarsız, sonra varsayılan aygıt, en son da
+   *  bilgisayardaki öbür mikrofonlar. İzin yoksa (NotAllowed) uğraşmıyoruz, o kullanıcının işi. */
   private async getMic() {
     const s = this.settings;
-    const audio = (id?: string): MediaTrackConstraints => ({
-      ...(id && id !== "default" ? { deviceId: { exact: id } } : {}),
-      echoCancellation: s.echoCancellation,
-      noiseSuppression: s.noiseSuppression,
-      autoGainControl: s.autoGain,
-      channelCount: 1,
-      sampleRate: RATE,
-    });
+    const proc = { echoCancellation: s.echoCancellation, noiseSuppression: s.noiseSuppression, autoGainControl: s.autoGain };
+    const pick = (id?: string): MediaTrackConstraints => (id && id !== "default" ? { deviceId: { exact: id } } : {});
+    const tries: (MediaTrackConstraints | true)[] = [
+      { ...pick(s.inputId), ...proc, channelCount: 1, sampleRate: RATE },
+      { ...pick(s.inputId), ...proc },
+      s.inputId !== "default" ? pick(s.inputId) : true,
+    ];
+    if (s.inputId !== "default") tries.push({ ...proc }, true);
     try {
-      return await navigator.mediaDevices.getUserMedia({ audio: audio(s.inputId) });
-    } catch (e) {
-      // Seçili mikrofon artık yoksa varsayılanla dene.
-      if ((e as { name?: string })?.name === "OverconstrainedError" || (e as { name?: string })?.name === "NotFoundError") {
-        if (s.inputId !== "default") return await navigator.mediaDevices.getUserMedia({ audio: audio() });
+      for (const d of await navigator.mediaDevices.enumerateDevices())
+        if (d.kind === "audioinput" && d.deviceId && d.deviceId !== "default" && d.deviceId !== s.inputId)
+          tries.push({ deviceId: { exact: d.deviceId } });
+    } catch {}
+    let last: unknown = null;
+    for (let tur = 0; tur < 2; tur++) {
+      for (const audio of tries) {
+        try {
+          return await navigator.mediaDevices.getUserMedia({ audio });
+        } catch (e) {
+          last = e;
+          if ((e as { name?: string })?.name === "NotAllowedError") throw e;
+        }
       }
-      throw e;
+      // İkinci tur: kendi açık tuttuğumuz akışı da bırakıp biraz bekleyelim, aygıt yeni boşalmış olabilir.
+      this.stream?.getTracks().forEach((tr) => tr.stop());
+      await new Promise((r) => setTimeout(r, 500));
     }
+    throw last;
+  }
+
+  /** Kanaldayken mikrofon açılamadıysa: sesi dinlemeye devam, 3 saniyede bir mikrofonu tekrar dene. */
+  private micFailed(e: unknown) {
+    this.micDown = true;
+    this.error = `${micError(e)} ${t("Şimdilik sadece dinliyorsun, mikrofonu arka planda tekrar açmayı deniyorum.")}`;
+    this.micRetry ??= setInterval(async () => {
+      if (!this.joined && !this.testing) return this.stopMicRetry();
+      if (this.micBusy) return;
+      this.micBusy = true;
+      try {
+        await this.openMic();
+        this.micDown = false;
+        this.error = null;
+        this.stopMicRetry();
+      } catch {
+      } finally {
+        this.micBusy = false;
+      }
+    }, 3000);
+  }
+
+  private stopMicRetry() {
+    if (this.micRetry) clearInterval(this.micRetry);
+    this.micRetry = null;
   }
 
   /** Mikrofonu (yeniden) açıp giriş zincirine bağlar: mikrofon → kazanç → yakalama (+ isteğe bağlı kendini duyma). */
   private async openMic() {
     const ctx = this.ensureCtx();
-    const stream = await this.getMic();
-    this.stream?.getTracks().forEach((tr) => tr.stop());
-    this.src?.disconnect();
-    this.stream = stream;
-    this.src = ctx.createMediaStreamSource(stream);
+    // Zinciri mikrofondan önce kuruyoruz ki mikrofon açılmasa da kanal (dinleme) çalışsın.
     if (!this.inGain) {
       this.inGain = ctx.createGain();
       this.inGain.gain.value = this.settings.inputVolume / 100;
@@ -363,6 +410,11 @@ class VoiceState {
       this.monitor.gain.value = 0;
       this.inGain.connect(this.monitor).connect(ctx.destination);
     }
+    const stream = await this.getMic();
+    this.stream?.getTracks().forEach((tr) => tr.stop());
+    this.src?.disconnect();
+    this.stream = stream;
+    this.src = ctx.createMediaStreamSource(stream);
     this.src.connect(this.inGain);
     this.applyMonitor();
     // İzin verildikten sonra cihaz adları görünür.
@@ -418,7 +470,9 @@ class VoiceState {
     } catch {}
     try {
       await this.loadWorklet();
-      if (!this.inGain) await this.openMic();
+      // Mikrofon açılmasa bile kanala gir: başkalarını duy, mikrofonu arkada denemeye devam et.
+      let micErr: unknown = null;
+      if (!this.stream) await this.openMic().catch((e) => (micErr = e));
       await this.applySink();
       this.makeEncoder();
 
@@ -442,6 +496,7 @@ class VoiceState {
       this.tick ??= setInterval(() => this.decay(), 150);
       this.syncPtt();
       this.chime("join");
+      if (micErr) this.micFailed(micErr);
     } catch (e) {
       this.error = (e as { name?: string })?.name ? micError(e) : t("Ses kanalına katılınamadı: {error}", { error: String(e) });
       await this.cleanup();
@@ -711,6 +766,8 @@ class VoiceState {
 
   private async cleanup() {
     this.stopPtt();
+    this.stopMicRetry();
+    this.micDown = false;
     if (this.tick) clearInterval(this.tick);
     this.tick = null;
     this.stream?.getTracks().forEach((tr) => tr.stop());

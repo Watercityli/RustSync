@@ -14,7 +14,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Watercityli/rustsync/releases/latest"><img src="https://img.shields.io/badge/version-0.9.48-5b8cff" alt="Version 0.9.48" /></a>
+  <a href="https://github.com/Watercityli/rustsync/releases/latest"><img src="https://img.shields.io/badge/version-0.9.49-5b8cff" alt="Version 0.9.49" /></a>
   <img src="https://img.shields.io/badge/platform-Windows%20%C2%B7%20Linux%20%C2%B7%20macOS%20%C2%B7%20Android-5b8cff" alt="Platform: Windows · Linux · macOS · Android" />
   <img src="https://img.shields.io/badge/core-Rust-dea584" alt="Core: Rust" />
   <img src="https://img.shields.io/badge/UI-Tauri%202%20%2B%20Svelte%205-24c8db" alt="UI: Tauri 2 + Svelte 5" />
@@ -58,6 +58,14 @@ Ask OneDrive to share a single project folder and it starts backing up your Desk
 <summary><b>New in 0.9</b></summary>
 
 <details open>
+<summary><b>0.9.49</b></summary>
+
+- 📲 **Chrome when the phone update won't install:** On some phones (Eren's Samsung) tapping **Install** didn't open the installer. Now Android's installer, the older install request and finally opening the APK in Chrome are tried in turn; Chrome downloads it and tapping the notification installs it. The update window always has a **Download with Chrome** button too. If installing still fails, the window shows why. The real cause was found and fixed too: the app's own file-sharing setup (FileProvider) never made it into the APK, because Tauri's template already had one and we skipped ours when we saw it. That also broke opening a phone file in another app; that works now as well. If you're on 0.9.46 or 0.9.48, install this version by hand once: download `RustSync-Android.apk` under the latest release on GitHub in Chrome and open it; no need to uninstall.
+- 🎙️ **Join voice even when another app has the mic:** On the computer, joining voice while Discord or a browser call held the microphone showed "Couldn't open the microphone" and didn't join at all. Now the mic is tried with looser settings, the default device and the computer's other microphones in turn. If none opens you still join and hear everyone, your name shows **listening**, and the mic is retried every 3 seconds in the background; once it opens you're talking again on your own.
+
+</details>
+
+<details>
 <summary><b>0.9.48</b></summary>
 
 - 📷 **Cameras fixed:** Sometimes only the person who turned on a camera could see it; nothing was drawn on anyone else's screen (the camera tile was left unattached when it opened before the watch list). Everyone sees it now. Quality went from 640x360 to 960x540 at 30 fps. On the phone, cameras now show uncropped in big tiles; tap one to enlarge it.
@@ -956,7 +964,7 @@ rustsync/
 
 ## Status
 
-Version **0.9.48**. More than 200 automated tests run on Linux, Windows and macOS for every push, and the Windows, Linux, macOS and Android apps are built on every push too. What they verify:
+Version **0.9.49**. More than 200 automated tests run on Linux, Windows and macOS for every push, and the Windows, Linux, macOS and Android apps are built on every push too. What they verify:
 
 - **Data integrity:** Every kind of file (binary, empty, large, Unicode-named, paths over 260 characters) arrives bit for bit. A transfer cut off midway completes intact after the app reopens. Simultaneous edits are never lost; an update to a locked file on Windows is written once the lock is released.
 - **Sync:** Merging, conflicts, interrupted and concurrent syncs, syncing after old versions are cleaned up, randomized stress tests on 2 and 3 devices (everyone converges, no version is lost) and end-to-end team sync between three engines over a real network. The stress tests can run with more scenarios on demand (`FUZZ_SEEDS=1000 cargo test --release -p rustsync-core --test fuzz`).

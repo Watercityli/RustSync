@@ -3,6 +3,7 @@
   import { bytes } from "./api";
   import { m } from "./state.svelte";
   import { upd } from "./update.svelte";
+  import { canUpdateInBrowser } from "./android";
 
   const st = $derived(upd.st);
   const busy = $derived(st?.durum === "iniyor");
@@ -27,13 +28,18 @@
     {#if st?.durum === "hata"}<p class="err small">{t("Güncelleme inemedi: {e}", { e: st.hata })}</p>{/if}
     {#if upd.note === "izin"}
       <p class="muted small">{t("Android önce RustSync'in uygulama kurmasına izin vermeni istiyor. Açılan ekranda izni ver, geri dön ve «Kur»a tekrar bas.")}</p>
-    {:else if upd.note === "hata"}
-      <p class="err small">{t("Kurulum ekranı açılamadı. Tekrar indirmeyi dene.")}</p>
+    {:else if upd.note === "tarayici"}
+      <p class="muted small">{t("APK Chrome'da açıldı. İnince bildirime ya da İndirilenler'deki dosyaya bas, Android kurulum ekranını açar.")}</p>
+    {:else if upd.note.startsWith("hata")}
+      <p class="err small">{t("Kurulum ekranı açılamadı ({e}). Chrome ile indirmeyi dene.", { e: upd.note.slice(5) || "?" })}</p>
     {/if}
     {#if ready}
       <button class="act primary" onclick={() => upd.install()}>{t("Kur")}</button>
     {:else}
       <button class="act primary" disabled={busy} onclick={() => upd.download()}>{busy ? t("İniyor…") : t("İndir ve kur")}</button>
+    {/if}
+    {#if canUpdateInBrowser()}
+      <button class="act" onclick={() => upd.inBrowser()}>{t("Chrome ile indir")}</button>
     {/if}
     <button class="act" onclick={close}>{busy ? t("Arka planda insin") : t("Sonra")}</button>
   </div>

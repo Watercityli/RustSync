@@ -69,9 +69,13 @@ xml.mkdir(parents=True, exist_ok=True)
     encoding="utf-8",
 )
 text = manifest.read_text(encoding="utf-8")
-if "androidx.core.content.FileProvider" not in text:
+# Dikkat: Tauri'nin şablonunda zaten bir FileProvider var (yetki ".fileprovider"). Eskiden "FileProvider
+# var mı" diye bakıyorduk, o yüzden bizimki hiç eklenmiyordu ve ".dosyalar" adresi bulunamayıp
+# güncelleme kurulumu "açılamadı" diyordu. Aynı sınıfı iki kere yazamadığımız için kendi boş alt
+# sınıfımızı (DosyaSaglayici) kullanıyoruz, kontrolü de kendi yetkimize göre yapıyoruz.
+if ".dosyalar" not in text:
     provider = """        <provider
-            android:name="androidx.core.content.FileProvider"
+            android:name=".DosyaSaglayici"
             android:authorities="${applicationId}.dosyalar"
             android:exported="false"
             android:grantUriPermissions="true">
@@ -109,6 +113,18 @@ if ".SenkronServisi" not in text:
 activity = next(root.joinpath("app/src/main/java").rglob("MainActivity.kt"))
 old = activity.read_text(encoding="utf-8")
 pkg = re.search(r"^package\s+[\w.]+", old, re.M).group(0)
+
+# Kendi FileProvider'ımız: içi boş, sadece Tauri'ninkiyle çakışmasın diye ayrı bir sınıf.
+(activity.parent / "DosyaSaglayici.kt").write_text(
+    pkg
+    + """
+
+import androidx.core.content.FileProvider
+
+class DosyaSaglayici : FileProvider()
+""",
+    encoding="utf-8",
+)
 activity.write_text(
     pkg
     + """
@@ -249,11 +265,18 @@ class MainActivity : TauriActivity() {
       var sonuc = "hata"
       val bitti = java.util.concurrent.CountDownLatch(1)
       runOnUiThread {
-        sonuc = try { Guncelleyici.kur(this@MainActivity, surum) } catch (_: Exception) { "hata" }
+        sonuc = try { Guncelleyici.kur(this@MainActivity, surum) } catch (e: Exception) { "hata:" + e.javaClass.simpleName }
         bitti.countDown()
       }
-      bitti.await(3, java.util.concurrent.TimeUnit.SECONDS)
+      // Cevap gelmeden dönersek ekran "açılamadı" yazmasın: büyük ihtimalle açılıyordur.
+      if (!bitti.await(5, java.util.concurrent.TimeUnit.SECONDS)) return "acildi"
       return sonuc
+    }
+
+    // Kurulum ekranı hiç açılmıyorsa (bazı Samsung'lar) APK'yı Chrome'da indir.
+    @JavascriptInterface
+    fun guncellemeTarayici(surum: String) {
+      runOnUiThread { Guncelleyici.tarayicida(this@MainActivity, surum) }
     }
 
     @JavascriptInterface
@@ -565,13 +588,49 @@ object Guncelleyici {
       act.startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${act.packageName}")))
       return "izin"
     }
-    val u = FileProvider.getUriForFile(act, "${act.packageName}.dosyalar", f)
-    act.startActivity(
-      Intent(Intent.ACTION_VIEW)
-        .setDataAndType(u, "application/vnd.android.package-archive")
-        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-    )
-    return "acildi"
+    // Önce Android'in kendi kurulum ekranı; açılmazsa eski kurulum isteği; o da olmazsa APK'yı tarayıcıda
+    // açıyoruz (Chrome indirir, bildirimden kurulur). Eren'in Samsung'unda 0.9.46'da kurulum ekranı açılmadı.
+    val hatalar = mutableListOf<String>()
+    try {
+      val u = FileProvider.getUriForFile(act, "${act.packageName}.dosyalar", f)
+      try {
+        act.startActivity(
+          Intent(Intent.ACTION_VIEW)
+            .setDataAndType(u, "application/vnd.android.package-archive")
+            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        )
+        return "acildi"
+      } catch (e: Exception) {
+        hatalar.add(e.javaClass.simpleName)
+      }
+      try {
+        @Suppress("DEPRECATION")
+        act.startActivity(
+          Intent(Intent.ACTION_INSTALL_PACKAGE)
+            .setData(u)
+            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            .putExtra(Intent.EXTRA_NOT_UNKNOWN_SOURCE, false)
+        )
+        return "acildi"
+      } catch (e: Exception) {
+        hatalar.add(e.javaClass.simpleName)
+      }
+    } catch (e: Exception) {
+      hatalar.add(e.javaClass.simpleName + ": " + (e.message ?: ""))
+    }
+    return if (tarayicida(act, surum)) "tarayici" else "hata:" + hatalar.joinToString(", ")
+  }
+
+  // APK'yı tarayıcıda açar: Chrome indirir, inince bildirime basıp kurarsın. Adres sabit, sadece sürüm değişir.
+  fun tarayicida(act: Activity, surum: String): Boolean {
+    val parca = surum.split(".")
+    if (parca.size != 3 || parca.any { it.isEmpty() || !it.all(Char::isDigit) }) return false
+    return try {
+      act.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("$DEPO/download/v$surum/RustSync-Android.apk")))
+      true
+    } catch (_: Exception) {
+      false
+    }
   }
 }
 """,

@@ -116,6 +116,7 @@
                 }}><svg width="12" height="12" viewBox="0 0 16 16" aria-hidden="true"><rect x="1.5" y="4" width="9" height="8" rx="1.6" fill="none" stroke="currentColor" stroke-width="1.4" /><path d="m10.5 7 4-2.2v6.4l-4-2.2" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" /></svg></span>
             {/if}
             {#if m.me && voice.deafened}<span class="tag bad" title={t("Sağırlaştırıldı")}>{t("sağır")}</span>
+            {:else if m.me && voice.micDown}<span class="tag warn" title={t("Mikrofon açılamadı, dinleme modundasın")}>{t("dinliyor")}</span>
             {:else if m.me && voice.muted}<span class="tag bad" title={t("Mikrofon kapalı")}>{t("sessiz")}</span>
             {:else if m.me && voice.settings.pttMode}<span class="tag" class:ptt={voice.pttDown} title={t("Bas-konuş: {key}", { key: voice.settings.pttLabel })}>{voice.pttDown ? t("konuşuyor") : voice.settings.pttLabel}</span>
             {:else if voice.speaking[m.id]}<span class="wave" aria-label={t("konuşuyor")}><i></i><i></i><i></i></span>

@@ -120,5 +120,13 @@ const en: Record<string, string> = {
   "Tam ekrandan çık": "Exit full screen",
   "Tam yetki": "Full access",
   "{name} sormadan kontrol edebilsin": "{name} can control without asking",
+  // 0.9.49: kurulum ekranı açılmazsa Chrome
+  "APK Chrome'da açıldı. İnince bildirime ya da İndirilenler'deki dosyaya bas, Android kurulum ekranını açar.": "The APK opened in Chrome. When it's downloaded, tap the notification or the file in Downloads and Android opens the installer.",
+  "Kurulum ekranı açılamadı ({e}). Chrome ile indirmeyi dene.": "Couldn't open the installer ({e}). Try downloading with Chrome.",
+  "Chrome ile indir": "Download with Chrome",
+  // 0.9.49: mikrofon açılmasa da kanala gir
+  "Şimdilik sadece dinliyorsun, mikrofonu arka planda tekrar açmayı deniyorum.": "For now you're only listening; I keep trying to open the microphone in the background.",
+  "Mikrofon açılamadı, dinleme modundasın": "Microphone unavailable, you're listening only",
+  dinliyor: "listening",
 };
 export default en;

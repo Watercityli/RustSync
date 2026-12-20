@@ -1,7 +1,7 @@
 // Telefonun kendini güncellemesi: açılışta ve 6 saatte bir GitHub'daki son sürüme bakıyoruz. Yeni varsa
 // üstteki sürüm hapı "v0.9.45 → v0.9.46" olur, basınca indirip Android'in kurulum ekranını açıyoruz.
 // Asıl iş Kotlin tarafında (Guncelleyici.kt); burada sadece durumu okuyup ekranı güncelliyoruz.
-import { canUpdate, newer, updateCheck, updateDownload, updateInstall, updateState, type UpdateState } from "./android";
+import { canUpdate, newer, updateCheck, updateDownload, updateInBrowser, updateInstall, updateState, type UpdateState } from "./android";
 
 class Updater {
   current = $state("");
@@ -9,7 +9,7 @@ class Updater {
   st = $state<UpdateState | null>(null);
   open = $state(false);
   /** Kurulum ekranı açılamadığında ya da izin istendiğinde gösterilen not. */
-  note = $state<"izin" | "acildi" | "hata" | "">("");
+  note = $state("");
   private timer: ReturnType<typeof setInterval> | undefined;
 
   start(current: string) {
@@ -32,8 +32,14 @@ class Updater {
     this.poll();
   }
 
+  /** "izin", "acildi", "tarayici" (kurulum ekranı açılmadı, Chrome'da açıldı) ya da "hata:sebep". */
   install() {
-    this.note = updateInstall(this.latest) as typeof this.note;
+    this.note = updateInstall(this.latest);
+  }
+
+  inBrowser() {
+    updateInBrowser(this.latest);
+    this.note = "tarayici";
   }
 
   // Kotlin tarafı iş bitene kadar durumu güncelliyor; biz de o sırada sık sık okuyoruz.

@@ -11,6 +11,7 @@ type Bridge = {
   guncellemeIndir?: (surum: string) => void;
   guncellemeDurum?: () => string;
   guncellemeKur?: (surum: string) => string;
+  guncellemeTarayici?: (surum: string) => void;
   ekranPaylas?: () => void;
   ekranBitir?: () => void;
   ekranDurum?: () => string;
@@ -101,6 +102,16 @@ export function updateInstall(version: string): string {
     return bridge()?.guncellemeKur?.(version) ?? "hata";
   } catch {
     return "hata";
+  }
+}
+
+/** Yeni sürümün APK'sını tarayıcıda açar (Chrome indirir, bildirimden kurulur). Eski APK'da yok. */
+export const canUpdateInBrowser = () => typeof bridge()?.guncellemeTarayici === "function";
+export function updateInBrowser(version: string) {
+  try {
+    bridge()?.guncellemeTarayici?.(version);
+  } catch {
+    /* eski APK */
   }
 }
 
