@@ -394,7 +394,7 @@
         <button class="on" onclick={() => screenShare.releaseControl()}>{t("Kontrolü bırak")}</button>
       {:else if asked}
         <button onclick={() => screenShare.releaseControl()}>{t("İzin bekleniyor · vazgeç")}</button>
-      {:else}
+      {:else if cur.screen?.control !== false}
         <button onclick={() => screenShare.requestControl()}>{t("Kontrol iste")}</button>
       {/if}
     {/if}

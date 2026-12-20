@@ -71,6 +71,12 @@ struct Durum {
 }
 
 static MOTOR: OnceLock<Engine> = OnceLock::new();
+
+/// Kotlin'den gelen çağrılar (JNI) motora buradan ulaşıyor (bkz. ekran.rs).
+#[cfg_attr(not(target_os = "android"), allow(dead_code))]
+pub(crate) fn motor() -> Option<&'static Engine> {
+    MOTOR.get()
+}
 static ARAYUZ: OnceLock<AppHandle> = OnceLock::new();
 static DURUM: Mutex<Option<Durum>> = Mutex::new(None);
 static KLASOR_DURUMLARI: OnceLock<crate::klasor::States> = OnceLock::new();

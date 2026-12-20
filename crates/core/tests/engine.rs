@@ -693,7 +693,7 @@ async fn screen_share_reaches_only_watchers_and_asks_for_keyframe() {
     let mut ev_a = a.engine.screen_events();
     let mut ev_b = b.engine.screen_events();
 
-    let info = ScreenInfo { width: 1280, height: 720, fps: 30, codec: "avc1.42E01F".into() };
+    let info = ScreenInfo { width: 1280, height: 720, fps: 30, codec: "avc1.42E01F".into(), control: true };
     a.engine.screen_start(info.clone()).unwrap();
     until(20, "B, A'nın paylaştığını görür", || {
         bb.team().is_some_and(|t| t.members.iter().any(|m| m.id == a_id && m.screen.as_ref().is_some_and(|s| s.height == 720 && s.fps == 30)))
@@ -799,7 +799,7 @@ async fn remote_control_needs_permission_and_can_be_taken_back() {
 
     // Paylaşım yokken kontrol istenemez.
     assert!(b.engine.control_request(&a_id).is_err());
-    a.engine.screen_start(ScreenInfo { width: 1280, height: 720, fps: 30, codec: "avc1.42E01F".into() }).unwrap();
+    a.engine.screen_start(ScreenInfo { width: 1280, height: 720, fps: 30, codec: "avc1.42E01F".into(), control: true }).unwrap();
     until(20, "B paylaşımı görür", || bb.team().is_some_and(|t| t.members.iter().any(|m| m.id == a_id && m.screen.is_some()))).await;
     // İzlemeden de istenemez.
     assert!(b.engine.control_request(&a_id).is_err());
@@ -885,8 +885,8 @@ async fn camera_reaches_only_watchers() {
     let mut ev_b = b.engine.screen_events();
     let bb = b.engine.clone();
     // Saçma boyutlar reddedilir.
-    assert!(a.engine.camera_start(ScreenInfo { width: 8000, height: 8000, fps: 30, codec: "vp8".into() }).is_err());
-    a.engine.camera_start(ScreenInfo { width: 640, height: 360, fps: 24, codec: "vp8".into() }).unwrap();
+    assert!(a.engine.camera_start(ScreenInfo { width: 8000, height: 8000, fps: 30, codec: "vp8".into(), control: true }).is_err());
+    a.engine.camera_start(ScreenInfo { width: 640, height: 360, fps: 24, codec: "vp8".into(), control: true }).unwrap();
     until(20, "B kamerayı görür", || bb.team().is_some_and(|t| t.members.iter().any(|m| m.id == a_id && m.camera.as_ref().is_some_and(|c| c.width == 640)))).await;
     assert!(!a.engine.camera_watched());
     a.engine.camera_send(true, 1, b"cam-0");
@@ -985,4 +985,27 @@ async fn chat_takes_folders_and_big_files() {
     let p = sent.attachment.unwrap().path;
     until(90, "A büyük eki alır", || aa.read_attachment(&p).is_ok_and(|d| d.len() == big.len())).await;
     assert!(a.engine.read_attachment(&p).unwrap() == big, "büyük ek bozuk geldi");
+}
+
+/// Telefon ekranını kontrol kabul etmeden paylaşıyor: izleyen kontrol isteyemez, istek paylaşana da
+/// ulaşmaz; ses kanalından çıkınca paylaşım biter (telefondaki kodlayıcı buna bakıp duruyor).
+#[tokio::test]
+async fn phone_screen_share_refuses_remote_control() {
+    use rustsync_core::engine::ScreenInfo;
+    let (a, b, a_id, _b_id) = voice_pair().await;
+    let bb = b.engine.clone();
+    assert!(!a.engine.screen_sharing());
+    a.engine.screen_start(ScreenInfo { width: 720, height: 1280, fps: 30, codec: "avc1.42E01F".into(), control: false }).unwrap();
+    assert!(a.engine.screen_sharing());
+    until(20, "B paylaşımı görür", || {
+        bb.team().is_some_and(|t| t.members.iter().any(|m| m.id == a_id && m.screen.as_ref().is_some_and(|s| !s.control)))
+    })
+    .await;
+    b.engine.screen_watch(Some(a_id.clone())).unwrap();
+    until(20, "B izliyor", || a.engine.screen_watched()).await;
+    assert!(b.engine.control_request(&a_id).is_err(), "telefonun ekranı kontrol edilemez");
+    tokio::time::sleep(std::time::Duration::from_millis(400)).await;
+    assert!(a.engine.control_state().requests.is_empty());
+    a.engine.screen_stop();
+    assert!(!a.engine.screen_sharing());
 }

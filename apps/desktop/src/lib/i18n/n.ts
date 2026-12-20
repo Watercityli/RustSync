@@ -94,5 +94,18 @@ const en: Record<string, string> = {
   "İndir ve kur": "Download and install",
   "Şu an mobil veridesin; uygulama onlarca MB tutabilir.": "You're on mobile data right now; the app can be tens of MB.",
   "Şu an v{v} kullanıyorsun. Güncelleme GitHub'daki RustSync sürümünden iner; kurmadan önce imzanın bu uygulamayla aynı olduğuna bakılır. Ekip, klasörler ve ayarlar yerinde kalır.": "You're on v{v}. The update downloads from the RustSync release on GitHub; before installing, it checks that the signature matches this app. Your team, folders and settings stay.",
+  // 0.9.47: telefonda birlikte düzenleme ve ekran paylaşımı
+  "Bitti": "Done",
+  "Bu telefonun ekranı": "This phone's screen",
+  "Dosyayı bu telefon kaydediyor": "This phone is saving the file",
+  "Durdur": "Stop",
+  "Ekran paylaşımı başlatılamadı. Ses kanalında olduğundan emin ol, tekrar dene.": "Couldn't start screen sharing. Make sure you're in the voice channel and try again.",
+  "Ekranımı paylaş": "Share my screen",
+  "Sadece bakabilirsin; bu ekipte dosya değiştirme iznin yok": "You can only look; you can't change files in this team",
+  "↶ Geri al": "↶ Undo",
+  "↷ Yinele": "↷ Redo",
+  "Canlı bak": "Watch live",
+  "İzin bekleniyor…": "Waiting for permission…",
+  "Şu an burada:": "Here now:",
 };
 export default en;

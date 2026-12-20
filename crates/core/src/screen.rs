@@ -50,6 +50,14 @@ pub struct ScreenInfo {
     pub fps: u32,
     /// WebCodecs kod çözücü dizgesi (ör. `avc1.42E01F`, kamerada `vp8`).
     pub codec: String,
+    /// Paylaşan uzaktan kontrol kabul ediyor mu. Telefon kabul etmiyor; izleyende "Kontrol iste" çıkmasın.
+    /// Eski sürümler alanı göndermiyor, onlar bilgisayar: varsayılan evet.
+    #[serde(default = "evet")]
+    pub control: bool,
+}
+
+fn evet() -> bool {
+    true
 }
 
 /// Uzaktan kontrolde izleyenden gelen tek bir olay. Konumlar paylaşılan yüzeye göre 0…1 arası,
@@ -517,7 +525,8 @@ impl ScreenHub {
     pub fn control_request(&self, peer: [u8; 32], conn: impl Fn(&[u8; 32]) -> Option<Connection>) -> crate::Result<()> {
         let mut st = self.st.lock().unwrap();
         anyhow::ensure!(st.watching == Some(peer), "önce bu kişinin ekranını izle");
-        anyhow::ensure!(st.screen.sharers.contains_key(&peer), "bu kişi şu an ekran paylaşmıyor");
+        let info = st.screen.sharers.get(&peer).ok_or_else(|| anyhow::anyhow!("bu kişi şu an ekran paylaşmıyor"))?;
+        anyhow::ensure!(info.control, "bu cihaz uzaktan kontrol kabul etmiyor");
         if st.controlling == Some(peer) || st.requested == Some(peer) {
             return Ok(());
         }
@@ -705,7 +714,8 @@ impl ScreenHub {
                 let want = body.first() == Some(&1);
                 if want {
                     // Sadece paylaşırken ve gerçekten izleyen biri isteyebilir.
-                    if st.screen.mine.is_some() && st.screen.watchers.contains_key(&peer) && st.controller != Some(peer) && st.requests.insert(peer) {
+                    // Kontrol kabul etmeyen yayında (telefon) istek hiç görünmesin.
+                    if st.screen.mine.as_ref().is_some_and(|i| i.control) && st.screen.watchers.contains_key(&peer) && st.controller != Some(peer) && st.requests.insert(peer) {
                         st.control_changed();
                     }
                 } else if st.drop_viewer_control(&peer) {
@@ -825,7 +835,7 @@ mod tests {
     #[test]
     fn hub_without_runtime_or_connections_is_safe() {
         let hub = ScreenHub::default();
-        let info = ScreenInfo { width: 1280, height: 720, fps: 30, codec: "vp8".into() };
+        let info = ScreenInfo { width: 1280, height: 720, fps: 30, codec: "vp8".into(), control: true };
         std::thread::spawn(move || {
             hub.start(info.clone(), &[]);
             hub.cam_start(info, &[]);

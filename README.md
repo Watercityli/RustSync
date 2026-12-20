@@ -14,7 +14,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Watercityli/rustsync/releases/latest"><img src="https://img.shields.io/badge/s%C3%BCr%C3%BCm-0.9.46-5b8cff" alt="Sürüm 0.9.46" /></a>
+  <a href="https://github.com/Watercityli/rustsync/releases/latest"><img src="https://img.shields.io/badge/s%C3%BCr%C3%BCm-0.9.47-5b8cff" alt="Sürüm 0.9.47" /></a>
   <img src="https://img.shields.io/badge/platform-Windows%20%C2%B7%20Linux%20%C2%B7%20macOS%20%C2%B7%20Android-5b8cff" alt="Platform: Windows · Linux · macOS · Android" />
   <img src="https://img.shields.io/badge/%C3%A7ekirdek-Rust-dea584" alt="Çekirdek: Rust" />
   <img src="https://img.shields.io/badge/aray%C3%BCz-Tauri%202%20%2B%20Svelte%205-24c8db" alt="Arayüz: Tauri 2 + Svelte 5" />
@@ -56,6 +56,15 @@ OneDrive'a tek bir proje klasörünü paylaştırmak isterken o Masaüstü'nü, 
 <summary><b>0.9'da gelenler</b></summary>
 
 <details open>
+<summary><b>0.9.47</b></summary>
+
+- 📱 **Telefon ekranını paylaşıyor:** Ses kanalındayken **Ses → Görüntü → Ekranımı paylaş**. Android kendi izin penceresini açar, bütün ekranı ya da tek uygulamayı seçersin. Bilgisayardakiler ve diğer telefonlar bilgisayar ekranı izler gibi izler. Paylaşırken bildirim çubuğunda bir bildirim durur, **Durdur** oradan da çalışır; ses kanalından çıkınca paylaşım biter. Telefon uzaktan kontrol edilemediği için telefonun ekranını izleyenlerde **Kontrol iste** çıkmaz.
+- ✍️ **Telefonda birlikte düzenleme:** Telefona inen bir klasördeki metin dosyasının **⋯** menüsünde **Birlikte düzenle** var. Bilgisayardakilerle aynı belgeye girersin, aynı anda yazsanız da harf kaybolmaz, dosya kendiliğinden kaydedilir. Altta **Geri al** ve **Yinele**, üstte kimlerin içeride olduğu var. İzleyici rolünde **Canlı bak** olarak açılır.
+- 🔄 Telefon 0.9.46'yı kurduysa bu sürüm uygulamanın içinden gelir: üstteki sürüm hapına bas.
+
+</details>
+
+<details>
 <summary><b>0.9.46</b></summary>
 
 - ⬆️ **Telefon kendini güncelliyor:** Yeni sürüm çıkınca telefonun üstündeki sürüm hapı **v0.9.46 → v0.9.47** gibi değişir. Basınca APK iner, ilerlemesi görünür; kurmadan önce paket adı, sürüm ve imzanın bu uygulamayla aynı olduğuna bakılır, sonra Android'in kendi kurulum ekranı açılır. Ekip, klasörler ve ayarlar yerinde kalır. **Ekip** sekmesinin altındaki **Güncellemeye bak** ile elle de bakabilirsin. Bu sürümü bir kez elle kurman gerekiyor, sonrakiler buradan gelir.
@@ -802,9 +811,11 @@ Ekipte olmayan birine bir dosya göndermek için:
 - **Görüntü:** Ses kanalındayken **Ses** sekmesindeki **Görüntü** bölümünden ekran paylaşanı **İzle**, kameraları gör ya da **Kamerayı aç** ile telefonun kamerasını göster (kamera izni ilk seferde sorulur). İzlediğin kişi izin verirse **Kontrol iste** ile bilgisayarını parmağınla kullanırsın: dokunmak tıklama, basılı tutmak sağ tık, dokunup sürüklemek sürükleme, iki parmakla kaydırmak tekerlek, iki parmağı açmak yakınlaştırma. **Klavye** ile telefon klavyesinden yazarsın; harfler karşının klavye düzeninden bağımsız gider (ç, ş, ğ, emoji de). Üstteki tuş çubuğunda Esc, Tab, Ctrl, Alt, Del ve oklar var; Ctrl'e dokunup **c** yazınca karşıda Ctrl+C olur.
 - **Tek seferlik bağlantı:** Telefona inen bir klasördeki dosyanın **⋯** menüsünde **Bağlantıyla gönder** var; bilgisayardakiyle aynı `RSL1-` bağlantısı, dosya bu telefondan gider. Klasörün **⋯** menüsündeki **Gönderdiğin bağlantılar**'da durumlarını görür, iptal edersin. Sana gönderilen bağlantıyı **Dosyalar → Bağlantıyla dosya al** (ekipte değilsen açılış ekranının altında) ile alırsın; inen dosyayı açar ya da paylaşırsın.
 - **Güncelleme:** Yeni sürüm çıkınca üstteki sürüm hapı **v0.9.46 → v0.9.47** gibi değişir. Basınca APK iner, imzası bu uygulamayla aynı mı diye bakılır, sonra Android'in kendi kurulum ekranı açılır. İlk seferde Android, RustSync'in uygulama kurmasına izin vermeni ister. **Ekip** sekmesinin altındaki **Güncellemeye bak** ile elle de bakarsın.
+- **Ekranını paylaş:** Ses kanalındayken **Ses → Görüntü → Ekranımı paylaş**. Android önce kendi izin penceresini açar (bütün ekran ya da tek uygulama seçebilirsin); paylaşırken bildirim çubuğunda bir bildirim durur, **Durdur** oradan da çalışır. Görüntü 30 fps, uzun kenarı en çok 1280 piksel. Ses kanalından çıkınca paylaşım biter.
+- **Birlikte düzenle:** Telefona inen bir klasördeki metin dosyasının **⋯** menüsünde **Birlikte düzenle** var. Bilgisayardakiyle aynı oturuma girersin; ikiniz aynı anda yazsanız da hiçbir harf kaybolmaz, dosya kendiliğinden kaydedilir. Altta **Geri al** ve **Yinele** var, üstte kimlerin içeride olduğu görünür. İzleyici rolündeysen **Canlı bak** olarak açılır, yazamazsın.
 - **Ekip:** Bilgisayardaki Ekip ayarlarının aynısı. **Davet et** ile RS kodunu oluşturur, kopyalar ya da Android'in **Paylaş** menüsüyle (WhatsApp, Telegram…) gönderirsin. Bir üyeye dokununca yönetici yapabilir ya da ekipten çıkarabilirsin (rolüne göre). Ekip adını, üyelerin davet edip edemeyeceğini ve kaç eski sürüm saklanacağını buradan değiştirirsin.
 
-Telefon kendi ekranını paylaşamaz ve telefon uzaktan kontrol edilemez; birlikte düzenleme şimdilik bilgisayarda. Uygulama içi güncelleme 0.9.46'dan beri var; 0.9.45 ya da daha eskiyi bir kez elle güncellemen gerekir. 0.9.45'ten eski APK'lar geçici anahtarla imzalandığı için onları önce kaldırman gerekir.
+Telefon uzaktan kontrol edilemez; telefonun ekranını izleyenlerde **Kontrol iste** çıkmaz. Uygulama içi güncelleme 0.9.46'dan beri var; 0.9.45 ya da daha eskiyi bir kez elle güncellemen gerekir. 0.9.45'ten eski APK'lar geçici anahtarla imzalandığı için onları önce kaldırman gerekir.
 
 ### Dosya kilidi
 
@@ -1001,7 +1012,7 @@ rustsync/
 
 ## Durum
 
-Sürüm **0.9.46**. 200'den fazla otomatik test her gönderimde Linux'ta, Windows'ta ve macOS'ta çalışır; Windows, Linux, macOS ve Android uygulamaları da her gönderimde derlenir. Neleri doğruladıkları:
+Sürüm **0.9.47**. 200'den fazla otomatik test her gönderimde Linux'ta, Windows'ta ve macOS'ta çalışır; Windows, Linux, macOS ve Android uygulamaları da her gönderimde derlenir. Neleri doğruladıkları:
 
 - **Veri bütünlüğü:** Her türden dosya (ikili, boş, büyük, Unicode adlı, 260 karakteri aşan yollu) bit bit aynı gider. Yarıda kopan aktarım, uygulama yeniden açılınca kaldığı yerden bozulmadan tamamlanır. Aynı anda yapılan değişikliklerin hiçbiri kaybolmaz; Windows'ta kilitli dosyaya gelen sürüm kilit kalkınca yazılır.
 - **Senkron:** Birleştirme, çakışma, yarıda kesilen ve eşzamanlı senkron, eski sürümler temizlendikten sonra senkron, 2 ve 3 cihazlı rastgele stres testleri (herkes aynı sonuca varır, hiçbir sürüm kaybolmaz) ve üç motorun gerçek ağ üzerinden uçtan uca ekip senkronu. Stres testleri istenirse daha çok senaryoyla çalıştırılabilir (`FUZZ_SEEDS=1000 cargo test --release -p rustsync-core --test fuzz`).

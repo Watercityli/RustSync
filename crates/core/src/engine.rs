@@ -2327,6 +2327,11 @@ impl Engine {
         self.inner.emit(EngineEvent::TeamChanged);
     }
 
+    /// Ekranımı şu an paylaşıyor muyum (ses kanalından çıkınca kendiliğinden biter).
+    pub fn screen_sharing(&self) -> bool {
+        self.inner.voice.screen.mine().is_some()
+    }
+
     /// Yayınımızı izleyen biri var mı.
     pub fn screen_watched(&self) -> bool {
         self.inner.voice.screen.watched()

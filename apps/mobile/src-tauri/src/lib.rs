@@ -4,8 +4,10 @@
 
 mod ag;
 mod baglanti;
+mod ekran;
 mod goruntu;
 mod klasor;
+mod ortak;
 
 use rustsync_core::engine::{ChatDto, Engine, EngineEvent, TeamDto};
 use rustsync_core::net::NetMode;
@@ -601,6 +603,10 @@ pub fn run() {
             baglanti::link_looks,
             baglanti::link_peek,
             baglanti::link_receive,
+            ortak::coedit_open,
+            ortak::coedit_update,
+            ortak::coedit_aware,
+            ortak::coedit_close,
             goruntu::screen_subscribe,
             goruntu::screen_stop,
             goruntu::screen_watch,

@@ -32,7 +32,12 @@ pub async fn screen_subscribe(app: State<'_, App>, on_event: Channel<InvokeRespo
                     b.extend_from_slice(&serde_json::to_vec(&c).unwrap_or_default());
                     b
                 }
-                // Telefon ekran paylaşmıyor: ekran için anahtar kare isteği ve gelen girdi bize ait değil.
+                // Telefon ekranını paylaşıyorsa kodlayıcı (Kotlin) bir sonraki karede anahtar kare üretir.
+                ScreenEvent::KeyRequest => {
+                    crate::ekran::anahtar_iste();
+                    continue;
+                }
+                // Telefon uzaktan kontrol edilemiyor; gelen girdi bize ait değil.
                 _ => continue,
             };
             if on_event.send(InvokeResponseBody::Raw(b)).is_err() {

@@ -14,7 +14,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Watercityli/rustsync/releases/latest"><img src="https://img.shields.io/badge/version-0.9.46-5b8cff" alt="Version 0.9.46" /></a>
+  <a href="https://github.com/Watercityli/rustsync/releases/latest"><img src="https://img.shields.io/badge/version-0.9.47-5b8cff" alt="Version 0.9.47" /></a>
   <img src="https://img.shields.io/badge/platform-Windows%20%C2%B7%20Linux%20%C2%B7%20macOS%20%C2%B7%20Android-5b8cff" alt="Platform: Windows · Linux · macOS · Android" />
   <img src="https://img.shields.io/badge/core-Rust-dea584" alt="Core: Rust" />
   <img src="https://img.shields.io/badge/UI-Tauri%202%20%2B%20Svelte%205-24c8db" alt="UI: Tauri 2 + Svelte 5" />
@@ -58,6 +58,15 @@ Ask OneDrive to share a single project folder and it starts backing up your Desk
 <summary><b>New in 0.9</b></summary>
 
 <details open>
+<summary><b>0.9.47</b></summary>
+
+- 📱 **The phone shares its screen:** While in the voice channel, **Voice → Video → Share my screen**. Android opens its own permission window; pick the whole screen or one app. Computers and other phones watch it just like a computer screen. While sharing, a notification stays in the status bar and its **Stop** works too; leaving the voice channel ends the share. The phone can't be remote-controlled, so people watching a phone's screen don't see **Request control**.
+- ✍️ **Editing together on the phone:** In a folder downloaded to the phone, a text file's **⋯** menu has **Edit together**. You join the same document as the computers; even if you type at the same time no letter is lost, and the file saves itself. **Undo** and **Redo** are at the bottom, and who's in is shown at the top. With the viewer role it opens as **Watch live**.
+- 🔄 If the phone has 0.9.46, this version comes from inside the app: tap the version pill at the top.
+
+</details>
+
+<details>
 <summary><b>0.9.46</b></summary>
 
 - ⬆️ **The phone updates itself:** When a new version is out, the version pill at the top of the phone changes to something like **v0.9.46 → v0.9.47**. Tap it: the APK downloads with its progress shown; before installing, the package name, version and signature are checked against this app, then Android's own installer opens. Your team, folders and settings stay. **Check for updates** at the bottom of the **Team** tab checks by hand. Install this version by hand once; later ones come from here.
@@ -744,9 +753,11 @@ To send a file to someone who isn't on the team:
 - **Video:** While in the voice channel, the **Video** part of the **Voice** tab lets you **Watch** someone sharing their screen, see cameras, or turn on the phone's camera with **Turn on camera** (it asks for camera permission the first time). If the person you watch allows it, **Request control** lets you use their computer with your finger: a tap is a click, a long press is a right-click, touch and drag is a drag, a two-finger swipe scrolls and spreading two fingers zooms. **Keyboard** lets you type with the phone keyboard; letters go regardless of the other computer's keyboard layout (ç, ş, ğ and emoji too). The key bar on top has Esc, Tab, Ctrl, Alt, Del and arrows; tap Ctrl then type **c** for Ctrl+C.
 - **One-time link:** In a folder downloaded to the phone, a file's **⋯** menu has **Send with a link**; the same `RSL1-` link as on the computer, and the file goes from this phone. **Links you sent** in the folder's **⋯** menu shows their state and lets you cancel them. Receive a link with **Files → Receive a file by link** (at the bottom of the start screen if you're not in a team); open or share the file once it's down.
 - **Updates:** When a new version is out, the version pill at the top changes to something like **v0.9.46 → v0.9.47**. Tap it: the APK downloads, its signature is checked against this app, then Android's own installer opens. The first time, Android asks you to let RustSync install apps. **Check for updates** at the bottom of the **Team** tab checks by hand.
+- **Share your screen:** While in the voice channel, **Voice → Video → Share my screen**. Android first opens its own permission window (you can pick the whole screen or one app); while sharing, a notification stays in the status bar and its **Stop** works too. The picture is 30 fps with the long side at most 1280 pixels. Leaving the voice channel ends the share.
+- **Edit together:** In a folder downloaded to the phone, a text file's **⋯** menu has **Edit together**. You join the same session as on the computer; even if you both type at once no letter is lost, and the file saves itself. **Undo** and **Redo** are at the bottom, and who's in is shown at the top. With the viewer role it opens as **Watch live** and you can't type.
 - **Team:** The same as Team settings on the computer. **Invite** creates the RS code; copy it or send it with Android's **Share** menu (WhatsApp, Telegram…). Tap a member to make them an admin or remove them from the team (depending on your role). Change the team name, whether members can invite, and how many old versions are kept.
 
-The phone can't share its own screen and can't be remote-controlled; editing together is on the computer for now. In-app updates exist since 0.9.46; update 0.9.45 or older by hand once. APKs older than 0.9.45 were signed with a temporary key, so uninstall those first.
+The phone can't be remote-controlled; people watching a phone's screen don't see **Request control**. In-app updates exist since 0.9.46; update 0.9.45 or older by hand once. APKs older than 0.9.45 were signed with a temporary key, so uninstall those first.
 
 ### File locks
 
@@ -933,7 +944,7 @@ rustsync/
 
 ## Status
 
-Version **0.9.46**. More than 200 automated tests run on Linux, Windows and macOS for every push, and the Windows, Linux, macOS and Android apps are built on every push too. What they verify:
+Version **0.9.47**. More than 200 automated tests run on Linux, Windows and macOS for every push, and the Windows, Linux, macOS and Android apps are built on every push too. What they verify:
 
 - **Data integrity:** Every kind of file (binary, empty, large, Unicode-named, paths over 260 characters) arrives bit for bit. A transfer cut off midway completes intact after the app reopens. Simultaneous edits are never lost; an update to a locked file on Windows is written once the lock is released.
 - **Sync:** Merging, conflicts, interrupted and concurrent syncs, syncing after old versions are cleaned up, randomized stress tests on 2 and 3 devices (everyone converges, no version is lost) and end-to-end team sync between three engines over a real network. The stress tests can run with more scenarios on demand (`FUZZ_SEEDS=1000 cargo test --release -p rustsync-core --test fuzz`).

@@ -6,6 +6,7 @@
   import { m } from "./state.svelte";
   import { camera } from "../../../desktop/src/lib/camera.svelte";
   import Stage from "./Stage.svelte";
+  import { canShareScreen, screenShareStart, screenShareState, screenShareStop, type ScreenState } from "./android";
 
   // Yayınlar: ekranını ya da kamerasını paylaşanlar. Telefon izler, kendi kamerasını da açabilir.
   const sharers = $derived(m.team?.members.filter((x) => !x.me && x.screen) ?? []);
@@ -15,6 +16,26 @@
   const me = $derived(m.team?.members.find((x) => x.me));
   const inside = $derived(m.team?.members.filter((x) => x.in_voice || (x.me && voice.joined)) ?? []);
 
+  // Telefonun kendi ekranı: izin penceresi, sonra bildirim çubuğunda "paylaşıyorsun" bildirimi.
+  // Durum Kotlin tarafında; açıkken sık, değilken seyrek okuyoruz.
+  let mine = $state<ScreenState>(canShareScreen() ? screenShareState() : "yok");
+  $effect(() => {
+    if (!canShareScreen()) return;
+    const id = setInterval(() => {
+      const prev = mine;
+      mine = screenShareState();
+      if (prev !== mine) {
+        if (mine === "hata") m.notify(t("Ekran paylaşımı başlatılamadı. Ses kanalında olduğundan emin ol, tekrar dene."), "error");
+        m.refresh();
+      }
+    }, 700);
+    return () => clearInterval(id);
+  });
+  function toggleScreen() {
+    if (mine === "acik" || mine === "izin") screenShareStop();
+    else screenShareStart();
+  }
+
   async function join() {
     await voice.join(me?.id ?? "");
     if (voice.error) m.notify(voice.error, "error");
@@ -22,6 +43,7 @@
   }
   async function leave() {
     if (camera.on) await camera.stop();
+    if (mine === "acik") screenShareStop();
     await voice.leave();
     m.refresh();
   }
@@ -57,6 +79,12 @@
           <button class="mini" disabled={!voice.joined} onclick={() => (stage = { peer: p.id })}>{t("İzle")}</button>
         </li>
       {/each}
+      {#if voice.joined && canShareScreen()}
+        <li>
+          <span class="nm">{mine === "acik" ? t("Ekranını paylaşıyorsun") : t("Bu telefonun ekranı")}</span>
+          <button class="mini" class:live={mine === "acik"} disabled={mine === "izin"} onclick={toggleScreen}>{mine === "acik" ? t("Durdur") : mine === "izin" ? t("İzin bekleniyor…") : t("Ekranımı paylaş")}</button>
+        </li>
+      {/if}
       <li>
         <span class="nm">{camCount ? t("{n} kamera açık", { n: camCount }) : t("Kimsenin kamerası açık değil")}</span>
         {#if voice.joined}<button class="mini" onclick={() => (stage = { peer: null })}>{camera.on ? t("Kameralar") : t("Kamerayı aç")}</button>
@@ -112,4 +140,5 @@
   .mini { min-height: 36px; padding: 0 14px; font-size: 13.5px; }
   .err { color: var(--bad); font-size: 13.5px; }
   .small { font-size: 12px; text-align: center; }
+  .mini.live { color: var(--bad); border-color: rgba(240, 90, 90, 0.45); }
 </style>

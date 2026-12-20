@@ -36,6 +36,8 @@ perms = [
     "android.permission.POST_NOTIFICATIONS",
     # Uygulama içi güncelleme: indirilen APK için Android'in kurulum ekranını açabilmek.
     "android.permission.REQUEST_INSTALL_PACKAGES",
+    # Telefonun kendi ekranını paylaşması (ekran yakalama ön plan servisi, Android 14+).
+    "android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION",
 ]
 add = "".join(f'    <uses-permission android:name="{p}" />\n' for p in perms if p not in text)
 # Kamerası olmayan cihaza da kurulabilsin.
@@ -83,6 +85,17 @@ if "androidx.core.content.FileProvider" not in text:
     print("dosya paylaşımı eklendi")
 
 text = manifest.read_text(encoding="utf-8")
+if ".EkranServisi" not in text:
+    servis = """        <service
+            android:name=".EkranServisi"
+            android:exported="false"
+            android:foregroundServiceType="mediaProjection" />
+"""
+    text = text.replace("</application>", servis + "    </application>", 1)
+    manifest.write_text(text, encoding="utf-8")
+    print("ekran paylaşımı servisi eklendi")
+
+text = manifest.read_text(encoding="utf-8")
 if ".SenkronServisi" not in text:
     servis = """        <service
             android:name=".SenkronServisi"
@@ -101,7 +114,9 @@ activity.write_text(
     + """
 
 import android.Manifest
+import android.app.Activity
 import android.content.ActivityNotFoundException
+import android.media.projection.MediaProjectionManager
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
@@ -117,6 +132,8 @@ import androidx.core.content.FileProvider
 import androidx.core.view.ViewCompat
 import java.io.File
 import androidx.core.view.WindowInsetsCompat
+
+private const val EKRAN_IZNI = 43
 
 class MainActivity : TauriActivity() {
   // Sayfaya Android'in kendi pencerelerini açan küçük bir köprü (src/lib/android.ts). Sadece zararsız
@@ -171,6 +188,34 @@ class MainActivity : TauriActivity() {
     }
 
     // Uygulama içi güncelleme (bkz. Guncelleyici.kt). Hepsi hemen döner, iş arkada sürer; durum ayrı okunur.
+    // Telefonun kendi ekranını paylaşması (bkz. EkranServisi.kt). Android önce kendi izin penceresini açıyor.
+    @JavascriptInterface
+    fun ekranPaylas() {
+      runOnUiThread {
+        Ekran.durum = "izin"
+        try {
+          val mpm = getSystemService(MediaProjectionManager::class.java)
+          @Suppress("DEPRECATION")
+          startActivityForResult(mpm.createScreenCaptureIntent(), EKRAN_IZNI)
+        } catch (_: Exception) {
+          Ekran.durum = "hata"
+        }
+      }
+    }
+
+    @JavascriptInterface
+    fun ekranBitir() {
+      runOnUiThread {
+        try {
+          startService(Intent(this@MainActivity, EkranServisi::class.java).setAction("dur"))
+        } catch (_: Exception) {
+        }
+      }
+    }
+
+    @JavascriptInterface
+    fun ekranDurum(): String = Ekran.durum
+
     @JavascriptInterface
     fun guncellemeDenetle() = Guncelleyici.denetle()
 
@@ -218,6 +263,24 @@ class MainActivity : TauriActivity() {
       ContextCompat.startForegroundService(this, Intent(this, SenkronServisi::class.java))
     } catch (_: Exception) {
       // Android izin vermediyse (ör. arka plandan) sessizce geç; ekran bir dahaki açılışta yine dener.
+    }
+  }
+
+  // Ekran yakalama izni geldi: işi ön plan servisi yapıyor (Android 14+ bunu şart koşuyor).
+  @Deprecated("TauriActivity'de sonuç almanın en kısa yolu bu")
+  override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+    @Suppress("DEPRECATION")
+    super.onActivityResult(requestCode, resultCode, data)
+    if (requestCode != EKRAN_IZNI) return
+    if (resultCode != Activity.RESULT_OK || data == null) {
+      Ekran.durum = "yok"
+      return
+    }
+    val i = Intent(this, EkranServisi::class.java).putExtra("sonuc", resultCode).putExtra("veri", data)
+    try {
+      ContextCompat.startForegroundService(this, i)
+    } catch (_: Exception) {
+      Ekran.durum = "hata"
     }
   }
 
@@ -474,6 +537,231 @@ object Guncelleyici {
         .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
     )
     return "acildi"
+  }
+}
+""",
+    encoding="utf-8",
+)
+
+# Telefonun kendi ekranını paylaşması: MediaProjection ile yakala, telefonun H.264 kodlayıcısıyla kodla,
+# kareleri JNI ile Rust'a ver (bkz. src-tauri/src/ekran.rs). İzleyenler masaüstündeki gibi izliyor.
+(activity.parent / "EkranServisi.kt").write_text(
+    pkg
+    + """
+
+import android.app.Activity
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.app.Service
+import android.content.Intent
+import android.content.pm.ServiceInfo
+import android.hardware.display.DisplayManager
+import android.hardware.display.VirtualDisplay
+import android.media.MediaCodec
+import android.media.MediaCodecInfo
+import android.media.MediaFormat
+import android.media.projection.MediaProjection
+import android.media.projection.MediaProjectionManager
+import android.os.Build
+import android.os.Bundle
+import android.os.Handler
+import android.os.IBinder
+import android.os.Looper
+import androidx.core.app.NotificationCompat
+import androidx.core.app.ServiceCompat
+
+// Rust tarafı (ekran.rs). durum: yok, izin, acik, hata. Arayüz bunu okuyup düğmeyi gösteriyor.
+object Ekran {
+  @JvmStatic external fun basladi(w: Int, h: Int, fps: Int, profil: Int): Boolean
+  @JvmStatic external fun kare(key: Boolean, ts: Long, veri: ByteArray): Boolean
+  @JvmStatic external fun anahtarIstendi(): Boolean
+  @JvmStatic external fun bitti()
+
+  @Volatile var durum = "yok"
+}
+
+class EkranServisi : Service() {
+  private var mp: MediaProjection? = null
+  private var vd: VirtualDisplay? = null
+  private var kod: MediaCodec? = null
+  private var is_: Thread? = null
+  @Volatile private var calis = false
+  private var kapandi = false
+
+  override fun onBind(intent: Intent?): IBinder? = null
+
+  override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+    if (intent?.action == "dur") {
+      durdur()
+      return START_NOT_STICKY
+    }
+    val sonuc = intent?.getIntExtra("sonuc", 0) ?: 0
+    val veri: Intent? = if (Build.VERSION.SDK_INT >= 33) intent?.getParcelableExtra("veri", Intent::class.java) else @Suppress("DEPRECATION") intent?.getParcelableExtra("veri")
+    val kanal = "ekran-paylasimi"
+    val nm = getSystemService(NotificationManager::class.java)
+    if (Build.VERSION.SDK_INT >= 26 && nm != null) {
+      nm.createNotificationChannel(NotificationChannel(kanal, "Ekran paylaşımı", NotificationManager.IMPORTANCE_LOW))
+    }
+    val dur = PendingIntent.getService(this, 1, Intent(this, EkranServisi::class.java).setAction("dur"), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+    val n = NotificationCompat.Builder(this, kanal)
+      .setSmallIcon(android.R.drawable.ic_menu_share)
+      .setContentTitle("RustSync")
+      .setContentText("Ekranını ses kanalındakilerle paylaşıyorsun")
+      .setOngoing(true)
+      .setSilent(true)
+      .addAction(0, "Durdur", dur)
+      .build()
+    try {
+      val tur = if (Build.VERSION.SDK_INT >= 29) ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION else 0
+      ServiceCompat.startForeground(this, 42, n, tur)
+    } catch (_: Exception) {
+      Ekran.durum = "hata"
+      stopSelf()
+      return START_NOT_STICKY
+    }
+    if (veri == null || sonuc != Activity.RESULT_OK) {
+      Ekran.durum = "yok"
+      durdur()
+      return START_NOT_STICKY
+    }
+    try {
+      basla(sonuc, veri)
+    } catch (_: Exception) {
+      Ekran.durum = "hata"
+      durdur()
+    }
+    return START_NOT_STICKY
+  }
+
+  private fun basla(sonuc: Int, veri: Intent) {
+    val mpm = getSystemService(MediaProjectionManager::class.java)
+    val p = mpm.getMediaProjection(sonuc, veri) ?: throw Exception("izin yok")
+    mp = p
+    // Android 14+: kullanıcı bildirimden ya da sistemden durdurursa buraya düşer.
+    p.registerCallback(object : MediaProjection.Callback() {
+      override fun onStop() {
+        durdur()
+      }
+    }, Handler(Looper.getMainLooper()))
+    // Uzun kenar en çok 1280; kodlayıcı çift boyut istiyor.
+    val dm = resources.displayMetrics
+    val k = minOf(1f, 1280f / maxOf(dm.widthPixels, dm.heightPixels))
+    val w = ((dm.widthPixels * k).toInt() / 2) * 2
+    val h = ((dm.heightPixels * k).toInt() / 2) * 2
+    val fps = 30
+    val f = MediaFormat.createVideoFormat(MediaFormat.MIMETYPE_VIDEO_AVC, w, h).apply {
+      setInteger(MediaFormat.KEY_COLOR_FORMAT, MediaCodecInfo.CodecCapabilities.COLOR_FormatSurface)
+      setInteger(MediaFormat.KEY_BIT_RATE, 2_500_000)
+      setInteger(MediaFormat.KEY_FRAME_RATE, fps)
+      setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, 2)
+      // Ekranda bir şey kıpırdamasa da arada kare gelsin; yeni izleyen boş ekranda kalmasın.
+      setLong(MediaFormat.KEY_REPEAT_PREVIOUS_FRAME_AFTER, 300_000L)
+    }
+    val c = MediaCodec.createEncoderByType(MediaFormat.MIMETYPE_VIDEO_AVC)
+    c.configure(f, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
+    val yuzey = c.createInputSurface()
+    c.start()
+    kod = c
+    vd = p.createVirtualDisplay("RustSync", w, h, dm.densityDpi, DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR, yuzey, null, null)
+    calis = true
+    Ekran.durum = "acik"
+    is_ = Thread { cek(c, w, h, fps) }.also { it.start() }
+  }
+
+  // Kodlayıcının çıkışını okuyup Rust'a veriyoruz. Android'in H.264'ü zaten başlangıç kodlu (Annex B);
+  // izleyen tarafın çözücüsü de bunu bekliyor. SPS/PPS'i her anahtar karenin önüne ekliyoruz ki sonradan
+  // gelen izleyen de çözmeye başlayabilsin.
+  private fun cek(c: MediaCodec, w: Int, h: Int, fps: Int) {
+    val bilgi = MediaCodec.BufferInfo()
+    var ayar: ByteArray? = null
+    var basladi = false
+    try {
+      while (calis) {
+        if (basladi && Ekran.anahtarIstendi()) {
+          c.setParameters(Bundle().apply { putInt(MediaCodec.PARAMETER_KEY_REQUEST_SYNC_FRAME, 0) })
+        }
+        val i = c.dequeueOutputBuffer(bilgi, 100_000)
+        if (i < 0) continue
+        val b = c.getOutputBuffer(i)
+        if (b != null && bilgi.size > 0) {
+          val veri = ByteArray(bilgi.size)
+          b.position(bilgi.offset)
+          b.limit(bilgi.offset + bilgi.size)
+          b.get(veri)
+          if ((bilgi.flags and MediaCodec.BUFFER_FLAG_CODEC_CONFIG) != 0) {
+            ayar = veri
+            if (!basladi) {
+              basladi = Ekran.basladi(w, h, fps, profil(veri))
+              if (!basladi) {
+                Ekran.durum = "hata"
+                calis = false
+              }
+            }
+          } else if (basladi) {
+            val key = (bilgi.flags and MediaCodec.BUFFER_FLAG_KEY_FRAME) != 0
+            val a = ayar
+            val gonder = if (key && a != null) a + veri else veri
+            // Ses kanalından çıkınca motor paylaşımı bitiriyor; o zaman biz de duruyoruz.
+            if (!Ekran.kare(key, bilgi.presentationTimeUs, gonder)) calis = false
+          }
+        }
+        c.releaseOutputBuffer(i, false)
+      }
+    } catch (_: Exception) {
+    }
+    Handler(Looper.getMainLooper()).post { durdur() }
+  }
+
+  // SPS'teki profil, uyum ve seviye baytları: 00 00 00 01 67 PP CC LL ...
+  private fun profil(sps: ByteArray): Int {
+    var i = 0
+    while (i + 6 < sps.size) {
+      if (sps[i].toInt() == 0 && sps[i + 1].toInt() == 0 && sps[i + 2].toInt() == 1 && (sps[i + 3].toInt() and 0x1F) == 7) {
+        return ((sps[i + 4].toInt() and 0xFF) shl 16) or ((sps[i + 5].toInt() and 0xFF) shl 8) or (sps[i + 6].toInt() and 0xFF)
+      }
+      i++
+    }
+    return 0x42E01F
+  }
+
+  // Birden çok yerden çağrılabiliyor (bildirimdeki Durdur, sistem, kodlayıcı hatası); bir kez çalışır.
+  private fun durdur() {
+    if (kapandi) return
+    kapandi = true
+    calis = false
+    try {
+      is_?.join(500)
+    } catch (_: Exception) {
+    }
+    try {
+      vd?.release()
+    } catch (_: Exception) {
+    }
+    try {
+      kod?.stop()
+    } catch (_: Exception) {
+    }
+    try {
+      kod?.release()
+    } catch (_: Exception) {
+    }
+    try {
+      mp?.stop()
+    } catch (_: Exception) {
+    }
+    vd = null
+    kod = null
+    mp = null
+    Ekran.bitti()
+    if (Ekran.durum != "hata") Ekran.durum = "yok"
+    ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
+    stopSelf()
+  }
+
+  override fun onDestroy() {
+    durdur()
+    super.onDestroy()
   }
 }
 """,

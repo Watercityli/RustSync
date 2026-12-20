@@ -11,6 +11,9 @@ type Bridge = {
   guncellemeIndir?: (surum: string) => void;
   guncellemeDurum?: () => string;
   guncellemeKur?: (surum: string) => string;
+  ekranPaylas?: () => void;
+  ekranBitir?: () => void;
+  ekranDurum?: () => string;
 };
 
 const bridge = (): Bridge | undefined => (window as unknown as { RustSyncAndroid?: Bridge }).RustSyncAndroid;
@@ -108,4 +111,32 @@ export function newer(a: string, b: string): boolean {
     if ((x[i] ?? 0) !== (y[i] ?? 0)) return (x[i] ?? 0) > (y[i] ?? 0);
   }
   return false;
+}
+
+// Telefonun kendi ekranını paylaşması (EkranServisi.kt). Eski APK'da köprü yok, düğme de görünmüyor.
+export type ScreenState = "yok" | "izin" | "acik" | "hata";
+export const canShareScreen = () => typeof bridge()?.ekranPaylas === "function";
+
+export function screenShareStart() {
+  try {
+    bridge()?.ekranPaylas?.();
+  } catch {
+    /* eski APK */
+  }
+}
+
+export function screenShareStop() {
+  try {
+    bridge()?.ekranBitir?.();
+  } catch {
+    /* eski APK */
+  }
+}
+
+export function screenShareState(): ScreenState {
+  try {
+    return (bridge()?.ekranDurum?.() as ScreenState) ?? "yok";
+  } catch {
+    return "yok";
+  }
 }

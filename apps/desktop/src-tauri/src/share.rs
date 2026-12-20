@@ -85,7 +85,7 @@ struct EngineSink {
 impl Sink for EngineSink {
     fn info(&self, i: &StreamInfo) {
         // İlk karede yayın duyurulur; pencere boyutu değişince de güncellenir.
-        let info = ScreenInfo { width: i.width, height: i.height, fps: i.fps, codec: i.codec.clone() };
+        let info = ScreenInfo { width: i.width, height: i.height, fps: i.fps, codec: i.codec.clone(), control: true };
         if let Err(e) = self.engine.screen_start(info) {
             let _ = self.app.emit("screen-share-ended", e.to_string());
         }

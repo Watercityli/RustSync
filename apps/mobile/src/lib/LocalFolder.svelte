@@ -11,6 +11,7 @@
   import PhoneSelect from "./PhoneSelect.svelte";
   import Silinenler from "./Silinenler.svelte";
   import LinkSheet from "./LinkSheet.svelte";
+  import CoEdit from "./CoEdit.svelte";
 
   // initDir/initFile: aramadan gelince o klasör açılır, dosya da hemen gösterilir.
   let { lf, onback, initDir = "", initFile = null }: { lf: LocalFolder; onback: () => void; initDir?: string; initFile?: string | null } = $props();
@@ -163,6 +164,8 @@
   let menu = $state(false);
   // Tek seferlik bağlantı: dosya verilirse oluştur, "list" ise gönderilenler.
   let linkFor = $state<BrowseEntry | "list" | null>(null);
+  // Birlikte düzenlenen dosyanın yolu (metin dosyaları).
+  let coedit = $state<string | null>(null);
   let confirmLeave = $state(false);
   let deleteCopy = $state(false);
 
@@ -300,7 +303,7 @@
   // Android geri tuşu: önce açık pencere, sonra üst klasör.
   $effect(() => {
     const onPop = (ev: Event) => {
-      if (history || select || deleted) return; // onlar kendi geri tuşlarını dinliyor
+      if (history || select || deleted || coedit) return; // onlar kendi geri tuşlarını dinliyor
       if (linkFor) linkFor = null;
       else if (open) open = null;
       else if (sheet) sheet = null;
@@ -418,6 +421,10 @@
   </div>
 {/if}
 
+{#if coedit}
+  {#key coedit}<CoEdit folder={lf.id} path={coedit} onclose={() => (coedit = null)} />{/key}
+{/if}
+
 {#if linkFor}
   <LinkSheet folder={lf.id} entry={linkFor === "list" ? null : linkFor} onclose={() => (linkFor = null)} />
 {/if}
@@ -436,6 +443,7 @@
           <button class="act" onclick={async () => { sheet = null; withApp(await api.localPath(lf.id, e.path), e.name); }}>{t("Başka uygulamayla aç")}</button>
           <button class="act" onclick={async () => { sheet = null; shareFile(await api.localPath(lf.id, e.path), mime(e.name)); }}>{t("Paylaş")}</button>
         {/if}
+        {#if !e.is_dir && isText(e.name)}<button class="act" onclick={() => { sheet = null; coedit = e.path; }}>{m.canEdit ? t("Birlikte düzenle") : t("Canlı bak")}</button>{/if}
         {#if !e.is_dir}<button class="act" onclick={() => { sheet = null; linkFor = e; }}>{t("Bağlantıyla gönder")}</button>{/if}
         {#if !e.is_dir}<button class="act" onclick={() => { sheet = null; history = { path: e.path }; }}>{t("Sürüm geçmişi")}</button>{/if}
         {#if !e.is_dir}

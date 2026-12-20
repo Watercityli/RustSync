@@ -246,7 +246,7 @@
             {:else if asked}
               <span class="asking"><span class="spin" aria-hidden="true"></span>{t("{name} onayını bekliyor…", { name: cur.name })}</span>
               <button onclick={() => screenShare.releaseControl()}>{t("Vazgeç")}</button>
-            {:else}
+            {:else if cur.screen?.control !== false}
               <button onclick={() => screenShare.requestControl()} title={t("{name} izin verirse fareni ve klavyeni onun ekranında kullanabilirsin.", { name: cur.name })}>
                 <svg width="15" height="15" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 2l9.5 5.2-4.1 1 2.3 4.4-1.6.8-2.3-4.4L3.8 12z" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round" /></svg>
                 {t("Kontrol iste")}

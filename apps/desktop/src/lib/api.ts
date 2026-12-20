@@ -15,7 +15,8 @@ export type FolderState =
   | { type: "DiskFull"; need: number; free: number }
   | { type: "Error"; message: string };
 
-export type ScreenInfo = { width: number; height: number; fps: number; codec: string };
+/** control: false ise paylaşan (telefon) uzaktan kontrol kabul etmiyor. Eski sürümlerde alan yok. */
+export type ScreenInfo = { width: number; height: number; fps: number; codec: string; control?: boolean };
 /** Uzaktan kontrolün durumu (Rust'taki `ControlState`). */
 export type ControlState = {
   /** Paylaşırken: kontrol isteyenler. */
