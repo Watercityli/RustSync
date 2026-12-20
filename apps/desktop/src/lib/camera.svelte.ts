@@ -7,14 +7,17 @@ import { t } from "./i18n.svelte";
 import { osText } from "./os";
 import { screenShare } from "./screen.svelte";
 
-const W = 640;
-const H = 360;
-const FPS = 24;
-const BITRATE = 600_000;
+// 0.9.48: 640x360/24 fps/600 kbps çok bulanıktı (Eren "kameralar çok kötü duruyor" dedi). Şimdi 960x540,
+// 30 fps. Kodlayıcı izleyen başına bir kez değil bir kez çalışıyor; aynı kare herkese gidiyor.
+const W = 960;
+const H = 540;
+const FPS = 30;
+const BITRATE = 1_400_000;
 /** Bu kadar karede bir anahtar kare: kare kaybolursa görüntü en geç birkaç saniyede düzelsin. */
 const KEY_EVERY = FPS * 4;
 
-type Remote = { dec: VideoDecoder | null; codec: string; waitKey: boolean; canvas: HTMLCanvasElement | null; ctx: CanvasRenderingContext2D | null; lastKeyAsk: number };
+type Remote = { dec: VideoDecoder | null; codec: string; waitKey: boolean; lastKeyAsk: number };
+type Surface = { canvas: HTMLCanvasElement; ctx: CanvasRenderingContext2D | null };
 
 class Camera {
   on = $state(false);
@@ -32,6 +35,10 @@ class Camera {
   private count = 0;
   private poll: ReturnType<typeof setInterval> | null = null;
   private remotes = new Map<string, Remote>();
+  /** Döşemelerin tuvalleri. Ayrı tutuluyor: döşeme, izleme listesi güncellenmeden önce de takılabiliyor.
+   *  Eskiden tuval o anda bilinmeyen kişiye takılınca düşüyordu ve kamera hiç çizilmiyordu; sadece açan
+   *  kişi (kendi videosunu doğrudan gösterdiği için) görebiliyordu. */
+  private surfaces = new Map<string, Surface>();
   private watchingSet = "";
   /** Kişinin kodek bilgisi; arayüz ekip listesinden bağlıyor. */
   codecFor: (peer: string) => string | null = () => null;
@@ -195,18 +202,23 @@ class Camera {
         this.closeDecoder(r);
         this.remotes.delete(p);
         delete this.live[p];
+        this.surfaces.delete(p);
       }
     }
-    for (const p of peers) if (!this.remotes.has(p)) this.remotes.set(p, { dec: null, codec: "", waitKey: true, canvas: null, ctx: null, lastKeyAsk: 0 });
+    for (const p of peers) if (!this.remotes.has(p)) this.remotes.set(p, { dec: null, codec: "", waitKey: true, lastKeyAsk: 0 });
     await invoke("camera_watch", { peers }).catch(() => {});
   }
 
   /** Döşemedeki tuvali bağlar. */
   attach(peer: string, canvas: HTMLCanvasElement | null) {
+    if (!canvas) {
+      this.surfaces.delete(peer);
+      return;
+    }
+    this.surfaces.set(peer, { canvas, ctx: canvas.getContext("2d", { alpha: false, desynchronized: true }) });
+    // Yeni tuval boş: bir sonraki anahtar kareyi beklemeden çizilsin diye anahtar kare iste.
     const r = this.remotes.get(peer);
-    if (!r) return;
-    r.canvas = canvas;
-    r.ctx = canvas?.getContext("2d", { alpha: false, desynchronized: true }) ?? null;
+    if (r && this.live[peer]) this.askKey(peer, r);
   }
 
   private closeDecoder(r: Remote) {
@@ -261,15 +273,15 @@ class Camera {
 
   private draw(peer: string, f: VideoFrame) {
     try {
-      const r = this.remotes.get(peer);
-      const c = r?.canvas;
-      if (!r || !c || !r.ctx) return;
+      const s = this.surfaces.get(peer);
+      if (!this.live[peer]) this.live[peer] = true;
+      if (!s?.ctx) return;
+      const c = s.canvas;
       if (c.width !== f.displayWidth || c.height !== f.displayHeight) {
         c.width = f.displayWidth;
         c.height = f.displayHeight;
       }
-      r.ctx.drawImage(f, 0, 0);
-      if (!this.live[peer]) this.live[peer] = true;
+      s.ctx.drawImage(f, 0, 0);
     } finally {
       f.close();
     }
@@ -280,6 +292,7 @@ class Camera {
     await this.stop();
     for (const r of this.remotes.values()) this.closeDecoder(r);
     this.remotes.clear();
+    this.surfaces.clear();
     this.watchingSet = "";
     this.live = {};
   }

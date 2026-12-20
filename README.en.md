@@ -14,7 +14,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Watercityli/rustsync/releases/latest"><img src="https://img.shields.io/badge/version-0.9.47-5b8cff" alt="Version 0.9.47" /></a>
+  <a href="https://github.com/Watercityli/rustsync/releases/latest"><img src="https://img.shields.io/badge/version-0.9.48-5b8cff" alt="Version 0.9.48" /></a>
   <img src="https://img.shields.io/badge/platform-Windows%20%C2%B7%20Linux%20%C2%B7%20macOS%20%C2%B7%20Android-5b8cff" alt="Platform: Windows · Linux · macOS · Android" />
   <img src="https://img.shields.io/badge/core-Rust-dea584" alt="Core: Rust" />
   <img src="https://img.shields.io/badge/UI-Tauri%202%20%2B%20Svelte%205-24c8db" alt="UI: Tauri 2 + Svelte 5" />
@@ -58,6 +58,17 @@ Ask OneDrive to share a single project folder and it starts backing up your Desk
 <summary><b>New in 0.9</b></summary>
 
 <details open>
+<summary><b>0.9.48</b></summary>
+
+- 📷 **Cameras fixed:** Sometimes only the person who turned on a camera could see it; nothing was drawn on anyone else's screen (the camera tile was left unattached when it opened before the watch list). Everyone sees it now. Quality went from 640x360 to 960x540 at 30 fps. On the phone, cameras now show uncropped in big tiles; tap one to enlarge it.
+- ⛶ **Full screen on the phone:** While watching a screen, controlling, or looking at cameras, the button at the top right goes full screen: bars hide and the phone turns sideways for a landscape screen. In full screen the keyboard and exit buttons sit in the corner.
+- 🔓 **Control without asking:** People you pick under **Settings → Voice and microphone → Control without asking** aren't asked about when they want to control your screen; control goes to them right away. **Don't ask again for …** in the request window does the same. The banner still shows and **Ctrl+Alt+Esc** still works.
+- 🎞️ **Smoother screen sharing:** The encoder no longer drops frames in busy scenes, uses more CPU cores, and the bitrate went up a bit. On the viewer side, short hiccups no longer freeze the picture while waiting for a key frame.
+- 💬 **Chat:** On the computer, right-clicking a message opens the same menu as on the phone: quick reactions, **Reply**, **Copy**, **Edit**, **Delete**. The phone's long-press menu gained **Copy**. A replied-to message now shows with a stripe in the writer's color, their name and up to two lines of text; tapping it jumps to the original and flashes it.
+
+</details>
+
+<details>
 <summary><b>0.9.47</b></summary>
 
 - 📱 **The phone shares its screen:** While in the voice channel, **Voice → Video → Share my screen**. Android opens its own permission window; pick the whole screen or one app. Computers and other phones watch it just like a computer screen. While sharing, a notification stays in the status bar and its **Stop** works too; leaving the voice channel ends the share. The phone can't be remote-controlled, so people watching a phone's screen don't see **Request control**.
@@ -706,6 +717,7 @@ In the voice channel, click the camera button in the bottom bar. Windows may ask
 2. RustSync's own **Control request** window opens for the sharer: **Allow** or **Decline**. No click or key goes through before it's allowed.
 3. While you have control, the top strip says so; you use the shared screen with your own mouse and keyboard. **Stop controlling** hands it back.
 4. The sharer takes control back at once with **Take back control** or, any time, **Ctrl+Alt+Esc**. Control also ends when the stream ends or someone leaves the channel.
+5. **Control without asking:** If you don't want to allow people you trust every time, set them to **Full access** under **Settings → Voice and microphone → Control without asking** (or tick **Don't ask again for …** in the request window). When they press **Request control**, no window opens and control goes to them right away. The list applies to that computer only; the banner still shows and **Ctrl+Alt+Esc** still works. If someone else is in control at that moment, it isn't taken from them and the request is asked as usual.
 
 Control only works inside the shared window or screen. Clicks can't be sent to Windows prompts that ask for administrator rights (UAC).
 
@@ -944,7 +956,7 @@ rustsync/
 
 ## Status
 
-Version **0.9.47**. More than 200 automated tests run on Linux, Windows and macOS for every push, and the Windows, Linux, macOS and Android apps are built on every push too. What they verify:
+Version **0.9.48**. More than 200 automated tests run on Linux, Windows and macOS for every push, and the Windows, Linux, macOS and Android apps are built on every push too. What they verify:
 
 - **Data integrity:** Every kind of file (binary, empty, large, Unicode-named, paths over 260 characters) arrives bit for bit. A transfer cut off midway completes intact after the app reopens. Simultaneous edits are never lost; an update to a locked file on Windows is written once the lock is released.
 - **Sync:** Merging, conflicts, interrupted and concurrent syncs, syncing after old versions are cleaned up, randomized stress tests on 2 and 3 devices (everyone converges, no version is lost) and end-to-end team sync between three engines over a real network. The stress tests can run with more scenarios on demand (`FUZZ_SEEDS=1000 cargo test --release -p rustsync-core --test fuzz`).

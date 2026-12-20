@@ -74,7 +74,8 @@ pub fn codec_for(h: u32, fps: u32) -> String {
 
 /// Görüntü kalitesine göre bit hızı (bit/sn). Eskiden tarayıcıdaki kodlayıcıya verdiğimizin aynısı.
 pub fn bitrate(h: u32, fps: u32) -> u32 {
-    let base = if h > 720 { 4_500_000.0 } else { 2_200_000.0 };
+    // 0.9.48: biraz yükseltildi; kodlayıcı artık kare atlamadığı için hareketli sahnede bitler buraya gidiyor.
+    let base = if h > 720 { 5_500_000.0 } else { 2_800_000.0 };
     (base * (fps as f64 / 30.0).clamp(0.5, 1.6)).round() as u32
 }
 
@@ -212,7 +213,9 @@ impl Feeder {
 }
 
 fn new_encoder(info: &StreamInfo) -> Option<Encoder> {
-    let threads = if info.height > 720 { 2 } else { 1 };
+    // Daha çok iş parçacığı: hareketli sahnede (video, oyun, kaydırma) kare süresi kısalıyor, akış takılmıyor.
+    let cpus = std::thread::available_parallelism().map(|n| n.get()).unwrap_or(2);
+    let threads = if info.height > 720 { cpus.clamp(2, 4) } else { cpus.clamp(1, 2) } as u16;
     let cfg = EncoderConfig::new()
         .usage_type(UsageType::ScreenContentRealTime)
         .rate_control_mode(RateControlMode::Bitrate)
@@ -223,7 +226,8 @@ fn new_encoder(info: &StreamInfo) -> Option<Encoder> {
         .intra_frame_period(IntraFramePeriod::from_num_frames(info.fps * KEY_EVERY_SECS))
         .adaptive_quantization(false)
         .background_detection(false)
-        .skip_frames(true)
+        // Kare atlamak bit hızını tutturuyordu ama hareketli sahnede görüntü takılıyordu (Eren "daha akıcı" dedi).
+        .skip_frames(false)
         .num_threads(threads)
         .vui(VuiConfig::bt709());
     Encoder::with_api_config(OpenH264API::from_source(), cfg).ok()

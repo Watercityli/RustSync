@@ -802,6 +802,7 @@ impl Engine {
             ro_self: AtomicBool::new(false),
         });
         inner.voice.screen.set_runtime(tokio::runtime::Handle::current());
+        inner.voice.screen.set_trusted(trusted_set(&inner.settings.lock().unwrap().control_trusted));
         let engine = Engine { inner: inner.clone() };
         engine.migrate_legacy()?;
         // Uygulama kapanmadan önce duraklatıldıysa ve süresi dolmadıysa duraklatma sürer.
@@ -2519,6 +2520,31 @@ impl Engine {
         self.inner.voice.screen.control_answer(p, allow, |k| conns.get(k).cloned())
     }
 
+    /// Ekranımı sormadan kontrol edebilecek üyeler (onaltılık kimlik).
+    pub fn control_trusted(&self) -> Vec<String> {
+        self.inner.settings.lock().unwrap().control_trusted.clone()
+    }
+
+    /// Bir üyeye sormadan kontrol iznini açar ya da kapatır. Kendine ve ekipte olmayana verilmez.
+    pub fn set_control_trusted(&self, peer: &str, on: bool) -> Result<()> {
+        let p = team::unhex(peer).ok_or_else(|| anyhow::anyhow!("geçersiz üye"))?;
+        anyhow::ensure!(p != self.node_id(), "kendine kontrol izni veremezsin");
+        if on {
+            let known = self.team().is_some_and(|t| t.members.iter().any(|m| m.id == peer));
+            anyhow::ensure!(known, "bu kişi ekipte değil");
+        }
+        let list = {
+            let mut s = self.inner.settings.lock().unwrap();
+            s.control_trusted.retain(|x| x != peer);
+            if on {
+                s.control_trusted.push(peer.to_string());
+            }
+            s.control_trusted.clone()
+        };
+        self.inner.voice.screen.set_trusted(trusted_set(&list));
+        self.inner.save_settings()
+    }
+
     /// Paylaşan olarak kontrolü geri alır.
     pub fn control_revoke(&self) {
         let conns = self.voice_conn_map();
@@ -3711,4 +3737,9 @@ mod tests {
         assert!(matches!(r[0].1, Resolution::KeepBoth));
         assert!(matches!(r[1].1, Resolution::KeepTheirs));
     }
+}
+
+/// Ayarlardaki onaltılık kimlik listesini kümeye çevirir (bozuk girdiler düşer).
+fn trusted_set(list: &[String]) -> std::collections::HashSet<[u8; 32]> {
+    list.iter().filter_map(|h| team::unhex(h)).collect()
 }

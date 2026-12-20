@@ -1,6 +1,6 @@
 <script lang="ts">
   import { tick } from "svelte";
-  import { api, clock, bytes, type Attachment, type ChatMsg } from "../lib/api";
+  import { api, clock, bytes, hue, type Attachment, type ChatMsg } from "../lib/api";
   import { app } from "../lib/state.svelte";
   import Avatar from "../lib/Avatar.svelte";
   import EmojiPicker from "../lib/EmojiPicker.svelte";
@@ -30,6 +30,26 @@
   let editing = $state<string | null>(null);
   let editText = $state("");
   let emojiFor = $state<string | null>(null);
+  // Sağ tık menüsü: telefondaki uzun basma menüsünün aynısı (tepki, yanıtla, kopyala, düzenle, sil).
+  let ctx = $state<{ m: ChatMsg; x: number; y: number } | null>(null);
+  function openCtx(e: MouseEvent, m: ChatMsg) {
+    if (m.deleted || editing === m.id) return;
+    // Seçili yazı varsa tarayıcının kendi menüsü kalsın (kopyalamak için).
+    if (window.getSelection()?.toString()) return;
+    e.preventDefault();
+    emojiFor = null;
+    ctx = { m, x: Math.min(e.clientX, window.innerWidth - 230), y: Math.min(e.clientY, window.innerHeight - 260) };
+  }
+  async function copyMsg(m: ChatMsg) {
+    ctx = null;
+    try {
+      await navigator.clipboard.writeText(m.text ?? "");
+      app.notify(t("Mesaj kopyalandı."), "ok");
+    } catch {
+      app.notify(t("Kopyalanamadı."), "error");
+    }
+  }
+  const original = (id: string) => app.chat.find((x) => x.id === id);
   let confirmDel = $state<string | null>(null);
   const canManage = $derived(!!app.team?.can_manage);
 
@@ -426,7 +446,7 @@
   }
 </script>
 
-<svelte:window onkeydown={onWinKey} onpointerdown={(e) => { if (emojiFor && !(e.target as HTMLElement).closest(".emoji-pop, .tools, .rc.add")) emojiFor = null; }} />
+<svelte:window onkeydown={(e) => { if (ctx && e.key === "Escape") { ctx = null; return; } onWinKey(e); }} onpointerdown={(e) => { const el = e.target as HTMLElement; if (emojiFor && !el.closest(".emoji-pop, .tools, .rc.add")) emojiFor = null; if (ctx && !el.closest(".ctx")) ctx = null; }} />
 
 <section class="chat">
   <header>
@@ -477,12 +497,14 @@
         <div class="body">
           <div class="who"><strong>{b.mine ? t("Sen") : b.name}</strong> <span class="faint num">{clock(b.at)}</span></div>
           {#each b.items as m (m.id)}
-            <div class="m" id="msg-{m.id}" class:me-mention={m.mentions_me} class:flash={flash === m.id} class:hot={emojiFor === m.id || confirmDel === m.id}>
+            <!-- svelte-ignore a11y_no_static_element_interactions -->
+            <div class="m" id="msg-{m.id}" class:me-mention={m.mentions_me} class:flash={flash === m.id} class:hot={emojiFor === m.id || confirmDel === m.id} oncontextmenu={(e) => openCtx(e, m)}>
               {#if m.reply}
-                <button type="button" class="quote" disabled={m.reply.missing} onclick={() => jump(m.reply!.id)} title={m.reply.missing ? "" : t("Yanıtlanan mesaja git")}>
-                  <span class="q-ic" aria-hidden="true">↱</span>
-                  {#if m.reply.missing}<span class="faint">{t("Asıl mesaj silinmiş ya da henüz gelmedi")}</span>
-                  {:else}<strong>{m.reply.name}</strong> <span class="muted">{short(m.reply.text || t("(ek)"))}</span>{/if}
+                {@const o = original(m.reply.id)}
+                <!-- Alıntı: yazanın rengiyle şerit, adı ve iki satıra kadar metin. Tıklayınca asıl mesaja gider. -->
+                <button type="button" class="quote" style="--q: {hue(o?.from ?? m.reply.name)}" disabled={m.reply.missing} onclick={() => jump(m.reply!.id)} title={m.reply.missing ? "" : t("Yanıtlanan mesaja git")}>
+                  {#if m.reply.missing}<span class="qt faint">{t("Asıl mesaj silinmiş ya da henüz gelmedi")}</span>
+                  {:else}<strong class="qn">{o?.mine ? t("Sen") : m.reply.name}</strong><span class="qt">{#if o?.attachment && !m.reply.text}📎 {/if}{m.reply.text || o?.attachment?.name || t("(ek)")}</span>{/if}
                 </button>
               {/if}
               {#if m.deleted}
@@ -546,6 +568,21 @@
       {#if i === blocks.length - 1}<span></span>{/if}
     {/each}
   </div>
+  {/if}
+  {#if ctx}
+    {@const cm = ctx.m}
+    <div class="ctx" role="menu" style="left: {ctx.x}px; top: {ctx.y}px">
+      <div class="ctx-e">
+        {#each QUICK as e (e)}
+          <button type="button" role="menuitem" class:on={(cm.reactions ?? []).some((r) => r.emoji === e && r.mine)} aria-label={t("{e} ile tepki ver", { e })} onclick={() => { react(cm, e); ctx = null; }}>{e}</button>
+        {/each}
+        <button type="button" role="menuitem" aria-label={t("Başka tepki")} onclick={() => { emojiFor = cm.id; ctx = null; }}>＋</button>
+      </div>
+      <button type="button" role="menuitem" onclick={() => { startReply(cm); ctx = null; }}>{t("Yanıtla")}</button>
+      {#if cm.text}<button type="button" role="menuitem" onclick={() => copyMsg(cm)}>{t("Kopyala")}</button>{/if}
+      {#if cm.mine && cm.text !== undefined}<button type="button" role="menuitem" onclick={() => { startEdit(cm); ctx = null; }}>{t("Düzenle")}</button>{/if}
+      {#if cm.mine || canManage}<button type="button" role="menuitem" class="bad" onclick={() => { ctx = null; remove(cm); }}>{t("Sil")}</button>{/if}
+    </div>
   {/if}
   <form class="composer" onsubmit={(e) => { e.preventDefault(); send(); }}>
     {#if staged.length}
@@ -696,10 +733,18 @@
   .m:hover .rc.add, .m.hot .rc.add, .rc.add:focus-visible { opacity: 1; }
   .rc.add:hover { color: var(--text); }
   @media (prefers-reduced-motion: reduce) { .tools, .emoji-pop, .rc.pop { animation: none; } }
-  .quote { display: flex; align-items: center; gap: 6px; max-width: 100%; padding: 0; margin: 0 0 2px; border: none; background: transparent; color: var(--text); font: inherit; font-size: 12.5px; text-align: left; overflow: hidden; white-space: nowrap; }
+  .quote { display: flex; flex-direction: column; gap: 1px; max-width: min(100%, 560px); margin: 2px 0 4px; padding: 5px 10px; border: none; border-left: 3px solid var(--q); border-radius: 8px; background: color-mix(in srgb, var(--q) 11%, transparent); color: var(--text); font: inherit; text-align: left; }
   .quote:disabled { cursor: default; }
-  .quote .muted { overflow: hidden; text-overflow: ellipsis; }
-  .quote:not(:disabled):hover .muted { color: var(--text); }
+  .quote:not(:disabled):hover { background: color-mix(in srgb, var(--q) 18%, transparent); }
+  .quote .qn { color: var(--q); font-size: 12.5px; }
+  .quote .qt { font-size: 13px; opacity: 0.82; line-height: 1.35; display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; word-break: break-word; }
+  .ctx { position: fixed; z-index: 70; min-width: 210px; padding: 6px; display: flex; flex-direction: column; gap: 2px; border-radius: 12px; background: var(--ink-2); border: 1px solid var(--line-strong); box-shadow: 0 16px 40px rgba(0, 0, 0, 0.45); }
+  .ctx > button { text-align: left; border: none; background: transparent; padding: 7px 10px; border-radius: 8px; font-size: 13.5px; }
+  .ctx > button:hover { background: var(--ink-3); }
+  .ctx > button.bad { color: var(--bad); }
+  .ctx-e { display: flex; gap: 2px; padding: 2px 2px 6px; margin-bottom: 4px; border-bottom: 1px solid var(--line); }
+  .ctx-e button { width: 32px; height: 32px; padding: 0; border: none; background: transparent; border-radius: 8px; font-size: 18px; }
+  .ctx-e button:hover, .ctx-e button.on { background: var(--accent-soft); }
   .q-ic { color: var(--faint); flex: none; }
   .gone { font-style: italic; color: var(--faint); }
   .edited { font-size: 11.5px; }

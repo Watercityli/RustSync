@@ -68,6 +68,10 @@ pub struct Settings {
     /// İndirme hız sınırı, KB/sn (0 = sınırsız).
     #[serde(default, skip_serializing_if = "is_zero")]
     pub down_limit_kbps: u32,
+    /// Ekranımı sormadan kontrol edebilecek üyeler (onaltılık kimlik). Bu cihaza özel; paylaşırken bu
+    /// kişiler "Kontrol iste"ye basınca izin penceresi çıkmadan kontrol onlara geçer.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub control_trusted: Vec<String>,
 }
 
 fn is_zero(v: &u32) -> bool {
@@ -93,7 +97,7 @@ impl Settings {
         let device_name = std::env::var("COMPUTERNAME")
             .or_else(|_| std::env::var("HOSTNAME"))
             .unwrap_or_else(|_| "bilgisayar".into());
-        let s = Settings { device_name, secret_key, peer: None, folders: vec![], team: None, paused_until: None, up_limit_kbps: 0, down_limit_kbps: 0 };
+        let s = Settings { device_name, secret_key, peer: None, folders: vec![], team: None, paused_until: None, up_limit_kbps: 0, down_limit_kbps: 0, control_trusted: vec![] };
         s.save(dir)?;
         Ok(s)
     }

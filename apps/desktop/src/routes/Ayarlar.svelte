@@ -4,6 +4,7 @@
   import { app } from "../lib/state.svelte";
   import { dnd, type DndMode } from "../lib/dnd.svelte";
   import VoiceSettings from "../lib/VoiceSettings.svelte";
+  import ControlTrust from "../lib/ControlTrust.svelte";
   import TeamSettings from "../lib/TeamSettings.svelte";
   import { i18n, t, type Lang } from "../lib/i18n.svelte";
   import { OS, osText } from "../lib/os";
@@ -216,6 +217,7 @@
 
   {:else if app.settingsTab === "ses"}
     <VoiceSettings />
+    {#if app.team}<ControlTrust />{/if}
   {:else if app.settingsTab === "ekip" && app.team}
     <TeamSettings />
 

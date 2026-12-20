@@ -8,6 +8,7 @@
   import { camera } from "../../../desktop/src/lib/camera.svelte";
   import type { InputEvent } from "../../../desktop/src/lib/api";
   import { m } from "./state.svelte";
+  import { setFullscreen } from "./android";
 
   let { peer, onclose }: { peer: string | null; onclose: () => void } = $props();
 
@@ -319,23 +320,50 @@
     if (screenShare.waitingKey || !s.fps) return t("Görüntü bağlanıyor…");
     return `${s.w}×${s.h} · ${s.fps} fps`;
   });
+  // ---- Tam ekran ----
+  // Üst ve alt çubuklar gizlenir, Android'in durum ve gezinme çubukları da kalkar; yatay bir ekranı
+  // izlerken telefon yana döner. Bir kameraya dokununca o kamera büyür (tekrar dokununca küçülür).
+  let full = $state(false);
+  let focus = $state<string | null>(null);
+  const focusCam = $derived(focus === "me" ? (camera.on ? "me" : null) : focus && cams.some((c) => c.id === focus) ? focus : null);
+  $effect(() => {
+    const wide = focusCam ? true : !!cur?.screen && cur.screen.width > cur.screen.height;
+    setFullscreen(full, wide);
+  });
+  $effect(() => () => setFullscreen(false, false));
+  const tapTile = (id: string) => (focus = focus === id ? null : id);
+
   async function toggleCam() {
     await camera.toggle();
     if (camera.error) m.notify(camera.error, "error");
   }
 </script>
 
-<div class="stage" role="dialog" aria-modal="true" aria-label={t("Görüntü")}>
-  <div class="top">
-    <button class="back" onclick={close} aria-label={t("Kapat")}>‹</button>
-    <div class="where">
-      <span class="nm">{cur ? t("{name} ekranını izliyorsun", { name: cur.name }) : t("Kameralar")}</span>
-      <span class="sub">{status}</span>
+<div class="stage" class:full role="dialog" aria-modal="true" aria-label={t("Görüntü")}>
+  {#if !full}
+    <div class="top">
+      <button class="back" onclick={close} aria-label={t("Kapat")}>‹</button>
+      <div class="where">
+        <span class="nm">{cur ? t("{name} ekranını izliyorsun", { name: cur.name }) : t("Kameralar")}</span>
+        <span class="sub">{status}</span>
+      </div>
+      <button class="fsb" onclick={() => (full = true)} aria-label={t("Tam ekran")} title={t("Tam ekran")}>
+        <svg width="20" height="20" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 6V2h4M10 2h4v4M14 10v4h-4M6 14H2v-4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" /></svg>
+      </button>
     </div>
-  </div>
+  {:else}
+    <div class="fs-tools">
+      {#if controlling}
+        <button class:on={kbdOpen} onpointerdown={(e) => e.preventDefault()} onclick={openKbd} aria-label={t("Klavye")}>⌨</button>
+      {/if}
+      <button onclick={() => (full = false)} aria-label={t("Tam ekrandan çık")}>
+        <svg width="18" height="18" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 2v4H2M10 2v4h4M6 14v-4H2M10 14v-4h4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" /></svg>
+      </button>
+    </div>
+  {/if}
 
   {#if cur}
-    <div class="screen" class:ctl={controlling} bind:this={screenEl}>
+    <div class="screen" class:ctl={controlling} class:hidden={!!focusCam} bind:this={screenEl}>
       <canvas
         bind:this={canvas}
         style="transform: translate({panX}px, {panY}px) scale({zoom})"
@@ -374,19 +402,23 @@
   {/if}
 
   {#if cams.length || (camera.on && camera.stream)}
-    <div class="cams" class:only={!cur}>
+    <div class="cams" class:only={!cur} class:focus={!!focusCam} class:hidden={full && !!cur && !focusCam} class:one={cams.length + (camera.on ? 1 : 0) === 1}>
       {#if camera.on && camera.stream}
-        <div class="tile"><video use:selfCam={camera.stream} autoplay muted playsinline></video><span>{t("Sen")}</span></div>
+        <button class="tile" class:f={focusCam === "me"} onclick={() => tapTile("me")}><video use:selfCam={camera.stream} autoplay muted playsinline></video><span>{t("Sen")}</span></button>
       {/if}
       {#each cams as c (c.id)}
-        <div class="tile"><canvas use:remoteCam={c.id}></canvas><span>{c.name}</span></div>
+        <button class="tile" class:f={focusCam === c.id} onclick={() => tapTile(c.id)}>
+          <canvas use:remoteCam={c.id}></canvas>
+          {#if !camera.live[c.id]}<i class="wait">{t("Görüntü bekleniyor…")}</i>{/if}
+          <span>{c.name}</span>
+        </button>
       {/each}
     </div>
   {:else if !cur}
     <p class="muted empty">{t("Şu an kimsenin kamerası açık değil.")}</p>
   {/if}
 
-  <div class="bar">
+  <div class="bar" class:hidden={full}>
     <button class:on={camera.on} disabled={camera.starting} onclick={toggleCam}>{camera.on ? t("Kamerayı kapat") : t("Kamerayı aç")}</button>
     {#if cur}
       {#if controlling}
@@ -399,7 +431,7 @@
       {/if}
     {/if}
   </div>
-  {#if controlling && !kbdOpen}<p class="faint small">{t("Dokun: tıkla · basılı tut: sağ tık · dokunup sürükle: sürükle · iki parmak: kaydır · iki parmağı aç: yakınlaştır")}</p>{/if}
+  {#if controlling && !kbdOpen && !full}<p class="faint small">{t("Dokun: tıkla · basılı tut: sağ tık · dokunup sürükle: sürükle · iki parmak: kaydır · iki parmağı aç: yakınlaştır")}</p>{/if}
 </div>
 
 <style>
@@ -418,11 +450,23 @@
   .keys button.on { color: #fff; background: var(--accent); border-color: transparent; }
   .kbd { position: absolute; left: 0; bottom: 0; width: 1px; height: 1px; opacity: 0; pointer-events: none; border: 0; padding: 0; }
   .cams { display: flex; gap: 6px; padding: 6px; overflow-x: auto; flex: none; }
-  .cams.only { flex: 1; flex-wrap: wrap; align-content: flex-start; overflow: auto; }
-  .tile { position: relative; width: 140px; aspect-ratio: 4 / 3; border-radius: 10px; overflow: hidden; background: var(--ink-2); flex: none; }
-  .cams.only .tile { width: calc(50% - 3px); }
-  .tile canvas, .tile video { width: 100%; height: 100%; object-fit: cover; display: block; }
-  .tile span { position: absolute; left: 6px; bottom: 6px; font-size: 11.5px; padding: 2px 6px; border-radius: 6px; background: rgba(0, 0, 0, 0.55); }
+  .cams.only { flex: 1; display: grid; grid-template-columns: 1fr 1fr; align-content: center; overflow: auto; }
+  .cams.only.one { grid-template-columns: 1fr; }
+  .cams.focus { flex: 1; display: flex; padding: 0; }
+  .cams.focus .tile:not(.f) { display: none; }
+  .tile { position: relative; width: 168px; aspect-ratio: 16 / 9; padding: 0; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; background: #05080e; flex: none; }
+  .cams.only .tile { width: 100%; }
+  .cams.focus .tile.f { width: 100%; height: 100%; aspect-ratio: auto; border: 0; border-radius: 0; }
+  /* Kesmeden sığdır: yüz kenarda kalınca kırpılmasın. */
+  .tile canvas, .tile video { width: 100%; height: 100%; object-fit: contain; display: block; }
+  .tile span { position: absolute; left: 6px; bottom: 6px; font-size: 11.5px; padding: 2px 6px; border-radius: 6px; background: rgba(0, 0, 0, 0.55); color: #fff; }
+  .tile .wait { position: absolute; inset: 0; display: grid; place-items: center; font-style: normal; font-size: 12px; color: var(--muted); }
+  .hidden { display: none !important; }
+  .fsb { width: 44px; height: 44px; padding: 0; display: grid; place-items: center; border: none; background: transparent; color: var(--muted); }
+  .fs-tools { position: absolute; top: calc(8px + env(safe-area-inset-top)); right: 8px; z-index: 3; display: flex; gap: 6px; }
+  .fs-tools button { width: 40px; height: 40px; padding: 0; display: grid; place-items: center; border-radius: 999px; background: rgba(10, 13, 20, 0.6); border-color: rgba(255, 255, 255, 0.15); color: #fff; font-size: 18px; opacity: 0.75; }
+  .fs-tools button.on { background: var(--accent); opacity: 1; }
+  .stage.full { padding: 0; }
   .empty { flex: 1; display: grid; place-items: center; text-align: center; padding: 20px; }
   .bar { display: flex; gap: 8px; padding: 10px; background: var(--ink); border-top: 1px solid var(--line); }
   .bar button { flex: 1; min-height: 48px; font-size: 14.5px; }

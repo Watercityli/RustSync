@@ -9,6 +9,12 @@
   const name = (id: string) => app.team?.members.find((m) => m.id === id)?.name ?? t("Biri");
   const ctl = $derived(screenShare.control);
   const requests = $derived(screenShare.sharing ? ctl.requests.filter((id) => id !== ctl.controller) : []);
+  // "Bundan sonra sorma" işaretlenen istekler: izin verince kişi listeye de eklenir (Ayarlar > Ses).
+  let always = $state<Record<string, boolean>>({});
+  async function allow(id: string) {
+    if (always[id]) await screenShare.setTrusted(id, true);
+    await screenShare.answer(id, true);
+  }
 </script>
 
 {#if screenShare.sharing && ctl.controller}
@@ -28,9 +34,10 @@
           <strong>{t("{name} ekranını kontrol etmek istiyor", { name: name(id) })}</strong>
           <span>{t("İzin verirsen paylaştığın {what} içinde faren ve klavyenle çalışabilir. İstediğin an geri alırsın.", { what: screenShare.source?.kind === "screen" ? t("ekran") : t("pencere") })}</span>
         </div>
+        <label class="always"><input type="checkbox" bind:checked={always[id]} /> {t("Bundan sonra {name} için sorma", { name: name(id) })}</label>
         <div class="btns">
           <button onclick={() => screenShare.answer(id, false)}>{t("Reddet")}</button>
-          <button class="primary" onclick={() => screenShare.answer(id, true)}>{t("İzin ver")}</button>
+          <button class="primary" onclick={() => allow(id)}>{t("İzin ver")}</button>
         </div>
       </div>
     {/each}
@@ -46,6 +53,7 @@
   .txt { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
   .txt strong { font-size: 13.5px; }
   .txt span { font-size: 12.5px; color: var(--muted); line-height: 1.45; }
+  .always { grid-column: 1 / -1; display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--muted); cursor: pointer; }
   .btns { grid-column: 1 / -1; display: flex; justify-content: flex-end; gap: 8px; }
   .btns button { font-size: 13px; padding: 6px 14px; }
   @keyframes pop { from { transform: translateY(8px); opacity: 0; } to { transform: none; opacity: 1; } }

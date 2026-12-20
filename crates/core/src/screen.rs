@@ -174,6 +174,8 @@ struct State {
     /// Üye başına sıralı denetim kuyruğu (bağlantı kimliğiyle).
     ctl_q: HashMap<[u8; 32], (usize, mpsc::Sender<Bytes>)>,
     requests: HashSet<[u8; 32]>,
+    /// Sormadan kontrol verdiğim kişiler (ayarlardan).
+    trusted: HashSet<[u8; 32]>,
     controller: Option<[u8; 32]>,
     requested: Option<[u8; 32]>,
     controlling: Option<[u8; 32]>,
@@ -577,6 +579,12 @@ impl ScreenHub {
         Ok(())
     }
 
+    /// Sormadan kontrol verilecek kişiler. Listeden çıkan kişi o an kontrol ediyorsa kontrol ondan alınmaz;
+    /// istersen "Kontrolü geri al" ile alırsın.
+    pub fn set_trusted(&self, peers: HashSet<[u8; 32]>) {
+        self.st.lock().unwrap().trusted = peers;
+    }
+
     /// Paylaşan olarak kontrolü geri alırım (bekleyen istekler de reddedilir).
     pub fn control_revoke(&self, conn: impl Fn(&[u8; 32]) -> Option<Connection>) {
         let mut st = self.st.lock().unwrap();
@@ -715,8 +723,17 @@ impl ScreenHub {
                 if want {
                     // Sadece paylaşırken ve gerçekten izleyen biri isteyebilir.
                     // Kontrol kabul etmeyen yayında (telefon) istek hiç görünmesin.
-                    if st.screen.mine.as_ref().is_some_and(|i| i.control) && st.screen.watchers.contains_key(&peer) && st.controller != Some(peer) && st.requests.insert(peer) {
-                        st.control_changed();
+                    if st.screen.mine.as_ref().is_some_and(|i| i.control) && st.screen.watchers.contains_key(&peer) && st.controller != Some(peer) {
+                        if st.trusted.contains(&peer) && st.controller.is_none() {
+                            // Bu kişiye sormadan kontrol izni verilmiş: pencere açmadan geçir. Başkası
+                            // kontrol ediyorsa elinden almıyoruz, istek normal sorulur.
+                            st.requests.remove(&peer);
+                            st.controller = Some(peer);
+                            self.ctl(&st, &peer, c, msg(CTRL_ANS, &[1]));
+                            st.control_changed();
+                        } else if st.requests.insert(peer) {
+                            st.control_changed();
+                        }
                     }
                 } else if st.drop_viewer_control(&peer) {
                     st.control_changed();

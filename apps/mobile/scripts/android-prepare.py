@@ -130,6 +130,9 @@ import androidx.activity.enableEdgeToEdge
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
 import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsControllerCompat
+import android.content.pm.ActivityInfo
 import java.io.File
 import androidx.core.view.WindowInsetsCompat
 
@@ -215,6 +218,22 @@ class MainActivity : TauriActivity() {
 
     @JavascriptInterface
     fun ekranDurum(): String = Ekran.durum
+
+    // Görüntü sahnesinde tam ekran: sistem çubukları gizlenir (kenardan kaydırınca bir an görünür),
+    // yatay bir ekranı izlerken telefon yana döner. Kapanınca her şey eskisine döner.
+    @JavascriptInterface
+    fun tamEkran(acik: Boolean, yatay: Boolean) {
+      runOnUiThread {
+        val c = WindowCompat.getInsetsController(window, window.decorView)
+        if (acik) {
+          c.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+          c.hide(WindowInsetsCompat.Type.systemBars())
+        } else {
+          c.show(WindowInsetsCompat.Type.systemBars())
+        }
+        requestedOrientation = if (acik && yatay) ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE else ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+      }
+    }
 
     @JavascriptInterface
     fun guncellemeDenetle() = Guncelleyici.denetle()

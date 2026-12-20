@@ -13,6 +13,7 @@ fn legacy(root: &Path, key: [u8; 32], folder: &Path) {
         paused_until: None,
         up_limit_kbps: 0,
         down_limit_kbps: 0,
+        control_trusted: vec![],
     };
     s.save(root).unwrap();
     std::fs::create_dir_all(root.join("repos/x.git/objects")).unwrap();

@@ -679,6 +679,8 @@ fn main() {
             commands::control_request,
             commands::control_release,
             commands::control_answer,
+            commands::control_trusted,
+            commands::set_control_trusted,
             commands::control_revoke,
             commands::control_input,
             share::screen_sources,

@@ -107,5 +107,18 @@ const en: Record<string, string> = {
   "Canlı bak": "Watch live",
   "İzin bekleniyor…": "Waiting for permission…",
   "Şu an burada:": "Here now:",
+  // 0.9.48: kamera, tam ekran, sormadan kontrol, sohbet menüsü
+  "Asıl mesaj daha yukarıda; sohbette biraz yukarı kaydır.": "The original message is further up; scroll up a bit in the chat.",
+  "Bundan sonra {name} için sorma": "Don't ask again for {name}",
+  "Ekipte başka kimse yok.": "There's nobody else in the team.",
+  "Kopyalanamadı.": "Couldn't copy.",
+  "Mesaj kopyalandı.": "Message copied.",
+  "Seçtiğin kişiler ekranını kontrol etmek isteyince sana sorulmaz, kontrol hemen onlara geçer. Sadece bu bilgisayar için geçerli. Kontrol ederken üstte şerit durur, Ctrl+Alt+Esc ile her an geri alırsın.": "The people you pick aren't asked about when they want to control your screen; control goes to them right away. Applies to this computer only. While they're in control a banner stays at the top, and Ctrl+Alt+Esc takes it back any time.",
+  "Sormadan kontrol": "Control without asking",
+  "Sorulsun": "Ask me",
+  "Tam ekran": "Full screen",
+  "Tam ekrandan çık": "Exit full screen",
+  "Tam yetki": "Full access",
+  "{name} sormadan kontrol edebilsin": "{name} can control without asking",
 };
 export default en;

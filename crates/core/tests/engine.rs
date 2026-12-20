@@ -1009,3 +1009,36 @@ async fn phone_screen_share_refuses_remote_control() {
     a.engine.screen_stop();
     assert!(!a.engine.screen_sharing());
 }
+
+/// Sormadan kontrol: paylaşan bir kişiyi listeye eklerse o kişinin isteği soru çıkmadan kabul edilir;
+/// listeden çıkınca yine sorulur. Liste ayarlarda saklanır.
+#[tokio::test]
+async fn trusted_member_gets_control_without_prompt() {
+    use rustsync_core::engine::ScreenInfo;
+    let (a, b, a_id, b_id) = voice_pair().await;
+    let mut ev_a = a.engine.screen_events();
+    let mut ev_b = b.engine.screen_events();
+    let bb = b.engine.clone();
+    assert!(a.engine.set_control_trusted(&a_id, true).is_err(), "kendine verilmez");
+    a.engine.set_control_trusted(&b_id, true).unwrap();
+    assert_eq!(a.engine.control_trusted(), vec![b_id.clone()]);
+    assert_eq!(a.engine.settings().control_trusted, vec![b_id.clone()]);
+
+    a.engine.screen_start(ScreenInfo { width: 1280, height: 720, fps: 30, codec: "avc1.42E01F".into(), control: true }).unwrap();
+    until(20, "B paylaşımı görür", || bb.team().is_some_and(|t| t.members.iter().any(|m| m.id == a_id && m.screen.is_some()))).await;
+    b.engine.screen_watch(Some(a_id.clone())).unwrap();
+    until(20, "B izliyor", || a.engine.screen_watched()).await;
+
+    b.engine.control_request(&a_id).unwrap();
+    next_control(&mut ev_b, |c| c.controlling.as_deref() == Some(a_id.as_str())).await;
+    assert_eq!(a.engine.control_state().controller.as_deref(), Some(b_id.as_str()));
+    assert!(a.engine.control_state().requests.is_empty(), "soru çıkmamalı");
+
+    // Listeden çıkar, kontrolü geri al: artık yine sorulur.
+    a.engine.set_control_trusted(&b_id, false).unwrap();
+    a.engine.control_revoke();
+    next_control(&mut ev_b, |c| c.controlling.is_none()).await;
+    b.engine.control_request(&a_id).unwrap();
+    next_control(&mut ev_a, |c| c.requests == vec![b_id.clone()]).await;
+    assert!(a.engine.control_state().controller.is_none());
+}

@@ -14,7 +14,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Watercityli/rustsync/releases/latest"><img src="https://img.shields.io/badge/s%C3%BCr%C3%BCm-0.9.47-5b8cff" alt="Sürüm 0.9.47" /></a>
+  <a href="https://github.com/Watercityli/rustsync/releases/latest"><img src="https://img.shields.io/badge/s%C3%BCr%C3%BCm-0.9.48-5b8cff" alt="Sürüm 0.9.48" /></a>
   <img src="https://img.shields.io/badge/platform-Windows%20%C2%B7%20Linux%20%C2%B7%20macOS%20%C2%B7%20Android-5b8cff" alt="Platform: Windows · Linux · macOS · Android" />
   <img src="https://img.shields.io/badge/%C3%A7ekirdek-Rust-dea584" alt="Çekirdek: Rust" />
   <img src="https://img.shields.io/badge/aray%C3%BCz-Tauri%202%20%2B%20Svelte%205-24c8db" alt="Arayüz: Tauri 2 + Svelte 5" />
@@ -56,6 +56,17 @@ OneDrive'a tek bir proje klasörünü paylaştırmak isterken o Masaüstü'nü, 
 <summary><b>0.9'da gelenler</b></summary>
 
 <details open>
+<summary><b>0.9.48</b></summary>
+
+- 📷 **Kameralar düzeldi:** Kamera açınca bazen sadece açan kişi kendini görüyordu; diğerlerinin ekranında görüntü hiç çizilmiyordu (kamera kutusu, izleme listesinden önce açılınca boşta kalıyordu). Artık herkes görür. Kalite de 640x360'tan 960x540'a, 30 fps'e çıktı. Telefonda kameralar artık kırpılmadan, büyük kutularda görünüyor; bir kameraya dokununca büyür.
+- ⛶ **Telefonda tam ekran:** Ekran izlerken, kontrol ederken ve kameralarda sağ üstteki düğmeyle tam ekran olur: çubuklar gizlenir, yatay bir ekranı izlerken telefon yana döner. Tam ekranda klavye ve çıkış düğmeleri köşede durur.
+- 🔓 **Sormadan kontrol:** **Ayarlar → Ses ve mikrofon → Sormadan kontrol**'de seçtiğin kişiler ekranını kontrol etmek isteyince sana sorulmaz, kontrol hemen onlara geçer. İzin penceresinde **Bundan sonra … için sorma** da aynı işi yapar. Şerit yine görünür, **Ctrl+Alt+Esc** yine çalışır.
+- 🎞️ **Daha akıcı ekran paylaşımı:** Kodlayıcı artık hareketli sahnelerde kare atlamıyor, daha çok işlemci çekirdeği kullanıyor ve bit hızı biraz yükseldi. İzleyen tarafta kısa takılmalarda görüntü artık anahtar kare beklemek için donmuyor.
+- 💬 **Sohbet:** Bilgisayarda mesaja sağ tıklayınca telefondaki gibi menü açılır: hızlı tepkiler, **Yanıtla**, **Kopyala**, **Düzenle**, **Sil**. Telefonda uzun basma menüsüne **Kopyala** eklendi. Yanıtlanan mesaj artık yazanın renginde bir şerit, adı ve iki satıra kadar metniyle görünüyor; dokununca asıl mesaja gidip onu bir an parlatır.
+
+</details>
+
+<details>
 <summary><b>0.9.47</b></summary>
 
 - 📱 **Telefon ekranını paylaşıyor:** Ses kanalındayken **Ses → Görüntü → Ekranımı paylaş**. Android kendi izin penceresini açar, bütün ekranı ya da tek uygulamayı seçersin. Bilgisayardakiler ve diğer telefonlar bilgisayar ekranı izler gibi izler. Paylaşırken bildirim çubuğunda bir bildirim durur, **Durdur** oradan da çalışır; ses kanalından çıkınca paylaşım biter. Telefon uzaktan kontrol edilemediği için telefonun ekranını izleyenlerde **Kontrol iste** çıkmaz.
@@ -764,6 +775,7 @@ Ses kanalındayken alt çubuktaki kamera düğmesine bas. İlk seferde Windows k
 2. Paylaşan kişide RustSync'in kendi **Kontrol isteği** penceresi açılır: **İzin ver** ya da **Reddet**. İzin verilmeden hiçbir tıklama ya da tuş gitmez.
 3. Kontrol sendeyken üst şeritte "Kontrol sende" yazar; paylaşılan ekranı kendi farenle ve klavyenle kullanırsın. **Kontrolü bırak** ile bırakırsın.
 4. Paylaşan kişi **Kontrolü geri al**'a basarak ya da her an **Ctrl+Alt+Esc** ile kontrolü anında geri alır. Yayın biterse ya da kanaldan çıkılırsa kontrol de kapanır.
+5. **Sormadan kontrol:** Güvendiğin kişilere her seferinde izin vermek istemezsen **Ayarlar → Ses ve mikrofon → Sormadan kontrol**'de o kişiyi **Tam yetki** yap (ya da izin penceresinde **Bundan sonra … için sorma**'yı işaretle). O kişi **Kontrol iste**'ye basınca pencere çıkmaz, kontrol hemen ona geçer. Liste sadece o bilgisayarda geçerlidir; şerit yine görünür, **Ctrl+Alt+Esc** yine çalışır. Başkası o an kontrol ediyorsa elinden alınmaz, istek normal sorulur.
 
 Kontrol sadece paylaşılan pencerenin ya da ekranın içinde çalışır. Windows'un yönetici izni isteyen pencerelerine (UAC) tıklama gönderilemez.
 
@@ -1012,7 +1024,7 @@ rustsync/
 
 ## Durum
 
-Sürüm **0.9.47**. 200'den fazla otomatik test her gönderimde Linux'ta, Windows'ta ve macOS'ta çalışır; Windows, Linux, macOS ve Android uygulamaları da her gönderimde derlenir. Neleri doğruladıkları:
+Sürüm **0.9.48**. 200'den fazla otomatik test her gönderimde Linux'ta, Windows'ta ve macOS'ta çalışır; Windows, Linux, macOS ve Android uygulamaları da her gönderimde derlenir. Neleri doğruladıkları:
 
 - **Veri bütünlüğü:** Her türden dosya (ikili, boş, büyük, Unicode adlı, 260 karakteri aşan yollu) bit bit aynı gider. Yarıda kopan aktarım, uygulama yeniden açılınca kaldığı yerden bozulmadan tamamlanır. Aynı anda yapılan değişikliklerin hiçbiri kaybolmaz; Windows'ta kilitli dosyaya gelen sürüm kilit kalkınca yazılır.
 - **Senkron:** Birleştirme, çakışma, yarıda kesilen ve eşzamanlı senkron, eski sürümler temizlendikten sonra senkron, 2 ve 3 cihazlı rastgele stres testleri (herkes aynı sonuca varır, hiçbir sürüm kaybolmaz) ve üç motorun gerçek ağ üzerinden uçtan uca ekip senkronu. Stres testleri istenirse daha çok senaryoyla çalıştırılabilir (`FUZZ_SEEDS=1000 cargo test --release -p rustsync-core --test fuzz`).

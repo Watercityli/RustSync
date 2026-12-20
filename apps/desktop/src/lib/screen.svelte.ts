@@ -167,6 +167,20 @@ class Screen {
     await this.refreshControl();
   }
 
+  /** Ekranımı sormadan kontrol edebilecek üyeler (bu cihazın ayarı). */
+  trusted = $state<string[]>([]);
+  async loadTrusted() {
+    this.trusted = (await invoke<string[] | null>("control_trusted").catch(() => this.trusted)) ?? [];
+  }
+  async setTrusted(peer: string, on: boolean) {
+    try {
+      await invoke("set_control_trusted", { peer, on });
+    } catch (e) {
+      this.error = String(e);
+    }
+    await this.loadTrusted();
+  }
+
   /** Paylaşan olarak: kontrolü geri al. */
   async revoke() {
     await invoke("control_revoke").catch(() => {});
@@ -427,8 +441,10 @@ class Screen {
     const codec = this.watching ? this.codecFor(this.watching) : null;
     if (!codec || !this.ensureDecoder(codec)) return;
     const d = this.decoder!;
-    if (d.decodeQueueSize > 3 && !key) {
-      // Çözücü geride: araya kare sokmak görüntüyü bozar, anahtar kareye kadar bekle.
+    // Eskiden 3 karede bir sıra dolunca anahtar kare bekleniyordu; telefonda ve yoğun sahnede bu sık
+    // donmaya yol açıyordu. Kısa bir gecikmeyi çözücü kendisi eritiyor, ancak iyice geride kalınca bekliyoruz.
+    if (d.decodeQueueSize > 10 && !key) {
+      // Çözücü çok geride: araya kare sokmak görüntüyü bozar, anahtar kareye kadar bekle.
       this.waitingKey = true;
       invoke("screen_request_key").catch(() => {});
       return;

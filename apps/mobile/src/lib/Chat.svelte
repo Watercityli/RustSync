@@ -107,9 +107,27 @@
     editing = null;
   }
   const short = (s: string, n = 70) => (s.length > n ? s.slice(0, n) + "…" : s);
+  // Alıntıya dokununca asıl mesaja kay ve bir an parlat, hangisi olduğu belli olsun.
+  let flash = $state<string | null>(null);
   function jump(id: string) {
     const el = document.getElementById(`m-${id}`);
-    el?.scrollIntoView({ block: "center", behavior: "smooth" });
+    if (!el) {
+      m.notify(t("Asıl mesaj daha yukarıda; sohbette biraz yukarı kaydır."));
+      return;
+    }
+    el.scrollIntoView({ block: "center", behavior: "smooth" });
+    flash = id;
+    setTimeout(() => flash === id && (flash = null), 1400);
+  }
+  const original = (id: string) => m.chat.find((x) => x.id === id);
+  async function copy(c: Chat) {
+    menu = null;
+    try {
+      await navigator.clipboard.writeText(c.text);
+      m.notify(t("Mesaj kopyalandı."));
+    } catch {
+      m.notify(t("Kopyalanamadı."), "error");
+    }
   }
   let pressTimer: ReturnType<typeof setTimeout> | null = null;
 
@@ -281,13 +299,15 @@
     {/if}
     {#each m.chat as c, i (c.id)}
       {#if i === 0 || day(c.at) !== day(m.chat[i - 1].at)}<p class="day">{dayLabel(c.at)}</p>{/if}
-      <div class="msg" class:mine={c.mine} id="m-{c.id}">
+      <div class="msg" class:mine={c.mine} class:flash={flash === c.id} id="m-{c.id}">
         {#if !c.mine && (i === 0 || m.chat[i - 1].from !== c.from)}<span class="who" style="color:{tone(c.from)}">{c.name}</span>{/if}
         <!-- svelte-ignore a11y_no_static_element_interactions -->
         <div class="bubble" class:gone={c.deleted} oncontextmenu={(e) => { e.preventDefault(); openMenu(c); }} ontouchstart={() => pressStart(c)} ontouchend={pressEnd} ontouchmove={pressEnd}>
           {#if c.reply}
-            <button type="button" class="quote" disabled={c.reply.missing} onclick={() => jump(c.reply!.id)}>
-              {#if c.reply.missing}{t("Asıl mesaj silinmiş ya da henüz gelmedi")}{:else}<b>{c.reply.name}</b> {short(c.reply.text || t("(ek)"))}{/if}
+            {@const o = original(c.reply.id)}
+            <!-- Alıntı: yazanın rengiyle bir şerit, adı ve iki satıra kadar metin. Eskiden tek satır gri yazıydı, kimin neyine cevap verildiği zor seçiliyordu. -->
+            <button type="button" class="quote" style="--q: {tone(o?.from ?? c.reply.name)}" disabled={c.reply.missing} onclick={() => jump(c.reply!.id)}>
+              {#if c.reply.missing}<span class="qt">{t("Asıl mesaj silinmiş ya da henüz gelmedi")}</span>{:else}<b class="qn">{o?.mine ? t("Sen") : c.reply.name}</b><span class="qt">{#if o?.attachment && !c.reply.text}📎 {/if}{c.reply.text || o?.attachment?.name || t("(ek)")}</span>{/if}
             </button>
           {/if}
           {#if c.deleted}<p class="del">{t("Bu mesaj silindi.")}</p>{/if}
@@ -367,6 +387,12 @@
               <svg viewBox="0 0 16 16" width="18" height="18" aria-hidden="true"><path d="M6.5 4 3 7.5 6.5 11M3.5 7.5h6a3.5 3.5 0 0 1 3.5 3.5v1" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" /></svg>
               {t("Yanıtla")}
             </button>
+            {#if c.text && !c.deleted}
+              <button type="button" role="menuitem" onclick={() => copy(c)}>
+                <svg viewBox="0 0 16 16" width="18" height="18" aria-hidden="true"><rect x="5" y="5" width="8.5" height="8.5" rx="1.6" fill="none" stroke="currentColor" stroke-width="1.4" /><path d="M10.5 3.5V3a1 1 0 0 0-1-1H3a1 1 0 0 0-1 1v6.5a1 1 0 0 0 1 1h.5" fill="none" stroke="currentColor" stroke-width="1.4" /></svg>
+                {t("Kopyala")}
+              </button>
+            {/if}
             {#if c.mine}
               <button type="button" role="menuitem" onclick={() => edit(c)}>
                 <svg viewBox="0 0 16 16" width="18" height="18" aria-hidden="true"><path d="M10.5 2.8l2.7 2.7L6 12.7l-3.3.6.6-3.3z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" /></svg>
@@ -420,7 +446,11 @@
   .at { align-self: flex-end; font-size: 10.5px; color: var(--faint); }
   .bubble { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
   .bubble.gone .del { font-style: italic; color: var(--faint); font-size: 14px; }
-  .quote { display: block; max-width: 100%; padding: 4px 8px; border: none; border-left: 3px solid rgba(91, 140, 255, 0.6); border-radius: 6px; background: rgba(255, 255, 255, 0.05); color: var(--muted); font-size: 12.5px; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .quote { display: flex; flex-direction: column; gap: 1px; width: 100%; min-width: 160px; box-sizing: border-box; margin-bottom: 4px; padding: 6px 10px; border: none; border-left: 3px solid var(--q); border-radius: 8px; background: color-mix(in srgb, var(--q) 13%, transparent); text-align: left; font: inherit; }
+  .quote .qn { color: var(--q); font-size: 12.5px; font-weight: 700; }
+  .quote .qt { color: var(--text); opacity: 0.8; font-size: 13px; line-height: 1.35; display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; word-break: break-word; }
+  .msg.flash .bubble { animation: flash 1.3s ease-out; }
+  @keyframes flash { 0%, 30% { box-shadow: 0 0 0 3px var(--accent); } 100% { box-shadow: 0 0 0 0 transparent; } }
   .reacts { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; margin-top: 4px; }
   .mine .reacts { justify-content: flex-end; }
   .rc { display: inline-flex; align-items: center; gap: 5px; height: 30px; padding: 0 10px 0 8px; border: 1px solid var(--line); border-radius: 999px; background: var(--ink-2); color: var(--text); -webkit-tap-highlight-color: transparent; }

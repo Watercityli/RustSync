@@ -698,6 +698,17 @@ pub async fn control_answer(engine: CurEngine, peer: String, allow: bool) -> Cmd
     engine.control_answer(&peer, allow).map_err(err)
 }
 
+/// Ekranımı sormadan kontrol edebilecek üyeler.
+#[tauri::command]
+pub fn control_trusted(engine: CurEngine) -> Vec<String> {
+    engine.control_trusted()
+}
+
+#[tauri::command]
+pub fn set_control_trusted(engine: CurEngine, peer: String, on: bool) -> CmdResult<()> {
+    engine.set_control_trusted(&peer, on).map_err(err)
+}
+
 #[tauri::command]
 pub async fn control_revoke(engine: CurEngine, share: tauri::State<'_, crate::share::NativeShare>) -> CmdResult<()> {
     share.release_input();

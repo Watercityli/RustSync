@@ -14,6 +14,7 @@ type Bridge = {
   ekranPaylas?: () => void;
   ekranBitir?: () => void;
   ekranDurum?: () => string;
+  tamEkran?: (acik: boolean, yatay: boolean) => void;
 };
 
 const bridge = (): Bridge | undefined => (window as unknown as { RustSyncAndroid?: Bridge }).RustSyncAndroid;
@@ -138,5 +139,14 @@ export function screenShareState(): ScreenState {
     return (bridge()?.ekranDurum?.() as ScreenState) ?? "yok";
   } catch {
     return "yok";
+  }
+}
+
+/** Görüntü sahnesinde tam ekran: Android'in çubukları gizlenir, istenirse telefon yana döner. */
+export function setFullscreen(on: boolean, landscape: boolean) {
+  try {
+    bridge()?.tamEkran?.(on, on && landscape);
+  } catch {
+    /* eski APK: sadece sayfa içi tam ekran */
   }
 }
