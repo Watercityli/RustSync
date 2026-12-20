@@ -47,6 +47,7 @@ impl NativeShare {
                 InputEvent::Button { b, down } => Input::Button { b: *b, down: *down },
                 InputEvent::Wheel { dx, dy } => Input::Wheel { dx: *dx, dy: *dy },
                 InputEvent::Key { code, down } => Input::Key { code: code.clone(), down: *down },
+                InputEvent::Text { s } => Input::Text(s.clone()),
             })
             .collect();
         let mut j = self.injector.lock().unwrap();

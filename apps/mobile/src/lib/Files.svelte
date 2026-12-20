@@ -5,8 +5,10 @@
   import { m } from "./state.svelte";
   import LocalFolderView from "./LocalFolder.svelte";
   import JoinSheet from "./JoinSheet.svelte";
+  import ReceiveSheet from "./ReceiveSheet.svelte";
 
   let folder = $state<TeamFolder | null>(null);
+  let receiving = $state(false);
   let dir = $state("");
   let entries = $state<RemoteEntry[]>([]);
   let loading = $state(false);
@@ -356,6 +358,7 @@
       </ul>
     {/if}
     <button class="wide" onclick={() => (sharing = "")}>{t("Telefondan klasör paylaş")}</button>
+    <button class="wide" onclick={() => (receiving = true)}>{t("Bağlantıyla dosya al")}</button>
     {#if m.folders.length}
       <div class="pause">
         {#if m.paused}
@@ -367,7 +370,8 @@
           <button class="mini" onclick={() => pause(0)}>{t("Ben açana kadar")}</button>
         {/if}
       </div>
-      <p class="faint small">{t("Telefondaki klasörler uygulama açıkken senkronlanır. Uygulama kapalıyken telefonda yaptığın değişiklikler açınca gider.")}</p>
+      <!-- Arka plan senkronu açıksa uygulama kapalıyken de senkronlanıyor (0.9.43); yazı ona göre. -->
+      <p class="faint small">{m.net.background ? t("Telefondaki klasörler uygulama kapalıyken de arka planda senkronlanır; bildirim çubuğunda küçük bir bildirim durur.") : t("Telefondaki klasörler uygulama açıkken senkronlanır. Uygulama kapalıyken telefonda yaptığın değişiklikler açınca gider.")}</p>
     {/if}
   </section>
 {:else}
@@ -491,6 +495,9 @@
     </div>
   </div>
 {/if}
+
+
+{#if receiving}<ReceiveSheet onclose={() => (receiving = false)} />{/if}
 
 <style>
   .pad { padding: 16px; display: flex; flex-direction: column; gap: 12px; }

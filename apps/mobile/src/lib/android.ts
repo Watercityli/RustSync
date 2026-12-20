@@ -7,6 +7,10 @@ type Bridge = {
   arkaPlan?: (on: boolean) => void;
   openFile?: (path: string, mime: string) => boolean;
   shareFile?: (path: string, mime: string) => boolean;
+  guncellemeDenetle?: () => void;
+  guncellemeIndir?: (surum: string) => void;
+  guncellemeDurum?: () => string;
+  guncellemeKur?: (surum: string) => string;
 };
 
 const bridge = (): Bridge | undefined => (window as unknown as { RustSyncAndroid?: Bridge }).RustSyncAndroid;
@@ -49,4 +53,59 @@ export function shareFile(path: string, mime: string): boolean {
   } catch {
     return false;
   }
+}
+
+// Uygulama içi güncelleme (Guncelleyici.kt). Eski APK'da köprü yok, o zaman hiç görünmüyor.
+export type UpdateState = {
+  durum: "bos" | "denetleniyor" | "denetlendi" | "iniyor" | "indi" | "hata";
+  yeni: string;
+  alinan: number;
+  toplam: number;
+  hata: string;
+};
+
+export const canUpdate = () => typeof bridge()?.guncellemeDurum === "function";
+
+export function updateCheck() {
+  try {
+    bridge()?.guncellemeDenetle?.();
+  } catch {
+    /* eski APK */
+  }
+}
+
+export function updateDownload(version: string) {
+  try {
+    bridge()?.guncellemeIndir?.(version);
+  } catch {
+    /* eski APK */
+  }
+}
+
+export function updateState(): UpdateState | null {
+  try {
+    const s = bridge()?.guncellemeDurum?.();
+    return s ? (JSON.parse(s) as UpdateState) : null;
+  } catch {
+    return null;
+  }
+}
+
+/** "izin": Android önce bilinmeyen kaynak iznini sordu. "acildi": kurulum ekranı açıldı. */
+export function updateInstall(version: string): string {
+  try {
+    return bridge()?.guncellemeKur?.(version) ?? "hata";
+  } catch {
+    return "hata";
+  }
+}
+
+/** a, b'den yeni mi (0.9.45 gibi üç parçalı sürümler). */
+export function newer(a: string, b: string): boolean {
+  const x = a.split(".").map(Number);
+  const y = b.split(".").map(Number);
+  for (let i = 0; i < 3; i++) {
+    if ((x[i] ?? 0) !== (y[i] ?? 0)) return (x[i] ?? 0) > (y[i] ?? 0);
+  }
+  return false;
 }

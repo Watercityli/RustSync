@@ -34,6 +34,8 @@ perms = [
     "android.permission.FOREGROUND_SERVICE",
     "android.permission.FOREGROUND_SERVICE_DATA_SYNC",
     "android.permission.POST_NOTIFICATIONS",
+    # Uygulama içi güncelleme: indirilen APK için Android'in kurulum ekranını açabilmek.
+    "android.permission.REQUEST_INSTALL_PACKAGES",
 ]
 add = "".join(f'    <uses-permission android:name="{p}" />\n' for p in perms if p not in text)
 # Kamerası olmayan cihaza da kurulabilsin.
@@ -58,6 +60,7 @@ xml.mkdir(parents=True, exist_ok=True)
     """<?xml version="1.0" encoding="utf-8"?>
 <paths>
   <external-files-path name="klasorler" path="RustSync/" />
+  <external-files-path name="alinanlar" path="Alinanlar/" />
   <cache-path name="onbellek" path="dosyalar/" />
 </paths>
 """,
@@ -165,6 +168,28 @@ class MainActivity : TauriActivity() {
     fun arkaPlan(acik: Boolean) {
       getSharedPreferences("rustsync", MODE_PRIVATE).edit().putBoolean("arka_plan", acik).apply()
       runOnUiThread { if (acik) servisiAc(true) else stopService(Intent(this@MainActivity, SenkronServisi::class.java)) }
+    }
+
+    // Uygulama içi güncelleme (bkz. Guncelleyici.kt). Hepsi hemen döner, iş arkada sürer; durum ayrı okunur.
+    @JavascriptInterface
+    fun guncellemeDenetle() = Guncelleyici.denetle()
+
+    @JavascriptInterface
+    fun guncellemeIndir(surum: String) = Guncelleyici.indir(this@MainActivity, surum)
+
+    @JavascriptInterface
+    fun guncellemeDurum(): String = Guncelleyici.durum()
+
+    @JavascriptInterface
+    fun guncellemeKur(surum: String): String {
+      var sonuc = "hata"
+      val bitti = java.util.concurrent.CountDownLatch(1)
+      runOnUiThread {
+        sonuc = try { Guncelleyici.kur(this@MainActivity, surum) } catch (_: Exception) { "hata" }
+        bitti.countDown()
+      }
+      bitti.await(3, java.util.concurrent.TimeUnit.SECONDS)
+      return sonuc
     }
 
     @JavascriptInterface
@@ -286,6 +311,175 @@ object Ag {
 """,
     encoding="utf-8",
 )
+# Telefonun kendini güncellemesi. GitHub'daki son sürüme bakıyor, APK'yı indiriyor ve Android'in kendi
+# kurulum ekranını açıyor; kurmayı her zaman kullanıcı onaylıyor.
+(activity.parent / "Guncelleyici.kt").write_text(
+    pkg
+    + """
+
+import android.app.Activity
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageInfo
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.os.Build
+import android.provider.Settings
+import androidx.core.content.FileProvider
+import org.json.JSONObject
+import java.io.File
+import java.net.HttpURLConnection
+import java.net.URL
+import java.security.MessageDigest
+
+// Uygulama içi güncelleme. Masaüstündeki güncelleyici gibi latest.json'dan son sürümü öğreniyoruz,
+// APK'yı uygulamanın önbelleğine indiriyoruz. Kurmadan önce paket adı, sürüm ve imza kontrol ediliyor:
+// imza şu an kurulu olanla aynı değilse dosyayı hiç önermiyoruz (Android de zaten kurmaz).
+object Guncelleyici {
+  private const val DEPO = "https://github.com/Watercityli/rustsync/releases"
+
+  // bos, denetleniyor, denetlendi, iniyor, indi, hata
+  @Volatile private var durum = "bos"
+  @Volatile private var yeni = ""
+  @Volatile private var alinan = 0L
+  @Volatile private var toplam = 0L
+  @Volatile private var hata = ""
+  @Volatile private var calisiyor = false
+
+  fun durum(): String =
+    JSONObject().put("durum", durum).put("yeni", yeni).put("alinan", alinan).put("toplam", toplam).put("hata", hata).toString()
+
+  // GitHub indirmeyi başka bir alan adına yönlendiriyor; yönlendirmeyi elle izliyoruz ki https dışına çıkılmasın.
+  private fun ac(adres: String): HttpURLConnection {
+    var url = URL(adres)
+    repeat(6) {
+      val c = url.openConnection() as HttpURLConnection
+      c.instanceFollowRedirects = false
+      c.connectTimeout = 15000
+      c.readTimeout = 30000
+      c.setRequestProperty("User-Agent", "RustSync-Android")
+      val kod = c.responseCode
+      when {
+        kod in 300..399 -> {
+          val yer = c.getHeaderField("Location") ?: throw Exception("yönlendirme boş")
+          c.disconnect()
+          url = URL(url, yer)
+          if (url.protocol != "https") throw Exception("güvensiz yönlendirme")
+        }
+        kod == 200 -> return c
+        else -> {
+          c.disconnect()
+          throw Exception("sunucu $kod döndü")
+        }
+      }
+    }
+    throw Exception("çok fazla yönlendirme")
+  }
+
+  fun denetle() {
+    if (calisiyor) return
+    calisiyor = true
+    durum = "denetleniyor"
+    hata = ""
+    Thread {
+      try {
+        val c = ac("$DEPO/latest/download/latest.json")
+        val metin = c.inputStream.bufferedReader().use { it.readText() }
+        c.disconnect()
+        yeni = JSONObject(metin).getString("version").removePrefix("v")
+        durum = "denetlendi"
+      } catch (e: Exception) {
+        hata = e.message ?: "bilinmeyen hata"
+        durum = "hata"
+      }
+      calisiyor = false
+    }.start()
+  }
+
+  private fun dosya(ctx: Context, surum: String) = File(File(ctx.cacheDir, "dosyalar/guncelleme"), "RustSync-$surum.apk")
+
+  fun indir(ctx: Context, surum: String) {
+    val parca = surum.split(".")
+    if (calisiyor || parca.size != 3 || parca.any { it.isEmpty() || !it.all(Char::isDigit) }) return
+    calisiyor = true
+    durum = "iniyor"
+    hata = ""
+    alinan = 0
+    toplam = 0
+    val app = ctx.applicationContext
+    Thread {
+      val hedef = dosya(app, surum)
+      try {
+        // Eski indirmeler yer kaplamasın.
+        hedef.parentFile?.listFiles()?.forEach { it.delete() }
+        hedef.parentFile?.mkdirs()
+        val c = ac("$DEPO/download/v$surum/RustSync-Android.apk")
+        toplam = c.contentLengthLong.coerceAtLeast(0)
+        c.inputStream.use { gir ->
+          hedef.outputStream().use { cik ->
+            val tampon = ByteArray(64 * 1024)
+            while (true) {
+              val n = gir.read(tampon)
+              if (n < 0) break
+              cik.write(tampon, 0, n)
+              alinan += n
+            }
+          }
+        }
+        c.disconnect()
+        if (toplam > 0 && alinan != toplam) throw Exception("indirme yarım kaldı")
+        dogrula(app, hedef, surum)
+        durum = "indi"
+      } catch (e: Exception) {
+        hedef.delete()
+        hata = e.message ?: "bilinmeyen hata"
+        durum = "hata"
+      }
+      calisiyor = false
+    }.start()
+  }
+
+  private fun parmakIzleri(p: PackageInfo?): Set<String> {
+    if (p == null) return emptySet()
+    val imzalar = if (Build.VERSION.SDK_INT >= 28) p.signingInfo?.apkContentsSigners else @Suppress("DEPRECATION") p.signatures
+    return imzalar?.map { i ->
+      MessageDigest.getInstance("SHA-256").digest(i.toByteArray()).joinToString("") { "%02x".format(it) }
+    }?.toSet() ?: emptySet()
+  }
+
+  private fun dogrula(ctx: Context, apk: File, surum: String) {
+    val pm = ctx.packageManager
+    val bayrak = if (Build.VERSION.SDK_INT >= 28) PackageManager.GET_SIGNING_CERTIFICATES else @Suppress("DEPRECATION") PackageManager.GET_SIGNATURES
+    val gelen = pm.getPackageArchiveInfo(apk.path, bayrak) ?: throw Exception("indirilen dosya bir uygulama değil")
+    if (gelen.packageName != ctx.packageName) throw Exception("indirilen uygulama RustSync değil")
+    if (gelen.versionName != null && gelen.versionName != surum) throw Exception("indirilen sürüm beklenen değil")
+    // Bazı Android sürümleri arşivin imzasını okuyamıyor; o zaman karar Android'in kurulum ekranında.
+    val onun = parmakIzleri(gelen)
+    val benim = parmakIzleri(pm.getPackageInfo(ctx.packageName, bayrak))
+    if (onun.isNotEmpty() && benim.isNotEmpty() && onun != benim) throw Exception("imza tutmuyor, kurulmadı")
+  }
+
+  // "izin": önce bilinmeyen kaynak izni ekranı açıldı. "acildi": kurulum ekranı açıldı. "yok": dosya yok.
+  fun kur(act: Activity, surum: String): String {
+    val f = dosya(act, surum)
+    if (!f.exists()) return "yok"
+    if (Build.VERSION.SDK_INT >= 26 && !act.packageManager.canRequestPackageInstalls()) {
+      act.startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${act.packageName}")))
+      return "izin"
+    }
+    val u = FileProvider.getUriForFile(act, "${act.packageName}.dosyalar", f)
+    act.startActivity(
+      Intent(Intent.ACTION_VIEW)
+        .setDataAndType(u, "application/vnd.android.package-archive")
+        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+    )
+    return "acildi"
+  }
+}
+""",
+    encoding="utf-8",
+)
+
 (activity.parent / "SenkronServisi.kt").write_text(
     pkg
     + """

@@ -3,6 +3,7 @@
 //! Sohbet ve ses masaüstüyle aynı yoldan gider.
 
 mod ag;
+mod baglanti;
 mod goruntu;
 mod klasor;
 
@@ -593,6 +594,13 @@ pub fn run() {
             klasor::m_speed_limits,
             klasor::m_set_speed_limits,
             klasor::m_storage,
+            baglanti::link_create,
+            baglanti::link_list,
+            baglanti::link_revoke,
+            baglanti::link_forget,
+            baglanti::link_looks,
+            baglanti::link_peek,
+            baglanti::link_receive,
             goruntu::screen_subscribe,
             goruntu::screen_stop,
             goruntu::screen_watch,

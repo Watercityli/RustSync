@@ -14,7 +14,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Watercityli/rustsync/releases/latest"><img src="https://img.shields.io/badge/s%C3%BCr%C3%BCm-0.9.45-5b8cff" alt="Sürüm 0.9.45" /></a>
+  <a href="https://github.com/Watercityli/rustsync/releases/latest"><img src="https://img.shields.io/badge/s%C3%BCr%C3%BCm-0.9.46-5b8cff" alt="Sürüm 0.9.46" /></a>
   <img src="https://img.shields.io/badge/platform-Windows%20%C2%B7%20Linux%20%C2%B7%20macOS%20%C2%B7%20Android-5b8cff" alt="Platform: Windows · Linux · macOS · Android" />
   <img src="https://img.shields.io/badge/%C3%A7ekirdek-Rust-dea584" alt="Çekirdek: Rust" />
   <img src="https://img.shields.io/badge/aray%C3%BCz-Tauri%202%20%2B%20Svelte%205-24c8db" alt="Arayüz: Tauri 2 + Svelte 5" />
@@ -56,6 +56,17 @@ OneDrive'a tek bir proje klasörünü paylaştırmak isterken o Masaüstü'nü, 
 <summary><b>0.9'da gelenler</b></summary>
 
 <details open>
+<summary><b>0.9.46</b></summary>
+
+- ⬆️ **Telefon kendini güncelliyor:** Yeni sürüm çıkınca telefonun üstündeki sürüm hapı **v0.9.46 → v0.9.47** gibi değişir. Basınca APK iner, ilerlemesi görünür; kurmadan önce paket adı, sürüm ve imzanın bu uygulamayla aynı olduğuna bakılır, sonra Android'in kendi kurulum ekranı açılır. Ekip, klasörler ve ayarlar yerinde kalır. **Ekip** sekmesinin altındaki **Güncellemeye bak** ile elle de bakabilirsin. Bu sürümü bir kez elle kurman gerekiyor, sonrakiler buradan gelir.
+- 🖐️ **Telefondan uzaktan kontrol daha akıcı:** Parmak değer değmez tıklamak yerine dokunup kaldırınca tıklıyor; basılı tutmak sağ tık, dokunup sürüklemek sürükleme. İki parmakla kaydırma artık yatay da çalışıyor, iki parmağı açınca görüntü yakınlaşıyor (küçük düğmelere rahat basmak için), **Sığdır** ile geri döner. Peş peşe iki dokunuş bilgisayarda çift tık sayılıyor.
+- ⌨️ **Telefondan klavye:** Kontrol ederken **Klavye**'ye bas, telefon klavyesiyle yaz. Harfler karşının klavye düzeninden bağımsız gidiyor; ç, ş, ğ ve emoji olduğu gibi çıkıyor. Üstteki çubukta Esc, Tab, Ctrl, Alt, Del ve oklar var; Ctrl'e dokunup **c** yazınca karşıda Ctrl+C olur. Yazının çıkması için bilgisayarda da 0.9.46 olmalı.
+- 🔗 **Telefonda tek seferlik bağlantı:** Telefona inen bir dosyanın **⋯** menüsünde **Bağlantıyla gönder** var, gönderdiklerin klasörün **⋯** menüsünde. Sana gelen bağlantıyı **Dosyalar → Bağlantıyla dosya al** ile alırsın (ekipte değilsen açılış ekranında); inen dosya bayt bayt doğrulanır, sonra açar ya da paylaşırsın.
+- 🐞 **Düzeltme:** Telefonda arka plan senkronu açıkken bile "klasörler uygulama açıkken senkronlanır" yazıyordu; artık ayara göre doğru yazıyor.
+
+</details>
+
+<details>
 <summary><b>0.9.45</b></summary>
 
 - 🏷️ **Sürüm hep üstte:** Kullandığın sürüm numarası artık bilgisayarda da telefonda da üst çubukta hep görünüyor. Güncelleme gelince aynı yerde "v0.9.45 → yeni sürüm hazır", inerken yüzdesi ve kurulurken durumu yazıyor. Telefonun kurulum ekranında da sağ üstte duruyor.
@@ -781,17 +792,19 @@ Ekipte olmayan birine bir dosya göndermek için:
 2. Ekipteki bir cihazda **Davet et**'e bas, telefonda adını yaz ve RS ile başlayan kodu 5 kutuya gir. Ya da telefonda **Ekip kur** sekmesinden yeni bir ekip kur; telefon ekibin sahibi olur.
 3. Alttaki sekmeler: **Dosyalar**, **Sohbet**, **Ses**, **Ekip**.
 
-- **Telefona indir (gerçek senkron):** Bir klasörün yanındaki **İndir**'e bas, istemediğin üst klasörlerin işaretini kaldır, **Telefona indir**. Klasör bilgisayardaki gibi senkronlanır: telefonda **+** ile eklediğin fotoğraf ve dosyalar, sildiğin ya da adını değiştirdiğin dosyalar herkese gider; başkalarının değişiklikleri telefona iner. Dosyaya dokununca uygulamada açılır, **⋯** menüsünde **Başka uygulamayla aç**, **Paylaş**, **Sürüm geçmişi**, **Yeniden adlandır** ve **Sil** var. Klasörün **⋯** menüsünde **Şimdi senkronla**, **Yeni klasör**, **Klasör geçmişi**, **Bu telefona inenler** (hangi alt klasörlerin telefonda duracağı; kaldırdıklarının kopyasını silip yer açabilirsin, ekipte silinmez), otomatik senkron ve **Telefonda senkronu bırak** var. Çakışma olursa her dosya için **Benimki / Onunki / İkisi de** seçilir (satır satır birleştirme bilgisayarda). Telefondan yeni klasör de paylaşabilirsin: **Telefondan klasör paylaş**. Klasörler uygulamanın kendi alanında durur (`Android/data/dev.egun.rustsync/files/RustSync`) ve uygulama açıkken senkronlanır; kapalıyken yaptığın değişiklikler açınca gider.
+- **Telefona indir (gerçek senkron):** Bir klasörün yanındaki **İndir**'e bas, istemediğin üst klasörlerin işaretini kaldır, **Telefona indir**. Klasör bilgisayardaki gibi senkronlanır: telefonda **+** ile eklediğin fotoğraf ve dosyalar, sildiğin ya da adını değiştirdiğin dosyalar herkese gider; başkalarının değişiklikleri telefona iner. Dosyaya dokununca uygulamada açılır, **⋯** menüsünde **Başka uygulamayla aç**, **Paylaş**, **Sürüm geçmişi**, **Yeniden adlandır** ve **Sil** var. Klasörün **⋯** menüsünde **Şimdi senkronla**, **Yeni klasör**, **Klasör geçmişi**, **Bu telefona inenler** (hangi alt klasörlerin telefonda duracağı; kaldırdıklarının kopyasını silip yer açabilirsin, ekipte silinmez), otomatik senkron ve **Telefonda senkronu bırak** var. Çakışma olursa her dosya için **Benimki / Onunki / İkisi de** seçilir (satır satır birleştirme bilgisayarda). Telefondan yeni klasör de paylaşabilirsin: **Telefondan klasör paylaş**. Klasörler uygulamanın kendi alanında durur (`Android/data/dev.egun.rustsync/files/RustSync`) ve **Ekip → Bu telefon → Arka planda senkron** açıksa uygulama kapalıyken de senkronlanır (bildirim çubuğunda küçük bir bildirim durur); kapalıysa uygulama açıkken senkronlanır.
 - **Dosyalar (indirmeden bakma):** İndirmediğin klasörleri yine eskisi gibi gezersin. Dosyalar telefona inmez; açtığın dosya ekipteki, o klasörü tutan ve açık olan bir bilgisayardan doğrulanarak gelir. Fotoğraf, video, ses ve 2 MB'a kadar metin dosyaları uygulamanın içinde açılır. 2 GB'a kadar dosya açılır. Açılanlar en fazla 1 GB'lık bir önbellekte durur (dolunca en eskiler silinir), **Ekip → Açılan dosyaların önbelleğini temizle** ile hepsi silinir. Klasörü tutan bilgisayarların hepsi kapalıysa bunu söyler.
 - **Yükleme:** Bir klasörün içindeyken üstteki yukarı ok simgesine bas ve telefondan dosya seç. Seçilenler sırayla gider: önce telefonda hazırlanır, sonra bilgisayara gönderilir; her birinin ilerlemesi listede görünür, istersen ✕ ile vazgeçersin. Dosya klasörü tutan açık bir bilgisayara iner (özeti tutmazsa atılır), aynı ad varsa yeni bir ad alır, sonra senkronla herkese gider. Geçmişte o dosyayı ekleyen olarak o bilgisayar görünür. En fazla 4 GB.
 - **Sohbet:** Ekip sohbetini okur ve yazarsın; fotoğraf eklerini açarsın. Sağ üstteki büyüteçle bütün sohbet geçmişinde ararsın.
 - **Ses:** Ses kanalına katılırsın; mikrofon izni ilk seferde sorulur. Uygulama arka plana alınınca Android sesi kesebilir.
 - **Kurallar ve hız:** Telefondaki klasörün **⋯** menüsünde **Hariç tutulanlar** (ekipteki herkes için geçerli kurallar) var; **Ekip → Bu telefon → Hız sınırı** ile mobil veride yükleme ve indirme hızını sınırlarsın.
 - **Silinenler ve arama:** Telefondaki klasörün **⋯** menüsünde **Silinenler** var: silinen dosyalar tek dokunuşla geri gelir. **Dosyalar** sekmesinin üstündeki kutu telefondaki bütün klasörlerde dosya adıyla arar. Bir resmin sürüm geçmişinde eski ve yeni hâli yan yana görünür.
-- **Görüntü:** Ses kanalındayken **Ses** sekmesindeki **Görüntü** bölümünden ekran paylaşanı **İzle**, kameraları gör ya da **Kamerayı aç** ile telefonun kamerasını göster (kamera izni ilk seferde sorulur). İzlediğin kişi izin verirse **Kontrol iste** ile bilgisayarını parmağınla kullanırsın: dokunmak tıklama, sürüklemek sürükleme, iki parmakla kaydırmak tekerlek. Telefondan klavye tuşu gönderilmez.
+- **Görüntü:** Ses kanalındayken **Ses** sekmesindeki **Görüntü** bölümünden ekran paylaşanı **İzle**, kameraları gör ya da **Kamerayı aç** ile telefonun kamerasını göster (kamera izni ilk seferde sorulur). İzlediğin kişi izin verirse **Kontrol iste** ile bilgisayarını parmağınla kullanırsın: dokunmak tıklama, basılı tutmak sağ tık, dokunup sürüklemek sürükleme, iki parmakla kaydırmak tekerlek, iki parmağı açmak yakınlaştırma. **Klavye** ile telefon klavyesinden yazarsın; harfler karşının klavye düzeninden bağımsız gider (ç, ş, ğ, emoji de). Üstteki tuş çubuğunda Esc, Tab, Ctrl, Alt, Del ve oklar var; Ctrl'e dokunup **c** yazınca karşıda Ctrl+C olur.
+- **Tek seferlik bağlantı:** Telefona inen bir klasördeki dosyanın **⋯** menüsünde **Bağlantıyla gönder** var; bilgisayardakiyle aynı `RSL1-` bağlantısı, dosya bu telefondan gider. Klasörün **⋯** menüsündeki **Gönderdiğin bağlantılar**'da durumlarını görür, iptal edersin. Sana gönderilen bağlantıyı **Dosyalar → Bağlantıyla dosya al** (ekipte değilsen açılış ekranının altında) ile alırsın; inen dosyayı açar ya da paylaşırsın.
+- **Güncelleme:** Yeni sürüm çıkınca üstteki sürüm hapı **v0.9.46 → v0.9.47** gibi değişir. Basınca APK iner, imzası bu uygulamayla aynı mı diye bakılır, sonra Android'in kendi kurulum ekranı açılır. İlk seferde Android, RustSync'in uygulama kurmasına izin vermeni ister. **Ekip** sekmesinin altındaki **Güncellemeye bak** ile elle de bakarsın.
 - **Ekip:** Bilgisayardaki Ekip ayarlarının aynısı. **Davet et** ile RS kodunu oluşturur, kopyalar ya da Android'in **Paylaş** menüsüyle (WhatsApp, Telegram…) gönderirsin. Bir üyeye dokununca yönetici yapabilir ya da ekipten çıkarabilirsin (rolüne göre). Ekip adını, üyelerin davet edip edemeyeceğini ve kaç eski sürüm saklanacağını buradan değiştirirsin.
 
-Telefon kendi ekranını paylaşamaz ve telefon uzaktan kontrol edilemez; birlikte düzenleme şimdilik bilgisayarda.
+Telefon kendi ekranını paylaşamaz ve telefon uzaktan kontrol edilemez; birlikte düzenleme şimdilik bilgisayarda. Uygulama içi güncelleme 0.9.46'dan beri var; 0.9.45 ya da daha eskiyi bir kez elle güncellemen gerekir. 0.9.45'ten eski APK'lar geçici anahtarla imzalandığı için onları önce kaldırman gerekir.
 
 ### Dosya kilidi
 
@@ -988,7 +1001,7 @@ rustsync/
 
 ## Durum
 
-Sürüm **0.9.45**. 200'den fazla otomatik test her gönderimde Linux'ta, Windows'ta ve macOS'ta çalışır; Windows, Linux, macOS ve Android uygulamaları da her gönderimde derlenir. Neleri doğruladıkları:
+Sürüm **0.9.46**. 200'den fazla otomatik test her gönderimde Linux'ta, Windows'ta ve macOS'ta çalışır; Windows, Linux, macOS ve Android uygulamaları da her gönderimde derlenir. Neleri doğruladıkları:
 
 - **Veri bütünlüğü:** Her türden dosya (ikili, boş, büyük, Unicode adlı, 260 karakteri aşan yollu) bit bit aynı gider. Yarıda kopan aktarım, uygulama yeniden açılınca kaldığı yerden bozulmadan tamamlanır. Aynı anda yapılan değişikliklerin hiçbiri kaybolmaz; Windows'ta kilitli dosyaya gelen sürüm kilit kalkınca yazılır.
 - **Senkron:** Birleştirme, çakışma, yarıda kesilen ve eşzamanlı senkron, eski sürümler temizlendikten sonra senkron, 2 ve 3 cihazlı rastgele stres testleri (herkes aynı sonuca varır, hiçbir sürüm kaybolmaz) ve üç motorun gerçek ağ üzerinden uçtan uca ekip senkronu. Stres testleri istenirse daha çok senaryoyla çalıştırılabilir (`FUZZ_SEEDS=1000 cargo test --release -p rustsync-core --test fuzz`).

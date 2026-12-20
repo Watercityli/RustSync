@@ -4,6 +4,7 @@
   import { m } from "./state.svelte";
   import CodeBoxes from "./CodeBoxes.svelte";
   import QrScan from "./QrScan.svelte";
+  import ReceiveSheet from "./ReceiveSheet.svelte";
 
   // Bilgisayardaki karşılama ekranı gibi iki yol var: davetle katıl ya da telefondan yeni ekip kur.
   let mode = $state<"join" | "create">("join");
@@ -12,6 +13,8 @@
   let teamName = $state("");
   let busy = $state(false);
   let scanning = $state(false);
+  // Ekipte olmayan biri de bağlantıyla gönderilen dosyayı alabilsin (masaüstündeki karşılama ekranı gibi).
+  let receiving = $state(false);
   // QR okununca kodu yazmaya gerek yok, hemen katılıyoruz.
   function scanned(c: string) {
     scanning = false;
@@ -90,9 +93,11 @@
     </label>
     <button class="primary big" disabled={!teamName.trim() || busy} onclick={create}>{busy ? t("Kuruluyor…") : t("Ekibi kur")}</button>
   {/if}
+  <button class="link" onclick={() => (receiving = true)}>{t("Bağlantıyla dosya al")}</button>
 </section>
 
 {#if scanning}<QrScan ondone={scanned} onclose={() => (scanning = false)} />{/if}
+{#if receiving}<ReceiveSheet onclose={() => (receiving = false)} />{/if}
 
 <style>
   .setup { display: flex; flex-direction: column; gap: 16px; padding: 28px 20px calc(28px + env(safe-area-inset-bottom)); overflow: auto; height: 100%; box-sizing: border-box; }
@@ -105,4 +110,5 @@
   .field input { height: 48px; font-size: 16px; }
   .big { height: 52px; font-size: 16px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
   .small { font-size: 12.5px; text-align: center; }
+  .link { align-self: center; border: 0; background: transparent; color: var(--accent-hi); font-size: 14.5px; height: 40px; }
 </style>

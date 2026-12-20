@@ -848,6 +848,11 @@ async fn remote_control_needs_permission_and_can_be_taken_back() {
     let v = next_input(&mut ev_a, 20_000).await.expect("girdi gelmedi");
     assert_eq!(v, vec![InputEvent::Move { x: 1.0, y: 0.0 }]);
 
+    // Telefon klavyesinden yazı: harfler olduğu gibi gelir, kontrol karakterleri ayıklanır, boş kalan düşer.
+    assert!(b.engine.control_input(&[InputEvent::Text { s: "Merhaba ğüşİ 😀\n".into() }, InputEvent::Text { s: "\u{7}".into() }]));
+    let v = next_input(&mut ev_a, 20_000).await.expect("yazı gelmedi");
+    assert_eq!(v, vec![InputEvent::Text { s: "Merhaba ğüşİ 😀".into() }]);
+
     // A kontrolü geri alır: B artık gönderemez.
     a.engine.control_revoke();
     next_control(&mut ev_b, |c| c.controlling.is_none()).await;

@@ -32,7 +32,9 @@ export type InputEvent =
   | { t: "move"; x: number; y: number }
   | { t: "btn"; b: number; down: boolean }
   | { t: "wheel"; dx: number; dy: number }
-  | { t: "key"; code: string; down: boolean };
+  | { t: "key"; code: string; down: boolean }
+  /** Telefon klavyesinden yazılan metin (0.9.46+); karşıda harf harf Unicode basılır. */
+  | { t: "text"; s: string };
 export type DeletedFile = { path: string; commit: string; by: string; at: number; size: number | null; available: boolean };
 export type FileHit = { folder: string; path: string; is_dir: boolean; size: number | null; on_disk: boolean };
 export type SelectEntry = { name: string; path: string; is_dir: boolean; size: number | null; excluded: boolean; inherited: boolean; on_disk: boolean };

@@ -17,6 +17,8 @@ pub enum Input {
     /// 120 = bir tekerlek çentiği; `dy` pozitifse yukarı, `dx` pozitifse sağa.
     Wheel { dx: i32, dy: i32 },
     Key { code: String, down: bool },
+    /// Telefon klavyesinden yazılan metin; harf harf Unicode olarak basılır (klavye düzeninden bağımsız).
+    Text(String),
 }
 
 /// `KeyboardEvent.code` → (tarama kodu, genişletilmiş mi). Windows tuşu bilerek yok: karşı taraf
@@ -188,6 +190,7 @@ impl Injector {
                     }
                     sys::key(sc, *down);
                 }
+                Input::Text(t) => sys::text(t),
             }
         }
     }
@@ -238,7 +241,7 @@ mod sys {
     use windows::Win32::Graphics::Gdi::{GetMonitorInfoW, HMONITOR, MONITORINFO};
     use windows::Win32::UI::Input::KeyboardAndMouse::{
         RegisterHotKey, SendInput, INPUT, INPUT_0, INPUT_KEYBOARD, INPUT_MOUSE, KEYBDINPUT, KEYBD_EVENT_FLAGS, KEYEVENTF_EXTENDEDKEY,
-        KEYEVENTF_KEYUP, KEYEVENTF_SCANCODE, MOD_ALT, MOD_CONTROL, MOD_NOREPEAT, MOUSEEVENTF_ABSOLUTE, MOUSEEVENTF_HWHEEL, MOUSEEVENTF_LEFTDOWN,
+        KEYEVENTF_KEYUP, KEYEVENTF_SCANCODE, KEYEVENTF_UNICODE, MOD_ALT, MOD_CONTROL, MOD_NOREPEAT, MOUSEEVENTF_ABSOLUTE, MOUSEEVENTF_HWHEEL, MOUSEEVENTF_LEFTDOWN,
         MOUSEEVENTF_LEFTUP, MOUSEEVENTF_MIDDLEDOWN, MOUSEEVENTF_MIDDLEUP, MOUSEEVENTF_MOVE, MOUSEEVENTF_RIGHTDOWN, MOUSEEVENTF_RIGHTUP,
         MOUSEEVENTF_VIRTUALDESK, MOUSEEVENTF_WHEEL, MOUSEEVENTF_XDOWN, MOUSEEVENTF_XUP, MOUSEINPUT, MOUSE_EVENT_FLAGS, VIRTUAL_KEY, VK_ESCAPE,
     };
@@ -296,6 +299,27 @@ mod sys {
         }
         if dx != 0 {
             send(&[mouse(0, 0, dx, MOUSEEVENTF_HWHEEL)]);
+        }
+    }
+
+    /// Metni Unicode olarak basar: her UTF-16 birimi için bir bas-bırak. Emoji gibi iki birimlik
+    /// harfler de böyle doğru çıkıyor.
+    pub fn text(t: &str) {
+        let mut v = Vec::new();
+        for u in t.encode_utf16() {
+            for up in [false, true] {
+                let mut flags: KEYBD_EVENT_FLAGS = KEYEVENTF_UNICODE;
+                if up {
+                    flags |= KEYEVENTF_KEYUP;
+                }
+                v.push(INPUT {
+                    r#type: INPUT_KEYBOARD,
+                    Anonymous: INPUT_0 { ki: KEYBDINPUT { wVk: VIRTUAL_KEY(0), wScan: u, dwFlags: flags, time: 0, dwExtraInfo: 0 } },
+                });
+            }
+        }
+        if !v.is_empty() {
+            send(&v);
         }
     }
 
@@ -369,6 +393,7 @@ mod sys {
     pub fn button(_: u8, _: bool) {}
     pub fn wheel(_: i32, _: i32) {}
     pub fn key(_: (u16, bool), _: bool) {}
+    pub fn text(_: &str) {}
     pub fn target_rect(_: &str) -> Option<Rect> {
         None
     }

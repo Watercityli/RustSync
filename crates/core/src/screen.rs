@@ -67,7 +67,14 @@ pub enum InputEvent {
     Wheel { dx: i32, dy: i32 },
     #[serde(rename = "key")]
     Key { code: String, down: bool },
+    /// Yazılan metin (telefon klavyesi). Karşı tarafın klavye düzeninden bağımsız basılsın diye tuş değil
+    /// harf olarak gidiyor; ç, ş, ğ, emoji de olduğu gibi çıkıyor. 0.9.46'dan eski sürümler bunu tanımaz.
+    #[serde(rename = "text")]
+    Text { s: String },
 }
+
+/// Tek olayda gidebilecek en uzun metin (karakter).
+pub const MAX_TEXT: usize = 256;
 
 impl InputEvent {
     /// Ağdan gelen olay mantıklı mı? Bozuk ya da kötü niyetli değerler düşer.
@@ -82,6 +89,11 @@ impl InputEvent {
                 Some(InputEvent::Key { code, down })
             }
             InputEvent::Key { .. } => None,
+            // Kontrol karakterleri (satır sonu, sekme, kaçış…) tuş olarak gider; metinde sadece yazılabilenler kalır.
+            InputEvent::Text { s } => {
+                let s: String = s.chars().filter(|c| !c.is_control()).take(MAX_TEXT).collect();
+                (!s.is_empty()).then_some(InputEvent::Text { s })
+            }
         }
     }
 }
@@ -779,6 +791,15 @@ impl ScreenHub {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn text_is_trimmed_and_capped() {
+        let long = "a".repeat(MAX_TEXT + 50);
+        assert_eq!(InputEvent::Text { s: long }.sanitized(), Some(InputEvent::Text { s: "a".repeat(MAX_TEXT) }));
+        assert_eq!(InputEvent::Text { s: "\t\r\n".into() }.sanitized(), None);
+        let ev: InputEvent = serde_json::from_str(r#"{"t":"text","s":"ç"}"#).unwrap();
+        assert_eq!(ev, InputEvent::Text { s: "ç".into() });
+    }
+
     use super::*;
 
     /// Tauri'nin eşzamanlı komutları ana iş parçacığında, tokio'nun dışında koşar. Eskiden burada panik

@@ -14,7 +14,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Watercityli/rustsync/releases/latest"><img src="https://img.shields.io/badge/version-0.9.45-5b8cff" alt="Version 0.9.45" /></a>
+  <a href="https://github.com/Watercityli/rustsync/releases/latest"><img src="https://img.shields.io/badge/version-0.9.46-5b8cff" alt="Version 0.9.46" /></a>
   <img src="https://img.shields.io/badge/platform-Windows%20%C2%B7%20Linux%20%C2%B7%20macOS%20%C2%B7%20Android-5b8cff" alt="Platform: Windows · Linux · macOS · Android" />
   <img src="https://img.shields.io/badge/core-Rust-dea584" alt="Core: Rust" />
   <img src="https://img.shields.io/badge/UI-Tauri%202%20%2B%20Svelte%205-24c8db" alt="UI: Tauri 2 + Svelte 5" />
@@ -58,6 +58,17 @@ Ask OneDrive to share a single project folder and it starts backing up your Desk
 <summary><b>New in 0.9</b></summary>
 
 <details open>
+<summary><b>0.9.46</b></summary>
+
+- ⬆️ **The phone updates itself:** When a new version is out, the version pill at the top of the phone changes to something like **v0.9.46 → v0.9.47**. Tap it: the APK downloads with its progress shown; before installing, the package name, version and signature are checked against this app, then Android's own installer opens. Your team, folders and settings stay. **Check for updates** at the bottom of the **Team** tab checks by hand. Install this version by hand once; later ones come from here.
+- 🖐️ **Smoother remote control from the phone:** Instead of clicking the moment your finger lands, a tap now clicks when you lift; a long press is a right-click and touch and drag is a drag. Two-finger scrolling also works sideways now, and spreading two fingers zooms in (to hit small buttons easily); **Fit** goes back. Two quick taps count as a double-click on the computer.
+- ⌨️ **Keyboard from the phone:** While in control, tap **Keyboard** and type with the phone keyboard. Letters go regardless of the other computer's keyboard layout; ç, ş, ğ and emoji come out as they are. The bar on top has Esc, Tab, Ctrl, Alt, Del and arrows; tap Ctrl then type **c** for Ctrl+C. Typed text needs 0.9.46 on the computer too.
+- 🔗 **One-time links on the phone:** A downloaded file's **⋯** menu has **Send with a link**, and the links you sent are in the folder's **⋯** menu. Receive a link with **Files → Receive a file by link** (on the start screen if you're not in a team); the file is verified byte for byte, then open or share it.
+- 🐞 **Fix:** The phone said "folders sync while the app is open" even with background sync on; it now matches the setting.
+
+</details>
+
+<details>
 <summary><b>0.9.45</b></summary>
 
 - 🏷️ **Version always on top:** The version you are running now always shows in the top bar, on the computer and on the phone. When an update comes, the same spot shows "v0.9.45 → new version ready", the percentage while downloading and the state while installing. The phone setup screen shows it at the top right too.
@@ -723,17 +734,19 @@ To send a file to someone who isn't on the team:
 2. On any device in the team click **Invite**; on the phone type your name and enter the code that starts with RS into the 5 boxes. Or create a new team on the phone under **Create team**; the phone becomes its owner.
 3. Tabs at the bottom: **Files**, **Chat**, **Voice**, **Team**.
 
-- **Download to phone (real sync):** Tap **Download** next to a folder, untick the top-level folders you don't want, then **Download to phone**. The folder syncs just like on a computer: photos and files you add with **+**, and files you delete or rename on the phone go to everyone; other people's changes come to the phone. Tap a file to open it in the app; its **⋯** menu has **Open with another app**, **Share**, **Version history**, **Rename** and **Delete**. The folder's **⋯** menu has **Sync now**, **New folder**, **Folder history**, **On this phone** (which subfolders stay on the phone; you can delete the copy of what you untick to free space, it isn't deleted in the team), auto sync and **Stop syncing on phone**. If there's a conflict, pick **Mine / Theirs / Both** for each file (line-by-line merging is on the computer). You can also share a new folder from the phone: **Share a folder from the phone**. Folders live in the app's own storage (`Android/data/dev.egun.rustsync/files/RustSync`) and sync while the app is open; changes made while it's closed go when you open it.
+- **Download to phone (real sync):** Tap **Download** next to a folder, untick the top-level folders you don't want, then **Download to phone**. The folder syncs just like on a computer: photos and files you add with **+**, and files you delete or rename on the phone go to everyone; other people's changes come to the phone. Tap a file to open it in the app; its **⋯** menu has **Open with another app**, **Share**, **Version history**, **Rename** and **Delete**. The folder's **⋯** menu has **Sync now**, **New folder**, **Folder history**, **On this phone** (which subfolders stay on the phone; you can delete the copy of what you untick to free space, it isn't deleted in the team), auto sync and **Stop syncing on phone**. If there's a conflict, pick **Mine / Theirs / Both** for each file (line-by-line merging is on the computer). You can also share a new folder from the phone: **Share a folder from the phone**. Folders live in the app's own storage (`Android/data/dev.egun.rustsync/files/RustSync`) and also sync while the app is closed when **Team → This phone → Sync in the background** is on (a small notification stays in the status bar); when it's off, they sync while the app is open.
 - **Files (browse without downloading):** Folders you haven't downloaded can still be browsed as before. Files aren't downloaded to the phone; the one you open comes, verified, from a team computer that holds that folder and is online. Photos, videos, audio and text files up to 2 MB open inside the app. Files up to 2 GB open. Opened files sit in a cache of at most 1 GB (the oldest go when it fills), and **Team → Clear the cache of opened files** removes them all. If every computer holding the folder is off, it tells you.
 - **Upload:** Inside a folder, tap the up-arrow icon at the top and pick files on the phone. They go one by one: first prepared on the phone, then sent to the computer; each shows its progress in the list and ✕ cancels it. The file lands on an online computer that holds the folder (it's dropped if the checksum doesn't match), gets a new name if the name is taken, and then sync takes it to everyone. In history, that computer shows as the one that added it. Up to 4 GB.
 - **Chat:** Read and write in the team chat; open photo attachments. The magnifier at the top right searches the whole chat history.
 - **Voice:** Join the voice channel; it asks for microphone permission the first time. Android may cut audio when the app goes to the background.
 - **Rules and speed:** A folder's **⋯** menu on the phone has **Excluded** (rules that apply to everyone in the team); **Team → This phone → Speed limit** caps upload and download speed on mobile data.
 - **Deleted and search:** A folder's **⋯** menu on the phone has **Deleted**: deleted files come back with one tap. The box at the top of the **Files** tab searches file names in all folders on the phone. An image's version history shows the old and new versions side by side.
-- **Video:** While in the voice channel, the **Video** part of the **Voice** tab lets you **Watch** someone sharing their screen, see cameras, or turn on the phone's camera with **Turn on camera** (it asks for camera permission the first time). If the person you watch allows it, **Request control** lets you use their computer with your finger: a tap is a click, a drag is a drag, a two-finger swipe scrolls. Keyboard keys aren't sent from the phone.
+- **Video:** While in the voice channel, the **Video** part of the **Voice** tab lets you **Watch** someone sharing their screen, see cameras, or turn on the phone's camera with **Turn on camera** (it asks for camera permission the first time). If the person you watch allows it, **Request control** lets you use their computer with your finger: a tap is a click, a long press is a right-click, touch and drag is a drag, a two-finger swipe scrolls and spreading two fingers zooms. **Keyboard** lets you type with the phone keyboard; letters go regardless of the other computer's keyboard layout (ç, ş, ğ and emoji too). The key bar on top has Esc, Tab, Ctrl, Alt, Del and arrows; tap Ctrl then type **c** for Ctrl+C.
+- **One-time link:** In a folder downloaded to the phone, a file's **⋯** menu has **Send with a link**; the same `RSL1-` link as on the computer, and the file goes from this phone. **Links you sent** in the folder's **⋯** menu shows their state and lets you cancel them. Receive a link with **Files → Receive a file by link** (at the bottom of the start screen if you're not in a team); open or share the file once it's down.
+- **Updates:** When a new version is out, the version pill at the top changes to something like **v0.9.46 → v0.9.47**. Tap it: the APK downloads, its signature is checked against this app, then Android's own installer opens. The first time, Android asks you to let RustSync install apps. **Check for updates** at the bottom of the **Team** tab checks by hand.
 - **Team:** The same as Team settings on the computer. **Invite** creates the RS code; copy it or send it with Android's **Share** menu (WhatsApp, Telegram…). Tap a member to make them an admin or remove them from the team (depending on your role). Change the team name, whether members can invite, and how many old versions are kept.
 
-The phone can't share its own screen and can't be remote-controlled; editing together is on the computer for now.
+The phone can't share its own screen and can't be remote-controlled; editing together is on the computer for now. In-app updates exist since 0.9.46; update 0.9.45 or older by hand once. APKs older than 0.9.45 were signed with a temporary key, so uninstall those first.
 
 ### File locks
 
@@ -920,7 +933,7 @@ rustsync/
 
 ## Status
 
-Version **0.9.45**. More than 200 automated tests run on Linux, Windows and macOS for every push, and the Windows, Linux, macOS and Android apps are built on every push too. What they verify:
+Version **0.9.46**. More than 200 automated tests run on Linux, Windows and macOS for every push, and the Windows, Linux, macOS and Android apps are built on every push too. What they verify:
 
 - **Data integrity:** Every kind of file (binary, empty, large, Unicode-named, paths over 260 characters) arrives bit for bit. A transfer cut off midway completes intact after the app reopens. Simultaneous edits are never lost; an update to a locked file on Windows is written once the lock is released.
 - **Sync:** Merging, conflicts, interrupted and concurrent syncs, syncing after old versions are cleaned up, randomized stress tests on 2 and 3 devices (everyone converges, no version is lost) and end-to-end team sync between three engines over a real network. The stress tests can run with more scenarios on demand (`FUZZ_SEEDS=1000 cargo test --release -p rustsync-core --test fuzz`).

@@ -9,10 +9,18 @@
   import Voice from "./lib/Voice.svelte";
   import Team from "./lib/Team.svelte";
   import Approval from "./lib/Approval.svelte";
+  import UpdateSheet from "./lib/UpdateSheet.svelte";
+  import { upd } from "./lib/update.svelte";
   import { getVersion } from "@tauri-apps/api/app";
   // Sürüm üst çubukta hep görünsün (Eren istedi); sadece Ekip sekmesinin en altında kalıyordu.
+  // Yeni sürüm varsa aynı hap güncelleme düğmesine dönüşüyor.
   let version = $state("");
-  getVersion().then((v) => (version = v)).catch(() => {});
+  getVersion()
+    .then((v) => {
+      version = v;
+      upd.start(v);
+    })
+    .catch(() => {});
 
   onMount(() => {
     m.start();
@@ -56,13 +64,20 @@
     <div class="splash"><img src="/logo.png" alt="" width="64" height="64" /></div>
   {:else if !m.team}
     <Setup />
-    {#if version}<span class="ver corner" title={t("RustSync sürümü")}>v{version}</span>{/if}
+    {#if upd.latest}<button class="ver corner new" onclick={() => (upd.open = true)}>v{version} → v{upd.latest}</button>
+    {:else if version}<span class="ver corner" title={t("RustSync sürümü")}>v{version}</span>{/if}
   {:else}
     <header class="bar">
       <img src="/logo.png" alt="" width="24" height="24" />
       <span class="team">{m.team.name}</span>
       {#if voice.joined}<button class="live" onclick={() => (m.tab = "ses")}>{t("Sesli")}</button>{/if}
-      {#if version}<span class="ver" title={t("RustSync sürümü")}>v{version}</span>{/if}
+      {#if upd.latest}
+        <button class="ver new" onclick={() => (upd.open = true)}>
+          {#if upd.st?.durum === "iniyor" && upd.st.toplam}v{upd.latest} · %{Math.floor((upd.st.alinan / upd.st.toplam) * 100)}
+          {:else if upd.st?.durum === "indi"}v{upd.latest} · {t("Kur")}
+          {:else}v{version} → v{upd.latest}{/if}
+        </button>
+      {:else if version}<span class="ver" title={t("RustSync sürümü")}>v{version}</span>{/if}
     </header>
     <div class="page">
       {#if m.tab === "dosyalar"}<Files />
@@ -86,12 +101,15 @@
   {/if}
 </main>
 
+{#if upd.open && upd.latest}<UpdateSheet />{/if}
+
 <style>
   .shell { height: 100%; display: flex; flex-direction: column; padding-top: env(safe-area-inset-top); }
   .splash { flex: 1; display: grid; place-items: center; }
   .bar { display: flex; align-items: center; gap: 10px; padding: 10px 16px; border-bottom: 1px solid var(--line); }
   .team { flex: 1; font-family: var(--display); font-weight: 600; font-size: 17px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .ver { flex: none; height: 24px; padding: 0 9px; display: inline-flex; align-items: center; border-radius: 999px; border: 1px solid var(--line); background: rgba(255, 255, 255, 0.03); color: var(--faint); font-size: 11.5px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .ver.new { height: 28px; min-height: 0; padding: 0 11px; gap: 6px; color: #fff; background: var(--accent); border-color: transparent; font-size: 12px; box-shadow: 0 0 0 3px var(--accent-soft); }
   .corner { position: fixed; top: calc(12px + env(safe-area-inset-top)); right: 14px; z-index: 5; }
   .live { height: 30px; padding: 0 12px; border-radius: 999px; font-size: 12.5px; color: var(--ok); border-color: rgba(61, 220, 151, 0.45); }
   .page { flex: 1; min-height: 0; }

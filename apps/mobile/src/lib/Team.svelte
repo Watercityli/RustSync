@@ -4,6 +4,8 @@
   import Avatar from "../../../desktop/src/lib/Avatar.svelte";
   import { m } from "./state.svelte";
   import { getVersion } from "@tauri-apps/api/app";
+  import { canUpdate } from "./android";
+  import { upd } from "./update.svelte";
   import InviteSheet from "./InviteSheet.svelte";
   import { dnd, type DndMode } from "../../../desktop/src/lib/dnd.svelte";
   const DND: { id: DndMode; label: string }[] = [
@@ -291,6 +293,16 @@
     <button class="danger" onclick={() => (confirmLeave = true)}>{t("Ekipten ayrıl")}</button>
   {/if}
   <p class="faint small center">RustSync {version}</p>
+  <!-- Elle güncelleme denetimi; yeni sürüm varsa üstteki hap da değişiyor. -->
+  {#if canUpdate()}
+    {#if upd.latest}
+      <button class="upd" onclick={() => (upd.open = true)}>{t("v{v} hazır, güncelle", { v: upd.latest })}</button>
+    {:else}
+      <button class="upd ghost" disabled={upd.st?.durum === "denetleniyor"} onclick={() => upd.check()}>
+        {upd.st?.durum === "denetleniyor" ? t("Bakılıyor…") : upd.st?.durum === "denetlendi" ? t("Son sürümü kullanıyorsun") : upd.st?.durum === "hata" ? t("Bakılamadı; tekrar dene") : t("Güncellemeye bak")}
+      </button>
+    {/if}
+  {/if}
 </section>
 {/if}
 
@@ -378,4 +390,6 @@
   .sh-head { display: flex; align-items: center; gap: 12px; padding: 4px 2px 8px; }
   .act { min-height: 50px; font-size: 15px; }
   .act.bad { color: var(--bad); border-color: rgba(248, 113, 113, 0.4); }
+  .upd { align-self: center; height: 40px; padding: 0 16px; font-size: 14px; margin: -4px auto 0; display: block; }
+  .upd.ghost { background: transparent; color: var(--muted); }
 </style>

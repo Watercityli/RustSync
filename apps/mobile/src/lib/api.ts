@@ -55,7 +55,21 @@ export type DeletedFile = { path: string; commit: string; by: string; at: number
 export type FileHit = { folder: string; path: string; is_dir: boolean; size: number | null; on_disk: boolean };
 export type SelectEntry = { name: string; path: string; is_dir: boolean; size: number | null; excluded: boolean; inherited: boolean; on_disk: boolean };
 
+/** Tek seferlik dosya bağlantısı (masaüstündekiyle aynı, bkz. core/link.rs). */
+export type LinkInfo = {
+  id: string; ticket: string; name: string; size: number; created: number; expires: number;
+  state: "waiting" | "sending" | "used" | "revoked" | "locked" | "expired"; sent: number;
+};
+export type LinkPeek = { name: string; size: number };
+
 export const api = {
+  linkCreate: (folderId: string, path: string, ttl: number) => invoke<LinkInfo>("link_create", { folderId, path, ttl }),
+  linkList: () => invoke<LinkInfo[]>("link_list"),
+  linkRevoke: (id: string) => invoke<void>("link_revoke", { id }),
+  linkForget: (id: string) => invoke<void>("link_forget", { id }),
+  linkLooks: (text: string) => invoke<boolean>("link_looks", { text }),
+  linkPeek: (ticket: string) => invoke<LinkPeek>("link_peek", { ticket }),
+  linkReceive: (ticket: string, onProgress: Channel<[number, number]>) => invoke<string>("link_receive", { ticket, onProgress }),
   status: () => invoke<Status>("m_status"),
   setName: (name: string) => invoke<void>("m_set_name", { name }),
   join: (code: string) => invoke<void>("m_join", { code }),
