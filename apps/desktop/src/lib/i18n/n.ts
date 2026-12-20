@@ -31,6 +31,7 @@ const en: Record<string, string> = {
   "Eller": "Hands",
   "Kalpler": "Hearts",
   "İşler": "Work & symbols",
+  "RustSync sürümü": "RustSync version",
   // Telefon
   "QR okut": "Scan QR",
   "Kamerayı bilgisayardaki QR'a tut": "Point the camera at the QR on the computer",

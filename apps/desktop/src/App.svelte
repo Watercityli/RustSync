@@ -481,7 +481,10 @@
             <svg width="16" height="16" viewBox="0 0 16 16"><circle cx="6" cy="5.5" r="2.4" fill="none" stroke="currentColor" stroke-width="1.3" /><path d="M1.8 13c.6-2.4 2.3-3.6 4.2-3.6s3.6 1.2 4.2 3.6" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" /><path d="M10.5 3.4a2.3 2.3 0 0 1 0 4.3M12 9.6c1.2.4 2 1.5 2.3 3.2" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" /></svg>
           </button>
         {/if}
-        {#if !canli && app.version && app.update.kind !== "idle" && app.update.kind !== "none"}
+        {#if canli && app.version}
+          <!-- Canlı pencerede güncellemeyi yerel pencere yönetiyor; burada sadece sürüm hep görünsün. -->
+          <span class="ver" title={t("RustSync sürümü")}><span class="ver-dot" aria-hidden="true"></span><span class="num">v{app.version}</span></span>
+        {:else if app.version}
           <button
             class="ver {app.update.kind}"
             onclick={versionClick}
@@ -492,7 +495,7 @@
           >
             {#if app.update.kind === "available"}
               <span class="ver-pulse" aria-hidden="true"></span>
-              <span class="num">{t("v{v} hazır", { v: app.update.version })}</span>
+              <span class="num">v{app.version} → {t("v{v} hazır", { v: app.update.version })}</span>
               <span class="ver-sep" aria-hidden="true"></span>
               <span class="ver-cta">
                 <svg width="11" height="11" viewBox="0 0 12 12" aria-hidden="true"><path d="M6 1.8v6.4M3.2 5.6 6 8.4l2.8-2.8M2.2 10.4h7.6" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" /></svg>
@@ -500,10 +503,10 @@
               </span>
             {:else if app.update.kind === "downloading"}
               <span class="ver-fill" aria-hidden="true"></span>
-              <span class="num">{t("İndiriliyor %{p}", { p: app.update.percent })}</span>
+              <span class="num">v{app.version} · {t("İndiriliyor %{p}", { p: app.update.percent })}</span>
             {:else if app.update.kind === "installing"}
               <span class="ver-spin" aria-hidden="true"></span>
-              <span>{t("Kuruluyor…")}</span>
+              <span>v{app.version} · {t("Kuruluyor…")}</span>
             {:else if app.update.kind === "checking"}
               <span class="ver-spin" aria-hidden="true"></span>
               <span class="num">v{app.version}</span>

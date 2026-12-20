@@ -373,9 +373,10 @@ impl Durum {
         let (tur, yazi, ipucu, oran) = match &self.guncelleme {
             G::Yok => (6, format!("v{surum}"), t("Güncellemeleri denetle"), 0.0),
             G::Bakiyor => (3, format!("v{surum}"), t("Güncelleme aranıyor…"), 0.0),
-            G::Hazir { surum: v } => (1, format!("{} · {}", tv("v{v} hazır", &[("v", v)]), t("Güncelle")), tv("RustSync {v} kurulmaya hazır", &[("v", v)]), 0.0),
-            G::Indiriyor { oran, .. } => (2, tv("İndiriliyor %{p}", &[("p", &((oran * 100.0) as u32).to_string())]), String::new(), *oran),
-            G::Kuruyor { .. } => (4, t("Kuruluyor…"), String::new(), 1.0),
+            G::Hazir { surum: v } => (1, format!("v{surum} → {} · {}", tv("v{v} hazır", &[("v", v)]), t("Güncelle")), tv("RustSync {v} kurulmaya hazır", &[("v", v)]), 0.0),
+            // Güncelleme sürerken de şu anki sürüm görünsün (Eren: sürüm üstte hep dursun).
+            G::Indiriyor { oran, .. } => (2, format!("v{surum} · {}", tv("İndiriliyor %{p}", &[("p", &((oran * 100.0) as u32).to_string())])), String::new(), *oran),
+            G::Kuruyor { .. } => (4, format!("v{surum} · {}", t("Kuruluyor…")), String::new(), 1.0),
             G::Hata { mesaj } => (5, format!("v{surum}"), mesaj.clone(), 0.0),
         };
         k.set_guncelleme_tur(tur);
