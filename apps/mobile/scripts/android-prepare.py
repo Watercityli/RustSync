@@ -275,7 +275,7 @@ class KontrolServisi : AccessibilityService() {
             }
           } else if (down && b == 1) {
             // Sağ tık: geri
-            performGlobalAction(GLOBAL_ACTION_BACK)
+            performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK)
           }
         }
         "wheel" -> {
@@ -303,8 +303,8 @@ class KontrolServisi : AccessibilityService() {
 
   private fun tus(code: String) {
     when (code) {
-      "Escape", "BrowserBack" -> performGlobalAction(GLOBAL_ACTION_BACK)
-      "Home", "MetaLeft", "MetaRight" -> performGlobalAction(GLOBAL_ACTION_HOME)
+      "Escape", "BrowserBack" -> performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK)
+      "Home", "MetaLeft", "MetaRight" -> performGlobalAction(AccessibilityService.GLOBAL_ACTION_HOME)
       "Backspace" -> {
         val n = odak() ?: return
         val t = n.text?.toString() ?: return
@@ -313,7 +313,7 @@ class KontrolServisi : AccessibilityService() {
       "Enter", "NumpadEnter" -> {
         val n = odak() ?: return
         if (Build.VERSION.SDK_INT >= 30) n.performAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_IME_ENTER.id)
-        else metin(n, (n.text?.toString() ?: "") + "\n")
+        else metin(n, (n.text?.toString() ?: "") + "\\n")
       }
     }
   }
