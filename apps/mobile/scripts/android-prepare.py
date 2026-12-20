@@ -432,7 +432,8 @@ object Guncelleyici {
     JSONObject().put("durum", durum).put("yeni", yeni).put("alinan", alinan).put("toplam", toplam).put("hata", hata).toString()
 
   // GitHub indirmeyi başka bir alan adına yönlendiriyor; yönlendirmeyi elle izliyoruz ki https dışına çıkılmasın.
-  private fun ac(adres: String): HttpURLConnection {
+  // ilkBayt: sadece dosya var mı diye bakmak için ilk baytı iste (koca APK inmesin).
+  private fun ac(adres: String, ilkBayt: Boolean = false): HttpURLConnection {
     var url = URL(adres)
     repeat(6) {
       val c = url.openConnection() as HttpURLConnection
@@ -440,6 +441,7 @@ object Guncelleyici {
       c.connectTimeout = 15000
       c.readTimeout = 30000
       c.setRequestProperty("User-Agent", "RustSync-Android")
+      if (ilkBayt) c.setRequestProperty("Range", "bytes=0-0")
       val kod = c.responseCode
       when {
         kod in 300..399 -> {
@@ -448,7 +450,11 @@ object Guncelleyici {
           url = URL(url, yer)
           if (url.protocol != "https") throw Exception("güvensiz yönlendirme")
         }
-        kod == 200 -> return c
+        kod == 200 || (ilkBayt && kod == 206) -> return c
+        kod == 404 -> {
+          c.disconnect()
+          throw Exception("bu sürümün telefon dosyası henüz yüklenmemiş, birkaç dakika sonra tekrar dene")
+        }
         else -> {
           c.disconnect()
           throw Exception("sunucu $kod döndü")
@@ -468,7 +474,17 @@ object Guncelleyici {
         val c = ac("$DEPO/latest/download/latest.json")
         val metin = c.inputStream.bufferedReader().use { it.readText() }
         c.disconnect()
-        yeni = JSONObject(metin).getString("version").removePrefix("v")
+        val v = JSONObject(metin).getString("version").removePrefix("v")
+        // Yeni sürüm çıkınca önce bilgisayar dosyaları (ve latest.json) yükleniyor, telefon dosyası birkaç
+        // dakika sonra geliyor. O arada güncelleme önerirsek indirme 404 alıyordu (0.9.47'de Eren'in başına
+        // geldi). APK gerçekten yerinde değilse şimdilik güncelleme yokmuş gibi davranıyoruz.
+        val apkVar = try {
+          ac("$DEPO/download/v$v/RustSync-Android.apk", ilkBayt = true).disconnect()
+          true
+        } catch (_: Exception) {
+          false
+        }
+        yeni = if (apkVar) v else ""
         durum = "denetlendi"
       } catch (e: Exception) {
         hata = e.message ?: "bilinmeyen hata"
