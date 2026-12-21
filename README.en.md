@@ -14,7 +14,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Watercityli/rustsync/releases/latest"><img src="https://img.shields.io/badge/version-0.9.60-5b8cff" alt="Version 0.9.60" /></a>
+  <a href="https://github.com/Watercityli/rustsync/releases/latest"><img src="https://img.shields.io/badge/version-0.9.61-5b8cff" alt="Version 0.9.61" /></a>
   <img src="https://img.shields.io/badge/platform-Windows%20%C2%B7%20Linux%20%C2%B7%20macOS%20%C2%B7%20Android-5b8cff" alt="Platform: Windows · Linux · macOS · Android" />
   <img src="https://img.shields.io/badge/core-Rust-dea584" alt="Core: Rust" />
   <img src="https://img.shields.io/badge/UI-Tauri%202%20%2B%20Svelte%205-24c8db" alt="UI: Tauri 2 + Svelte 5" />
@@ -58,6 +58,13 @@ Ask OneDrive to share a single project folder and it starts backing up your Desk
 <summary><b>New in 0.9</b></summary>
 
 <details open>
+<summary><b>0.9.61</b></summary>
+
+- 🎙️ **Joining or leaving the voice channel shows up right away:** Other members are told immediately when you join or leave; before, they sometimes saw it 5 seconds late, and the voice connection was set up that much later too.
+
+</details>
+
+<details>
 <summary><b>0.9.60</b></summary>
 
 - 🧹 **The folder no longer flashes "connection lost":** When two devices start syncing at the same moment, one drops the other's connection and keeps its own session; the dropped side used to treat that as an error and briefly showed the folder as failed. Now it shows "syncing", then synced.
@@ -1050,7 +1057,7 @@ rustsync/
 
 ## Status
 
-Version **0.9.60**. More than 200 automated tests run on Linux, Windows and macOS for every push, and the Windows, Linux, macOS and Android apps are built on every push too. What they verify:
+Version **0.9.61**. More than 200 automated tests run on Linux, Windows and macOS for every push, and the Windows, Linux, macOS and Android apps are built on every push too. What they verify:
 
 - **Data integrity:** Every kind of file (binary, empty, large, Unicode-named, paths over 260 characters) arrives bit for bit. A transfer cut off midway completes intact after the app reopens. Simultaneous edits are never lost; an update to a locked file on Windows is written once the lock is released.
 - **Sync:** Merging, conflicts, interrupted and concurrent syncs, syncing after old versions are cleaned up, randomized stress tests on 2 and 3 devices (everyone converges, no version is lost) and end-to-end team sync between three engines over a real network. The stress tests can run with more scenarios on demand (`FUZZ_SEEDS=1000 cargo test --release -p rustsync-core --test fuzz`).

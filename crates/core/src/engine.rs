@@ -2263,7 +2263,8 @@ impl Engine {
         self.inner.voice.stats.lock().unwrap().clear();
         *self.inner.voice.tx.lock().unwrap() = Some(tx);
         self.inner.voice.active.store(true, Ordering::SeqCst);
-        self.inner.presence_wake.notify_one();
+        // Durum turunu beklemeden haber ver: tur yeni döndüyse diğerleri bizi kanalda 5 sn geç görüyordu.
+        announce_now(&self.inner);
         self.inner.voice.wake.notify_one();
         self.inner.emit(EngineEvent::TeamChanged);
         Ok(rx)
@@ -2279,7 +2280,7 @@ impl Engine {
         self.inner.voice.since.lock().unwrap().clear();
         self.inner.voice.waiting.lock().unwrap().clear();
         self.inner.voice.screen.reset();
-        self.inner.presence_wake.notify_one();
+        announce_now(&self.inner);
         self.inner.emit(EngineEvent::TeamChanged);
     }
 
