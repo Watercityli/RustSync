@@ -236,8 +236,11 @@ component NavSatir inherits Rectangle {
     ta := TouchArea {
         mouse-cursor: pointer;
         clicked => { tik(); }
-        changed has-hover => { if (self.has-hover) { ustunde(); } }
+        changed has-hover => { if (!self.has-hover) { isindi = false; } }
     }
+    // Fare sadece üstünden geçip gidiyorsa ısıtmayalım, boşuna bellek tutmasın: biraz durunca başlıyor.
+    property <bool> isindi;
+    Timer { interval: 150ms; running: ta.has-hover && !isindi; triggered => { isindi = true; ustunde(); } }
 }
 
 // Klasör satırı ve "···" menüsü (FolderMenu)
@@ -414,8 +417,11 @@ component SesKutusu inherits Rectangle {
             ta := TouchArea {
                 mouse-cursor: pointer;
                 clicked => { Kabuk.ses-ac(); }
-                changed has-hover => { if (self.has-hover) { Kabuk.isit("ses"); } }
+                changed has-hover => { if (!self.has-hover) { ses-isindi = false; } }
             }
+            // Menüdeki gibi: fare biraz durunca ısıt, geçip giderken değil.
+            property <bool> ses-isindi;
+            Timer { interval: 150ms; running: ta.has-hover && !ses-isindi; triggered => { ses-isindi = true; Kabuk.isit("ses"); } }
         }
         // web'deki ses panelinin temel düğmeleri; eskiden susturmak için bile canlı ekrana geçmek gerekiyordu
         if Kabuk.seste: HorizontalLayout {

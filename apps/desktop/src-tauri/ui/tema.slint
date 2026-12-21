@@ -278,8 +278,11 @@ export component Sekme inherits Rectangle {
     ta := TouchArea {
         mouse-cursor: pointer;
         clicked => { tik(); }
-        changed has-hover => { if (self.has-hover) { ustunde(); } }
+        changed has-hover => { if (!self.has-hover) { isindi = false; } }
     }
+    // Fare sekmelerin üstünden geçip gidiyorsa ısıtmayalım: biraz durunca başlıyor.
+    property <bool> isindi;
+    Timer { interval: 150ms; running: ta.has-hover && !isindi; triggered => { isindi = true; ustunde(); } }
 }
 
 // Kırmızı sayı rozeti

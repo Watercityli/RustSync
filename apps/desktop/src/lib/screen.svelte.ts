@@ -29,6 +29,8 @@ const PREF = "rustsync.screen";
 const ICON = 32;
 /** Kendi yayınımızı çözerken: H.264 ana profil 4.2, bizim kodlayıcının çıkardığı her boyutu kapsıyor. */
 const SELF_CODEC = "avc1.42E02A";
+/** Her karede yeni çözücü açıp çöpe atmayalım; telefonda saniyede 30+ kare geliyor. */
+const UTF8 = new TextDecoder();
 
 class Screen {
   sharing = $state(false);
@@ -107,7 +109,7 @@ class Screen {
         return;
       case 3: {
         try {
-          const now = JSON.parse(new TextDecoder().decode(b.subarray(1))) as ControlState;
+          const now = JSON.parse(UTF8.decode(b.subarray(1))) as ControlState;
           const prev = this.control;
           this.control = now;
           if (!now.controlling) this.releaseHeld();
@@ -121,14 +123,14 @@ class Screen {
       // 5: izlediğim yayının sesi `[5][üye 64][sıra 2][opus]`.
       case 5: {
         if (b.length < 68) return;
-        const peer = new TextDecoder().decode(b.subarray(1, 65));
+        const peer = UTF8.decode(b.subarray(1, 65));
         if (peer !== this.watching) return;
         voice.streamAudio(peer, (b[65] << 8) | b[66], b.subarray(67));
         return;
       }
     }
     if ((b[0] !== 0 && b[0] !== 2) || b.length < 74) return;
-    const peer = new TextDecoder().decode(b.subarray(1, 65));
+    const peer = UTF8.decode(b.subarray(1, 65));
     const key = b[65] === 1;
     const view = new DataView(b.buffer, b.byteOffset + 66, 8);
     const ts = Number(view.getBigUint64(0));

@@ -52,6 +52,8 @@ const ECHO_GUARD_AEC_DB = 6;
 /** Eşik açılınca, açılmadan hemen önceki bu kadar parça (20 ms) da gönderilir: kelimenin ilk hecesi kesilmesin. */
 const PRE_ROLL = 2;
 const ECHO_HOLD_MS = 250;
+/** Her ses paketinde (konuşan başına saniyede 50) yeni çözücü açmayalım. */
+const UTF8 = new TextDecoder();
 
 const DEFAULTS: VoiceSettings = {
   inputId: "default",
@@ -635,7 +637,7 @@ class VoiceState {
   private onFrame(b: Uint8Array) {
     if (b.length < 67 || !this.ctx || !this.player) return;
     this.stats.received++;
-    const id = new TextDecoder().decode(b.subarray(0, 64));
+    const id = UTF8.decode(b.subarray(0, 64));
     const seq = (b[64] << 8) | b[65];
     this.play(id, seq, b.subarray(66), true);
   }
