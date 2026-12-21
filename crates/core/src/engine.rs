@@ -841,6 +841,7 @@ impl Engine {
         inner.coedit.spawn_accept();
         inner.coedit.spawn_watch();
         inner.links.spawn_accept();
+        tokio::spawn(wake_watch(Arc::downgrade(&inner)));
         tokio::spawn(presence_loop(inner));
         crate::remote::spawn_server(engine.clone());
         Ok((engine, rx))
@@ -3146,6 +3147,30 @@ async fn folder_loop(inner: Arc<Inner>, f: Arc<Folder>) {
 }
 
 /// Üyelerin durumu: her dakika ve kendi durumumuz değişince (en sık 5 sn'de bir).
+/// Bilgisayar uykudan uyandı mı? Uyurken hiçbir şey çalışmıyor; uyanınca durum turu bir dakikaya kadar
+/// beklenip üyelerin bu arada yaptıkları değişiklikler o kadar geç geliyordu (karşı taraf da bize gönderemeyip
+/// artan beklemeyle sırasını bekliyordu). Duvar saati 10 sn'lik beklemeden çok daha fazla ilerlediyse
+/// uyanmışız demektir: ağı tazele, üyelere hemen haber ver, otomatik klasörler senkronlansın.
+async fn wake_watch(inner: std::sync::Weak<Inner>) {
+    let mut last = std::time::SystemTime::now();
+    loop {
+        tokio::time::sleep(Duration::from_secs(10)).await;
+        let Some(inner) = inner.upgrade() else { return };
+        if inner.closed.load(Ordering::SeqCst) {
+            return;
+        }
+        let now = std::time::SystemTime::now();
+        let gap = now.duration_since(last).unwrap_or_default();
+        last = now;
+        if gap > Duration::from_secs(40) {
+            inner.net.network_changed().await;
+            announce_now(&inner);
+            inner.presence_wake.notify_one();
+            inner.on_came_online();
+        }
+    }
+}
+
 async fn presence_loop(inner: Arc<Inner>) {
     let mut last = Instant::now() - PRESENCE_EVERY;
     loop {
