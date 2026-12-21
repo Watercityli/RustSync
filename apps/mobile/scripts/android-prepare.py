@@ -895,6 +895,7 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
+import android.view.Surface
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 
@@ -917,6 +918,7 @@ class EkranServisi : Service() {
   private var mp: MediaProjection? = null
   private var vd: VirtualDisplay? = null
   private var kod: MediaCodec? = null
+  private var yuzey: Surface? = null
   private var is_: Thread? = null
   @Volatile private var calis = false
   private var kapandi = false
@@ -976,13 +978,28 @@ class EkranServisi : Service() {
         durdur()
       }
     }, Handler(Looper.getMainLooper()))
-    // Uzun kenar en çok 1280; kodlayıcı çift boyut istiyor. Gerçek ekran boyutu (gezinme çubuğu dahil):
-    // yoksa görüntünün altı kesilip oranı kayıyordu, uzaktan dokunuşlar da yanlış yere düşüyordu.
+    val dm = gercekOlcu(this)
+    val (w, h) = boyut()
+    val fps = 30
+    val (c, y) = kodlayici(w, h, fps)
+    kod = c
+    yuzey = y
+    vd = p.createVirtualDisplay("RustSync", w, h, dm.densityDpi, DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR, y, null, null)
+    calis = true
+    Ekran.durum = "acik"
+    is_ = Thread { cek(c, w, h, fps) }.also { it.start() }
+  }
+
+  // Uzun kenar en çok 1280; kodlayıcı çift boyut istiyor. Gerçek ekran boyutu (gezinme çubuğu dahil):
+  // yoksa görüntünün altı kesilip oranı kayıyordu, uzaktan dokunuşlar da yanlış yere düşüyordu.
+  // Telefon yan dönünce bu da dönüyor, cek() buna bakıp kodlayıcıyı yeni boyutla kuruyor.
+  private fun boyut(): Pair<Int, Int> {
     val dm = gercekOlcu(this)
     val k = minOf(1f, 1280f / maxOf(dm.widthPixels, dm.heightPixels))
-    val w = ((dm.widthPixels * k).toInt() / 2) * 2
-    val h = ((dm.heightPixels * k).toInt() / 2) * 2
-    val fps = 30
+    return Pair(((dm.widthPixels * k).toInt() / 2) * 2, ((dm.heightPixels * k).toInt() / 2) * 2)
+  }
+
+  private fun kodlayici(w: Int, h: Int, fps: Int): Pair<MediaCodec, Surface> {
     val c = MediaCodec.createEncoderByType(MediaFormat.MIMETYPE_VIDEO_AVC)
     // Sabit bit hızı (CBR) destekleniyorsa onu seç: değişken hızda kodlayıcı hareketli sahnede ani büyük
     // kareler üretiyor, Wi-Fi yetişemeyince yayın donuyordu. Gerçek zamanlı öncelik de istiyoruz.
@@ -1001,19 +1018,19 @@ class EkranServisi : Service() {
       setLong(MediaFormat.KEY_REPEAT_PREVIOUS_FRAME_AFTER, 300_000L)
     }
     c.configure(f, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
-    val yuzey = c.createInputSurface()
+    val giris = c.createInputSurface()
     c.start()
-    kod = c
-    vd = p.createVirtualDisplay("RustSync", w, h, dm.densityDpi, DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR, yuzey, null, null)
-    calis = true
-    Ekran.durum = "acik"
-    is_ = Thread { cek(c, w, h, fps) }.also { it.start() }
+    return Pair(c, giris)
   }
 
   // Kodlayıcının çıkışını okuyup Rust'a veriyoruz. Android'in H.264'ü zaten başlangıç kodlu (Annex B);
   // izleyen tarafın çözücüsü de bunu bekliyor. SPS/PPS'i her anahtar karenin önüne ekliyoruz ki sonradan
   // gelen izleyen de çözmeye başlayabilsin.
-  private fun cek(c: MediaCodec, w: Int, h: Int, fps: Int) {
+  private fun cek(ilk: MediaCodec, ilkW: Int, ilkH: Int, fps: Int) {
+    var c = ilk
+    var w = ilkW
+    var h = ilkH
+    var sonDonus = System.nanoTime()
     val bilgi = MediaCodec.BufferInfo()
     var ayar: ByteArray? = null
     var basladi = false
@@ -1035,6 +1052,34 @@ class EkranServisi : Service() {
         }
         if (basladi && Ekran.anahtarIstendi()) {
           c.setParameters(Bundle().apply { putInt(MediaCodec.PARAMETER_KEY_REQUEST_SYNC_FRAME, 0) })
+        }
+        // Telefon yan döndü mü? Eskiden yayın dik kalıyordu: yatay görüntü küçülüp kenarları siyah
+        // kalıyordu, uzaktan dokunuşlar da kayıyordu. Döndüyse kodlayıcıyı yeni boyutla baştan kuruyoruz.
+        if (an - sonDonus > 500_000_000L) {
+          sonDonus = an
+          val (nw, nh) = boyut()
+          if (nw != w || nh != h) {
+            // Kurulamazsa eskisiyle sürsün, yarım saniye sonra yine deneriz.
+            val yeni = try { kodlayici(nw, nh, fps) } catch (_: Exception) { null }
+            if (yeni == null) continue
+            val (yc, ys) = yeni
+            val eskiY = yuzey
+            vd?.surface = ys
+            vd?.resize(nw, nh, gercekOlcu(this).densityDpi)
+            kod = yc
+            yuzey = ys
+            try { c.stop() } catch (_: Exception) {}
+            try { c.release() } catch (_: Exception) {}
+            try { eskiY?.release() } catch (_: Exception) {}
+            c = yc
+            w = nw
+            h = nh
+            ayar = null
+            // Yeni ayar (SPS) gelince Ekran.basladi yeni boyutu duyuruyor; izleyenler oranı düzeltiyor.
+            basladi = false
+            hiz = TABAN_HIZ
+            continue
+          }
         }
         val simdi = System.nanoTime()
         if (basladi && simdi - sonBakis > 250_000_000L) {
@@ -1142,6 +1187,11 @@ class EkranServisi : Service() {
       kod?.release()
     } catch (_: Exception) {
     }
+    try {
+      yuzey?.release()
+    } catch (_: Exception) {
+    }
+    yuzey = null
     try {
       mp?.stop()
     } catch (_: Exception) {
