@@ -284,6 +284,8 @@ pub enum EngineEvent {
 
 struct FState {
     cfg: FolderConfig,
+    /// Kilit bekleyen gelen oturumların sahipleri (aynı anda karşılıklı bağlanınca bkz. accept_loop).
+    in_waiting: HashSet<[u8; 32]>,
     debounce: Debouncer,
     pending: HashSet<PathBuf>,
     /// Commit'lenmiş ama henüz gönderilmemiş değişen yollar (üyelere "üzerinde çalışıyor" olarak gösterilir).
@@ -2670,6 +2672,7 @@ fn new_folder(cfg: FolderConfig, store: Store, ign: IgnoreMatcher, internal: boo
             seen_gen: u64::MAX,
             backoff: ABORT_RETRY,
             aborts_in_row: 0,
+            in_waiting: HashSet::new(),
             rescan: false,
         }),
         wake: Notify::new(),
@@ -3325,6 +3328,12 @@ async fn sync_out(inner: &Arc<Inner>, f: &Arc<Folder>, wants: bool) {
             let mut store = f.store.lock().await;
             run_and_handle(inner, f, &mut store, stream, wants, false).await
         };
+        // Karşılıklı aynı anda bağlandık, karşı taraf bizimkini bıraktı ve onun oturumu bizde sırada:
+        // bu bir hata değil, birazdan o oturumla senkronlanıyoruz. Klasör bir an "hata" göstermesin.
+        let state = match state {
+            FolderState::Error { .. } if f.st.lock().unwrap().in_waiting.contains(&peer) => FolderState::Syncing,
+            s => s,
+        };
         all_ok &= ok;
         if best.as_ref().is_none_or(|b| rank(&state) > rank(b)) {
             best = Some(state);
@@ -3638,13 +3647,18 @@ async fn accept_loop(inner: Arc<Inner>) {
             // büyük olan bırakıyor, böylece küçüğün kendi gönderimi düşüp kilidi bırakınca gelen oturum işleniyor.
             let mut store = match f.store.try_lock() {
                 Ok(s) => s,
-                Err(_) if inner.me() < peer => match tokio::time::timeout(Duration::from_secs(5), f.store.lock()).await {
-                    Ok(s) => s,
-                    Err(_) => {
-                        drop(stream);
-                        return;
+                Err(_) if inner.me() < peer => {
+                    f.st.lock().unwrap().in_waiting.insert(peer);
+                    let got = tokio::time::timeout(Duration::from_secs(5), f.store.lock()).await;
+                    f.st.lock().unwrap().in_waiting.remove(&peer);
+                    match got {
+                        Ok(s) => s,
+                        Err(_) => {
+                            drop(stream);
+                            return;
+                        }
                     }
-                },
+                }
                 Err(_) => {
                     drop(stream);
                     return;
