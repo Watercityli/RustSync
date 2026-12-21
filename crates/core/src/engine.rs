@@ -3173,19 +3173,40 @@ async fn presence_loop(inner: Arc<Inner>) {
 
 /// Durum turunu beklemeden bütün üyelerle durum alışverişi (karşı taraf da bizimkini hemen öğrenir).
 fn announce_now(inner: &Arc<Inner>) {
-    for p in inner.net.peers() {
-        let inner2 = inner.clone();
-        tokio::spawn(async move {
-            let reply = exchange_presence(&inner2, p.node_id).await;
-            let came = inner2.set_peer_online(p.node_id, reply.is_some());
-            if let Some(m) = reply {
-                inner2.apply_presence(p.node_id, m);
+    let inner = inner.clone();
+    tokio::spawn(async move {
+        let one = |id: [u8; 32]| {
+            let inner = inner.clone();
+            tokio::spawn(async move {
+                let reply = exchange_presence(&inner, id).await;
+                let ok = reply.is_some();
+                let came = inner.set_peer_online(id, ok);
+                if let Some(m) = reply {
+                    inner.apply_presence(id, m);
+                }
+                if came {
+                    inner.on_came_online();
+                }
+                ok
+            })
+        };
+        let tasks: Vec<_> = inner.net.peers().into_iter().map(|p| (p.node_id, one(p.node_id))).collect();
+        let mut failed = Vec::new();
+        let mut any_ok = false;
+        for (id, t) in tasks {
+            match t.await {
+                Ok(true) => any_ok = true,
+                _ => failed.push(id),
             }
-            if came {
-                inner2.on_came_online();
+        }
+        // Ulaşamadığımız üyenin adresini ulaştığımız üyelerin cevabından yeni öğrenmiş olabiliriz
+        // (yeni katılan üye): bir kez daha deneyelim, yoksa bir sonraki tura kadar "çevrim dışı" kalıyor.
+        if any_ok {
+            for id in failed {
+                let _ = one(id).await;
             }
-        });
-    }
+        }
+    });
 }
 
 async fn exchange_presence(inner: &Inner, peer: [u8; 32]) -> Option<Msg> {
