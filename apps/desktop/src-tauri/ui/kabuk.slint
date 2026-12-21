@@ -411,7 +411,11 @@ component SesKutusu inherits Rectangle {
                     vertical-alignment: center;
                 }
             }
-            ta := TouchArea { mouse-cursor: pointer; clicked => { Kabuk.ses-ac(); } }
+            ta := TouchArea {
+                mouse-cursor: pointer;
+                clicked => { Kabuk.ses-ac(); }
+                changed has-hover => { if (self.has-hover) { Kabuk.isit("ses"); } }
+            }
         }
         // web'deki ses panelinin temel düğmeleri; eskiden susturmak için bile canlı ekrana geçmek gerekiyordu
         if Kabuk.seste: HorizontalLayout {

@@ -229,6 +229,19 @@ fn klasoru_ac(id: Uuid) {
     dene(async move { crate::commands::open_folder(crate::profile::CurEngine(motor().ok_or("Ekip değiştiriliyor")?), id.to_string()) });
 }
 
+/// Klasör sekmesinin canlı penceredeki rota adı (0 Genel yerelde, rotası yok).
+fn sekme_adi(i: i32) -> Option<&'static str> {
+    Some(match i {
+        1 => "dosyalar",
+        2 => "gecmis",
+        3 => "cakisma",
+        4 => "secici",
+        5 => "haric",
+        6 => "silinenler",
+        _ => return None,
+    })
+}
+
 fn klasor_islem(d: &mut Durum, id: Uuid, islem: &str) {
     match islem {
         "senkron" => {
@@ -448,16 +461,15 @@ pub fn bagla(p: &AnaPencere, m: &Modeller) {
     kl.on_sekme_sec(|i| {
         durumla(move |d| {
             let Some(id) = d.secili else { return };
-            let ad = match i {
-                1 => "dosyalar",
-                2 => "gecmis",
-                3 => "cakisma",
-                4 => "secici",
-                5 => "haric",
-                6 => "silinenler",
-                _ => return,
-            };
+            let Some(ad) = sekme_adi(i) else { return };
             canli_ac(&format!("klasor/{id}/{ad}"));
+        })
+    });
+    kl.on_sekme_isit(|i| {
+        durumla(move |d| {
+            let Some(id) = d.secili else { return };
+            let Some(ad) = sekme_adi(i) else { return };
+            crate::canli_isit(app(), &format!("klasor/{id}/{ad}"));
         })
     });
     kl.on_otomatik_degistir(|| {

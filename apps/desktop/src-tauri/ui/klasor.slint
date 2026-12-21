@@ -47,6 +47,8 @@ export global Klasor {
     in property <[KilitOge]> kilitler;
 
     callback sekme-sec(int);
+    // Fare sekmenin üstüne gelince o sekmenin penceresi arkada kurulmaya başlasın (tıklayınca hemen gelsin).
+    callback sekme-isit(int);
     callback otomatik-degistir();
     callback senkronla();
     callback klasoru-ac();
@@ -534,12 +536,12 @@ export component KlasorSekmeleri inherits Rectangle {
         alignment: start;
         spacing: 4px;
         Sekme { ic: genis ? 14px : 10px; yazi: Dil.t("Genel"); aktif: Klasor.sekme == 0; tik => { Klasor.sekme-sec(0); } }
-        Sekme { ic: genis ? 14px : 10px; yazi: Dil.t("Dosyalar"); aktif: Klasor.sekme == 1; tik => { Klasor.sekme-sec(1); } }
-        Sekme { ic: genis ? 14px : 10px; yazi: Dil.t("Geçmiş"); aktif: Klasor.sekme == 2; tik => { Klasor.sekme-sec(2); } }
-        Sekme { ic: genis ? 14px : 10px; yazi: Dil.t("Çakışmalar"); aktif: Klasor.sekme == 3; rozet: Klasor.cakisma > 0 ? Klasor.cakisma : ""; tik => { Klasor.sekme-sec(3); } }
-        Sekme { ic: genis ? 14px : 10px; yazi: Dil.t("Bu bilgisayara inenler"); aktif: Klasor.sekme == 4; tik => { Klasor.sekme-sec(4); } }
-        Sekme { ic: genis ? 14px : 10px; yazi: Dil.t("Hariç tutulanlar"); aktif: Klasor.sekme == 5; tik => { Klasor.sekme-sec(5); } }
-        Sekme { ic: genis ? 14px : 10px; yazi: Dil.t("Silinenler"); aktif: Klasor.sekme == 6; tik => { Klasor.sekme-sec(6); } }
+        Sekme { ic: genis ? 14px : 10px; yazi: Dil.t("Dosyalar"); aktif: Klasor.sekme == 1; tik => { Klasor.sekme-sec(1); } ustunde => { Klasor.sekme-isit(1); } }
+        Sekme { ic: genis ? 14px : 10px; yazi: Dil.t("Geçmiş"); aktif: Klasor.sekme == 2; tik => { Klasor.sekme-sec(2); } ustunde => { Klasor.sekme-isit(2); } }
+        Sekme { ic: genis ? 14px : 10px; yazi: Dil.t("Çakışmalar"); aktif: Klasor.sekme == 3; rozet: Klasor.cakisma > 0 ? Klasor.cakisma : ""; tik => { Klasor.sekme-sec(3); } ustunde => { Klasor.sekme-isit(3); } }
+        Sekme { ic: genis ? 14px : 10px; yazi: Dil.t("Bu bilgisayara inenler"); aktif: Klasor.sekme == 4; tik => { Klasor.sekme-sec(4); } ustunde => { Klasor.sekme-isit(4); } }
+        Sekme { ic: genis ? 14px : 10px; yazi: Dil.t("Hariç tutulanlar"); aktif: Klasor.sekme == 5; tik => { Klasor.sekme-sec(5); } ustunde => { Klasor.sekme-isit(5); } }
+        Sekme { ic: genis ? 14px : 10px; yazi: Dil.t("Silinenler"); aktif: Klasor.sekme == 6; tik => { Klasor.sekme-sec(6); } ustunde => { Klasor.sekme-isit(6); } }
         }
     }
     Rectangle { y: parent.height - 1px; height: 1px; background: Tema.line; }

@@ -263,6 +263,7 @@ export component Sekme inherits Rectangle {
     // yan boşluk: web'de geniş pencerede 14, darda 10; geçişte sekmeler kaymasın diye aynısı
     in property <length> ic: 10px;
     callback tik();
+    callback ustunde();
     height: 40px;
     HorizontalLayout {
         spacing: 7px;
@@ -274,7 +275,11 @@ export component Sekme inherits Rectangle {
         if rozet != "": Rozet { y: (parent.height - self.height) / 2; yazi: rozet; }
     }
     if aktif: Rectangle { y: parent.height - 2px; height: 2px; background: Tema.accent; border-radius: 1px; }
-    ta := TouchArea { mouse-cursor: pointer; clicked => { tik(); } }
+    ta := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { tik(); }
+        changed has-hover => { if (self.has-hover) { ustunde(); } }
+    }
 }
 
 // Kırmızı sayı rozeti
