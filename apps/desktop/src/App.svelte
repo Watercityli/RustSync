@@ -274,6 +274,8 @@
       await git(e.payload);
       sonAnahtar = anahtar();
       rotaHazir = true;
+      // Pencere gizli bekliyorduysa yeni ekran çizilince öne gelsin (eski ekran bir an görünmesin).
+      setTimeout(canliHazir, 16);
     }).then((f) => (un = f)).catch(() => {});
     // Yerel öndeyken Ctrl+Shift+M: ses burada çalışıyor, mikrofonu burada çevirip yerelde haber ver.
     let un2: (() => void) | undefined;

@@ -127,7 +127,7 @@ fn write_flag(dir: &std::path::Path, f: &std::path::Path, on: bool) -> std::io::
     }
 }
 
-fn low_mem_mode() -> bool {
+pub(crate) fn low_mem_mode() -> bool {
     *LOW_MEM.get_or_init(|| low_mem_flag().exists())
 }
 
@@ -193,6 +193,8 @@ fn build_webview(app: &AppHandle, label: &str, canli: Option<&str>) {
                 Some(rota) => b.initialization_script(&canli_betigi(rota)).visible(false),
                 None => b,
             };
+            // İlk karede beyaz parlama olmasın: arka plan uygulamanın koyu zemini (--ink).
+            let b = b.background_color(tauri::window::Color(10, 13, 20, 255));
             b.build()
         }),
         None => WebviewWindowBuilder::new(app, label, WebviewUrl::default()).build(),
@@ -201,6 +203,10 @@ fn build_webview(app: &AppHandle, label: &str, canli: Option<&str>) {
         Ok(w) => {
             apply_icon(&w);
             allow_media(&w);
+            #[cfg(windows)]
+            if let Ok(h) = w.hwnd() {
+                native::gecis_animasyonu_kapat(h.0 as isize);
+            }
         }
         #[cfg(not(target_os = "macos"))]
         Err(e) => native::hatalar::ekle("uygulama", &format!("Pencere açılamadı: {e}")),
@@ -273,10 +279,25 @@ pub(crate) fn canli_ac(app: &AppHandle, rota: &str) {
         *CANLI_TABAN.lock().unwrap() = (geo, None);
     }
     if let Some(w) = app.get_webview_window("canli") {
+        // Gizli bekleyen pencere varsa yenisini kurmuyoruz; anında geliyor. Önce ekranı değiştirsin,
+        // sonra öne gelsin ki bir an eski ekran görünmesin.
+        CANLI_NESIL.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
         let _ = w.emit("canli-git", rota);
         #[cfg(not(target_os = "macos"))]
         if let Some(g) = geo {
             yerlestir(&w, g);
+        }
+        let gorunur = w.is_visible().unwrap_or(false);
+        #[cfg(not(target_os = "macos"))]
+        if !gorunur {
+            // Web arayüzü yeni ekranı kurunca canli_hazir diyecek, o zaman öne gelir; demezse kısa süre sonra.
+            CANLI_BEKLIYOR.store(true, std::sync::atomic::Ordering::SeqCst);
+            let h = app.clone();
+            std::thread::spawn(move || {
+                std::thread::sleep(std::time::Duration::from_millis(400));
+                canli_goster(&h);
+            });
+            return;
         }
         let _ = w.unminimize();
         let _ = w.show();
@@ -305,6 +326,10 @@ pub(crate) fn canli_ac(app: &AppHandle, rota: &str) {
     }
 }
 
+/// Canlı pencerenin her gizlenişinde artan sayı. Gizli canlı 10 dakika kullanılmazsa kapatılıyor (bellek
+/// dönsün); arada yeniden açıldıysa sayı değiştiği için o eski zamanlayıcı dokunmuyor.
+static CANLI_NESIL: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
 /// Bekleyen canlı pencereyi gösterir ve yereli gizler (bir kere).
 #[cfg(not(target_os = "macos"))]
 fn canli_goster(app: &AppHandle) {
@@ -314,7 +339,10 @@ fn canli_goster(app: &AppHandle) {
     if let Some(w) = app.get_webview_window("canli") {
         let _ = w.show();
         let _ = w.set_focus();
-        native::gizle();
+        std::thread::spawn(|| {
+            std::thread::sleep(std::time::Duration::from_millis(60));
+            native::gizle();
+        });
     }
 }
 
@@ -338,13 +366,18 @@ fn native_don(app: AppHandle, window: tauri::WebviewWindow, klasor: Option<Strin
         }
         let geo = canli_geo(&window);
         native::don(geo, klasor.and_then(|k| k.parse().ok()), uyeler);
-        let ses = app.state::<commands::VoiceActive>().0.load(std::sync::atomic::Ordering::SeqCst);
-        // Yerel önce ekrana gelsin, arkadan bu çekilsin; arada masaüstü görünmesin.
+        let _ = app;
+        // Yerel önce ekrana gelsin, arkadan bu çekilsin; arada masaüstü görünmesin. Eskiden ses kanalında
+        // değilsek bu pencere kapatılıyordu, bir sonraki sohbete girişte baştan kuruluyordu (bir pencere
+        // kapanıp yenisi açılıyor gibiydi). Artık gizli bekliyor, 10 dakika kullanılmazsa kapanıyor.
+        let nesil = CANLI_NESIL.fetch_add(1, std::sync::atomic::Ordering::SeqCst) + 1;
         std::thread::spawn(move || {
-            std::thread::sleep(std::time::Duration::from_millis(180));
-            if ses {
-                let _ = window.hide();
-            } else {
+            std::thread::sleep(std::time::Duration::from_millis(120));
+            let _ = window.hide();
+            let bekle = if low_mem_mode() { 0 } else { 600 };
+            std::thread::sleep(std::time::Duration::from_secs(bekle));
+            let ses = window.app_handle().state::<commands::VoiceActive>().0.load(std::sync::atomic::Ordering::SeqCst);
+            if !ses && CANLI_NESIL.load(std::sync::atomic::Ordering::SeqCst) == nesil && !window.is_visible().unwrap_or(true) {
                 let _ = window.destroy();
             }
         });

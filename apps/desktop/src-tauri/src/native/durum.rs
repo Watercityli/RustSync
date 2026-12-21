@@ -96,6 +96,8 @@ pub struct Durum {
     cizim_bekliyor: bool,
     ekip_bekliyor: bool,
     saat: Option<slint::Timer>,
+    /// Canlı pencere öne gelince yerel gizlenip bekliyor; her gizlenişte artıyor (bkz. `sakla`).
+    sakla_nesil: u64,
     tik: u32,
 }
 
@@ -135,6 +137,7 @@ impl Durum {
             cizim_bekliyor: false,
             ekip_bekliyor: false,
             saat: None,
+            sakla_nesil: 0,
             tik: 0,
         }
         .yuklendi()
@@ -226,6 +229,19 @@ impl Durum {
         }
         let Some(p) = &self.pencere else { return };
         let _ = p.show();
+        // Windows'un açılış/kapanış animasyonu kapalı: canlı pencereyle yer değiştirirken iki ayrı pencere
+        // açılıp kapanıyor gibi görünmesin. winit penceresi ilk gösterişte bir tur sonra hazır oluyor.
+        #[cfg(windows)]
+        {
+            super::gecis_kapat_slint(p.window());
+            slint::Timer::single_shot(Duration::from_millis(50), || {
+                super::durumla(|d| {
+                    if let Some(p) = &d.pencere {
+                        super::gecis_kapat_slint(p.window());
+                    }
+                })
+            });
+        }
         super::geo_yaz(true, self.geo());
         #[cfg(target_os = "linux")]
         super::x11hata::pencere_icin(p.window());
@@ -235,6 +251,30 @@ impl Durum {
             saat.start(slint::TimerMode::Repeated, Duration::from_secs(1), || super::durumla(|d| d.saniye()));
             self.saat = Some(saat);
         }
+    }
+
+    /// Canlı pencere öne geldi: yerel sadece gizlenir, bileşen 10 dakika bekler. Eskiden hemen bırakılıyordu;
+    /// Genel'e dönünce pencere baştan kuruluyordu, "bir pencere kapanıp diğeri açılıyor" gibi görünüyordu.
+    /// Düşük bellek modunda eskisi gibi hemen bırakılır.
+    pub fn sakla(&mut self) {
+        if crate::low_mem_mode() {
+            return self.kapat();
+        }
+        let geo = self.geo();
+        super::geo_yaz(false, geo);
+        if let Some(p) = &self.pencere {
+            let _ = p.hide();
+        }
+        self.saat = None;
+        self.sakla_nesil = self.sakla_nesil.wrapping_add(1);
+        let n = self.sakla_nesil;
+        slint::Timer::single_shot(Duration::from_secs(600), move || {
+            super::durumla(move |d| {
+                if d.sakla_nesil == n && d.pencere.as_ref().is_some_and(|p| !p.window().is_visible()) {
+                    d.pencere = None;
+                }
+            })
+        });
     }
 
     /// Pencere kapandı: gizle, sonra bileşeni bırak (bellek geri dönsün). Durum korunur.

@@ -1,6 +1,6 @@
 [package]
 name = "rustsync"
-version = "0.9.51"
+version = "0.9.52"
 edition = "2021"
 license-file = "../../../LICENSE"
 repository = "https://github.com/Watercityli/rustsync"
@@ -40,3 +40,5 @@ raw-window-handle = "0.6"
 [target.'cfg(windows)'.dependencies]
 webview2-com = "0.39"
 windows-core = "0.62"
+windows = { version = "0.62", features = ["Win32_Foundation", "Win32_Graphics_Dwm"] }
+raw-window-handle = "0.6"

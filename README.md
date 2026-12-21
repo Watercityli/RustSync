@@ -14,7 +14,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Watercityli/rustsync/releases/latest"><img src="https://img.shields.io/badge/s%C3%BCr%C3%BCm-0.9.51-5b8cff" alt="Sürüm 0.9.51" /></a>
+  <a href="https://github.com/Watercityli/rustsync/releases/latest"><img src="https://img.shields.io/badge/s%C3%BCr%C3%BCm-0.9.52-5b8cff" alt="Sürüm 0.9.52" /></a>
   <img src="https://img.shields.io/badge/platform-Windows%20%C2%B7%20Linux%20%C2%B7%20macOS%20%C2%B7%20Android-5b8cff" alt="Platform: Windows · Linux · macOS · Android" />
   <img src="https://img.shields.io/badge/%C3%A7ekirdek-Rust-dea584" alt="Çekirdek: Rust" />
   <img src="https://img.shields.io/badge/aray%C3%BCz-Tauri%202%20%2B%20Svelte%205-24c8db" alt="Arayüz: Tauri 2 + Svelte 5" />
@@ -56,6 +56,14 @@ OneDrive'a tek bir proje klasörünü paylaştırmak isterken o Masaüstü'nü, 
 <summary><b>0.9'da gelenler</b></summary>
 
 <details open>
+<summary><b>0.9.52</b></summary>
+
+- 🪟 **Ekranlar arası geçiş tek pencere gibi:** Sohbete, ayarlara ya da ses ekranına girerken bir pencere kapanıp yenisi açılıyor gibi görünüyordu. Artık iki pencere de kapanmıyor, gizlenip bekliyor: geri dönüşte baştan kurulmuyor, anında geliyor. Windows'un pencere açılış/kapanış animasyonu bu pencerelerde kapalı, yeni ekran da hazır olunca öne geliyor; arada beyaz parlama ya da masaüstü görünmüyor. Gizli bekleyen pencere 10 dakika kullanılmazsa kapanıyor, bellek geri dönüyor (düşük bellek modunda eskisi gibi hemen kapanıyor).
+- 📱 **Telefon ekranının oranı:** Telefon ekranını paylaşırken gezinme çubuğu hesaba katılmadığı için görüntünün oranı biraz kayıyordu, uzaktan kontrolde dokunuşlar da biraz yanlış yere düşebiliyordu. Artık gerçek ekran boyutu kullanılıyor.
+
+</details>
+
+<details>
 <summary><b>0.9.51</b></summary>
 
 - 🔊 **Yayın sesi:** Bilgisayardan ekran paylaşırken o an çalan ses de (oyun, video, müzik) yayını izleyenlere gidiyor. Seçicide **Bilgisayar sesini de paylaş** kutusu var, varsayılan olarak açık. RustSync'in kendi sesi (ses kanalı, bildirimler) yakalanmıyor, yani kanaldakiler kendi seslerini yankı olarak duymuyor. Sesi sadece yayını izleyenler duyuyor; ayrı bir kaynak gibi çalınıyor. Şimdilik Windows 10 (2004) ve sonrasında, telefon kendi sesini göndermiyor ama izlerken duyuyor.
@@ -1050,7 +1058,7 @@ rustsync/
 
 ## Durum
 
-Sürüm **0.9.51**. 200'den fazla otomatik test her gönderimde Linux'ta, Windows'ta ve macOS'ta çalışır; Windows, Linux, macOS ve Android uygulamaları da her gönderimde derlenir. Neleri doğruladıkları:
+Sürüm **0.9.52**. 200'den fazla otomatik test her gönderimde Linux'ta, Windows'ta ve macOS'ta çalışır; Windows, Linux, macOS ve Android uygulamaları da her gönderimde derlenir. Neleri doğruladıkları:
 
 - **Veri bütünlüğü:** Her türden dosya (ikili, boş, büyük, Unicode adlı, 260 karakteri aşan yollu) bit bit aynı gider. Yarıda kopan aktarım, uygulama yeniden açılınca kaldığı yerden bozulmadan tamamlanır. Aynı anda yapılan değişikliklerin hiçbiri kaybolmaz; Windows'ta kilitli dosyaya gelen sürüm kilit kalkınca yazılır.
 - **Senkron:** Birleştirme, çakışma, yarıda kesilen ve eşzamanlı senkron, eski sürümler temizlendikten sonra senkron, 2 ve 3 cihazlı rastgele stres testleri (herkes aynı sonuca varır, hiçbir sürüm kaybolmaz) ve üç motorun gerçek ağ üzerinden uçtan uca ekip senkronu. Stres testleri istenirse daha çok senaryoyla çalıştırılabilir (`FUZZ_SEEDS=1000 cargo test --release -p rustsync-core --test fuzz`).

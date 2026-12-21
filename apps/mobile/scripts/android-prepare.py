@@ -186,6 +186,18 @@ import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
 import org.json.JSONArray
 
+fun gercekOlcu(ctx: Context): android.util.DisplayMetrics {
+  val m = android.util.DisplayMetrics()
+  try {
+    val d = ctx.getSystemService(android.hardware.display.DisplayManager::class.java).getDisplay(android.view.Display.DEFAULT_DISPLAY)
+    @Suppress("DEPRECATION")
+    d.getRealMetrics(m)
+  } catch (_: Exception) {
+    m.setTo(ctx.resources.displayMetrics)
+  }
+  return m
+}
+
 // Telefonu uzaktan kontrol. Kontrol eden kişinin fare/dokunma olayları Rust'tan geliyor (çekirdek izni
 // zaten denetledi), biz de Android'in erişilebilirlik hareketleriyle ekrana uyguluyoruz. Koordinatlar
 // 0..1 arası, paylaşılan görüntüye göre; telefonun gerçek ekran boyutuyla çarpıyoruz.
@@ -230,15 +242,11 @@ class KontrolServisi : AccessibilityService() {
     super.onDestroy()
   }
 
+  // Gerçek ekran boyutu (gezinme çubuğu dahil). Paylaşılan görüntü de bununla kuruluyor (EkranServisi),
+  // ikisi aynı olmazsa dokunuşlar biraz kayıyordu.
   private fun ekran(): Pair<Float, Float> {
-    val dm = resources.displayMetrics
-    val wm = getSystemService(Context.WINDOW_SERVICE) as android.view.WindowManager
-    return if (Build.VERSION.SDK_INT >= 30) {
-      val b = wm.currentWindowMetrics.bounds
-      Pair(b.width().toFloat(), b.height().toFloat())
-    } else {
-      Pair(dm.widthPixels.toFloat(), dm.heightPixels.toFloat())
-    }
+    val m = gercekOlcu(this)
+    return Pair(m.widthPixels.toFloat(), m.heightPixels.toFloat())
   }
 
   private fun uygula(a: JSONArray) {
@@ -968,8 +976,9 @@ class EkranServisi : Service() {
         durdur()
       }
     }, Handler(Looper.getMainLooper()))
-    // Uzun kenar en çok 1280; kodlayıcı çift boyut istiyor.
-    val dm = resources.displayMetrics
+    // Uzun kenar en çok 1280; kodlayıcı çift boyut istiyor. Gerçek ekran boyutu (gezinme çubuğu dahil):
+    // yoksa görüntünün altı kesilip oranı kayıyordu, uzaktan dokunuşlar da yanlış yere düşüyordu.
+    val dm = gercekOlcu(this)
     val k = minOf(1f, 1280f / maxOf(dm.widthPixels, dm.heightPixels))
     val w = ((dm.widthPixels * k).toInt() / 2) * 2
     val h = ((dm.heightPixels * k).toInt() / 2) * 2

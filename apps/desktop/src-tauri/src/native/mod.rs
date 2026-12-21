@@ -128,7 +128,7 @@ fn isle(is: Is) {
         Is::EkipDegisti => durumla(|d| d.ekip_degisti()),
         Is::Yenile => durumla(|d| d.yeniden_yukle()),
         Is::Guncelleme(g) => durumla(|d| d.guncelleme(g)),
-        Is::Gizle => durumla(|d| d.kapat()),
+        Is::Gizle => durumla(|d| d.sakla()),
         Is::Don(geo, klasor, uyeler) => durumla(move |d| d.don(geo, klasor, uyeler)),
         Is::Bildir(yazi, anahtar) => durumla(move |d| d.bildir(yazi, 0, None, anahtar)),
         Is::SesDurum(m, s) => {
@@ -187,7 +187,34 @@ pub fn goster() {
 }
 
 /// Ekip değişti (motor yeni profille açıldı): durumu sıfırla, yeniden yükle.
-/// Canlı pencere öne geçti: yereli kapat (bileşen bırakılır, bellek döner).
+/// Windows'un pencere açılış/kapanış animasyonunu bu pencerede kapatır: canlı ve yerel pencere yer
+/// değiştirirken iki ayrı pencere açılıp kapanıyormuş gibi kayıp gelme animasyonu görünmesin.
+#[cfg(windows)]
+pub fn gecis_animasyonu_kapat(hwnd: isize) {
+    use windows::Win32::Foundation::HWND;
+    use windows::Win32::Graphics::Dwm::{DwmSetWindowAttribute, DWMWA_TRANSITIONS_FORCEDISABLED};
+    let on: i32 = 1;
+    // SAFETY: geçerli pencere tutamacı, 4 baytlık BOOL; hata olursa (eski Windows) animasyon kalır, o kadar.
+    unsafe {
+        let _ = DwmSetWindowAttribute(HWND(hwnd as *mut _), DWMWA_TRANSITIONS_FORCEDISABLED, &on as *const i32 as *const _, 4);
+    }
+}
+
+/// Aynısı yerel (Slint) pencere için; winit penceresi daha kurulmadıysa bir şey yapmaz.
+#[cfg(windows)]
+pub fn gecis_kapat_slint(w: &slint::Window) {
+    use raw_window_handle::{HasWindowHandle, RawWindowHandle};
+    use slint::winit_030::WinitWindowAccessor;
+    w.with_winit_window(|w| {
+        if let Ok(h) = w.window_handle() {
+            if let RawWindowHandle::Win32(h) = h.as_raw() {
+                gecis_animasyonu_kapat(h.hwnd.get());
+            }
+        }
+    });
+}
+
+/// Canlı pencere öne geçti: yereli gizle (bileşen bir süre bekler, sonra bellek döner).
 pub fn gizle() {
     gonder(Is::Gizle);
 }
