@@ -144,11 +144,12 @@ fn encodes_decodable_h264_and_reacts_to_key_requests() {
     assert!(decoded >= 2, "çözülen kare: {decoded}");
 
     // Ekran durağan (yeni kare yok) ama yeni izleyen anahtar kare istiyor: son kare tekrar kodlanmalı.
-    let before = rec.chunks.lock().unwrap().len();
+    // Önceki karelerin kodlaması yavaş makinede (CI) istekten sonra bitebiliyor; o yüzden "son kare" değil,
+    // istekten sonra gelenler içinde anahtar kare var mı diye bakıyoruz.
     std::thread::sleep(Duration::from_millis(200));
+    let before = rec.chunks.lock().unwrap().len();
     pipe.request_key();
-    assert!(wait_for(|| rec.chunks.lock().unwrap().len() > before), "istek üzerine kare gelmedi");
-    assert!(rec.chunks.lock().unwrap().last().unwrap().key, "istenen kare anahtar kare olmalı");
+    assert!(wait_for(|| rec.chunks.lock().unwrap()[before..].iter().any(|c| c.key)), "istek üzerine anahtar kare gelmedi");
 
     pipe.stop();
     assert!(!pipe.is_running());
