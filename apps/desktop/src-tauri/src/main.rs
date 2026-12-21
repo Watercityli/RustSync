@@ -374,6 +374,8 @@ fn native_don(app: AppHandle, window: tauri::WebviewWindow, klasor: Option<Strin
         std::thread::spawn(move || {
             std::thread::sleep(std::time::Duration::from_millis(120));
             let _ = window.hide();
+            // Gizli beklerken WebView2 önbelleklerini bıraksın; öne gelip odaklanınca normale dönüyor.
+            set_low_memory(&window.as_ref().window(), true);
             let bekle = if low_mem_mode() { 0 } else { 600 };
             std::thread::sleep(std::time::Duration::from_secs(bekle));
             let ses = window.app_handle().state::<commands::VoiceActive>().0.load(std::sync::atomic::Ordering::SeqCst);
