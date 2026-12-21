@@ -1038,7 +1038,13 @@ impl Engine {
                 self.team_commit(vec![rel]).await?;
             }
         }
-        self.inner.presence_wake.notify_one();
+        if as_source {
+            self.inner.presence_wake.notify_one();
+        } else {
+            // Paylaşılan klasöre katıldık: klasördeki üyeler bunu bir sonraki durum turunda (5 sn'ye kadar)
+            // öğreniyordu, ilk dosyalar ancak o zaman geliyordu. Hemen haber verelim; öğrenen üye bize gönderir.
+            announce_now(&self.inner);
+        }
         self.trigger(id);
         Ok(id)
     }
@@ -3165,6 +3171,23 @@ async fn presence_loop(inner: Arc<Inner>) {
     }
 }
 
+/// Durum turunu beklemeden bütün üyelerle durum alışverişi (karşı taraf da bizimkini hemen öğrenir).
+fn announce_now(inner: &Arc<Inner>) {
+    for p in inner.net.peers() {
+        let inner2 = inner.clone();
+        tokio::spawn(async move {
+            let reply = exchange_presence(&inner2, p.node_id).await;
+            let came = inner2.set_peer_online(p.node_id, reply.is_some());
+            if let Some(m) = reply {
+                inner2.apply_presence(p.node_id, m);
+            }
+            if came {
+                inner2.on_came_online();
+            }
+        });
+    }
+}
+
 async fn exchange_presence(inner: &Inner, peer: [u8; 32]) -> Option<Msg> {
     let res = tokio::time::timeout(Duration::from_secs(15), async {
         let mut s = inner.net.connect_to(&peer, Uuid::nil(), "").await?;
@@ -3246,6 +3269,26 @@ async fn sync_out(inner: &Arc<Inner>, f: &Arc<Folder>, wants: bool) {
     let mut best: Option<FolderState> = None;
     let mut all_ok = true;
     for peer in targets {
+        // Bu üyenin hangi klasörlerde olduğunu henüz bilmiyorsak (bağlantı yeni, durum alışverişi olmadı)
+        // önce soralım: klasörde olmayan birine oturum açınca "early eof" hatası klasörü bir an hatalı
+        // gösteriyor, bekleme süresini de büyütüp asıl üyeye gidişi geciktiriyordu.
+        if !f.internal && inner.peers.lock().unwrap().get(&peer).is_none_or(|e| e.name.is_none()) {
+            let reply = exchange_presence(inner, peer).await;
+            let came = inner.set_peer_online(peer, reply.is_some());
+            match reply {
+                Some(m) => inner.apply_presence(peer, m),
+                None => {
+                    all_ok = false;
+                    continue;
+                }
+            }
+            if came {
+                inner.on_came_online();
+            }
+            if !inner.peers.lock().unwrap().get(&peer).is_some_and(|e| e.folders.contains(&f.id)) {
+                continue;
+            }
+        }
         let stream = match inner.net.connect_to(&peer, f.id, &f.name).await {
             Ok(s) => s,
             Err(_) => {
@@ -3568,10 +3611,23 @@ async fn accept_loop(inner: Arc<Inner>) {
                 stream.close().await;
                 return;
             };
-            // Bu klasörde zaten bir senkron sürüyorsa bağlantıyı bırak; karşı taraf tekrar dener.
-            let Ok(mut store) = f.store.try_lock() else {
-                drop(stream);
-                return;
+            // Bu klasörde zaten bir senkron sürüyorsa: iki taraf aynı anda birbirine bağlanınca ikisi de
+            // karşısınınkini bırakıyordu, ikisi de düşüp artan beklemeyle tekrar deniyordu (yeni katılan
+            // birine ilk dosyalar 10-20 sn geç geliyordu). Şimdi kimliği küçük olan taraf biraz bekliyor;
+            // büyük olan bırakıyor, böylece küçüğün kendi gönderimi düşüp kilidi bırakınca gelen oturum işleniyor.
+            let mut store = match f.store.try_lock() {
+                Ok(s) => s,
+                Err(_) if inner.me() < peer => match tokio::time::timeout(Duration::from_secs(5), f.store.lock()).await {
+                    Ok(s) => s,
+                    Err(_) => {
+                        drop(stream);
+                        return;
+                    }
+                },
+                Err(_) => {
+                    drop(stream);
+                    return;
+                }
             };
             let before = store.head();
             let (state, ok) = run_and_handle(&inner, &f, &mut store, stream, false, true).await;

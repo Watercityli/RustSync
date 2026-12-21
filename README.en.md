@@ -14,7 +14,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Watercityli/rustsync/releases/latest"><img src="https://img.shields.io/badge/version-0.9.57-5b8cff" alt="Version 0.9.57" /></a>
+  <a href="https://github.com/Watercityli/rustsync/releases/latest"><img src="https://img.shields.io/badge/version-0.9.58-5b8cff" alt="Version 0.9.58" /></a>
   <img src="https://img.shields.io/badge/platform-Windows%20%C2%B7%20Linux%20%C2%B7%20macOS%20%C2%B7%20Android-5b8cff" alt="Platform: Windows · Linux · macOS · Android" />
   <img src="https://img.shields.io/badge/core-Rust-dea584" alt="Core: Rust" />
   <img src="https://img.shields.io/badge/UI-Tauri%202%20%2B%20Svelte%205-24c8db" alt="UI: Tauri 2 + Svelte 5" />
@@ -58,6 +58,14 @@ Ask OneDrive to share a single project folder and it starts backing up your Desk
 <summary><b>New in 0.9</b></summary>
 
 <details open>
+<summary><b>0.9.58</b></summary>
+
+- 🚀 **Files arrive much faster after joining a shared folder:** When the joining and sharing devices tried to connect to each other at the same moment, both connections dropped and retried with growing waits, so the first files came 10-20 seconds late. Now one side waits while the other sends, and joining is announced to the other members right away.
+- 🧹 **The folder no longer flashes an error:** It no longer tries to sync with a member who isn't in that folder (which showed an "early eof" error); it first asks which folders that member is in.
+
+</details>
+
+<details>
 <summary><b>0.9.57</b></summary>
 
 - 🧠 **Warm-up no longer holds memory for nothing:** If the mouse just passes over the menu or the tabs, no screen gets prepared in the background; it starts once you pause there.
@@ -1028,7 +1036,7 @@ rustsync/
 
 ## Status
 
-Version **0.9.57**. More than 200 automated tests run on Linux, Windows and macOS for every push, and the Windows, Linux, macOS and Android apps are built on every push too. What they verify:
+Version **0.9.58**. More than 200 automated tests run on Linux, Windows and macOS for every push, and the Windows, Linux, macOS and Android apps are built on every push too. What they verify:
 
 - **Data integrity:** Every kind of file (binary, empty, large, Unicode-named, paths over 260 characters) arrives bit for bit. A transfer cut off midway completes intact after the app reopens. Simultaneous edits are never lost; an update to a locked file on Windows is written once the lock is released.
 - **Sync:** Merging, conflicts, interrupted and concurrent syncs, syncing after old versions are cleaned up, randomized stress tests on 2 and 3 devices (everyone converges, no version is lost) and end-to-end team sync between three engines over a real network. The stress tests can run with more scenarios on demand (`FUZZ_SEEDS=1000 cargo test --release -p rustsync-core --test fuzz`).
