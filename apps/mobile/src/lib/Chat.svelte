@@ -119,7 +119,9 @@
     flash = id;
     setTimeout(() => flash === id && (flash = null), 1400);
   }
-  const original = (id: string) => m.chat.find((x) => x.id === id);
+  // Alıntılar için tek seferlik harita: uzun sohbette her alıntıda listeyi baştan aramayalım.
+  const byId = $derived(new Map(m.chat.map((x) => [x.id, x] as const)));
+  const original = (id: string) => byId.get(id);
   async function copy(c: Chat) {
     menu = null;
     try {

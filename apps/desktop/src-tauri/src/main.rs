@@ -291,7 +291,9 @@ pub(crate) fn canli_ac(app: &AppHandle, rota: &str) {
         #[cfg(not(target_os = "macos"))]
         if !CANLI_YUKLENDI.load(std::sync::atomic::Ordering::SeqCst) {
             // Isıtılan pencere daha yükleniyor: rota yükleme bitince verilir, sonra öne gelir.
-            *CANLI_SONRAKI.lock().unwrap() = Some(rota.to_string());
+            if CANLI_ISITILAN.lock().unwrap().as_deref() != Some(rota) {
+                *CANLI_SONRAKI.lock().unwrap() = Some(rota.to_string());
+            }
             CANLI_BEKLIYOR.store(true, std::sync::atomic::Ordering::SeqCst);
             let h = app.clone();
             std::thread::spawn(move || {
@@ -319,7 +321,10 @@ pub(crate) fn canli_ac(app: &AppHandle, rota: &str) {
         return;
     }
     #[cfg(not(target_os = "macos"))]
-    CANLI_YUKLENDI.store(false, std::sync::atomic::Ordering::SeqCst);
+    {
+        CANLI_YUKLENDI.store(false, std::sync::atomic::Ordering::SeqCst);
+        *CANLI_ISITILAN.lock().unwrap() = Some(rota.to_string());
+    }
     build_webview(app, "canli", Some(rota));
     #[cfg(not(target_os = "macos"))]
     {
@@ -350,6 +355,9 @@ static CANLI_NESIL: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64:
 static CANLI_YUKLENDI: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 #[cfg(not(target_os = "macos"))]
 static CANLI_SONRAKI: std::sync::Mutex<Option<String>> = std::sync::Mutex::new(None);
+/// Isıtılan pencerenin hangi ekranla kurulduğu; tıklanan ekran aynıysa bir daha geçiş yapmaya gerek yok.
+#[cfg(not(target_os = "macos"))]
+static CANLI_ISITILAN: std::sync::Mutex<Option<String>> = std::sync::Mutex::new(None);
 
 /// Fare sohbet/etkinlik/ayarlar satırına geldi: canlı pencere yoksa gizli olarak şimdiden kurulsun.
 /// Tıklama genelde 200-400 ms sonra geliyor; pencere o arada hazır olduğu için beklemeden açılıyor.
@@ -361,6 +369,7 @@ pub(crate) fn canli_isit(app: &AppHandle, rota: &str) {
             return;
         }
         CANLI_YUKLENDI.store(false, std::sync::atomic::Ordering::SeqCst);
+        *CANLI_ISITILAN.lock().unwrap() = Some(rota.to_string());
         build_webview(app, "canli", Some(rota));
         let nesil = CANLI_NESIL.fetch_add(1, std::sync::atomic::Ordering::SeqCst) + 1;
         let h = app.clone();

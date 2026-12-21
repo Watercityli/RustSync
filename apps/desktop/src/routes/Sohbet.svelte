@@ -49,7 +49,10 @@
       app.notify(t("Kopyalanamadı."), "error");
     }
   }
-  const original = (id: string) => app.chat.find((x) => x.id === id);
+  // Yanıtlanan mesajı her alıntı için listede baştan aramak yerine bir kere haritaya koyuyoruz; uzun sohbette
+  // açılış ve her yeni mesajdaki yeniden çizim hızlanıyor.
+  const byId = $derived(new Map(app.chat.map((x) => [x.id, x] as const)));
+  const original = (id: string) => byId.get(id);
   let confirmDel = $state<string | null>(null);
   const canManage = $derived(!!app.team?.can_manage);
 
