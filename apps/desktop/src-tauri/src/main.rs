@@ -289,6 +289,18 @@ pub(crate) fn canli_ac(app: &AppHandle, rota: &str) {
         }
         let gorunur = w.is_visible().unwrap_or(false);
         #[cfg(not(target_os = "macos"))]
+        if !CANLI_YUKLENDI.load(std::sync::atomic::Ordering::SeqCst) {
+            // Isıtılan pencere daha yükleniyor: rota yükleme bitince verilir, sonra öne gelir.
+            *CANLI_SONRAKI.lock().unwrap() = Some(rota.to_string());
+            CANLI_BEKLIYOR.store(true, std::sync::atomic::Ordering::SeqCst);
+            let h = app.clone();
+            std::thread::spawn(move || {
+                std::thread::sleep(std::time::Duration::from_secs(4));
+                canli_goster(&h);
+            });
+            return;
+        }
+        #[cfg(not(target_os = "macos"))]
         if !gorunur {
             // Web arayüzü yeni ekranı kurunca canli_hazir diyecek, o zaman öne gelir; demezse kısa süre sonra.
             CANLI_BEKLIYOR.store(true, std::sync::atomic::Ordering::SeqCst);
@@ -306,6 +318,8 @@ pub(crate) fn canli_ac(app: &AppHandle, rota: &str) {
         native::gizle();
         return;
     }
+    #[cfg(not(target_os = "macos"))]
+    CANLI_YUKLENDI.store(false, std::sync::atomic::Ordering::SeqCst);
     build_webview(app, "canli", Some(rota));
     #[cfg(not(target_os = "macos"))]
     {
@@ -330,6 +344,39 @@ pub(crate) fn canli_ac(app: &AppHandle, rota: &str) {
 /// dönsün); arada yeniden açıldıysa sayı değiştiği için o eski zamanlayıcı dokunmuyor.
 static CANLI_NESIL: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
 
+/// Canlı pencerenin web arayüzü ilk kez yüklendi mi (canli_hazir geldi mi). Önceden ısıtılan pencere
+/// daha yüklenirken tıklanırsa yeni rotayı yükleme bitince veriyoruz (olay dinleyicisi o zaman kurulu).
+#[cfg(not(target_os = "macos"))]
+static CANLI_YUKLENDI: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+#[cfg(not(target_os = "macos"))]
+static CANLI_SONRAKI: std::sync::Mutex<Option<String>> = std::sync::Mutex::new(None);
+
+/// Fare sohbet/etkinlik/ayarlar satırına geldi: canlı pencere yoksa gizli olarak şimdiden kurulsun.
+/// Tıklama genelde 200-400 ms sonra geliyor; pencere o arada hazır olduğu için beklemeden açılıyor.
+/// Tıklanmazsa 10 dakika sonra kapanır. Düşük bellek modunda hiç ısıtmıyoruz.
+pub(crate) fn canli_isit(app: &AppHandle, rota: &str) {
+    #[cfg(not(target_os = "macos"))]
+    {
+        if low_mem_mode() || app.get_webview_window("canli").is_some() {
+            return;
+        }
+        CANLI_YUKLENDI.store(false, std::sync::atomic::Ordering::SeqCst);
+        build_webview(app, "canli", Some(rota));
+        let nesil = CANLI_NESIL.fetch_add(1, std::sync::atomic::Ordering::SeqCst) + 1;
+        let h = app.clone();
+        std::thread::spawn(move || {
+            std::thread::sleep(std::time::Duration::from_secs(600));
+            if let Some(w) = h.get_webview_window("canli") {
+                if CANLI_NESIL.load(std::sync::atomic::Ordering::SeqCst) == nesil && !w.is_visible().unwrap_or(true) {
+                    let _ = w.destroy();
+                }
+            }
+        });
+    }
+    #[cfg(target_os = "macos")]
+    let _ = (app, rota);
+}
+
 /// Bekleyen canlı pencereyi gösterir ve yereli gizler (bir kere).
 #[cfg(not(target_os = "macos"))]
 fn canli_goster(app: &AppHandle) {
@@ -350,7 +397,20 @@ fn canli_goster(app: &AppHandle) {
 #[tauri::command]
 fn canli_hazir(app: AppHandle) {
     #[cfg(not(target_os = "macos"))]
-    canli_goster(&app);
+    {
+        let ilk = !CANLI_YUKLENDI.swap(true, std::sync::atomic::Ordering::SeqCst);
+        if ilk {
+            if let Some(rota) = CANLI_SONRAKI.lock().unwrap().take() {
+                // Isıtılmış pencere başka bir ekranla açılmıştı; asıl istenen ekrana geçsin, o hazır
+                // olunca (yine canli_hazir) öne gelir.
+                if let Some(w) = app.get_webview_window("canli") {
+                    let _ = w.emit("canli-git", rota);
+                    return;
+                }
+            }
+        }
+        canli_goster(&app);
+    }
     #[cfg(target_os = "macos")]
     let _ = app;
 }

@@ -78,6 +78,9 @@ export global Kabuk {
 
     callback gorunum-sec(int);
     callback sohbet-ac();
+    // Fare sohbet/etkinlik/ayarlar satırının üstüne gelince: o ekranın penceresi arkada kurulmaya başlasın,
+    // tıklayınca beklemeden gelsin.
+    callback isit(string);
     callback klasor-sec(string);
     callback paylas();
     callback ekip-sec(string);
@@ -217,6 +220,7 @@ component NavSatir inherits Rectangle {
     in property <bool> aktif;
     in property <string> rozet: "";
     callback tik();
+    callback ustunde();
     height: 37px;
     border-radius: 8px;
     background: aktif ? #ffffff0f : ta.has-hover ? #ffffff0d : transparent;
@@ -229,7 +233,11 @@ component NavSatir inherits Rectangle {
         Text { text: yazi; color: aktif || ta.has-hover ? Tema.text : Tema.muted; font-size: 14px; vertical-alignment: center; horizontal-stretch: 1; }
         if rozet != "": Rozet { y: (parent.height - 18px) / 2; yazi: rozet; }
     }
-    ta := TouchArea { mouse-cursor: pointer; clicked => { tik(); } }
+    ta := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { tik(); }
+        changed has-hover => { if (self.has-hover) { ustunde(); } }
+    }
 }
 
 // Klasör satırı ve "···" menüsü (FolderMenu)
@@ -490,9 +498,10 @@ export component KenarCubugu inherits Rectangle {
                 aktif: false;
                 rozet: Kabuk.okunmamis > 0 ? (Kabuk.anilma ? "@ " : "") + Kabuk.okunmamis : "";
                 tik => { Kabuk.sohbet-ac(); }
+                ustunde => { Kabuk.isit("sohbet"); }
             }
-            NavSatir { ikon: Ikonlar.activity; yazi: Dil.t("Etkinlik"); aktif: Kabuk.gorunum == 2; tik => { Kabuk.gorunum-sec(2); } }
-            NavSatir { ikon: Ikonlar.ayarlar; yazi: Dil.t("Ayarlar"); aktif: Kabuk.gorunum == 3; tik => { Kabuk.gorunum-sec(3); } }
+            NavSatir { ikon: Ikonlar.activity; yazi: Dil.t("Etkinlik"); aktif: Kabuk.gorunum == 2; tik => { Kabuk.gorunum-sec(2); } ustunde => { Kabuk.isit("etkinlik"); } }
+            NavSatir { ikon: Ikonlar.ayarlar; yazi: Dil.t("Ayarlar"); aktif: Kabuk.gorunum == 3; tik => { Kabuk.gorunum-sec(3); } ustunde => { Kabuk.isit("ayarlar"); } }
         }
         Rectangle { height: 8px; }
         HorizontalLayout {

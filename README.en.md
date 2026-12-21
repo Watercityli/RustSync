@@ -14,7 +14,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Watercityli/rustsync/releases/latest"><img src="https://img.shields.io/badge/version-0.9.52-5b8cff" alt="Version 0.9.52" /></a>
+  <a href="https://github.com/Watercityli/rustsync/releases/latest"><img src="https://img.shields.io/badge/version-0.9.53-5b8cff" alt="Version 0.9.53" /></a>
   <img src="https://img.shields.io/badge/platform-Windows%20%C2%B7%20Linux%20%C2%B7%20macOS%20%C2%B7%20Android-5b8cff" alt="Platform: Windows · Linux · macOS · Android" />
   <img src="https://img.shields.io/badge/core-Rust-dea584" alt="Core: Rust" />
   <img src="https://img.shields.io/badge/UI-Tauri%202%20%2B%20Svelte%205-24c8db" alt="UI: Tauri 2 + Svelte 5" />
@@ -58,6 +58,13 @@ Ask OneDrive to share a single project folder and it starts backing up your Desk
 <summary><b>New in 0.9</b></summary>
 
 <details open>
+<summary><b>0.9.53</b></summary>
+
+- ⚡ **Chat opens fast the first time too:** Hovering **Chat**, **Activity** or **Settings** in the left menu starts building that screen's window quietly in the background, so it's usually ready by the time you click. If you don't click, it closes after 10 minutes. This warm-up is off in low-memory mode.
+
+</details>
+
+<details>
 <summary><b>0.9.52</b></summary>
 
 - 🪟 **Switching screens feels like one window:** Opening chat, settings or the voice screen looked like one window closing and another opening. Now neither window closes; it's hidden and waits, so coming back is instant instead of being built from scratch. Windows' open/close animation is off for these windows, and the new screen comes to the front once it's ready, so there's no white flash or desktop in between. A hidden window that isn't used for 10 minutes closes to give memory back (in low-memory mode it closes right away as before).
@@ -991,7 +998,7 @@ rustsync/
 
 ## Status
 
-Version **0.9.52**. More than 200 automated tests run on Linux, Windows and macOS for every push, and the Windows, Linux, macOS and Android apps are built on every push too. What they verify:
+Version **0.9.53**. More than 200 automated tests run on Linux, Windows and macOS for every push, and the Windows, Linux, macOS and Android apps are built on every push too. What they verify:
 
 - **Data integrity:** Every kind of file (binary, empty, large, Unicode-named, paths over 260 characters) arrives bit for bit. A transfer cut off midway completes intact after the app reopens. Simultaneous edits are never lost; an update to a locked file on Windows is written once the lock is released.
 - **Sync:** Merging, conflicts, interrupted and concurrent syncs, syncing after old versions are cleaned up, randomized stress tests on 2 and 3 devices (everyone converges, no version is lost) and end-to-end team sync between three engines over a real network. The stress tests can run with more scenarios on demand (`FUZZ_SEEDS=1000 cargo test --release -p rustsync-core --test fuzz`).

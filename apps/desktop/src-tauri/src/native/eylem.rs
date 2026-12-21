@@ -316,6 +316,7 @@ pub fn bagla(p: &AnaPencere, m: &Modeller) {
         })
     });
     k.on_sohbet_ac(|| durumla(sohbet_ac));
+    k.on_isit(|rota| crate::canli_isit(app(), rota.as_str()));
     k.on_klasor_sec(|id| {
         if let Some(id) = uuid(&id) {
             durumla(move |d| d.sec(id));
