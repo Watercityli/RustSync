@@ -62,6 +62,7 @@ Ask OneDrive to share a single project folder and it starts backing up your Desk
 
 - 🪟 **Switching screens feels like one window:** Opening chat, settings or the voice screen looked like one window closing and another opening. Now neither window closes; it's hidden and waits, so coming back is instant instead of being built from scratch. Windows' open/close animation is off for these windows, and the new screen comes to the front once it's ready, so there's no white flash or desktop in between. A hidden window that isn't used for 10 minutes closes to give memory back (in low-memory mode it closes right away as before).
 - 📱 **Phone screen aspect:** When sharing a phone's screen the navigation bar wasn't counted, so the picture's aspect was slightly off and remote taps could land a little off. The real screen size is used now.
+- 🧹 **Main area fade removed:** The fade added in 0.9.50 so cards softly disappear at the top while scrolling could also clip dropdowns, the right-click menu and confirmation windows at the edge of the main area. It's gone.
 
 </details>
 

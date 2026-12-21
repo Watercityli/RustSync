@@ -60,6 +60,7 @@ OneDrive'a tek bir proje klasörünü paylaştırmak isterken o Masaüstü'nü, 
 
 - 🪟 **Ekranlar arası geçiş tek pencere gibi:** Sohbete, ayarlara ya da ses ekranına girerken bir pencere kapanıp yenisi açılıyor gibi görünüyordu. Artık iki pencere de kapanmıyor, gizlenip bekliyor: geri dönüşte baştan kurulmuyor, anında geliyor. Windows'un pencere açılış/kapanış animasyonu bu pencerelerde kapalı, yeni ekran da hazır olunca öne geliyor; arada beyaz parlama ya da masaüstü görünmüyor. Gizli bekleyen pencere 10 dakika kullanılmazsa kapanıyor, bellek geri dönüyor (düşük bellek modunda eskisi gibi hemen kapanıyor).
 - 📱 **Telefon ekranının oranı:** Telefon ekranını paylaşırken gezinme çubuğu hesaba katılmadığı için görüntünün oranı biraz kayıyordu, uzaktan kontrolde dokunuşlar da biraz yanlış yere düşebiliyordu. Artık gerçek ekran boyutu kullanılıyor.
+- 🧹 **Ana alandaki solma geri alındı:** 0.9.50'de kaydırırken kartların üstü yumuşakça kaybolsun diye eklenen solma, ana alandaki açılır listeleri, sağ tık menüsünü ve onay pencerelerini de kenarda kesebiliyordu. Kaldırıldı.
 
 </details>
 
