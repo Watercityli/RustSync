@@ -917,6 +917,8 @@ impl Engine {
     /// otomatik senkronlu klasörlerde kaçırılanı al.
     pub async fn resume(&self) {
         self.inner.net.network_changed().await;
+        // Durum turu yeni döndüyse 5 sn beklemesin: telefon öne gelince üyeler onu hemen çevrim içi görsün.
+        announce_now(&self.inner);
         self.inner.presence_wake.notify_one();
         self.inner.on_came_online();
     }
