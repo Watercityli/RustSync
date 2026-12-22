@@ -35,18 +35,27 @@
 
   // Bas-konuş tuşu atama: düğmeye bas, sonra istediğin tuşa (ya da farenin yan tuşuna) bas.
   let binding = $state(false);
+  // Dinleme sürerken ekran kapanırsa (başka sekmeye geçince) dinleyiciler pencerede kalıyordu: sonra
+  // sohbette yazdığın ilk harf bas-konuş tuşu oluyor ve harf yutuluyordu. Artık ekranla birlikte kapanıyor.
+  let stopBind: (() => void) | null = null;
+  onDestroy(() => stopBind?.());
   function keyName(e: KeyboardEvent) {
     if (e.code === "Space") return t("Boşluk");
     if (e.key.length === 1) return e.key.toLocaleUpperCase("tr");
     return e.key;
   }
   function startBind() {
+    stopBind?.();
     binding = true;
+    let timer: ReturnType<typeof setTimeout> | undefined;
     const done = () => {
       binding = false;
+      clearTimeout(timer);
       window.removeEventListener("keydown", onKey, true);
       window.removeEventListener("mousedown", onMouse, true);
+      stopBind = null;
     };
+    stopBind = done;
     const onKey = (e: KeyboardEvent) => {
       e.preventDefault();
       e.stopPropagation();
@@ -54,13 +63,14 @@
       done();
     };
     const onMouse = (e: MouseEvent) => {
-      if (e.button !== 3 && e.button !== 4) return;
+      // Başka bir yere normal tıklamak atamayı bırakır (tuş beklemeye devam etmesin).
+      if (e.button !== 3 && e.button !== 4) return done();
       e.preventDefault();
       voice.update({ pttVk: e.button === 3 ? 5 : 6, pttLabel: e.button === 3 ? t("Fare yan tuşu 1") : t("Fare yan tuşu 2") });
       done();
     };
     // Düğmenin kendi tıklaması yakalanmasın diye bir sonraki turda dinlemeye başla.
-    setTimeout(() => {
+    timer = setTimeout(() => {
       window.addEventListener("keydown", onKey, true);
       window.addEventListener("mousedown", onMouse, true);
     });
