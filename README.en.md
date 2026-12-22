@@ -60,7 +60,7 @@ Ask OneDrive to share a single project folder and it starts backing up your Desk
 <details open>
 <summary><b>0.9.92</b></summary>
 
-- 🗂️ **All folder tabs are visible:** With the member panel open, the "Deleted" tab was cut off on the right. Tabs now tighten their spacing when they don't fit. Also, going from a folder's Overview to Files moved the header buttons 10 px to the left; they now stay put.
+- 🗂️ **All folder tabs are visible:** With the member panel open, the "Deleted" tab was cut off on the right. Tabs now tighten their spacing when they don't fit. Also, going from a folder's General tab to Files moved the header buttons 10 px to the left; they now stay put.
 
 </details>
 
