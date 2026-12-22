@@ -198,6 +198,13 @@ pub fn screen_self_view(state: tauri::State<'_, NativeShare>, on_frame: Channel<
     state.request_key();
 }
 
+/// Kendi yayınını izlerken görüntü bozuldu: kendi kodlayıcımızdan anahtar kare iste. (`screen_request_key`
+/// izlediğimiz kişiye gidiyordu; kendi yayınımızda bir işe yaramıyordu.)
+#[tauri::command]
+pub fn screen_self_key(state: tauri::State<'_, NativeShare>) {
+    state.request_key();
+}
+
 /// Kendi yayınını izleme kapanınca: kimse izlemiyorsa kodlayıcı da dinlenir.
 #[tauri::command]
 pub fn screen_self_view_off(state: tauri::State<'_, NativeShare>) {

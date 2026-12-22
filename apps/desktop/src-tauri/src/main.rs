@@ -795,6 +795,7 @@ fn main() {
             share::screen_audio_send,
             share::screen_self_view,
             share::screen_self_view_off,
+            share::screen_self_key,
             commands::get_local_exclude,
             commands::set_local_exclude,
             commands::lock_file,

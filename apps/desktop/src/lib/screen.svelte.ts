@@ -338,7 +338,11 @@ class Screen {
       const d = this.selfDecoder;
       if (!d || b.length < 10) return;
       const key = b[0] === 1;
-      if (this.selfWaitKey && !key) return;
+      if (this.selfWaitKey && !key) {
+        // Kendi yayınını izlerken de: anahtar kare beklerken isteği tekrarla, düzenli kareyi bekleme.
+        this.askSelfKey();
+        return;
+      }
       if (d.state !== "configured") {
         // Hata sonrası çözücü kapandıysa baştan kur.
         this.openSelf();
@@ -348,7 +352,7 @@ class Screen {
       // atıyoruz ama o zaman temiz bir anahtar kareye kadar bekliyoruz.
       if (d.decodeQueueSize > 10 && !key) {
         this.selfWaitKey = true;
-        invoke("screen_request_key").catch(() => {});
+        this.askSelfKey();
         return;
       }
       const ts = Number(new DataView(b.buffer, b.byteOffset + 1, 8).getBigUint64(0));
@@ -357,6 +361,7 @@ class Screen {
         if (key) this.selfWaitKey = false;
       } catch {
         this.selfWaitKey = true;
+        this.askSelfKey();
       }
     };
     await invoke("screen_self_view", { onFrame: ch }).catch(() => {});
@@ -462,6 +467,14 @@ class Screen {
   codecFor: (peer: string) => string | null = () => null;
 
   private lastKeyAsk = 0;
+  private lastSelfKeyAsk = 0;
+  /** Kendi yayınımız için anahtar kare: istek kendi kodlayıcımıza gider. En sık 700 ms'de bir. */
+  private askSelfKey() {
+    const now = performance.now();
+    if (now - this.lastSelfKeyAsk < 700) return;
+    this.lastSelfKeyAsk = now;
+    invoke("screen_self_key").catch(() => {});
+  }
   /** Anahtar kare bekliyorsak isteği tekrarla: ilk istek ya da cevabı yolda kaybolursa 4 saniyelik
    *  düzenli anahtar kareyi beklemek "donma" gibi görünüyordu. En sık 700 ms'de bir. */
   private askKey() {

@@ -240,7 +240,12 @@ class Camera {
   private decode(peer: string, key: boolean, ts: number, data: Uint8Array) {
     const r = this.remotes.get(peer);
     if (!r) return;
-    if (r.waitKey && !key) return;
+    if (r.waitKey && !key) {
+      // Ekrandaki gibi: ilk istek ya da cevabı yolda kaybolduysa birkaç saniyelik düzenli anahtar kareyi
+      // beklemek kamerayı donmuş gösteriyordu. İsteği tekrarla (en sık yarım saniyede bir).
+      this.askKey(peer, r);
+      return;
+    }
     const codec = this.codecFor(peer) ?? "vp8";
     if (!r.dec || r.codec !== codec || r.dec.state !== "configured") {
       this.closeDecoder(r);
