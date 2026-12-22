@@ -142,8 +142,9 @@ export component Dugme inherits Rectangle {
     border-width: tur == 1 || tur == 4 ? 0px : 1px;
     border-color: tur == 2 ? (uzerinde ? Tema.accent : #5b8cff80) : (uzerinde ? Tema.line-strong : Tema.line);
     HorizontalLayout {
-        padding-left: kucuk ? 10px : 14px;
-        padding-right: kucuk ? 10px : 14px;
+        // webdeki mavi düğmenin 1 px'lik görünmez çerçevesi var; çerçevesiz düğmede o 1 px'i boşluğa ekliyoruz
+        padding-left: (kucuk ? 10px : 14px) + (tur == 1 ? 1px : 0px);
+        padding-right: (kucuk ? 10px : 14px) + (tur == 1 ? 1px : 0px);
         spacing: 7px;
         alignment: center;
         if ikon != "": Ikon {
@@ -194,7 +195,11 @@ export component Anahtar inherits Rectangle {
     height: 22px;
     border-radius: 11px;
     opacity: etkin ? 1 : 0.45;
-    background: acik ? Tema.accent : #ffffff1f;
+    // Web'deki anahtarın aynısı (koyu oluk, gri top; açıkken mavi geçiş, beyaz top, içinde tik).
+    // Eskiden düz renkliydi, sohbet ya da Dosyalar'a geçince anahtar değişmiş gibi görünüyordu.
+    background: acik ? @linear-gradient(180deg, #6f9bff 0%, #4a78ec 100%) : #1a2030;
+    border-width: acik ? 0px : 1px;
+    border-color: #ffffff0f;
     animate background { duration: 150ms; }
     Rectangle {
         x: acik ? parent.width - 19px : 3px;
@@ -202,8 +207,18 @@ export component Anahtar inherits Rectangle {
         width: 16px;
         height: 16px;
         border-radius: 8px;
-        background: #ffffff;
+        background: acik ? #ffffff : @linear-gradient(180deg, #d9deea 0%, #aab3c6 100%);
         animate x { duration: 150ms; easing: ease-out; }
+        if acik: Path {
+            width: 16px;
+            height: 16px;
+            viewbox-width: 16;
+            viewbox-height: 16;
+            commands: "M 5.2 8.3 L 7.2 10.2 L 10.9 6.2";
+            stroke: #4a78ec;
+            stroke-width: 1.6px;
+            fill: transparent;
+        }
     }
     TouchArea {
         mouse-cursor: pointer;

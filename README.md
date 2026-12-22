@@ -58,7 +58,7 @@ OneDrive'a tek bir proje klasörünü paylaştırmak isterken o Masaüstü'nü, 
 <details open>
 <summary><b>0.9.92</b></summary>
 
-- 🗂️ **Klasörün sekmelerinin hepsi görünüyor:** Üye paneli açıkken "Silinenler" sekmesi sağda dışarıda kalıyordu. Sekmeler artık sığmazlarsa aralarını daraltıyor. Bir de klasörün Genel sekmesinden Dosyalar'a geçince başlıktaki düğmeler 10 px sola kayıyordu; artık yerinde duruyor.
+- 🗂️ **Klasörün sekmelerinin hepsi görünüyor:** Üye paneli açıkken "Silinenler" sekmesi sağda dışarıda kalıyordu. Sekmeler artık sığmazlarsa aralarını daraltıyor. Bir de klasörün Genel sekmesinden Dosyalar'a geçince başlıktaki düğmeler 10 px sola kayıyordu; artık yerinde duruyor. Otomatik senkron anahtarı da iki ekranda aynı görünüyor.
 
 </details>
 
