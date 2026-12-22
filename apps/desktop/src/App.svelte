@@ -693,6 +693,9 @@
   .side-head h3 { font-family: inherit; font-size: 12.5px; color: var(--faint); font-weight: 600; letter-spacing: 0.01em; }
   .side-head.sub { margin-top: 14px; }
   .icon-btn { width: 26px; height: 26px; padding: 0; display: grid; place-items: center; border-radius: 7px; color: var(--muted); }
+  /* "Klasörler" başlığındaki artı da yereldeki gibi çerçevesiz. */
+  .side-head .icon-btn { width: 24px; height: 24px; margin: 1px 0; border-color: transparent; background: transparent; }
+  .side-head .icon-btn:hover { background: rgba(255, 255, 255, 0.07); color: var(--text); }
   .list { display: flex; flex-direction: column; gap: 2px; }
   .chan-row { position: relative; display: flex; align-items: center; border-radius: 8px; color: var(--muted); }
   .chan-row:hover { color: var(--text); background: rgba(255, 255, 255, 0.045); }
@@ -720,8 +723,10 @@
   .tag { font-size: 10.5px; color: var(--muted); border: 1px solid var(--line); border-radius: 6px; padding: 0 5px; }
   .join { display: flex; align-items: center; gap: 8px; padding: 7px 10px; border-radius: 8px; border: 1px dashed var(--line); }
   .grow { flex: 1; min-height: 8px; }
-  .addrow { display: flex; align-items: center; gap: 9px; padding: 8px 10px; border: 1px dashed rgba(255, 255, 255, 0.14); background: transparent; color: var(--muted); border-radius: 8px; }
-  .addrow:hover { color: var(--text); border-color: rgba(91, 140, 255, 0.5); }
+  /* Yereldeki (Slint) kenar çubuğuyla birebir aynı dursun: sohbete geçince bu düğme şekil değiştirince
+     pencere değişmiş gibi hissettiriyordu. Slint'te kesik çizgi yok, o yüzden ikisi de düz çizgili. */
+  .addrow { display: flex; align-items: center; justify-content: center; gap: 8px; height: 38px; padding: 0 10px; border: 1px solid var(--line); background: transparent; color: var(--muted); border-radius: 8px; }
+  .addrow:hover { background: transparent; border-color: var(--line-strong); }
   .tb-toggle { height: 26px; padding: 0 10px; display: inline-flex; gap: 7px; align-items: center; font-size: 12.5px; border: 1px solid transparent; background: transparent; border-radius: 8px; color: var(--muted); }
   .tb-toggle:hover:not(:disabled) { color: var(--text); background: rgba(255, 255, 255, 0.05); }
   .tb-toggle.on { color: var(--text); background: rgba(255, 255, 255, 0.045); border-color: var(--line); }

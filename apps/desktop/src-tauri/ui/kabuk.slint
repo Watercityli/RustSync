@@ -595,21 +595,28 @@ export component BaslikCubugu inherits Rectangle {
         Image { source: @image-url("logo.png"); width: 18px; height: 18px; y: (parent.height - 18px) / 2; }
         Text { text: "RustSync"; color: Tema.text; font-family: Tema.display; font-weight: 600; font-size: 14px; vertical-alignment: center; }
     }
+    // Ölçüler canlı penceredeki (web) başlıkla birebir: sohbete geçerken düğmeler 30 px kayıyordu, pencere
+    // değişmiş gibi görünüyordu. Aralık 8, üye düğmesi 38x26, sürüm hapı 24 boyunda ve noktalı, sağda 8 boşluk.
     HorizontalLayout {
         alignment: end;
-        spacing: 6px;
-        if uye-dugmesi: IkonDugme {
-            y: (parent.height - 28px) / 2;
-            ikon: Ikonlar.users;
-            acik: Kabuk.uyeler-acik;
-            tik => { Kabuk.uyeler-acik = !Kabuk.uyeler-acik; }
+        spacing: 8px;
+        if uye-dugmesi: Rectangle {
+            y: (parent.height - 26px) / 2;
+            width: 38px;
+            height: 26px;
+            border-radius: 8px;
+            border-width: 1px;
+            border-color: Kabuk.uyeler-acik ? Tema.line : transparent;
+            background: Kabuk.uyeler-acik ? Tema.glass : ut.has-hover ? #ffffff0d : transparent;
+            Ikon { yol: Ikonlar.users; boy: 16px; renk: Kabuk.uyeler-acik ? Tema.signal : ut.has-hover ? Tema.text : Tema.muted; }
+            ut := TouchArea { mouse-cursor: pointer; clicked => { Kabuk.uyeler-acik = !Kabuk.uyeler-acik; } }
         }
         if Kabuk.guncelleme-tur > 0: Rectangle {
-            y: (parent.height - 26px) / 2;
-            height: 26px;
-            width: gl.preferred-width + 18px;
-            border-radius: 13px;
-            background: Kabuk.guncelleme-tur == 1 ? (gt.has-hover ? #5b8cff40 : #5b8cff26) : #ffffff0a;
+            y: (parent.height - 24px) / 2;
+            height: 24px;
+            width: gl.preferred-width + 20px;
+            border-radius: 12px;
+            background: Kabuk.guncelleme-tur == 1 ? (gt.has-hover ? #5b8cff40 : #5b8cff26) : #ffffff06;
             border-width: 1px;
             border-color: Kabuk.guncelleme-tur == 1 ? #5b8cff80 : Kabuk.guncelleme-tur == 5 ? #f8717166 : Tema.line;
             clip: true;
@@ -619,16 +626,30 @@ export component BaslikCubugu inherits Rectangle {
                 background: #5b8cff33;
             }
             gl := HorizontalLayout {
-                x: 9px;
+                x: 10px;
                 spacing: 7px;
                 if Kabuk.guncelleme-tur == 1: Rectangle { y: (parent.height - 7px) / 2; width: 7px; height: 7px; border-radius: 4px; background: Tema.accent; }
                 if Kabuk.guncelleme-tur == 3 || Kabuk.guncelleme-tur == 4: Donen { y: (parent.height - 12px) / 2; boy: 12px; }
-                Text { text: Kabuk.guncelleme-yazi; color: Kabuk.guncelleme-tur == 1 ? Tema.signal : Kabuk.guncelleme-tur == 5 ? Tema.bad : Tema.muted; font-size: 12px; font-weight: 600; vertical-alignment: center; }
+                if Kabuk.guncelleme-tur == 5 || Kabuk.guncelleme-tur == 6: Rectangle {
+                    y: (parent.height - 6px) / 2;
+                    width: 6px;
+                    height: 6px;
+                    border-radius: 3px;
+                    background: Kabuk.guncelleme-tur == 5 ? Tema.bad : Tema.faint;
+                    opacity: Kabuk.guncelleme-tur == 5 ? 1 : 0.55;
+                }
+                Text {
+                    text: Kabuk.guncelleme-yazi;
+                    color: Kabuk.guncelleme-tur == 1 ? Tema.signal : Kabuk.guncelleme-tur == 5 ? Tema.bad : Kabuk.guncelleme-tur == 6 || Kabuk.guncelleme-tur == 3 ? (gt.has-hover ? Tema.muted : Tema.faint) : Tema.muted;
+                    font-size: 11.5px;
+                    font-weight: 550;
+                    vertical-alignment: center;
+                }
             }
             gt := TouchArea { mouse-cursor: pointer; clicked => { Kabuk.guncelleme-tik(); } }
         }
         Rectangle {
-            width: wc.preferred-width + 8px;
+            width: wc.preferred-width + 12px;
             Rectangle {
                 x: 4px;
                 y: (parent.height - self.height) / 2;

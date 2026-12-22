@@ -88,7 +88,7 @@
   }
 </script>
 
-<div class="voice">
+<div class="voice" class:card={!voice.joined}>
   <button class="chan" class:on={voice.joined} onclick={() => (voice.joined ? null : join())} disabled={voice.joining} title={voice.joined ? t("Ses kanalındasın") : t("Ses kanalına katıl")}>
     <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 6h2.5L9 3v10L5.5 10H3z" fill="currentColor" /><path d="M11.5 5.5a3.5 3.5 0 0 1 0 5M13.2 3.8a6 6 0 0 1 0 8.4" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" /></svg>
     <span class="name">{t("Ses kanalı")}</span>
@@ -234,6 +234,12 @@
   .chan.on { color: var(--text); }
   .name { flex: 1; }
   .join { font-size: 12px; color: var(--accent); font-weight: 600; }
+  /* Sese girmeden önce yereldeki ses kutusuyla aynı görünsün (çerçeveli kart); sohbete geçince kutu
+     kaybolup yazı kayınca pencere değişti sanılıyordu. */
+  .voice.card { padding: 8px; border-radius: 10px; background: var(--glass); border: 1px solid var(--line); }
+  .voice.card .chan { height: 30px; padding: 0 6px; border-radius: 7px; color: var(--text); font-size: 13.5px; font-weight: 500; }
+  .voice.card .chan svg { color: var(--muted); }
+  .voice.card .join { font-size: 12.5px; color: var(--signal); }
   ul { list-style: none; margin: 0 0 4px; padding: 0 0 0 26px; display: flex; flex-direction: column; gap: 6px; }
   li { display: flex; flex-direction: column; min-width: 0; font-size: 13px; color: var(--muted); }
   .person { all: unset; display: flex; align-items: center; gap: 8px; cursor: pointer; border-radius: 6px; padding: 1px 4px 1px 0; }
