@@ -8,6 +8,10 @@ import { isClick } from "./voicefx";
 const RATE = 48000;
 /** Bluetooth kulaklığın eller serbest mikrofonu (açılınca kulaklık telefon kalitesine düşer). */
 export const BT_MIC = /bluetooth|hands-?free|eller serbest/i;
+/** Mikrofon olmayan kayıt aygıtları (bilgisayarın kendi sesini kaydeden "Stereo Karışımı" ve sanal kablolar).
+ *  Mikrofon yerine bunlar açılırsa karşı taraf senin duyduğun her şeyi duyar. */
+export const LOOPBACK = /stereo mix|stereo karışımı|what u hear|loopback|cable output|virtual|sanal/i;
+export const MIC_WORD = /mikrofon|microphone|\bmic\b|dizi|array/i;
 const FRAME = 960; // 20 ms
 const KEY = "rustsync.voice";
 // OtonomSync dönemindeki anahtar; ayarlar kaybolmasın diye bir kez taşınır.
@@ -366,7 +370,8 @@ class VoiceState {
       try {
         const devs = (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === "audioinput");
         const def = devs.find((d) => d.deviceId === "default")?.label ?? "";
-        const alt = devs.find((d) => d.deviceId && d.deviceId !== "default" && d.deviceId !== "communications" && d.label && !BT_MIC.test(d.label));
+        const ok = devs.filter((d) => d.deviceId && d.deviceId !== "default" && d.deviceId !== "communications" && d.label && !BT_MIC.test(d.label) && !LOOPBACK.test(d.label));
+        const alt = ok.find((d) => MIC_WORD.test(d.label)) ?? ok[0];
         if (BT_MIC.test(def) && alt) {
           tries.unshift({ deviceId: { exact: alt.deviceId }, ...proc, channelCount: 1, sampleRate: RATE }, { deviceId: { exact: alt.deviceId }, ...proc });
           this.btAvoided = alt.label;
@@ -380,7 +385,9 @@ class VoiceState {
       const others = (await navigator.mediaDevices.enumerateDevices()).filter(
         (d) => d.kind === "audioinput" && d.deviceId && d.deviceId !== "default" && d.deviceId !== s.inputId,
       );
-      others.sort((a, b) => Number(BT_MIC.test(a.label)) - Number(BT_MIC.test(b.label)));
+      // Sıra: gerçek mikrofonlar, sonra Bluetooth kulaklığınki, en son bilgisayarın sesini kaydedenler.
+      const rank = (l: string) => (LOOPBACK.test(l) ? 2 : BT_MIC.test(l) ? 1 : 0);
+      others.sort((a, b) => rank(a.label) - rank(b.label));
       for (const d of others) tries.push({ deviceId: { exact: d.deviceId } });
     } catch {}
     let last: unknown = null;

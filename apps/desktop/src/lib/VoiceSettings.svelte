@@ -3,7 +3,7 @@
   import Secim from "./Secim.svelte";
   import { api, type VoicePeerStats } from "./api";
   import { app } from "./state.svelte";
-  import { voice, BT_MIC } from "./voice.svelte";
+  import { voice, BT_MIC, LOOPBACK, MIC_WORD } from "./voice.svelte";
   import Avatar from "./Avatar.svelte";
   import { t } from "./i18n.svelte";
 
@@ -85,7 +85,9 @@
   // Açık olan mikrofona bak: seçilen açılamayınca başkası açılmış olabilir.
   const micLabel = $derived((live && voice.activeMic) || (voice.inputs.find((d) => d.id === s.inputId)?.label ?? ""));
   const btMic = $derived(BT.test(micLabel));
-  const altMic = $derived(voice.inputs.find((d) => d.id !== "default" && d.id !== "communications" && !BT.test(d.label)));
+  // "Stereo Karışımı" gibi bilgisayarın sesini kaydedenleri mikrofon diye önerme.
+  const altMics = $derived(voice.inputs.filter((d) => d.id !== "default" && d.id !== "communications" && !BT.test(d.label) && !LOOPBACK.test(d.label)));
+  const altMic = $derived(altMics.find((d) => MIC_WORD.test(d.label)) ?? altMics[0]);
 </script>
 
 {#if voice.btAvoided && live}
