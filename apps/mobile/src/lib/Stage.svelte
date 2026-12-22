@@ -334,8 +334,10 @@
   let full = $state(false);
   let focus = $state<string | null>(null);
   const focusCam = $derived(focus === "me" ? (camera.on ? "me" : null) : focus && cams.some((c) => c.id === focus) ? focus : null);
+  // Yön ayrı bir değer: her durum güncellemesinde (cur yenileniyor) Android'e boşuna tam ekran ve
+  // yön isteği gitmesin, sadece gerçekten değişince gitsin.
+  const wide = $derived(focusCam ? true : !!cur?.screen && cur.screen.width > cur.screen.height);
   $effect(() => {
-    const wide = focusCam ? true : !!cur?.screen && cur.screen.width > cur.screen.height;
     setFullscreen(full, wide);
   });
   $effect(() => () => setFullscreen(false, false));

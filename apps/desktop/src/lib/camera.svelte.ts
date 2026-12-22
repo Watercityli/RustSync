@@ -250,9 +250,11 @@ class Camera {
     if (!r.dec || r.codec !== codec || r.dec.state !== "configured") {
       this.closeDecoder(r);
       try {
-        const d = new VideoDecoder({
+        const d: VideoDecoder = new VideoDecoder({
           output: (f) => this.draw(peer, f),
           error: () => {
+            // Eski çözücünün geç gelen hatası yenisini kapatmasın.
+            if (r.dec !== d) return;
             this.closeDecoder(r);
             this.askKey(peer, r);
           },

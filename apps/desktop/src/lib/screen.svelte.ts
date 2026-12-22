@@ -317,25 +317,34 @@ class Screen {
     this.miniCtx = canvas?.getContext("2d", { alpha: false, desynchronized: true }) ?? null;
   }
 
-  private async openSelf() {
-    this.closeSelf();
+  /** Kendi yayınımız için çözücü. Hata verirse hemen temiz anahtar kare istiyor. */
+  private makeSelfDecoder(): VideoDecoder | null {
     try {
-      const d = new VideoDecoder({
+      const d: VideoDecoder = new VideoDecoder({
         output: (f) => this.drawSelf(f),
         error: () => {
+          if (this.selfDecoder !== d) return;
           this.selfWaitKey = true;
+          this.askSelfKey();
         },
       });
       d.configure({ codec: SELF_CODEC, optimizeForLatency: true } as VideoDecoderConfig);
-      this.selfDecoder = d;
+      return d;
     } catch {
-      return;
+      return null;
     }
+  }
+
+  private async openSelf() {
+    this.closeSelf();
+    const first = this.makeSelfDecoder();
+    if (!first) return;
+    this.selfDecoder = first;
     this.selfWaitKey = true;
     const ch = new Channel<ArrayBuffer | number[]>();
     ch.onmessage = (m) => {
       const b = m instanceof ArrayBuffer ? new Uint8Array(m) : new Uint8Array(m);
-      const d = this.selfDecoder;
+      let d = this.selfDecoder;
       if (!d || b.length < 10) return;
       const key = b[0] === 1;
       if (this.selfWaitKey && !key) {
@@ -344,9 +353,12 @@ class Screen {
         return;
       }
       if (d.state !== "configured") {
-        // Hata sonrası çözücü kapandıysa baştan kur.
-        this.openSelf();
-        return;
+        // Hata sonrası çözücü kapandıysa sadece çözücüyü yeniden kuruyoruz ve bu anahtar kareyi hemen
+        // çözüyoruz. Eskiden bütün kendi-görüntü bağlantısı kapatılıp açılıyor, bu kare de çöpe gidiyordu;
+        // görüntü bir sonraki anahtar kareye kadar donuk kalıyordu.
+        const n = this.makeSelfDecoder();
+        if (!n) return;
+        this.selfDecoder = d = n;
       }
       // Ara kareyi atıp sonrakini çözmek görüntüyü bozuyordu (kayan, lekeli kareler). Çok gerideysek
       // atıyoruz ama o zaman temiz bir anahtar kareye kadar bekliyoruz.
@@ -445,9 +457,11 @@ class Screen {
     if (this.decoder && this.decCodec === codec && this.decoder.state === "configured") return true;
     this.closeDecoder();
     try {
-      const d = new VideoDecoder({
+      const d: VideoDecoder = new VideoDecoder({
         output: (f) => this.draw(f),
         error: () => {
+          // Eski bir çözücünün geç gelen hatası yenisini kapatmasın (ör. kodek değişince).
+          if (this.decoder !== d) return;
           // Bozuk akış: temiz anahtar kare iste.
           this.closeDecoder();
           this.waitingKey = true;
