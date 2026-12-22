@@ -64,7 +64,10 @@
     await app.reload();
     if (voice.error) app.notify(voice.error, "error");
     // Bluetooth kulaklığın mikrofonu açıldıysa kulaklık telefon kalitesine düşüyor; nedenini bir kere söyle.
-    else if (voice.joined && BT_MIC.test(voice.activeMic) && !btTold) {
+    else if (voice.joined && voice.btAvoided && !btTold) {
+      btTold = true;
+      app.notify(t("Bluetooth kulaklık net kalsın diye \"{mic}\" kullanılıyor. Kulaklığın mikrofonunu istersen Ses ayarlarında Giriş aygıtından seçebilirsin.", { mic: voice.btAvoided }));
+    } else if (voice.joined && BT_MIC.test(voice.activeMic) && !btTold) {
       btTold = true;
       app.notify(t("Bluetooth kulaklığın mikrofonu açık, bu yüzden Windows kulaklığı telefon kalitesine düşürdü. Ses ayarlarından bilgisayarın mikrofonunu seçersen kulaklık net kalır."));
     }

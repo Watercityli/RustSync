@@ -143,6 +143,8 @@ class VoiceState {
   sinkNote = $state<string | null>(null);
   /** Gerçekte açılan mikrofonun adı (seçilen açılamayınca başkası açılmış olabilir). */
   activeMic = $state("");
+  /** Bluetooth kulaklığın mikrofonu yerine kullanılan mikrofon (boşsa böyle bir değişiklik yok). */
+  btAvoided = $state("");
   meId = "";
   /** Bas-konuş tuşu şu an basılı mı (pencere içinden ya da Windows genelinden). */
   pttDown = $state(false);
@@ -355,6 +357,22 @@ class VoiceState {
       s.inputId !== "default" ? pick(s.inputId) : true,
     ];
     if (s.inputId !== "default") tries.push({ ...proc }, true);
+    // Mikrofon "Varsayılan" bırakılmışsa ve Windows'un varsayılanı Bluetooth kulaklığın mikrofonuysa (kulaklık
+    // bağlanınca Windows çoğu zaman bunu varsayılan yapıyor) başka bir mikrofon varken onu kullanıyoruz:
+    // kulaklığın mikrofonu açılınca Windows kulaklığı telefon moduna alıyor ve her ses boğuklaşıyor.
+    // Kulaklığın mikrofonunu isteyen Giriş aygıtından onu seçer; seçileni hep olduğu gibi kullanıyoruz.
+    this.btAvoided = "";
+    if (s.inputId === "default") {
+      try {
+        const devs = (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === "audioinput");
+        const def = devs.find((d) => d.deviceId === "default")?.label ?? "";
+        const alt = devs.find((d) => d.deviceId && d.deviceId !== "default" && d.deviceId !== "communications" && d.label && !BT_MIC.test(d.label));
+        if (BT_MIC.test(def) && alt) {
+          tries.unshift({ deviceId: { exact: alt.deviceId }, ...proc, channelCount: 1, sampleRate: RATE }, { deviceId: { exact: alt.deviceId }, ...proc });
+          this.btAvoided = alt.label;
+        }
+      } catch {}
+    }
     try {
       // Bluetooth kulaklığın "eller serbest" mikrofonu en sona: o mikrofon açılınca Windows kulaklığı telefon
       // moduna alıyor, kulaklıktaki her ses (oyun, müzik, konuşanlar) boğuk ve tek kanallı oluyor. Eskiden
@@ -426,6 +444,7 @@ class VoiceState {
     this.src?.disconnect();
     this.stream = stream;
     this.activeMic = stream.getAudioTracks()[0]?.label ?? "";
+    if (this.btAvoided && this.activeMic !== this.btAvoided) this.btAvoided = "";
     this.src = ctx.createMediaStreamSource(stream);
     this.src.connect(this.inGain);
     this.applyMonitor();

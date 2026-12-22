@@ -88,6 +88,9 @@
   const altMic = $derived(voice.inputs.find((d) => d.id !== "default" && d.id !== "communications" && !BT.test(d.label)));
 </script>
 
+{#if voice.btAvoided && live}
+  <p class="note small">{t("Bluetooth kulaklık net kalsın diye \"{mic}\" kullanılıyor. Kulaklığın mikrofonunu istersen Giriş aygıtından seç.", { mic: voice.btAvoided })}</p>
+{/if}
 {#if btMic}
   <div class="bt-note" role="note">
     <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10-5 5V2l5 5L7 17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" /></svg>

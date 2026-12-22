@@ -14,7 +14,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Watercityli/rustsync/releases/latest"><img src="https://img.shields.io/badge/version-0.9.87-5b8cff" alt="Version 0.9.87" /></a>
+  <a href="https://github.com/Watercityli/rustsync/releases/latest"><img src="https://img.shields.io/badge/version-0.9.88-5b8cff" alt="Version 0.9.88" /></a>
   <img src="https://img.shields.io/badge/platform-Windows%20%C2%B7%20Linux%20%C2%B7%20macOS%20%C2%B7%20Android-5b8cff" alt="Platform: Windows · Linux · macOS · Android" />
   <img src="https://img.shields.io/badge/core-Rust-dea584" alt="Core: Rust" />
   <img src="https://img.shields.io/badge/UI-Tauri%202%20%2B%20Svelte%205-24c8db" alt="UI: Tauri 2 + Svelte 5" />
@@ -58,6 +58,13 @@ Ask OneDrive to share a single project folder and it starts backing up your Desk
 <summary><b>New in 0.9</b></summary>
 
 <details open>
+<summary><b>0.9.88</b></summary>
+
+- 🎧 **Your computer's mic is used while a Bluetooth headset is connected:** If the microphone is left on "Default" and Windows' default mic is the Bluetooth headset's (Windows often does this when the headset connects), another mic is now used when one exists, so the headset stays stereo and clear. When you join voice the app says once which mic it's using. Anyone who wants the headset mic can pick it under Input device in voice settings; a mic you pick is always used as is.
+
+</details>
+
+<details>
 <summary><b>0.9.87</b></summary>
 
 - 🎧 **Bluetooth headsets no longer turn muffled in voice:** When the chosen mic couldn't open, the app tried the next one, which was sometimes the Bluetooth headset's own mic. Opening that mic makes Windows switch the headset to phone mode, so games, music and voices sounded muffled and mono. The headset mic is now the last resort. If it really is the one in use, the app says so once when you join, and Voice settings checks the mic actually in use (not just the selected one) and suggests another.
@@ -1242,7 +1249,7 @@ rustsync/
 
 ## Status
 
-Version **0.9.87**. More than 200 automated tests run on Linux, Windows and macOS for every push, and the Windows, Linux, macOS and Android apps are built on every push too. What they verify:
+Version **0.9.88**. More than 200 automated tests run on Linux, Windows and macOS for every push, and the Windows, Linux, macOS and Android apps are built on every push too. What they verify:
 
 - **Data integrity:** Every kind of file (binary, empty, large, Unicode-named, paths over 260 characters) arrives bit for bit. A transfer cut off midway completes intact after the app reopens. Simultaneous edits are never lost; an update to a locked file on Windows is written once the lock is released.
 - **Sync:** Merging, conflicts, interrupted and concurrent syncs, syncing after old versions are cleaned up, randomized stress tests on 2 and 3 devices (everyone converges, no version is lost) and end-to-end team sync between three engines over a real network. The stress tests can run with more scenarios on demand (`FUZZ_SEEDS=1000 cargo test --release -p rustsync-core --test fuzz`).
