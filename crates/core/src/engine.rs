@@ -1519,8 +1519,9 @@ impl Engine {
 
     pub async fn repo_size(&self, id: Uuid) -> Result<u64> {
         let f = self.inner.folder(id)?;
-        let store = f.store.lock().await;
-        Ok(store.repo_size_bytes())
+        // folder_size'daki gibi: kilit sadece yolu almak için, ölçüm kilit dışında.
+        let repo = f.store.lock().await.repo_dir();
+        Ok(tokio::task::spawn_blocking(move || crate::store::dir_size(&repo)).await?)
     }
 
     pub fn conflicts(&self, id: Uuid) -> Result<Vec<Conflict>> {

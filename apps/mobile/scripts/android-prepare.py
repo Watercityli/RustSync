@@ -1014,6 +1014,9 @@ class EkranServisi : Service() {
       setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, 2)
       if (cbr) setInteger(MediaFormat.KEY_BITRATE_MODE, MediaCodecInfo.EncoderCapabilities.BITRATE_MODE_CBR)
       setInteger(MediaFormat.KEY_PRIORITY, 0)
+      // Kodlayıcı kareyi biriktirmeden hemen versin (Android 11+; eski sürümler bu anahtarı yok sayıyor).
+      // Bazı telefonlar birkaç kare tutup toplu veriyordu, izleyende yayın kesik kesik akıyordu.
+      if (Build.VERSION.SDK_INT >= 30) setInteger(MediaFormat.KEY_LATENCY, 1)
       // Ekranda bir şey kıpırdamasa da arada kare gelsin; yeni izleyen boş ekranda kalmasın.
       setLong(MediaFormat.KEY_REPEAT_PREVIOUS_FRAME_AFTER, 300_000L)
     }
