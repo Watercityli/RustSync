@@ -236,7 +236,7 @@
   .join { font-size: 12px; color: var(--accent); font-weight: 600; }
   /* Sese girmeden önce yereldeki ses kutusuyla aynı görünsün (çerçeveli kart); sohbete geçince kutu
      kaybolup yazı kayınca pencere değişti sanılıyordu. */
-  .voice.card { padding: 8px; border-radius: 10px; background: var(--glass); border: 1px solid var(--line); }
+  .voice.card { padding: 7px; border-radius: 10px; background: var(--glass); border: 1px solid var(--line); }
   .voice.card .chan { height: 30px; padding: 0 6px; border-radius: 7px; color: var(--text); font-size: 13.5px; font-weight: 500; }
   .voice.card .chan svg { color: var(--muted); }
   .voice.card .join { font-size: 12.5px; color: var(--signal); }

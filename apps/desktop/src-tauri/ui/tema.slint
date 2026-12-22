@@ -262,6 +262,7 @@ export component Sekme inherits Rectangle {
     in property <string> rozet: "";
     // yan boşluk: web'de geniş pencerede 14, darda 10; geçişte sekmeler kaymasın diye aynısı
     in property <length> ic: 10px;
+    in property <length> boyut: 14px;
     callback tik();
     callback ustunde();
     height: 40px;
@@ -271,7 +272,7 @@ export component Sekme inherits Rectangle {
         padding-right: ic;
         alignment: center;
         if ikon != "": Ikon { y: (parent.height - 15px) / 2; yol: ikon; boy: 15px; renk: aktif ? Tema.accent : ta.has-hover ? Tema.text : Tema.muted; }
-        Text { text: yazi; color: aktif || ta.has-hover ? Tema.text : Tema.muted; font-size: 14px; vertical-alignment: center; }
+        Text { text: yazi; color: aktif || ta.has-hover ? Tema.text : Tema.muted; font-size: boyut; vertical-alignment: center; }
         if rozet != "": Rozet { y: (parent.height - self.height) / 2; yazi: rozet; }
     }
     if aktif: Rectangle { y: parent.height - 2px; height: 2px; background: Tema.accent; border-radius: 1px; }

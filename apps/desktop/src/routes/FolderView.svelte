@@ -44,6 +44,36 @@
     const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
     menu = { x: r.right - 236, y: r.bottom + 6 };
   }
+
+  // Sekmeler sığmazsa önce boşluklar daralıyor (14 → 10 → 7 px). Eskiden pencere genişliğine bakıyordu,
+  // üye paneli açıkken 1280 px'te bile "Silinenler" dışarıda kalıyordu. Artık sekme satırının kendi
+  // genişliğine bakıyor; yerel penceredeki sekmeler de aynı kuralla daralıyor, geçişte kaymasınlar.
+  let tabsEl = $state<HTMLElement>();
+  let sik = $state(0);
+  function sigdir() {
+    const el = tabsEl;
+    if (!el) return;
+    let s = 0;
+    for (; s < 2; s++) {
+      el.dataset.sik = String(s);
+      if (el.scrollWidth <= el.clientWidth + 1) break;
+    }
+    el.dataset.sik = String(s);
+    sik = s;
+  }
+  $effect(() => {
+    const el = tabsEl;
+    if (!el) return;
+    const ro = new ResizeObserver(() => sigdir());
+    ro.observe(el);
+    return () => ro.disconnect();
+  });
+  // çakışma rozeti çıkınca ya da dil değişince sekme genişliği değişiyor
+  $effect(() => {
+    void conflicts;
+    void t("Genel");
+    sigdir();
+  });
 </script>
 
 {#if !folder}
@@ -120,6 +150,8 @@
   <!-- Fare tekerleği de yana kaydırsın: en küçük pencerede son sekme sığmazsa ulaşılabilsin. -->
   <nav
     class="tabs"
+    bind:this={tabsEl}
+    data-sik={sik}
     aria-label={t("Klasör sekmeleri")}
     onwheel={(e) => {
       const el = e.currentTarget;
@@ -182,9 +214,9 @@
   .tabs { display: flex; gap: 4px; margin: 18px 0 20px; box-shadow: inset 0 -1px 0 var(--line); overflow-x: auto; scrollbar-width: none; }
   .tabs::-webkit-scrollbar { display: none; }
   .tabs button { flex: none; white-space: nowrap; border: 0; border-radius: 0; background: transparent; padding: 9px 14px; color: var(--muted); border-bottom: 2px solid transparent; display: inline-flex; gap: 6px; align-items: center; }
-  @media (max-width: 1240px) { .tabs button { padding: 9px 10px; } }
-  /* En küçük pencerede (980 px) "Silinenler" yarıda kesiliyordu: biraz daha sıkı, hepsi sığıyor. */
-  @media (max-width: 1100px) { .tabs { gap: 2px; } .tabs button { padding: 9px 7px; font-size: 13.5px; } }
+  .tabs[data-sik="1"] button { padding: 9px 10px; }
+  .tabs[data-sik="2"] { gap: 2px; }
+  .tabs[data-sik="2"] button { padding: 9px 7px; font-size: 13.5px; }
   .tabs button:hover { color: var(--text); background: transparent; }
   .tabs button.active { color: var(--text); border-bottom-color: var(--accent); }
   .badge { background: var(--bad); color: #1a0d0d; font-size: 11px; font-weight: 700; border-radius: 10px; padding: 0 6px; }

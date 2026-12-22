@@ -522,9 +522,31 @@ export component KlasorBasligi inherits VerticalLayout {
 }
 
 export component KlasorSekmeleri inherits Rectangle {
-    in property <bool> genis;
     height: 56px;
     clip: true;
+    // Sığmazsa boşluklar daralıyor: 14 → 10 → 7 px (7'de yazı da 13.5). Eskiden pencere genişliğine
+    // bakıyordu, üye paneli açıkken "Silinenler" dışarıda kalıyordu. Web'deki sekmeler de aynı kuralla.
+    // Yazıların doğal genişliğini görünmez bir satırla ölçüyoruz (sekmelerin kendisinden ölçünce döngü olur).
+    olc := HorizontalLayout {
+        x: 0;
+        y: 0;
+        height: 0;
+        opacity: 0;
+        spacing: 4px;
+        Text { text: Dil.t("Genel"); font-size: 14px; }
+        Text { text: Dil.t("Dosyalar"); font-size: 14px; }
+        Text { text: Dil.t("Geçmiş"); font-size: 14px; }
+        Text { text: Dil.t("Çakışmalar"); font-size: 14px; }
+        Text { text: Dil.t("Bu bilgisayara inenler"); font-size: 14px; }
+        Text { text: Dil.t("Hariç tutulanlar"); font-size: 14px; }
+        Text { text: Dil.t("Silinenler"); font-size: 14px; }
+    }
+    property <length> rozet-payi: Klasor.cakisma > 0 ? 7px + 24px : 0px;
+    // Web'de (WebView) aynı yazılar ~%2 daha geniş çiziliyor; %3 pay bırakmazsak ikisi farklı kademeye
+    // düşüp geçişte sekmeler kayıyordu.
+    property <length> yazilar: (olc.preferred-width - 24px) * 1.03 + rozet-payi;
+    property <length> ic: yazilar + 24px + 14 * 14px <= self.width ? 14px : yazilar + 24px + 14 * 10px <= self.width ? 10px : 7px;
+    property <length> boyut: ic == 7px ? 13.5px : 14px;
     // dar pencerede sekmeler sığmazsa web'deki gibi yana kaydırılabilir (shift+tekerlek ya da sürükle)
     Flickable {
         y: 14px;
@@ -534,14 +556,14 @@ export component KlasorSekmeleri inherits Rectangle {
         sr := HorizontalLayout {
         height: 40px;
         alignment: start;
-        spacing: 4px;
-        Sekme { ic: genis ? 14px : 10px; yazi: Dil.t("Genel"); aktif: Klasor.sekme == 0; tik => { Klasor.sekme-sec(0); } }
-        Sekme { ic: genis ? 14px : 10px; yazi: Dil.t("Dosyalar"); aktif: Klasor.sekme == 1; tik => { Klasor.sekme-sec(1); } ustunde => { Klasor.sekme-isit(1); } }
-        Sekme { ic: genis ? 14px : 10px; yazi: Dil.t("Geçmiş"); aktif: Klasor.sekme == 2; tik => { Klasor.sekme-sec(2); } ustunde => { Klasor.sekme-isit(2); } }
-        Sekme { ic: genis ? 14px : 10px; yazi: Dil.t("Çakışmalar"); aktif: Klasor.sekme == 3; rozet: Klasor.cakisma > 0 ? Klasor.cakisma : ""; tik => { Klasor.sekme-sec(3); } ustunde => { Klasor.sekme-isit(3); } }
-        Sekme { ic: genis ? 14px : 10px; yazi: Dil.t("Bu bilgisayara inenler"); aktif: Klasor.sekme == 4; tik => { Klasor.sekme-sec(4); } ustunde => { Klasor.sekme-isit(4); } }
-        Sekme { ic: genis ? 14px : 10px; yazi: Dil.t("Hariç tutulanlar"); aktif: Klasor.sekme == 5; tik => { Klasor.sekme-sec(5); } ustunde => { Klasor.sekme-isit(5); } }
-        Sekme { ic: genis ? 14px : 10px; yazi: Dil.t("Silinenler"); aktif: Klasor.sekme == 6; tik => { Klasor.sekme-sec(6); } ustunde => { Klasor.sekme-isit(6); } }
+        spacing: ic == 7px ? 2px : 4px;
+        Sekme { ic: ic; boyut: boyut; yazi: Dil.t("Genel"); aktif: Klasor.sekme == 0; tik => { Klasor.sekme-sec(0); } }
+        Sekme { ic: ic; boyut: boyut; yazi: Dil.t("Dosyalar"); aktif: Klasor.sekme == 1; tik => { Klasor.sekme-sec(1); } ustunde => { Klasor.sekme-isit(1); } }
+        Sekme { ic: ic; boyut: boyut; yazi: Dil.t("Geçmiş"); aktif: Klasor.sekme == 2; tik => { Klasor.sekme-sec(2); } ustunde => { Klasor.sekme-isit(2); } }
+        Sekme { ic: ic; boyut: boyut; yazi: Dil.t("Çakışmalar"); aktif: Klasor.sekme == 3; rozet: Klasor.cakisma > 0 ? Klasor.cakisma : ""; tik => { Klasor.sekme-sec(3); } ustunde => { Klasor.sekme-isit(3); } }
+        Sekme { ic: ic; boyut: boyut; yazi: Dil.t("Bu bilgisayara inenler"); aktif: Klasor.sekme == 4; tik => { Klasor.sekme-sec(4); } ustunde => { Klasor.sekme-isit(4); } }
+        Sekme { ic: ic; boyut: boyut; yazi: Dil.t("Hariç tutulanlar"); aktif: Klasor.sekme == 5; tik => { Klasor.sekme-sec(5); } ustunde => { Klasor.sekme-isit(5); } }
+        Sekme { ic: ic; boyut: boyut; yazi: Dil.t("Silinenler"); aktif: Klasor.sekme == 6; tik => { Klasor.sekme-sec(6); } ustunde => { Klasor.sekme-isit(6); } }
         }
     }
     Rectangle { y: parent.height - 1px; height: 1px; background: Tema.line; }
