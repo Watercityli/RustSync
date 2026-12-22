@@ -24,8 +24,27 @@
     void refreshKey;
     if (!id) return;
     api.history(id, 8).then((h) => (recent = h)).catch(() => {});
-    api.folderSize(id).then((n) => (size = n)).catch(() => {});
+    measure(id);
   });
+  // Boyut ölçmek bütün klasörü ve geçmişi geziyor: yazarken birkaç saniyede bir değil, klasör
+  // değişince ya da en az 30 saniye arayla ölç; atlanan ölçüm süre dolunca bir kere yapılır.
+  let sizeFor = "";
+  let sizeAt = 0;
+  let sizeTimer: ReturnType<typeof setTimeout> | undefined;
+  function measure(id: string) {
+    const gap = Date.now() - sizeAt;
+    if (id === sizeFor && gap < 30_000) {
+      sizeTimer ??= setTimeout(() => {
+        sizeTimer = undefined;
+        if (folder?.id === id) measure(id);
+      }, 30_000 - gap);
+      return;
+    }
+    sizeFor = id;
+    sizeAt = Date.now();
+    api.folderSize(id).then((n) => folder?.id === id && (size = n)).catch(() => {});
+  }
+  $effect(() => () => clearTimeout(sizeTimer));
   const recentFiles = $derived(
     recent.flatMap((c) => c.changed.map((ch) => ({ ...ch, author: c.author, time: c.time }))).slice(0, 7),
   );
