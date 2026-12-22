@@ -766,8 +766,9 @@ export component UyePaneli inherits Rectangle {
         HorizontalLayout {
             height: 30px;
             spacing: 6px;
-            Text { text: Dil.t("Üyeler"); color: Tema.text; font-family: Tema.display; font-weight: 600; font-size: 15px; vertical-alignment: center; }
-            Text { text: Kabuk.uyeler.length; color: Tema.faint; font-size: 13px; vertical-alignment: center; horizontal-stretch: 1; }
+            // başlık, taç ve kalkan renkleri canlı penceredeki üye paneliyle aynı (geçişte renk değişmesin)
+            Text { text: Dil.t("Üyeler"); color: Tema.text; font-family: Tema.display; font-weight: 600; font-size: 16px; vertical-alignment: center; }
+            Text { text: Kabuk.uyeler.length; color: Tema.faint; font-family: Tema.display; font-weight: 600; font-size: 16px; vertical-alignment: center; horizontal-stretch: 1; }
             if Kabuk.davet-edebilir: Dugme { kucuk: true; tur: 2; yazi: Dil.t("Davet et"); tik => { Kabuk.davet-et(); } }
         }
         ScrollView {
@@ -788,8 +789,8 @@ export component UyePaneli inherits Rectangle {
                                 spacing: 5px;
                                 Text { text: u.ad; color: Tema.text; font-size: 14px; font-weight: 500; overflow: elide; }
                                 if u.ben: Text { text: "(" + Dil.t("sen") + ")"; color: Tema.faint; font-size: 13px; }
-                                if u.rol == 2: Ikon { y: (parent.height - 12px) / 2; boy: 12px; yol: Ikonlar.crown; renk: Tema.warn; }
-                                if u.rol == 1: Ikon { y: (parent.height - 12px) / 2; boy: 12px; yol: Ikonlar.shield; renk: Tema.signal; }
+                                if u.rol == 2: Ikon { y: (parent.height - 12px) / 2; boy: 12px; yol: Ikonlar.crown; renk: Tema.accent-hi; }
+                                if u.rol == 1: Ikon { y: (parent.height - 12px) / 2; boy: 12px; yol: Ikonlar.shield; renk: Tema.violet; }
                                 if u.seste: Ikon { y: (parent.height - 12px) / 2; boy: 12px; yol: Ikonlar.speaker; renk: Tema.ok; }
                                 if u.yayinda: Rectangle {
                                     y: (parent.height - 15px) / 2;

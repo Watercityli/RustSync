@@ -304,15 +304,23 @@ export component Avatar inherits Rectangle {
         background: renk;
         Text { text: bas; color: #0b0e15; font-size: boy * 0.38; font-weight: 600; horizontal-alignment: center; vertical-alignment: center; }
     }
+    // Web'deki gibi: nokta avatarın %32'si, 2 px'lik koyu halka noktanın dışında (eskiden içindeydi,
+    // nokta webdekinden küçük kalıyordu, sohbete geçince büyüyormuş gibi görünüyordu).
     if nokta >= 0: Rectangle {
-        x: boy - max(boy * 0.32, 8px) + 1px;
-        y: boy - max(boy * 0.32, 8px) + 1px;
-        width: max(boy * 0.32, 8px);
+        x: boy - max(boy * 0.32, 8px) + 1px - 2px;
+        y: boy - max(boy * 0.32, 8px) + 1px - 2px;
+        width: max(boy * 0.32, 8px) + 4px;
         height: self.width;
         border-radius: self.width / 2;
-        background: nokta == 1 ? Tema.ok : Tema.faint;
-        border-width: 2px;
-        border-color: Tema.ink;
+        background: Tema.ink;
+        Rectangle {
+            x: 2px;
+            y: 2px;
+            width: parent.width - 4px;
+            height: self.width;
+            border-radius: self.width / 2;
+            background: nokta == 1 ? Tema.ok : Tema.faint;
+        }
     }
 }
 

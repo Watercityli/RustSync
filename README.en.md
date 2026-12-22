@@ -60,7 +60,7 @@ Ask OneDrive to share a single project folder and it starts backing up your Desk
 <details open>
 <summary><b>0.9.91</b></summary>
 
-- 🪟 **The sidebar and top buttons no longer shift when opening chat:** Going from folders to chat, settings or activity made the "Share folder" button, the voice channel box and the top-right buttons move a few pixels and change shape, which made it feel like one window closed and another opened. Both screens now match exactly.
+- 🪟 **The sidebar and top buttons no longer shift when opening chat:** Going from folders to chat, settings or activity made the "Share folder" button, the voice channel box and the top-right buttons and the member panel move a few pixels and change shape, which made it feel like one window closed and another opened. Both screens now match exactly.
 
 </details>
 

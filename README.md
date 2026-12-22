@@ -58,7 +58,7 @@ OneDrive'a tek bir proje klasörünü paylaştırmak isterken o Masaüstü'nü, 
 <details open>
 <summary><b>0.9.91</b></summary>
 
-- 🪟 **Sohbete geçerken kenar çubuğu ve üstteki düğmeler kaymıyor:** Klasörlerden sohbete, ayarlara ya da etkinliğe geçince "Klasör paylaş" düğmesi, ses kanalı kutusu ve sağ üstteki düğmeler birkaç piksel kayıp şekil değiştiriyordu; bu yüzden pencere kapanıp yenisi açılıyor gibi hissettiriyordu. İki ekran artık birebir aynı.
+- 🪟 **Sohbete geçerken kenar çubuğu ve üstteki düğmeler kaymıyor:** Klasörlerden sohbete, ayarlara ya da etkinliğe geçince "Klasör paylaş" düğmesi, ses kanalı kutusu ve sağ üstteki düğmeler ve üye paneli birkaç piksel kayıp şekil değiştiriyordu; bu yüzden pencere kapanıp yenisi açılıyor gibi hissettiriyordu. İki ekran artık birebir aynı.
 
 </details>
 
