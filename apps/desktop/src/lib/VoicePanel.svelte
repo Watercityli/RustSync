@@ -1,6 +1,6 @@
 <script lang="ts">
   import { app } from "./state.svelte";
-  import { voice } from "./voice.svelte";
+  import { voice, BT_MIC } from "./voice.svelte";
   import { screenShare } from "./screen.svelte";
   import { camera } from "./camera.svelte";
   import Avatar from "./Avatar.svelte";
@@ -63,7 +63,13 @@
     if (voice.joined) screenShare.subscribe().catch(() => {});
     await app.reload();
     if (voice.error) app.notify(voice.error, "error");
+    // Bluetooth kulaklığın mikrofonu açıldıysa kulaklık telefon kalitesine düşüyor; nedenini bir kere söyle.
+    else if (voice.joined && BT_MIC.test(voice.activeMic) && !btTold) {
+      btTold = true;
+      app.notify(t("Bluetooth kulaklığın mikrofonu açık, bu yüzden Windows kulaklığı telefon kalitesine düşürdü. Ses ayarlarından bilgisayarın mikrofonunu seçersen kulaklık net kalır."));
+    }
   }
+  let btTold = false;
   // Yerel penceredeki "Katıl" buraya geldi: bir daha bastırmadan gir.
   $effect(() => {
     if (!app.sesIstek) return;

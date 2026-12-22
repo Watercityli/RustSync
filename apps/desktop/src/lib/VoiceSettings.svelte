@@ -3,7 +3,7 @@
   import Secim from "./Secim.svelte";
   import { api, type VoicePeerStats } from "./api";
   import { app } from "./state.svelte";
-  import { voice } from "./voice.svelte";
+  import { voice, BT_MIC } from "./voice.svelte";
   import Avatar from "./Avatar.svelte";
   import { t } from "./i18n.svelte";
 
@@ -81,8 +81,9 @@
   }
 
   // Bluetooth kulaklığın mikrofonu seçiliyse (ya da varsayılan oysa) uyar ve başka bir mikrofon öner.
-  const BT = /bluetooth|hands-?free|eller serbest/i;
-  const micLabel = $derived(voice.inputs.find((d) => d.id === s.inputId)?.label ?? "");
+  const BT = BT_MIC;
+  // Açık olan mikrofona bak: seçilen açılamayınca başkası açılmış olabilir.
+  const micLabel = $derived((live && voice.activeMic) || (voice.inputs.find((d) => d.id === s.inputId)?.label ?? ""));
   const btMic = $derived(BT.test(micLabel));
   const altMic = $derived(voice.inputs.find((d) => d.id !== "default" && d.id !== "communications" && !BT.test(d.label)));
 </script>

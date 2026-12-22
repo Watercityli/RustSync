@@ -17,6 +17,7 @@ const en: Record<string, string> = {
   "Ekipler": "Teams",
   "Ekibe geç: {team}": "Switch to team: {team}",
   "Bluetooth kulaklığın mikrofonu kullanılıyor": "Using your Bluetooth headset's microphone",
+  "Bluetooth kulaklığın mikrofonu açık, bu yüzden Windows kulaklığı telefon kalitesine düşürdü. Ses ayarlarından bilgisayarın mikrofonunu seçersen kulaklık net kalır.": "Your Bluetooth headset's mic is on, so Windows dropped the headset to phone quality. Pick your computer's microphone in voice settings to keep the headset clear.",
   "Bu mikrofon açıkken Windows kulaklığı telefon kalitesine düşürür; müzik ve diğer sesler boğuk duyulur. Bilgisayarın mikrofonunu seçersen kulaklık yüksek kalitede kalır.": "While this mic is on, Windows drops the headset to phone quality and music and other sounds turn muffled. Pick your computer's microphone to keep the headset in high quality.",
   "{mic} kullan": "Use {mic}",
   "Hata izleme": "Error log",

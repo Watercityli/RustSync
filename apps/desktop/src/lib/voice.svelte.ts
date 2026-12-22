@@ -6,6 +6,8 @@ import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import { isClick } from "./voicefx";
 
 const RATE = 48000;
+/** Bluetooth kulaklığın eller serbest mikrofonu (açılınca kulaklık telefon kalitesine düşer). */
+export const BT_MIC = /bluetooth|hands-?free|eller serbest/i;
 const FRAME = 960; // 20 ms
 const KEY = "rustsync.voice";
 // OtonomSync dönemindeki anahtar; ayarlar kaybolmasın diye bir kez taşınır.
@@ -139,6 +141,8 @@ class VoiceState {
   playerStats: Record<string, { tamponMs: number; gecKalan: number; kayip: number }> = {};
   /** Bluetooth kulaklıkta çıkış otomatik olarak "Kulaklık (…)" ucuna alındıysa açıklaması. */
   sinkNote = $state<string | null>(null);
+  /** Gerçekte açılan mikrofonun adı (seçilen açılamayınca başkası açılmış olabilir). */
+  activeMic = $state("");
   meId = "";
   /** Bas-konuş tuşu şu an basılı mı (pencere içinden ya da Windows genelinden). */
   pttDown = $state(false);
@@ -352,9 +356,14 @@ class VoiceState {
     ];
     if (s.inputId !== "default") tries.push({ ...proc }, true);
     try {
-      for (const d of await navigator.mediaDevices.enumerateDevices())
-        if (d.kind === "audioinput" && d.deviceId && d.deviceId !== "default" && d.deviceId !== s.inputId)
-          tries.push({ deviceId: { exact: d.deviceId } });
+      // Bluetooth kulaklığın "eller serbest" mikrofonu en sona: o mikrofon açılınca Windows kulaklığı telefon
+      // moduna alıyor, kulaklıktaki her ses (oyun, müzik, konuşanlar) boğuk ve tek kanallı oluyor. Eskiden
+      // seçili mikrofon açılamayınca sıradaki olarak bu da seçilebiliyordu (Discord'da olmayan kalite düşüşü).
+      const others = (await navigator.mediaDevices.enumerateDevices()).filter(
+        (d) => d.kind === "audioinput" && d.deviceId && d.deviceId !== "default" && d.deviceId !== s.inputId,
+      );
+      others.sort((a, b) => Number(BT_MIC.test(a.label)) - Number(BT_MIC.test(b.label)));
+      for (const d of others) tries.push({ deviceId: { exact: d.deviceId } });
     } catch {}
     let last: unknown = null;
     for (let tur = 0; tur < 2; tur++) {
@@ -416,6 +425,7 @@ class VoiceState {
     this.stream?.getTracks().forEach((tr) => tr.stop());
     this.src?.disconnect();
     this.stream = stream;
+    this.activeMic = stream.getAudioTracks()[0]?.label ?? "";
     this.src = ctx.createMediaStreamSource(stream);
     this.src.connect(this.inGain);
     this.applyMonitor();
