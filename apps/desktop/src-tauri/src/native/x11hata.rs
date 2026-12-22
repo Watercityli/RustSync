@@ -47,19 +47,30 @@ pub fn gtk_yakala() {
     }
 }
 
-/// Yerel pencere ilk kez açılınca: winit kendi yakalayıcısını kurmuş olur, onu sakla ve araya yeniden gir.
+/// Yerel pencere ilk kez açılınca: winit bağlantısını tanıt, yönlendiriciyi GTK'nın iş parçacığında yeniden kur.
 /// `baglanti` winit'in Xlib Display işaretçisi. Birden fazla çağrılırsa sadece ilki iş yapar.
+///
+/// Eskiden burada, arayüz iş parçacığında kuruyorduk. Ama GDK her "hata tuzağında" o anki yakalayıcıyı
+/// saklayıp sonra geri koyuyor; tuzak tam winit'in kurulumuyla bizimki arasına denk gelirse GDK winit'inkini
+/// geri koyuyordu, yönlendirici devreden çıkıyordu. Sonra WebView'in GLX hatası winit'e düşüyor, winit de
+/// pencereyi gizlerken bunu kendi hatası sanıp arayüz iş parçacığını çökertiyordu: yerel pencere bir daha
+/// gelmiyordu, sohbete ikinci geçişte ekranda hiçbir şey kalmıyordu (Linux'ta yakaladım). GTK'nın kendi iş
+/// parçacığında tuzak arada kalamıyor, orada kurunca o anki yakalayıcı ya winit'inki ya bizimki oluyor.
 pub fn winit_yakala(baglanti: *mut c_void) {
     if baglanti.is_null() || WINIT_BAGLANTI.load(Ordering::SeqCst) != 0 {
         return;
     }
-    // SAFETY: yukarıdaki gibi.
-    let onceki = unsafe { XSetErrorHandler(Some(yonlendir)) };
-    let a = adres(onceki);
-    if a != kendi() {
-        WINIT.store(a, Ordering::SeqCst);
-    }
     WINIT_BAGLANTI.store(baglanti as usize, Ordering::SeqCst);
+    let kur = || {
+        // SAFETY: yukarıdaki gibi; GTK'nın iş parçacığındayız.
+        let onceki = adres(unsafe { XSetErrorHandler(Some(yonlendir)) });
+        if onceki != kendi() && onceki != GTK.load(Ordering::SeqCst) {
+            WINIT.store(onceki, Ordering::SeqCst);
+        }
+    };
+    if super::app().run_on_main_thread(kur).is_err() {
+        kur();
+    }
 }
 
 /// winit bağlantısı tanıtıldı mı.
