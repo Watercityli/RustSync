@@ -242,6 +242,30 @@ fn full_scan_sees_same_size_edit_in_same_second() {
 }
 
 #[test]
+fn fresh_files_are_not_reread_forever() {
+    // Az önce kaydedilen dosyanın saati index'e çok yakın: bir sonraki taramada güvenmeyip yeniden okuyoruz.
+    // Okuduktan sonra index'i yazmazsak her taramada (büyük dosyada pahalı) yeniden okunurdu.
+    let mut fx = Fx::new();
+    fx.write("a.txt", "aaaa");
+    fx.store.commit_full_scan(&fx.ign, "t").unwrap().unwrap();
+    let idx = fx.gitdir.join("index");
+    let m1 = std::fs::metadata(&idx).unwrap().modified().unwrap();
+    std::thread::sleep(std::time::Duration::from_millis(1100));
+    assert!(fx.store.commit_full_scan(&fx.ign, "t").unwrap().is_none());
+    let m2 = std::fs::metadata(&idx).unwrap().modified().unwrap();
+    assert!(m2 > m1, "yeniden okunan dosyanın saati index'e yazılmalı");
+    std::thread::sleep(std::time::Duration::from_millis(3100));
+    assert!(fx.store.commit_full_scan(&fx.ign, "t").unwrap().is_none());
+    // Artık güvenilir: bu taramada okunmadı, index de yazılmadı.
+    std::thread::sleep(std::time::Duration::from_millis(1100));
+    assert!(fx.store.commit_full_scan(&fx.ign, "t").unwrap().is_none());
+    let m3 = std::fs::metadata(&idx).unwrap().modified().unwrap();
+    std::thread::sleep(std::time::Duration::from_millis(1100));
+    assert!(fx.store.commit_full_scan(&fx.ign, "t").unwrap().is_none());
+    assert_eq!(std::fs::metadata(&idx).unwrap().modified().unwrap(), m3, "değişmeyen dosya tekrar tekrar okunmamalı");
+}
+
+#[test]
 fn same_content_committed_twice_and_large_files() {
     let mut fx = Fx::new();
     fx.write("a.txt", "ayni");

@@ -124,6 +124,9 @@ pub struct Store {
     /// Bir tarama boyunca index'in yazılma zamanı. Eskiden her dosya için index dosyasına ayrıca bakılıyordu;
     /// yüz binlerce dosyalı klasörde Windows'ta taramaya saniyeler ekliyordu. Tarama içinde index yazılmıyor.
     cutoff: std::cell::Cell<Option<i64>>,
+    /// Bu taramada saati yeni olduğu için yeniden okunan dosya oldu mu. Ağaç değişmese de index'i yazıyoruz
+    /// ki bir sonraki taramada aynı dosyalar (ör. az önce kaydedilmiş büyük bir video) yine baştan okunmasın.
+    restaged: std::cell::Cell<bool>,
 }
 
 /// Tek bir dosyanın okunamamasının nedeni; `None` ise hata dosyaya özgü değildir (commit durmalı).
@@ -231,7 +234,7 @@ impl Store {
             // Fark arama penceresi en fazla bu kadar bellek yesin; 256 MB'ta orta boy dosyalarla tepe fırlıyordu
             cfg.set_i64("pack.windowMemory", 64 * 1024 * 1024)?;
         }
-        Ok(Store { repo, root: work_tree.to_path_buf(), skipped: Default::default(), local_exclude: Default::default(), written_by_us: Default::default(), cutoff: Default::default() })
+        Ok(Store { repo, root: work_tree.to_path_buf(), skipped: Default::default(), local_exclude: Default::default(), written_by_us: Default::default(), cutoff: Default::default(), restaged: Default::default() })
     }
 
     pub fn root(&self) -> &Path {
@@ -269,6 +272,7 @@ impl Store {
             if same_stat(&e, meta, cut) {
                 return Ok(());
             }
+            self.restaged.set(true);
         }
         self.add_or_skip(index, rel, meta)
     }
@@ -440,12 +444,17 @@ impl Store {
         let parent = self.head().map(|h| self.repo.find_commit(h)).transpose()?;
         if let Some(p) = &parent {
             if p.tree_id() == tree_id {
+                // İçerik aynı ama yeniden okunan dosyaların saat bilgisi tazelendi: index'e yazalım.
+                if self.restaged.replace(false) {
+                    let _ = index.write();
+                }
                 return Ok(None);
             }
         } else if self.repo.find_tree(tree_id)?.is_empty() {
             return Ok(None);
         }
         index.write()?;
+        self.restaged.set(false);
         let tree = self.repo.find_tree(tree_id)?;
         let sig = Self::signature(author)?;
         let parents: Vec<&git2::Commit> = parent.iter().collect();
