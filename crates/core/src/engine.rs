@@ -2854,7 +2854,8 @@ fn materialize(store: &Store, sw: &SelfWrites, items: &[crate::config::LocalExcl
         let blob = repo.find_blob(oid)?;
         let data = blob.content();
         if let Ok(m) = std::fs::metadata(&abs) {
-            if !m.is_file() || std::fs::read(&abs).map(|b| b == data).unwrap_or(false) {
+            // Boy farklıysa içerik de farklı: koca dosyayı boşuna okuyup karşılaştırmayalım.
+            if !m.is_file() || (m.len() == data.len() as u64 && std::fs::read(&abs).map(|b| b == data).unwrap_or(false)) {
                 continue;
             }
             let modified = m.modified().ok().and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok()).map(|d| d.as_secs() as i64).unwrap_or(i64::MAX);
@@ -2944,7 +2945,7 @@ fn revert_local(store: &Store, sw: &SelfWrites, paths: &[PathBuf], rescan: bool)
         let abs = root.join(&rel);
         match std::fs::symlink_metadata(&abs) {
             Ok(m) if m.is_file() => {
-                if std::fs::read(&abs).map(|b| b == data).unwrap_or(false) {
+                if m.len() == data.len() as u64 && std::fs::read(&abs).map(|b| b == data).unwrap_or(false) {
                     continue;
                 }
                 // Kullanıcının hâlini sakla.
