@@ -180,6 +180,9 @@ struct State {
     watching: Option<[u8; 32]>,
     /// Kamerasını izlediğim kişiler (birden çok).
     cam_watching: HashSet<[u8; 32]>,
+    /// Arayüze iletemediğim bir kare oldu (arayüz yetişemedi): o kişinin sonraki ara kareleri eksik
+    /// referansla çözülüp görüntüyü bozardı. Temiz bir anahtar kare gelene kadar ara kareleri atıyorum.
+    gap: HashSet<(bool, [u8; 32])>,
     tx: Option<mpsc::Sender<ScreenEvent>>,
     /// Üye başına güncel bağlantı: eski bağlantı kapanınca yenisinin bilgileri silinmesin.
     conn_ids: HashMap<[u8; 32], usize>,
@@ -510,6 +513,8 @@ impl ScreenHub {
         if old == peer {
             return;
         }
+        // Yeni izleme zaten anahtar kareyle başlıyor; eski kişiden kalan "kare eksik" işareti silinsin.
+        st.gap.retain(|(cam, _)| *cam);
         if let Some(o) = old {
             // Başka birine geçtim ya da bıraktım: o kişideki kontrol isteğim/kontrolüm de biter.
             let had = st.requested == Some(o) || st.controlling == Some(o);
@@ -532,6 +537,7 @@ impl ScreenHub {
     pub fn cam_watch(&self, peers: HashSet<[u8; 32]>, conn: impl Fn(&[u8; 32]) -> Option<Connection>) {
         let mut st = self.st.lock().unwrap();
         let old = std::mem::replace(&mut st.cam_watching, peers.clone());
+        st.gap.retain(|(cam, p)| !*cam || peers.contains(p));
         for p in old.difference(&peers) {
             if let Some(c) = conn(p) {
                 self.ctl(&st, p, &c, msg(CAM_WATCH, &[0]));
@@ -751,10 +757,18 @@ impl ScreenHub {
                     return false;
                 }
                 let key = body[0] == 1;
+                if key {
+                    st.gap.remove(&(cam, peer));
+                } else if st.gap.contains(&(cam, peer)) {
+                    return false;
+                }
                 let ts = u64::from_be_bytes(body[1..9].try_into().unwrap());
                 let ev = ScreenEvent::Frame { peer: id.to_string(), cam, key, ts, data: body[9..].to_vec() };
                 if !st.emit(ev) {
-                    // Arayüz yetişemedi: kare kayboldu, temiz bir anahtar kare iste.
+                    // Arayüz yetişemedi: kare kayboldu. Eskiden sonraki ara kareler yine gidiyordu, anahtar
+                    // kare gelene kadar görüntü bozuk (lekeli, kaymış) görünüyordu. Şimdi onları da atıp
+                    // temiz bir anahtar kare istiyoruz: kısa bir duraklama, bozukluk yok.
+                    st.gap.insert((cam, peer));
                     self.ctl(&st, &peer, c, msg(if cam { CAM_KEY } else { KEY }, &[]));
                 }
                 false
