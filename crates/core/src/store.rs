@@ -754,20 +754,12 @@ impl Store {
     }
 
     pub fn repo_size_bytes(&self) -> u64 {
-        fn du(p: &Path) -> u64 {
-            std::fs::read_dir(p)
-                .map(|rd| {
-                    rd.flatten()
-                        .map(|e| match e.metadata() {
-                            Ok(m) if m.is_dir() => du(&e.path()),
-                            Ok(m) => m.len(),
-                            Err(_) => 0,
-                        })
-                        .sum()
-                })
-                .unwrap_or(0)
-        }
-        du(self.repo.path())
+        dir_size(self.repo.path())
+    }
+
+    /// Geçmişin (.git) klasörü. Boyutu kilit dışında ölçmek için.
+    pub fn repo_dir(&self) -> PathBuf {
+        self.repo.path().to_path_buf()
     }
 
     fn loose_objects(&self) -> Vec<(Oid, PathBuf)> {
@@ -1131,3 +1123,17 @@ mod skip_tests {
     }
 }
 
+/// Bir klasörün diskteki toplam boyutu (alt klasörlerle).
+pub fn dir_size(p: &Path) -> u64 {
+    std::fs::read_dir(p)
+        .map(|rd| {
+            rd.flatten()
+                .map(|e| match e.metadata() {
+                    Ok(m) if m.is_dir() => dir_size(&e.path()),
+                    Ok(m) => m.len(),
+                    Err(_) => 0,
+                })
+                .sum()
+        })
+        .unwrap_or(0)
+}

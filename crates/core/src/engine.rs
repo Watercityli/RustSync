@@ -1498,11 +1498,14 @@ impl Engine {
     /// Klasörün senkronlanan dosyaları ve geçmişinin kapladığı yer.
     pub async fn folder_size(&self, id: Uuid) -> Result<FolderSize> {
         let f = self.inner.folder(id)?;
-        let history_bytes = f.store.lock().await.repo_size_bytes();
+        // Eskiden geçmiş klasörü deponun kilidi tutulurken geziliyordu: büyük bir geçmişte senkron
+        // (aynı kilidi isteyen) ölçüm bitene kadar bekliyordu. Artık sadece yolu alıp kilidi bırakıyoruz.
+        let repo = f.store.lock().await.repo_dir();
         let root = f.root.clone();
-        let (files, files_bytes) = tokio::task::spawn_blocking(move || -> Result<(u64, u64)> {
+        let (files, files_bytes, history_bytes) = tokio::task::spawn_blocking(move || -> Result<(u64, u64, u64)> {
             let ign = IgnoreMatcher::new(&root)?;
-            Ok(crate::store::content_size(&root, &ign))
+            let (n, b) = crate::store::content_size(&root, &ign);
+            Ok((n, b, crate::store::dir_size(&repo)))
         })
         .await??;
         Ok(FolderSize { files, files_bytes, history_bytes })

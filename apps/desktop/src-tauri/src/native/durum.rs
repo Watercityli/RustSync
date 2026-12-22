@@ -94,6 +94,10 @@ pub struct Durum {
     pub paylasilan_goster: bool,
     pub yeni_hata: i32,
     cizim_bekliyor: bool,
+    /// Seçili klasörün boyutu en son ne zaman ölçüldü (sık ölçüp diski gezmeyelim).
+    boyut_olculdu: Option<Instant>,
+    /// Atlanan ölçüm için sonraya kurulmuş sayaç var mı.
+    boyut_sonra: bool,
     /// Pencere gizliyken gelen değişiklik: gösterirken bir kere çizilecek.
     kirli: bool,
     ekip_bekliyor: bool,
@@ -137,6 +141,8 @@ impl Durum {
             paylasilan_goster: false,
             yeni_hata: super::hatalar::sayi() as i32,
             cizim_bekliyor: false,
+            boyut_olculdu: None,
+            boyut_sonra: false,
             kirli: false,
             ekip_bekliyor: false,
             saat: None,
@@ -482,16 +488,36 @@ impl Durum {
         if !zorla && self.son_anahtar.as_ref() == Some(&(id, anahtar.clone())) {
             return;
         }
-        if self.son_anahtar.as_ref().map(|a| a.0) != Some(id) {
+        let baska = self.son_anahtar.as_ref().map(|a| a.0) != Some(id);
+        if baska {
             self.son.clear();
             self.boyut = None;
+        }
+        // Boyut ölçmek bütün klasörü ve geçmişi geziyor. Eskiden durum her değişince (yazarken birkaç
+        // saniyede bir) ölçülüyordu; büyük klasörde disk boşuna dönüyordu. Artık başka klasöre geçince,
+        // elle yenileyince ya da en az 30 saniye aradan sonra ölçüyoruz.
+        let olc = zorla || baska || self.boyut_olculdu.is_none_or(|t| t.elapsed() >= Duration::from_secs(30));
+        if olc {
+            self.boyut_olculdu = Some(Instant::now());
+        } else if !self.boyut_sonra {
+            // Atladık ama son hâli de görünsün: süre dolunca bir kere daha ölç.
+            self.boyut_sonra = true;
+            let kalan = self.boyut_olculdu.map_or(Duration::ZERO, |t| Duration::from_secs(30).saturating_sub(t.elapsed()));
+            slint::Timer::single_shot(kalan, move || {
+                super::durumla(move |d| {
+                    d.boyut_sonra = false;
+                    if d.secili == Some(id) && d.pencere.is_some() {
+                        d.son_yenile(true);
+                    }
+                })
+            });
         }
         self.son_anahtar = Some((id, anahtar));
         eylem::arka(
             async move {
                 let Some(e) = eylem::motor() else { return None };
                 let h = e.history(id, 8).await.ok();
-                let b = e.folder_size(id).await.ok();
+                let b = if olc { e.folder_size(id).await.ok() } else { None };
                 Some((h, b))
             },
             move |d, r| {
