@@ -365,6 +365,9 @@
   .dots { color: var(--muted); font-size: 18px; padding: 0 2px; }
   .item, .rule { display: flex; align-items: center; gap: 12px; padding: 10px 14px; min-height: 52px; box-sizing: border-box; }
   .rule.col { flex-direction: column; align-items: stretch; gap: 8px; padding: 12px 14px; }
+  /* dar telefonda kural adı "Üyeler davet edebi…" diye kesiliyordu: alt satıra geçsin, düğme küçülmesin */
+  .rule > .nm { white-space: normal; }
+  .rule > .toggle { flex: none; }
   .pad { padding: 8px 14px; margin: 0; }
   .item.link { all: unset; box-sizing: border-box; display: flex; align-items: center; padding: 0 14px; min-height: 52px; font-size: 15px; width: 100%; }
   .item.link:active { background: rgba(255, 255, 255, 0.04); }
