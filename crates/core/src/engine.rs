@@ -1442,7 +1442,7 @@ impl Engine {
                 default_rule: why.is_some_and(|w| w.default),
             });
         }
-        out.sort_by(|a, b| b.is_dir.cmp(&a.is_dir).then_with(|| a.name.to_lowercase().cmp(&b.name.to_lowercase())));
+        out.sort_by(|a, b| b.is_dir.cmp(&a.is_dir).then_with(|| crate::sira::dogal(&a.name, &b.name)));
         Ok(out)
     }
 
@@ -1490,7 +1490,7 @@ impl Engine {
                 inherited: excluded && !own,
             });
         }
-        out.sort_by(|a, b| b.is_dir.cmp(&a.is_dir).then_with(|| a.name.to_lowercase().cmp(&b.name.to_lowercase())));
+        out.sort_by(|a, b| b.is_dir.cmp(&a.is_dir).then_with(|| crate::sira::dogal(&a.name, &b.name)));
         Ok(out)
     }
 

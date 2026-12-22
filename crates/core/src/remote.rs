@@ -345,7 +345,7 @@ pub async fn list(engine: &Engine, folder: Uuid, dir: &str) -> Result<Vec<Remote
     let (_, _, resp) = ask(engine, folder, &Req::List { folder: *folder.as_bytes(), dir: dir.to_string() }).await?;
     match resp {
         Resp::Entries(mut v) => {
-            v.sort_by(|a, b| b.is_dir.cmp(&a.is_dir).then_with(|| a.name.to_lowercase().cmp(&b.name.to_lowercase())));
+            v.sort_by(|a, b| b.is_dir.cmp(&a.is_dir).then_with(|| crate::sira::dogal(&a.name, &b.name)));
             Ok(v)
         }
         _ => bail!("beklenmeyen cevap"),

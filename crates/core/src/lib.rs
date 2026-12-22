@@ -24,5 +24,6 @@ pub mod team;
 pub mod attach;
 pub mod alloc;
 pub mod qr;
+pub mod sira;
 
 pub type Result<T> = anyhow::Result<T>;

@@ -46,7 +46,8 @@
     entries
       .filter((e) => e.on_disk && !e.excluded)
       .filter((e) => !filter || e.name.toLocaleLowerCase("tr").includes(filter.toLocaleLowerCase("tr")))
-      .sort((a, b) => Number(b.is_dir) - Number(a.is_dir) || a.name.localeCompare(b.name, "tr")),
+      // numeric: "not2" "not10"dan önce gelsin (Gezgin'deki gibi)
+      .sort((a, b) => Number(b.is_dir) - Number(a.is_dir) || a.name.localeCompare(b.name, "tr", { numeric: true })),
   );
   // Binlerce dosyalı klasörde hepsini birden çizmek pencereyi donduruyordu: parça parça gösterilir.
   const STEP = 300;
