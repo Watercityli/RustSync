@@ -121,6 +121,9 @@ pub struct Store {
     local_exclude: std::cell::RefCell<Vec<String>>,
     /// Dosyaları biz yazdık ve kapattık (sohbet eki gibi): "hâlâ yazılıyor olabilir" beklemesi gereksiz.
     written_by_us: std::cell::Cell<bool>,
+    /// Bir tarama boyunca index'in yazılma zamanı. Eskiden her dosya için index dosyasına ayrıca bakılıyordu;
+    /// yüz binlerce dosyalı klasörde Windows'ta taramaya saniyeler ekliyordu. Tarama içinde index yazılmıyor.
+    cutoff: std::cell::Cell<Option<i64>>,
 }
 
 /// Tek bir dosyanın okunamamasının nedeni; `None` ise hata dosyaya özgü değildir (commit durmalı).
@@ -228,7 +231,7 @@ impl Store {
             // Fark arama penceresi en fazla bu kadar bellek yesin; 256 MB'ta orta boy dosyalarla tepe fırlıyordu
             cfg.set_i64("pack.windowMemory", 64 * 1024 * 1024)?;
         }
-        Ok(Store { repo, root: work_tree.to_path_buf(), skipped: Default::default(), local_exclude: Default::default(), written_by_us: Default::default() })
+        Ok(Store { repo, root: work_tree.to_path_buf(), skipped: Default::default(), local_exclude: Default::default(), written_by_us: Default::default(), cutoff: Default::default() })
     }
 
     pub fn root(&self) -> &Path {
@@ -262,7 +265,8 @@ impl Store {
     fn stage_file(&self, index: &mut git2::Index, rel: &Path, meta: &std::fs::Metadata) -> Result<()> {
         let gp = git_path(rel);
         if let Some(e) = index.get_path(Path::new(&gp), 0) {
-            if same_stat(&e, meta, self.racy_cutoff()) {
+            let cut = self.cutoff.get().unwrap_or_else(|| self.racy_cutoff());
+            if same_stat(&e, meta, cut) {
                 return Ok(());
             }
         }
@@ -466,9 +470,10 @@ impl Store {
     pub fn commit_paths(&mut self, paths: &[PathBuf], ign: &IgnoreMatcher, author: &str) -> Result<Option<Oid>> {
         self.skipped.borrow_mut().clear();
         let mut index = self.repo.index()?;
-        for rel in paths {
-            self.stage_rel(&mut index, rel, ign)?;
-        }
+        self.cutoff.set(Some(self.racy_cutoff()));
+        let staged = paths.iter().try_for_each(|rel| self.stage_rel(&mut index, rel, ign));
+        self.cutoff.set(None);
+        staged?;
         self.commit_index(&mut index, author)
     }
 
@@ -480,10 +485,13 @@ impl Store {
         self.skipped.borrow_mut().clear();
         let mut index = self.repo.index()?;
         let mut present = HashSet::new();
-        self.walk(Path::new(""), ign, &mut |r, m| {
+        self.cutoff.set(Some(self.racy_cutoff()));
+        let walked = self.walk(Path::new(""), ign, &mut |r, m| {
             present.insert(git_path(r));
             self.stage_file(&mut index, r, m)
-        })?;
+        });
+        self.cutoff.set(None);
+        walked?;
         let stale: Vec<String> = index
             .iter()
             .map(|e| String::from_utf8_lossy(&e.path).into_owned())
