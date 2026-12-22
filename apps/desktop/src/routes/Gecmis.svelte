@@ -14,10 +14,30 @@
   let diff = $state<Diff | null>(null);
   let confirmAll = $state<string | null>(null);
 
+  // Ekran açıkken her senkronda 200 sürümün farkı baştan hesaplanıyordu. Aynı klasörde yeni sürümler
+  // sadece üste eklendiyse (birleştirme yoksa) son 40'a bakıp yenileri başa koymak yetiyor; emin
+  // olamadığımız her durumda (birleştirme, çok sayıda yeni sürüm, sıra tutmuyor) eskisi gibi baştan.
+  let loadedFor: string | null = null;
+  async function fresh(fid: string): Promise<boolean> {
+    if (loadedFor !== fid || !commits.length) return false;
+    const top = await api.history(fid, 40);
+    const i = top.findIndex((c) => c.id === commits[0].id);
+    if (i < 0 || top.slice(0, i).some((c) => c.merge)) return false;
+    const rest = top.slice(i);
+    if (rest.some((c, k) => commits[k]?.id !== c.id && k < commits.length)) return false;
+    if (folderId !== fid) return true;
+    if (i > 0) commits = [...top.slice(0, i), ...commits].slice(0, 200);
+    return true;
+  }
   async function load() {
     if (!folderId) return;
+    const fid = folderId;
+    if (!app.historyFocus && (await fresh(fid).catch(() => false))) return;
     loading = true;
-    commits = await api.history(folderId);
+    const list = await api.history(fid);
+    if (folderId !== fid) return;
+    commits = list;
+    loadedFor = fid;
     loading = false;
     // Etkinlik akışından gelindiyse o sürümün o dosyasını aç.
     const f = app.historyFocus;
