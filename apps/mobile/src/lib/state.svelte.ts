@@ -143,7 +143,9 @@ class MobileState {
       else if (kind === "Chat" && typeof p === "object") {
         const c = (typeof p.type === "string" ? p : p.Chat) as Chat;
         if (!this.chat.some((x) => x.id === c.id)) {
-          this.chat = [...this.chat.slice(-499), c];
+          // Çevrim dışıyken yazılıp sonradan gelen mesaj en alta değil, zamanına göre yerine girsin
+          // (bilgisayardaki gibi); yoksa sıra ve gün ayırıcıları karışıyordu.
+          this.chat = [...this.chat, c].sort((a, b) => a.at - b.at).slice(-500);
           if (this.tab !== "sohbet" && !c.mine) {
             this.unread++;
             // Bilgisayardaki gibi kısa bir haber; rahatsız etme açıkken sadece seslenilince.
