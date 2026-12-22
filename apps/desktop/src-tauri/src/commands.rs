@@ -115,9 +115,9 @@ pub async fn remove_folder(engine: CurEngine, folder_id: String) -> CmdResult<()
 }
 
 #[tauri::command]
-pub async fn get_history(engine: CurEngine, folder_id: String, limit: usize) -> CmdResult<Vec<CommitDto>> {
+pub async fn get_history(engine: CurEngine, folder_id: String, limit: usize, since: Option<i64>) -> CmdResult<Vec<CommitDto>> {
     let id = uuid(&folder_id)?;
-    let h = engine.history(id, limit).await.map_err(err)?;
+    let h = engine.history_since(id, limit, since).await.map_err(err)?;
     Ok(h.into_iter()
         .map(|c| CommitDto {
             id: c.id.to_string(),

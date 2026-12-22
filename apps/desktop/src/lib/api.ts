@@ -181,7 +181,7 @@ export const api = {
   fileBytes: (folderId: string, commitId: string, path: string, after: boolean) => invoke<ArrayBuffer>("get_file_bytes", { folderId, commitId, path, after }),
   addFolder: (path: string, asSource: boolean, id?: string) => invoke<string>("add_folder", { path, asSource, id }),
   removeFolder: (folderId: string) => invoke<void>("remove_folder", { folderId }),
-  history: (folderId: string, limit = 200) => invoke<Commit[]>("get_history", { folderId, limit }),
+  history: (folderId: string, limit = 200, since?: number) => invoke<Commit[]>("get_history", { folderId, limit, since: since === undefined ? null : Math.floor(since) }),
   fileDiff: (folderId: string, commitId: string, path: string) =>
     invoke<Diff>("get_file_diff", { folderId, commitId, path }),
   conflicts: (folderId: string) => invoke<Conflict[]>("get_conflicts", { folderId }),

@@ -65,6 +65,21 @@ fn history_lists_changes() {
 }
 
 #[test]
+fn history_since_skips_older_commits() {
+    let mut fx = Fx::new();
+    fx.write("a.txt", "1");
+    fx.commit(&["a.txt"]);
+    fx.write("a.txt", "2");
+    fx.commit(&["a.txt"]);
+    let all = fx.store.history(10).unwrap();
+    assert_eq!(fx.store.history_since(10, Some(0)).unwrap().len(), all.len());
+    // gelecekten bir an: hepsi eski sayılır, hiçbirinin farkı hesaplanmaz
+    assert!(fx.store.history_since(10, Some(i64::MAX)).unwrap().is_empty());
+    let newest = all[0].time;
+    assert!(fx.store.history_since(10, Some(newest)).unwrap().iter().all(|c| c.time >= newest));
+}
+
+#[test]
 fn ignored_paths_skipped() {
     let mut fx = Fx::new();
     fx.write("node_modules/x.js", "x");

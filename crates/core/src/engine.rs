@@ -1310,9 +1310,15 @@ impl Engine {
     }
 
     pub async fn history(&self, id: Uuid, limit: usize) -> Result<Vec<CommitInfo>> {
+        self.history_since(id, limit, None).await
+    }
+
+    /// `since`ten (Unix saniye) eski commit'ler atlanır, farkları hesaplanmaz.
+    pub async fn history_since(&self, id: Uuid, limit: usize, since: Option<i64>) -> Result<Vec<CommitInfo>> {
         let f = self.inner.folder(id)?;
         let store = f.store.lock().await;
-        store.history(limit)
+        // Fark hesabı uzun sürebilir: ağ işlerinin döndüğü iş parçacığını tıkamasın.
+        blocking(|| store.history_since(limit, since))
     }
 
     /// Klasörde silinmiş ve şu an olmayan dosyalar (en yeni silinen başta). Önce diskteki kaydedilmemiş

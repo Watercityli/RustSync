@@ -22,7 +22,7 @@
     const all = await Promise.all(
       folders.map((f) =>
         api
-          .history(f.id, 400)
+          .history(f.id, 400, since)
           .then((h) => h.filter((c) => c.time >= since && !c.merge && c.changed.length).map((c) => ({ ...c, folderId: f.id, folderName: f.name })))
           .catch(() => [] as Entry[]),
       ),

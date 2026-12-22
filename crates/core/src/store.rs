@@ -513,6 +513,12 @@ impl Store {
     }
 
     pub fn history(&self, limit: usize) -> Result<Vec<CommitInfo>> {
+        self.history_since(limit, None)
+    }
+
+    /// `since` verilirse ondan eski commit'ler atlanır ve değişiklikleri hiç hesaplanmaz. Etkinlik ekranı
+    /// son 7 güne bakıyor ama 400 commit'in hepsinin farkını (satır sayılarıyla) çıkarıyordu.
+    pub fn history_since(&self, limit: usize, since: Option<i64>) -> Result<Vec<CommitInfo>> {
         let mut out = Vec::new();
         let Some(head) = self.head() else { return Ok(out) };
         let mut walk = self.repo.revwalk()?;
@@ -520,6 +526,9 @@ impl Store {
         walk.push(head)?;
         for id in walk.take(limit) {
             let c = self.repo.find_commit(id?)?;
+            if since.is_some_and(|s| c.time().seconds() < s) {
+                continue;
+            }
             let merge = c.parent_count() > 1;
             let changed = if merge { self.merge_resolutions(&c)? } else { self.changes_of(&c)? };
             out.push(CommitInfo {
