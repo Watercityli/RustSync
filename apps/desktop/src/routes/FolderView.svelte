@@ -117,7 +117,18 @@
       <span class="small">{t("{what} şu an bir program tarafından açık. Yarım hâli gönderilmiyor; program kapanınca son hâli gidecek.", { what: dbs.length === 1 ? dbs[0].path : t("{n} veritabanı", { n: dbs.length }) })}</span>
     </div>
   {/if}
-  <nav class="tabs" aria-label={t("Klasör sekmeleri")}>
+  <!-- Fare tekerleği de yana kaydırsın: en küçük pencerede son sekme sığmazsa ulaşılabilsin. -->
+  <nav
+    class="tabs"
+    aria-label={t("Klasör sekmeleri")}
+    onwheel={(e) => {
+      const el = e.currentTarget;
+      if (el.scrollWidth > el.clientWidth && Math.abs(e.deltaY) > Math.abs(e.deltaX)) {
+        el.scrollLeft += e.deltaY;
+        e.preventDefault();
+      }
+    }}
+  >
     {#each tabs as tb}
       <button class:active={app.tab === tb.id} onclick={() => (app.tab = tb.id)}>
         {t(tb.label)}
@@ -172,6 +183,8 @@
   .tabs::-webkit-scrollbar { display: none; }
   .tabs button { flex: none; white-space: nowrap; border: 0; border-radius: 0; background: transparent; padding: 9px 14px; color: var(--muted); border-bottom: 2px solid transparent; display: inline-flex; gap: 6px; align-items: center; }
   @media (max-width: 1240px) { .tabs button { padding: 9px 10px; } }
+  /* En küçük pencerede (980 px) "Silinenler" yarıda kesiliyordu: biraz daha sıkı, hepsi sığıyor. */
+  @media (max-width: 1100px) { .tabs { gap: 2px; } .tabs button { padding: 9px 7px; font-size: 13.5px; } }
   .tabs button:hover { color: var(--text); background: transparent; }
   .tabs button.active { color: var(--text); border-bottom-color: var(--accent); }
   .badge { background: var(--bad); color: #1a0d0d; font-size: 11px; font-weight: 700; border-radius: 10px; padding: 0 6px; }
