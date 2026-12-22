@@ -533,6 +533,8 @@ export component Cubuk inherits Rectangle {
 // Dönen küçük halka (yükleniyor)
 export component Donen inherits Rectangle {
     in property <length> boy: 14px;
+    property <int> adim;
+    Timer { interval: 45ms; running: true; triggered => { root.adim = mod(root.adim + 1, 24); } }
     in property <color> renk: Tema.signal;
     width: boy;
     height: boy;
@@ -544,8 +546,9 @@ export component Donen inherits Rectangle {
         stroke-width: 1.8px;
         stroke-line-cap: round;
         fill: transparent;
-        // yazılım çizicide döndürme pahalı değil ama sürekli çizim istemiyoruz; yavaş dönüyor
-        transform-rotation: mod(animation-tick() / 3ms, 360) * 1deg;
+        // Eskiden animation-tick ile her ekran yenilemesinde (60+ kez/sn) yeniden çiziliyordu; uzun bir
+        // aktarım boyunca pencere boşuna işlemci yiyordu. Şimdi saniyede ~22 adım: göz farkı yok, iş üçte bir.
+        transform-rotation: root.adim * 15deg;
         transform-origin: { x: self.width / 2, y: self.height / 2 };
     }
 }
