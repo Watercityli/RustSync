@@ -1,6 +1,6 @@
 [package]
 name = "rustsync-mobile"
-version = "0.9.72"
+version = "0.9.73"
 edition = "2021"
 license-file = "../../../LICENSE"
 repository = "https://github.com/Watercityli/rustsync"

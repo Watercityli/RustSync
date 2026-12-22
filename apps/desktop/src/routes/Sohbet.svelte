@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { tick } from "svelte";
+  import { tick, untrack } from "svelte";
   import { api, clock, bytes, hue, type Attachment, type ChatMsg } from "../lib/api";
   import { app } from "../lib/state.svelte";
   import Avatar from "../lib/Avatar.svelte";
@@ -412,9 +412,31 @@
     return out;
   });
 
+  // Eskiden mesaj sayısı her değişince en alta zıplıyordu: eski mesajları okurken biri yazınca sayfa
+  // kayıyordu, 1000 mesaja ulaşınca da sayı sabit kaldığı için yeni mesajda hiç aşağı inmiyordu.
+  // Artık son mesaj değişince bakıyoruz: zaten alttaysan ya da mesaj senin ise aşağı iniyoruz.
+  let atBottom = true;
+  const onListScroll = () => {
+    if (list) atBottom = list.scrollHeight - list.scrollTop - list.clientHeight < 120;
+  };
+  let lastId: string | null = null;
+  const toBottom = () =>
+    tick().then(() => {
+      list?.scrollTo({ top: list.scrollHeight });
+      atBottom = true;
+    });
   $effect(() => {
-    app.chat.length;
-    tick().then(() => list?.scrollTo({ top: list.scrollHeight }));
+    const last = app.chat[app.chat.length - 1];
+    const id = last?.id ?? null;
+    if (id === lastId) return;
+    // Önceki son mesaj listede yoksa liste baştan yüklendi (ekip değişti gibi): en alttan başla.
+    const fresh = lastId === null || !untrack(() => app.chat.some((x) => x.id === lastId));
+    lastId = id;
+    if (fresh || atBottom || last?.mine) toBottom();
+  });
+  // Aramadan dönünce liste yeniden kuruluyor: en alttan başlasın.
+  $effect(() => {
+    if (list) toBottom();
   });
 
   function push(m: typeof app.chat[number]) {
@@ -493,7 +515,7 @@
       {/each}
     </div>
   {:else}
-  <div class="list" bind:this={list} onloadcapture={() => list && list.scrollHeight - list.scrollTop - list.clientHeight < 400 && list.scrollTo({ top: list.scrollHeight })}>
+  <div class="list" bind:this={list} onscroll={onListScroll} onloadcapture={() => list && list.scrollHeight - list.scrollTop - list.clientHeight < 400 && list.scrollTo({ top: list.scrollHeight })}>
     {#if app.chat.length === 0}
       <div class="empty">
         <p>{t("Henüz mesaj yok.")}</p>

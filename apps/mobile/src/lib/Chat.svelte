@@ -1,7 +1,7 @@
 <script lang="ts">
   import EmojiPicker from "../../../desktop/src/lib/EmojiPicker.svelte";
   import { QUICK, remember } from "../../../desktop/src/lib/emoji";
-  import { tick } from "svelte";
+  import { tick, untrack } from "svelte";
   import { t, i18n } from "../../../desktop/src/lib/i18n.svelte";
   import { api, bytes, upLocked, type Chat } from "./api";
   import { m } from "./state.svelte";
@@ -32,10 +32,18 @@
     list?.scrollTo({ top: list.scrollHeight });
     atBottom = true;
   }
+  // Sadece son mesaj değişince bakıyoruz. Eskiden eski bir mesaja tepki verince ya da düzenleyince
+  // (liste yenileniyor) son mesaj seninse en alta zıplıyordu; okuduğun yer kayboluyordu.
+  let lastId: string | null = null;
   $effect(() => {
     const last = m.chat[m.chat.length - 1];
     m.unread = 0;
-    toBottom(!!last?.mine);
+    const id = last?.id ?? null;
+    if (id === lastId) return;
+    // Önceki son mesaj listede yoksa liste baştan yüklendi: en alttan başla.
+    const fresh = lastId === null || !untrack(() => m.chat.some((x) => x.id === lastId));
+    lastId = id;
+    toBottom(fresh || !!last?.mine);
   });
   // Klavye açılınca liste kısalır: son mesaj klavyenin altında kalmasın.
   $effect(() => {
