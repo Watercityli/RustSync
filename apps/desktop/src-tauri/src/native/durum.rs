@@ -94,6 +94,8 @@ pub struct Durum {
     pub paylasilan_goster: bool,
     pub yeni_hata: i32,
     cizim_bekliyor: bool,
+    /// Pencere gizliyken gelen değişiklik: gösterirken bir kere çizilecek.
+    kirli: bool,
     ekip_bekliyor: bool,
     saat: Option<slint::Timer>,
     /// Canlı pencere öne gelince yerel gizlenip bekliyor; her gizlenişte artıyor (bkz. `sakla`).
@@ -135,6 +137,7 @@ impl Durum {
             paylasilan_goster: false,
             yeni_hata: super::hatalar::sayi() as i32,
             cizim_bekliyor: false,
+            kirli: false,
             ekip_bekliyor: false,
             saat: None,
             sakla_nesil: 0,
@@ -225,6 +228,9 @@ impl Durum {
                 }
             }
             self.pencere = Some(p);
+            self.kirli = false;
+            self.ciz();
+        } else if std::mem::take(&mut self.kirli) {
             self.ciz();
         }
         let Some(p) = &self.pencere else { return };
@@ -375,6 +381,12 @@ impl Durum {
     /// Çizimi biriktirir: art arda gelen olaylar tek çizime iner.
     pub fn ciz_iste(&mut self) {
         if self.cizim_bekliyor || self.pencere.is_none() {
+            return;
+        }
+        // Tepsideyken (pencere gizli) uzun bir aktarımda her olay grubu görünmeyen pencereyi baştan
+        // dolduruyordu; boşuna işlemci. Gizliyken sadece not alıyoruz, açılırken bir kere çiziyoruz.
+        if self.pencere.as_ref().is_some_and(|p| !p.window().is_visible()) {
+            self.kirli = true;
             return;
         }
         self.cizim_bekliyor = true;
