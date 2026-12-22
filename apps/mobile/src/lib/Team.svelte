@@ -371,6 +371,9 @@
   .nm { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 15px; }
   .seg { display: flex; gap: 4px; padding: 3px; border-radius: 10px; background: var(--ink); border: 1px solid var(--line); }
   .seg.wrap { flex-wrap: wrap; }
+  /* Sürüm sayıları tek satıra sığsın: dar telefonda "100" alta tek başına düşüp yamuk duruyordu. */
+  .seg.wrap button { padding: 0 4px; min-width: 0; flex: 1 1 0; }
+  .seg.wrap button:first-child { flex-grow: 1.6; }
   .seg button { min-height: 0; height: 34px; padding: 0 12px; border: 0; background: transparent; font-size: 13.5px; flex: 1; }
   .seg button.on { color: #fff; background: var(--accent); }
   .danger { min-height: 46px; }
