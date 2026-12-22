@@ -1011,8 +1011,14 @@ fn same_stat(e: &IndexEntry, m: &std::fs::Metadata, racy_cutoff: i64) -> bool {
     same_stat_parts(e, m.len(), mtime, racy_cutoff)
 }
 
+/// Index yazılmadan bu kadar saniye öncesine kadarki kayıtlara da güvenmiyoruz. FAT32 gibi 2 saniyelik
+/// zaman damgalı disklerde (USB bellekler) dosya ilk yazıldığında saat aşağı yuvarlanıyor, index bir sonraki
+/// saniyede yazılabiliyor; aynı boyutlu ikinci düzenleme de aynı damgayı alınca kaçıyordu. Tek bedeli, az önce
+/// değişen birkaç dosyanın bir sonraki taramada yeniden okunması.
+const RACY_SLACK_SECS: i64 = 2;
+
 fn same_stat_parts(e: &IndexEntry, len: u64, mtime: Option<std::time::Duration>, racy_cutoff: i64) -> bool {
-    if e.mtime.seconds() as i64 >= racy_cutoff {
+    if e.mtime.seconds() as i64 >= racy_cutoff.saturating_sub(RACY_SLACK_SECS) {
         return false;
     }
     if e.file_size != index_size(len) {
@@ -1100,6 +1106,11 @@ mod skip_tests {
         assert!(same_stat_parts(&e, len, Some(d), i64::MAX));
         assert!(!same_stat_parts(&e, len + 1, Some(d), i64::MAX), "boyut değişince yeniden okunmalı");
         assert!(!same_stat_parts(&e, len, Some(d + std::time::Duration::from_nanos(1)), i64::MAX));
+        // Index dosyadan 1 sn sonra yazıldıysa (FAT32'de aynı damgalı ikinci düzenleme olabilir) güvenme;
+        // birkaç saniye sonra yazıldıysa güven.
+        let s = d.as_secs() as i64;
+        assert!(!same_stat_parts(&e, len, Some(d), s + 1), "index'ten hemen önceki kayda güvenilmemeli");
+        assert!(same_stat_parts(&e, len, Some(d), s + 3));
     }
 }
 

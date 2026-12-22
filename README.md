@@ -58,6 +58,7 @@ OneDrive'a tek bir proje klasörünü paylaştırmak isterken o Masaüstü'nü, 
 <details open>
 <summary><b>0.9.66</b></summary>
 
+- 🛡️ **USB bellekte düzenleme kaçmıyor:** FAT32 gibi saati 2 saniyede bir yuvarlayan disklerde bir dosyayı aynı boyutta iki kez hızlıca değiştirince ikinci değişiklik görülmeyebiliyordu. Artık son birkaç saniyede değişen dosyalar her zaman yeniden okunuyor.
 - 🖼️ **Yayında görüntü bozulması azaldı:** Bilgisayar ya da telefon yoğunken izlediğin yayından bir kare atlanınca sonraki kareler eksik parçayla çiziliyordu; görüntü bir sonraki tam kareye kadar lekeli ve kaymış görünüyordu. Artık o aradaki kareler atlanıyor ve hemen yeni bir tam kare isteniyor: bozuk görüntü yerine kısa bir duraklama oluyor. Kameralarda da aynısı geçerli.
 
 </details>

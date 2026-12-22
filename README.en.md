@@ -60,6 +60,7 @@ Ask OneDrive to share a single project folder and it starts backing up your Desk
 <details open>
 <summary><b>0.9.66</b></summary>
 
+- 🛡️ **Edits on USB drives aren't missed:** On disks that round times to 2 seconds, like FAT32, quickly changing a file twice at the same size could hide the second change. Files changed in the last few seconds are now always read again.
 - 🖼️ **Fewer broken frames in streams:** When your computer or phone was busy and skipped a frame of the stream you were watching, the following frames were drawn on a missing piece, so the picture looked smeared and shifted until the next full frame. Now those in-between frames are skipped and a new full frame is requested right away: a short pause instead of a broken picture. Cameras work the same way.
 
 </details>
