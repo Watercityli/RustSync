@@ -14,7 +14,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Watercityli/rustsync/releases/latest"><img src="https://img.shields.io/badge/version-0.9.70-5b8cff" alt="Version 0.9.70" /></a>
+  <a href="https://github.com/Watercityli/rustsync/releases/latest"><img src="https://img.shields.io/badge/version-0.9.71-5b8cff" alt="Version 0.9.71" /></a>
   <img src="https://img.shields.io/badge/platform-Windows%20%C2%B7%20Linux%20%C2%B7%20macOS%20%C2%B7%20Android-5b8cff" alt="Platform: Windows · Linux · macOS · Android" />
   <img src="https://img.shields.io/badge/core-Rust-dea584" alt="Core: Rust" />
   <img src="https://img.shields.io/badge/UI-Tauri%202%20%2B%20Svelte%205-24c8db" alt="UI: Tauri 2 + Svelte 5" />
@@ -58,6 +58,13 @@ Ask OneDrive to share a single project folder and it starts backing up your Desk
 <summary><b>New in 0.9</b></summary>
 
 <details open>
+<summary><b>0.9.71</b></summary>
+
+- 📱 **A restarted stream no longer stays black on the phone:** If someone stopped sharing while you stayed on the stage for the cameras, and then started sharing again, the screen box came back but stayed black. The stream now reopens by itself.
+
+</details>
+
+<details>
 <summary><b>0.9.70</b></summary>
 
 - 🔋 **The main window uses less CPU during transfers:** The spinning "loading" ring was redrawn on every screen refresh (more than 60 times a second), so the window kept working for nothing during long transfers. It now turns in about 22 steps a second, with no visible difference.
@@ -1121,7 +1128,7 @@ rustsync/
 
 ## Status
 
-Version **0.9.70**. More than 200 automated tests run on Linux, Windows and macOS for every push, and the Windows, Linux, macOS and Android apps are built on every push too. What they verify:
+Version **0.9.71**. More than 200 automated tests run on Linux, Windows and macOS for every push, and the Windows, Linux, macOS and Android apps are built on every push too. What they verify:
 
 - **Data integrity:** Every kind of file (binary, empty, large, Unicode-named, paths over 260 characters) arrives bit for bit. A transfer cut off midway completes intact after the app reopens. Simultaneous edits are never lost; an update to a locked file on Windows is written once the lock is released.
 - **Sync:** Merging, conflicts, interrupted and concurrent syncs, syncing after old versions are cleaned up, randomized stress tests on 2 and 3 devices (everyone converges, no version is lost) and end-to-end team sync between three engines over a real network. The stress tests can run with more scenarios on demand (`FUZZ_SEEDS=1000 cargo test --release -p rustsync-core --test fuzz`).

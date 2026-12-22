@@ -2,7 +2,7 @@
   // Telefonda görüntü sahnesi: birinin ekranını ya da kameraları izlemek, telefonun kamerasını göstermek.
   // Kod çözme ve kodlama masaüstüyle aynı modüllerde (screen.svelte.ts, camera.svelte.ts); burası sadece
   // telefona göre dizilmiş ekran. Kontrol izni gelince parmakla dokunmak fare tıklaması olarak gider.
-  import { onMount } from "svelte";
+  import { onMount, untrack } from "svelte";
   import { t } from "../../../desktop/src/lib/i18n.svelte";
   import { screenShare } from "../../../desktop/src/lib/screen.svelte";
   import { camera } from "../../../desktop/src/lib/camera.svelte";
@@ -47,10 +47,16 @@
     camera.watch(cams.map((x) => x.id));
   });
   // Paylaşan bitirdi: ekran kısmı kapanır, kameralar açıksa sahne kalır.
+  // Kameralar için sahnede kaldıysan ve o kişi yeniden paylaşmaya başlarsa ekranı kendiliğinden yeniden
+  // izliyoruz; eskiden kutu geri geliyordu ama izleme kapalı kaldığı için içi kapkara duruyordu.
   let seen = false;
   $effect(() => {
-    if (cur) seen = true;
-    else if (seen && screenShare.watching) {
+    if (cur) {
+      // watching'i takip etmiyoruz: kapatırken izlemeyi bırakınca burası tekrar açmaya kalkmasın
+      const c = cur;
+      if (seen && !closing) untrack(() => !screenShare.watching && screenShare.watch(c.id, c.screen ?? undefined));
+      seen = true;
+    } else if (seen && screenShare.watching) {
       const name = members.find((x) => x.id === screenShare.watching)?.name ?? "";
       screenShare.watch(null);
       m.notify(t("{name} ekran paylaşımını bitirdi.", { name }));
@@ -58,7 +64,9 @@
     }
   });
 
+  let closing = false;
   function close() {
+    closing = true;
     if (controlling || asked) screenShare.releaseControl();
     if (screenShare.watching) screenShare.watch(null);
     onclose();
