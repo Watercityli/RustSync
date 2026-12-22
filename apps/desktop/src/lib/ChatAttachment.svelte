@@ -40,8 +40,26 @@
   // patlarsa ek sonsuza kadar "yok" kalıyordu; şimdi artan aralıklarla birkaç dakika deniyoruz.
   let tries = $state(0);
   let attempt = $state(0);
+  // Uzun sohbette bütün görseller ve ses kayıtları açılır açılmaz okunuyordu: yüzlerce ek birden
+  // diskten okunup pencereye taşınınca sohbete girmek ağırlaşıyordu (12'lik önbellek de boşuna
+  // dönüp duruyordu). Artık ek listede görünmeye yaklaşınca okunuyor.
+  let near = $state(typeof IntersectionObserver === "undefined");
+  function yakin(node: HTMLElement) {
+    if (near) return;
+    const io = new IntersectionObserver(
+      (es) => {
+        if (es.some((e) => e.isIntersecting)) {
+          near = true;
+          io.disconnect();
+        }
+      },
+      { root: node.closest(".list"), rootMargin: "800px 0px" },
+    );
+    io.observe(node);
+    return { destroy: () => io.disconnect() };
+  }
   $effect(() => {
-    if (a.kind === "file") return;
+    if (a.kind === "file" || !near) return;
     attempt;
     let gone = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
@@ -105,7 +123,7 @@
 </script>
 
 {#if a.kind === "image"}
-  <button class="img" onclick={() => url && (zoom = true)} aria-label={t("Görseli büyüt: {name}", { name: a.name })}>
+  <button class="img" use:yakin onclick={() => url && (zoom = true)} aria-label={t("Görseli büyüt: {name}", { name: a.name })}>
     {#if url}<img src={url} alt={a.name} loading="lazy" decoding="async" />{:else if failed}<span class="miss">{t("Ek açılamadı.")} <span class="link" role="button" tabindex="0" onclick={(e) => { e.stopPropagation(); retry(); }} onkeydown={(e) => e.key === "Enter" && retry()}>{t("Tekrar dene")}</span></span>{:else}<span class="ph" title={tries ? t("Ek henüz gelmedi, bekleniyor…") : undefined}></span>{/if}
   </button>
   {#if zoom && url}
@@ -119,7 +137,7 @@
     </div>
   {/if}
 {:else if a.kind === "audio"}
-  <div class="voice" class:mine>
+  <div class="voice" class:mine use:yakin>
     <button class="play" onclick={toggle} disabled={!url} aria-label={playing ? t("Duraklat") : t("Oynat")}>
       {#if playing}
         <svg viewBox="0 0 24 24" width="14" height="14"><rect x="6" y="5" width="4" height="14" rx="1" fill="currentColor" /><rect x="14" y="5" width="4" height="14" rx="1" fill="currentColor" /></svg>
