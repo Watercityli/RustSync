@@ -14,7 +14,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Watercityli/rustsync/releases/latest"><img src="https://img.shields.io/badge/version-0.9.85-5b8cff" alt="Version 0.9.85" /></a>
+  <a href="https://github.com/Watercityli/rustsync/releases/latest"><img src="https://img.shields.io/badge/version-0.9.86-5b8cff" alt="Version 0.9.86" /></a>
   <img src="https://img.shields.io/badge/platform-Windows%20%C2%B7%20Linux%20%C2%B7%20macOS%20%C2%B7%20Android-5b8cff" alt="Platform: Windows · Linux · macOS · Android" />
   <img src="https://img.shields.io/badge/core-Rust-dea584" alt="Core: Rust" />
   <img src="https://img.shields.io/badge/UI-Tauri%202%20%2B%20Svelte%205-24c8db" alt="UI: Tauri 2 + Svelte 5" />
@@ -58,6 +58,13 @@ Ask OneDrive to share a single project folder and it starts backing up your Desk
 <summary><b>New in 0.9</b></summary>
 
 <details open>
+<summary><b>0.9.86</b></summary>
+
+- 🖥️ **Screen sharing no longer freezes on moving content:** Desktop screen sharing encoded every frame as a full frame while scrolling, watching video or gaming. Measured on 1080p scrolling text, the bitrate went past ten times the target (about 66 Mbit/s), and when the network couldn't keep up the stream froze. The encoder now sends only what changes on moving content: the same scene stays at the target rate (about 4 Mbit/s) and looks much sharper, and still text is sharper too. A test now guards against this.
+
+</details>
+
+<details>
 <summary><b>0.9.85</b></summary>
 
 - 🎙️ **The push-to-talk key no longer changes by itself:** If you pressed "assign key" in voice settings and switched tabs without pressing a key, the app kept waiting; the next letter you typed in chat became the push-to-talk key and was swallowed. Now assigning stops when the screen closes or you click elsewhere.
@@ -1228,7 +1235,7 @@ rustsync/
 
 ## Status
 
-Version **0.9.85**. More than 200 automated tests run on Linux, Windows and macOS for every push, and the Windows, Linux, macOS and Android apps are built on every push too. What they verify:
+Version **0.9.86**. More than 200 automated tests run on Linux, Windows and macOS for every push, and the Windows, Linux, macOS and Android apps are built on every push too. What they verify:
 
 - **Data integrity:** Every kind of file (binary, empty, large, Unicode-named, paths over 260 characters) arrives bit for bit. A transfer cut off midway completes intact after the app reopens. Simultaneous edits are never lost; an update to a locked file on Windows is written once the lock is released.
 - **Sync:** Merging, conflicts, interrupted and concurrent syncs, syncing after old versions are cleaned up, randomized stress tests on 2 and 3 devices (everyone converges, no version is lost) and end-to-end team sync between three engines over a real network. The stress tests can run with more scenarios on demand (`FUZZ_SEEDS=1000 cargo test --release -p rustsync-core --test fuzz`).

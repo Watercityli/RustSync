@@ -221,8 +221,13 @@ fn new_encoder(info: &StreamInfo) -> Option<Encoder> {
     // Daha çok iş parçacığı: hareketli sahnede (video, oyun, kaydırma) kare süresi kısalıyor, akış takılmıyor.
     let cpus = std::thread::available_parallelism().map(|n| n.get()).unwrap_or(2);
     let threads = if info.height > 720 { cpus.clamp(2, 4) } else { cpus.clamp(1, 2) } as u16;
+    // Ekran içeriği kipi (ScreenContentRealTime) yazı kayarken, video ya da oyun oynarken her kareyi tam
+    // kare (I) olarak kodluyordu: 1080p kayan yazıda bit hızı hedefin 10 katından fazlasına (~66 Mbit/s)
+    // çıkıyor, ağ yetişemeyince yayın donuyordu. Kamera kipinde aynı içerik ara karelerle (P) gidiyor,
+    // hedef hızda kalıyor (~4 Mbit/s) ve daha net (45 dB'e karşı 18 dB); durağan yazıda da daha net.
+    // Ölçüm: tests/pipeline.rs'teki hareketli içerik testi.
     let cfg = EncoderConfig::new()
-        .usage_type(UsageType::ScreenContentRealTime)
+        .usage_type(UsageType::CameraVideoRealTime)
         .rate_control_mode(RateControlMode::Bitrate)
         .bitrate(BitRate::from_bps(bitrate(info.height, info.fps)))
         .max_frame_rate(FrameRate::from_hz(info.fps as f32))
@@ -233,6 +238,7 @@ fn new_encoder(info: &StreamInfo) -> Option<Encoder> {
         .background_detection(false)
         // Kare atlamak bit hızını tutturuyordu ama hareketli sahnede görüntü takılıyordu (Eren "daha akıcı" dedi).
         .skip_frames(false)
+        .scene_change_detect(false)
         .num_threads(threads)
         .vui(VuiConfig::bt709());
     Encoder::with_api_config(OpenH264API::from_source(), cfg).ok()

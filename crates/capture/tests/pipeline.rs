@@ -321,3 +321,50 @@ fn network_drops_lower_bitrate_without_breaking_the_stream() {
     assert!(decoded >= 8, "çözülen kare: {decoded}");
     pipe.stop();
 }
+
+/// Yazı ağırlıklı ekran; `off` kadar sola kaymış (sayfa kaydırma, video gibi hareket).
+fn text_page(w: usize, h: usize, off: usize) -> Vec<u8> {
+    let mut v = vec![245u8; w * h * 4];
+    for y in 0..h {
+        for x in 0..w {
+            let gx = (x + off) % w;
+            let (line, ch) = (y / 14, gx / 8);
+            let r = (line * 131 + ch * 17 + 7) % 97;
+            let ink = r > 30 && (y % 14) > 2 && (y % 14) < 12 && ((gx % 8) == 1 || (gx % 8) == 2 || (y % 14) == 6 + (r % 4));
+            if ink {
+                let o = (y * w + x) * 4;
+                v[o..o + 3].copy_from_slice(&[20, 20, 20]);
+            }
+        }
+    }
+    v
+}
+
+// Eskiden ekran içeriği kipinde kayan yazının her karesi tam kare (I) gidiyordu: bit hızı hedefin on
+// katını aşıyor, ağ yetişemeyince yayın donuyordu. Hareketli içerik ara karelerle gitmeli ve hedef
+// bit hızının çok üstüne çıkmamalı.
+#[test]
+fn moving_content_uses_inter_frames_and_stays_near_bitrate() {
+    let (w, h, fps) = (1280usize, 720usize, 30u32);
+    let rec = Arc::new(Rec::default());
+    rec.wanted.store(true, Ordering::Relaxed);
+    let (mut p, mut f) = Pipeline::start(Options { res: 720, fps }, rec.clone());
+    let frames: Vec<Vec<u8>> = (0..20).map(|k| text_page(w, h, k * 4)).collect();
+    let t = Instant::now();
+    let mut n = 0;
+    while t.elapsed() < Duration::from_secs(3) {
+        if f.due() {
+            f.push_bgra(&frames[n % frames.len()], w, h, w * 4);
+            n += 1;
+        }
+        std::thread::sleep(Duration::from_millis(3));
+    }
+    assert!(wait_for(|| rec.chunks.lock().unwrap().len() >= 10));
+    p.stop();
+    let chunks = rec.chunks.lock().unwrap();
+    let keys = chunks.iter().filter(|c| c.key).count();
+    let avg = chunks.iter().map(|c| c.data.len()).sum::<usize>() / chunks.len();
+    let target = rustsync_capture::share::bitrate(h as u32, fps) as usize / 8 / fps as usize;
+    assert!(keys <= 2, "{} karenin {keys} tanesi anahtar kare", chunks.len());
+    assert!(avg < target * 3, "kare başına {avg} bayt, hedef {target}");
+}
