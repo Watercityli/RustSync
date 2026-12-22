@@ -39,6 +39,7 @@ unsafe extern "C" fn yonlendir(baglanti: *mut c_void, olay: *mut c_void) -> c_in
 
 /// Açılışta, winit daha kurulmadan: o anki yakalayıcı GTK'nınki, onu sakla, yönlendiriciyi kur.
 pub fn gtk_yakala() {
+    winit_kancasi();
     // SAFETY: Xlib çağrısı; süreçte libX11 zaten yüklü (GTK).
     let onceki = unsafe { XSetErrorHandler(Some(yonlendir)) };
     let a = adres(onceki);
@@ -91,4 +92,24 @@ pub fn pencere_icin(p: &slint::Window) {
             }
         }
     });
+}
+
+/// İkinci emniyet: yönlendirici bir şekilde devreden çıksa da (GDK ya da Mesa yakalayıcıyı başka iş
+/// parçacığında saklayıp geri koyabiliyor) winit başka bağlantının hatasını kendi hatası saymasın. winit,
+/// kancalardan biri "hallettim" derse hatayı kaydetmiyor; kaydetmezse pencereyi gizlerken çökmüyor.
+/// 0.9.90'dan sonra Linux'ta bir kez daha yakaladım: aynı GLX hatası yine winit'e düşüp arayüzü düşürdü.
+fn winit_kancasi() {
+    use slint::winit_030::winit::platform::x11::register_xlib_error_hook;
+    register_xlib_error_hook(Box::new(|baglanti, olay| {
+        let w = WINIT_BAGLANTI.load(Ordering::SeqCst);
+        if w != 0 {
+            // winit'in bağlantısı biliniyor: başkasınınkini "hallettim" say
+            return baglanti as usize != w;
+        }
+        // Daha bilinmiyor: eklenti isteklerinin (GLX gibi, istek kodu 128 ve üstü) hatasını yine de say.
+        // winit bunu kaydederse sonraki ilk pencere işleminde çıkıyor ve çöküyor.
+        // SAFETY: olay Xlib'in verdiği XErrorEvent; request_code 64 bitte 33. baytta.
+        let istek = unsafe { *(olay as *const u8).add(33) };
+        istek >= 128
+    }));
 }

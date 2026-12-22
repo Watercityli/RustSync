@@ -395,11 +395,41 @@ fn canli_goster(app: &AppHandle) {
     if let Some(w) = app.get_webview_window("canli") {
         let _ = w.show();
         let _ = w.set_focus();
-        std::thread::spawn(|| {
-            std::thread::sleep(std::time::Duration::from_millis(60));
-            native::gizle();
+        // Yereli canlı pencere gerçekten çizilince gizliyoruz (web tarafı iki kare sonra canli_boyandi diyor).
+        // Eskiden sabit 60 ms bekliyorduk; pencere ilk kez açılırken WebView o sürede çizemiyordu, arada
+        // 300 ms kadar ekranda hiç pencere kalmıyordu (Linux'ta kaydedip gördüm). Haber gelmezse 600 ms sonra.
+        let n = GIZLE_SIRA.fetch_add(1, std::sync::atomic::Ordering::SeqCst) + 1;
+        let _ = w.emit("canli-gosterildi", n);
+        std::thread::spawn(move || {
+            std::thread::sleep(std::time::Duration::from_millis(600));
+            yereli_gizle(n);
         });
     }
+}
+
+/// Bekleyen "yereli gizle" isteğinin sırası; aynı gösterim için iki kere gizlemesin, eskisi yenisini bozmasın.
+#[cfg(not(target_os = "macos"))]
+static GIZLE_SIRA: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+#[cfg(not(target_os = "macos"))]
+static GIZLENEN: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
+#[cfg(not(target_os = "macos"))]
+fn yereli_gizle(n: u64) {
+    use std::sync::atomic::Ordering::SeqCst;
+    // sadece en son gösterimin isteği geçerli, o da bir kere
+    if n != GIZLE_SIRA.load(SeqCst) || GIZLENEN.swap(n, SeqCst) == n {
+        return;
+    }
+    native::gizle();
+}
+
+/// Canlı pencere öne geldikten sonra ilk karesini çizdi: yerel artık gizlenebilir.
+#[tauri::command]
+fn canli_boyandi(n: u64) {
+    #[cfg(not(target_os = "macos"))]
+    yereli_gizle(n);
+    #[cfg(target_os = "macos")]
+    let _ = n;
 }
 
 /// Canlı pencerenin web arayüzü ilk ekranını çizdi.
@@ -434,6 +464,8 @@ fn native_don(app: AppHandle, window: tauri::WebviewWindow, klasor: Option<Strin
             return;
         }
         let geo = canli_geo(&window);
+        // bekleyen "yereli gizle" varsa geçersiz olsun, yoksa geri dönen yereli az sonra gizlerdi
+        GIZLE_SIRA.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
         native::don(geo, klasor.and_then(|k| k.parse().ok()), uyeler);
         let _ = app;
         // Yerel önce ekrana gelsin, arkadan bu çekilsin; arada masaüstü görünmesin. Eskiden ses kanalında
@@ -728,6 +760,7 @@ fn main() {
             native_yenile,
             native_hatalar_al,
             canli_hazir,
+            canli_boyandi,
             native_don,
             native_uyeler,
             commands::get_settings,

@@ -43,6 +43,11 @@ export function canliHazir() {
   invoke("canli_hazir").catch(() => {});
 }
 
+/** Pencere öne geldikten sonra ilk karesini çizdi: yerel şimdi gizlenebilir. */
+export function canliBoyandi(n: number) {
+  invoke("canli_boyandi", { n }).catch(() => {});
+}
+
 /** Yerelde de olan bir ekrana (klasörün Genel sekmesi) geçildi: yereli bu pencerenin yerinde aç, bunu kapat. */
 export function yerliyeDon(klasor: string | null, uyeler?: boolean) {
   invoke("native_don", { klasor, uyeler }).catch(() => {});

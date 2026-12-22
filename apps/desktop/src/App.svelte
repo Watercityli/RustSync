@@ -25,7 +25,7 @@
   import { screenShare } from "./lib/screen.svelte";
   import ControlPrompt from "./lib/ControlPrompt.svelte";
   import { UserAttentionType } from "@tauri-apps/api/window";
-  import { canli, ilkRota, canliHazir, yerliyeDon, yerelUyeler, yereldeBildir, sesDurumunuYereleBildir } from "./lib/canli";
+  import { canli, ilkRota, canliHazir, canliBoyandi, yerliyeDon, yerelUyeler, yereldeBildir, sesDurumunuYereleBildir } from "./lib/canli";
   import { camera } from "./lib/camera.svelte";
   import type { Tab } from "./lib/state.svelte";
   // Başka bir sayfaya geçince izleme biter (görüntü ana alanı kaplıyor).
@@ -277,6 +277,11 @@
       // Pencere gizli bekliyorduysa yeni ekran çizilince öne gelsin (eski ekran bir an görünmesin).
       setTimeout(canliHazir, 16);
     }).then((f) => (un = f)).catch(() => {});
+    // Pencere öne geldi: iki kare çizilince Rust'a haber ver, yereli o zaman gizlesin (arada boş ekran olmasın).
+    let un5: (() => void) | undefined;
+    listen<number>("canli-gosterildi", (e) => {
+      requestAnimationFrame(() => requestAnimationFrame(() => canliBoyandi(e.payload)));
+    }).then((f) => (un5 = f)).catch(() => {});
     // Yerel öndeyken Ctrl+Shift+M: ses burada çalışıyor, mikrofonu burada çevirip yerelde haber ver.
     let un2: (() => void) | undefined;
     listen("ses-sustur", () => {
@@ -298,7 +303,7 @@
       await voice.leave();
       await app.reload();
     }).then((f) => (un4 = f)).catch(() => {});
-    return () => { un?.(); un2?.(); un3?.(); un4?.(); };
+    return () => { un?.(); un2?.(); un3?.(); un4?.(); un5?.(); };
   });
   // mikrofon/kulaklık hâlini yerele bildir, oradaki ses düğmeleri doğru görünsün
   $effect(() => {
