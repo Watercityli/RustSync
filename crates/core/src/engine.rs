@@ -1467,6 +1467,9 @@ impl Engine {
             }
         };
         let mut out = Vec::new();
+        // Boyut için sadece nesnenin başlığını okuyoruz. Eskiden find_blob bütün dosyayı belleğe açıyordu:
+        // büyük videolu bir klasörde Seçici senkron ekranı saniyelerce donuyor, bellek fırlıyordu.
+        let odb = repo.odb()?;
         for e in tree.iter() {
             let Some(name) = e.name() else { continue };
             let is_dir = e.kind() == Some(git2::ObjectType::Tree);
@@ -1476,7 +1479,7 @@ impl Engine {
             let path = if dir.is_empty() { name.to_string() } else { format!("{dir}/{name}") };
             let own = local.iter().any(|x| x.trim_end_matches('/') == path);
             let excluded = crate::ignore::locally_excluded(&local, Path::new(&path));
-            let size = if is_dir { None } else { repo.find_blob(e.id()).ok().map(|b| b.size() as u64) };
+            let size = if is_dir { None } else { odb.read_header(e.id()).ok().map(|(n, _)| n as u64) };
             out.push(SelectEntry {
                 on_disk: f.root.join(&path).exists(),
                 name: name.to_string(),
