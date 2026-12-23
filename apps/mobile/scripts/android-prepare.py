@@ -88,49 +88,25 @@ if ".dosyalar" not in text:
     manifest.write_text(text, encoding="utf-8")
     print("dosya paylaşımı eklendi")
 
-# Telefonu uzaktan kontrol: erişilebilirlik servisi dokunma hareketlerini uyguluyor. Kullanıcı Ayarlar >
-# Erişilebilirlik'ten kendisi açmadıkça hiçbir şey yapamıyor; açık olsa bile sadece telefon ekranı paylaşılıp
-# "uzaktan kontrole izin ver" açıkken ve izin verilen kişinin dokunuşlarını uyguluyor.
-(xml / "rustsync_kontrol.xml").write_text(
-    """<?xml version="1.0" encoding="utf-8"?>
-<accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
-    android:description="@string/rustsync_kontrol_aciklama"
-    android:accessibilityEventTypes="typeWindowStateChanged"
-    android:accessibilityFeedbackType="feedbackGeneric"
-    android:notificationTimeout="100"
-    android:canPerformGestures="true"
-    android:canRetrieveWindowContent="true" />
-""",
-    encoding="utf-8",
-)
-values = root / "app/src/main/res/values"
-values.mkdir(parents=True, exist_ok=True)
-(values / "rustsync_metinler.xml").write_text(
-    """<?xml version="1.0" encoding="utf-8"?>
-<resources>
-  <string name="rustsync_kontrol_aciklama">RustSync ekranını paylaşırken, senin izin verdiğin ekip üyesinin bu telefona dokunabilmesi ve yazı yazabilmesi için. Sadece paylaşım sırasında ve uygulamada uzaktan kontrole izin verdiysen çalışır; istediğin an kapatabilirsin.</string>
-</resources>
-""",
-    encoding="utf-8",
-)
+# Telefonu uzaktan kontrol artık ayrı bir ekte (RustSync Kontrol, aşağıda "kontrol" modülü). Ana uygulamada
+# erişilebilirlik servisi olunca Play Protect internetten indirilen APK'yı kurdurmuyordu (Eren 0.9.98'de takıldı).
+# Ek, dokunuşları buradaki sağlayıcıdan alıyor; sağlayıcı sadece aynı imzalı eke cevap veriyor.
 text = manifest.read_text(encoding="utf-8")
-if ".KontrolServisi" not in text:
-    servis = """        <service
-            android:name=".KontrolServisi"
-            android:exported="false"
-            android:label="RustSync uzaktan kontrol"
-            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
-            <intent-filter>
-                <action android:name="android.accessibilityservice.AccessibilityService" />
-            </intent-filter>
-            <meta-data
-                android:name="android.accessibilityservice"
-                android:resource="@xml/rustsync_kontrol" />
-        </service>
+if ".GirdiSaglayici" not in text:
+    saglayici = """        <provider
+            android:name=".GirdiSaglayici"
+            android:authorities="${applicationId}.girdi"
+            android:exported="true" />
 """
-    text = text.replace("</application>", servis + "    </application>", 1)
-    manifest.write_text(text, encoding="utf-8")
-    print("uzaktan kontrol servisi eklendi")
+    text = text.replace("</application>", saglayici + "    </application>", 1)
+if "dev.egun.rustsync.kontrol" not in text:
+    # Android 11+: başka paketi görebilmek için (ek kurulu mu, erişilebilirliği açık mı).
+    text = text.replace("<application", """<queries>
+        <package android:name="dev.egun.rustsync.kontrol" />
+    </queries>
+    <application""", 1)
+manifest.write_text(text, encoding="utf-8")
+print("kontrol eki bağlantısı eklendi")
 
 text = manifest.read_text(encoding="utf-8")
 if ".EkranServisi" not in text:
@@ -170,21 +146,20 @@ class DosyaSaglayici : FileProvider()
     encoding="utf-8",
 )
 
-(activity.parent / "KontrolServisi.kt").write_text(
+(activity.parent / "KontrolEki.kt").write_text(
     pkg
     + """
 
-import android.accessibilityservice.AccessibilityService
-import android.accessibilityservice.GestureDescription
 import android.content.ComponentName
+import android.content.ContentProvider
+import android.content.ContentValues
 import android.content.Context
-import android.graphics.Path
-import android.os.Build
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.database.Cursor
+import android.net.Uri
 import android.os.Bundle
 import android.provider.Settings
-import android.view.accessibility.AccessibilityEvent
-import android.view.accessibility.AccessibilityNodeInfo
-import org.json.JSONArray
 
 fun gercekOlcu(ctx: Context): android.util.DisplayMetrics {
   val m = android.util.DisplayMetrics()
@@ -198,148 +173,55 @@ fun gercekOlcu(ctx: Context): android.util.DisplayMetrics {
   return m
 }
 
-// Telefonu uzaktan kontrol. Kontrol eden kişinin fare/dokunma olayları Rust'tan geliyor (çekirdek izni
-// zaten denetledi), biz de Android'in erişilebilirlik hareketleriyle ekrana uyguluyoruz. Koordinatlar
-// 0..1 arası, paylaşılan görüntüye göre; telefonun gerçek ekran boyutuyla çarpıyoruz.
-class KontrolServisi : AccessibilityService() {
-  @Volatile private var calis = false
-  private var is_: Thread? = null
+// Uzaktan kontrol eki (RustSync Kontrol). Dokunuşları o uyguluyor; biz sadece kurulu mu, erişilebilirliği
+// açık mı diye bakıyoruz ve paylaşım başlayınca ona haber veriyoruz.
+object KontrolEki {
+  const val PAKET = "dev.egun.rustsync.kontrol"
 
-  // Basılı tutulan parmak: bırakınca tek hareket olarak gönderiyoruz (dokunma, uzun basma ya da kaydırma).
-  private var basili = false
-  private var yol: Path? = null
-  private var basla = 0L
-  private var sonX = 0f
-  private var sonY = 0f
-  private var ilkX = 0f
-  private var ilkY = 0f
-
-  companion object {
-    fun acik(ctx: Context): Boolean {
-      val acik = Settings.Secure.getString(ctx.contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES) ?: return false
-      val ben = ComponentName(ctx, KontrolServisi::class.java).flattenToString()
-      return acik.split(':').any { it.equals(ben, ignoreCase = true) }
-    }
+  fun kurulu(ctx: Context): Boolean = try {
+    ctx.packageManager.getPackageInfo(PAKET, 0)
+    true
+  } catch (_: Exception) {
+    false
   }
 
-  override fun onServiceConnected() {
-    calis = true
-    is_ = Thread {
-      while (calis) {
-        val json = try { Ekran.girdiBekle() } catch (_: Throwable) { null } ?: continue
-        try {
-          uygula(JSONArray(json))
-        } catch (_: Exception) {}
-      }
-    }.also { it.start() }
+  fun acik(ctx: Context): Boolean {
+    val l = Settings.Secure.getString(ctx.contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES) ?: return false
+    return l.split(':').mapNotNull { ComponentName.unflattenFromString(it) }.any { it.packageName == PAKET }
   }
 
-  override fun onAccessibilityEvent(event: AccessibilityEvent?) {}
-  override fun onInterrupt() {}
-
-  override fun onDestroy() {
-    calis = false
-    super.onDestroy()
-  }
-
-  // Gerçek ekran boyutu (gezinme çubuğu dahil). Paylaşılan görüntü de bununla kuruluyor (EkranServisi),
-  // ikisi aynı olmazsa dokunuşlar biraz kayıyordu.
-  private fun ekran(): Pair<Float, Float> {
-    val m = gercekOlcu(this)
-    return Pair(m.widthPixels.toFloat(), m.heightPixels.toFloat())
-  }
-
-  private fun uygula(a: JSONArray) {
-    val (w, h) = ekran()
-    for (i in 0 until a.length()) {
-      val e = a.getJSONObject(i)
-      when (e.optString("t")) {
-        "move" -> {
-          sonX = (e.optDouble("x", 0.0).toFloat() * w).coerceIn(0f, w - 1)
-          sonY = (e.optDouble("y", 0.0).toFloat() * h).coerceIn(0f, h - 1)
-          if (basili) yol?.lineTo(sonX, sonY)
-        }
-        "btn" -> {
-          val b = e.optInt("b")
-          val down = e.optBoolean("down")
-          if (b == 0) {
-            if (down) {
-              basili = true
-              basla = System.currentTimeMillis()
-              ilkX = sonX
-              ilkY = sonY
-              yol = Path().apply { moveTo(sonX, sonY) }
-            } else if (basili) {
-              basili = false
-              val p = yol ?: continue
-              yol = null
-              // Neredeyse kıpırdamadıysa yerinde dokunma (uzun tuttuysa uzun basma).
-              val sure = (System.currentTimeMillis() - basla).coerceIn(40L, 3000L)
-              if (Math.hypot((sonX - ilkX).toDouble(), (sonY - ilkY).toDouble()) < 12) {
-                p.reset()
-                p.moveTo(ilkX, ilkY)
-              }
-              hareket(p, sure)
-            }
-          } else if (down && b == 1) {
-            // Sağ tık: geri
-            performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK)
-          }
-        }
-        "wheel" -> {
-          // Tekerlek: parmakla kaydırma. 120 = bir çentik, yaklaşık ekranın sekizde biri.
-          val dy = e.optInt("dy")
-          val dx = e.optInt("dx")
-          val p = Path().apply {
-            moveTo(sonX, sonY)
-            lineTo((sonX - dx / 120f * w / 8f).coerceIn(0f, w - 1), (sonY - dy / 120f * h / 8f).coerceIn(0f, h - 1))
-          }
-          hareket(p, 120)
-        }
-        "key" -> if (e.optBoolean("down")) tus(e.optString("code"))
-        "text" -> yaz(e.optString("s"))
-      }
-    }
-  }
-
-  private fun hareket(p: Path, sure: Long) {
+  fun haberVer(ctx: Context) {
     try {
-      val g = GestureDescription.Builder().addStroke(GestureDescription.StrokeDescription(p, 0, sure)).build()
-      dispatchGesture(g, null, null)
+      ctx.sendBroadcast(Intent("$PAKET.BASLA").setPackage(PAKET))
     } catch (_: Exception) {}
   }
+}
 
-  private fun tus(code: String) {
-    when (code) {
-      "Escape", "BrowserBack" -> performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK)
-      "Home", "MetaLeft", "MetaRight" -> performGlobalAction(AccessibilityService.GLOBAL_ACTION_HOME)
-      "Backspace" -> {
-        val n = odak() ?: return
-        val t = n.text?.toString() ?: return
-        if (t.isNotEmpty()) metin(n, t.dropLast(1))
-      }
-      "Enter", "NumpadEnter" -> {
-        val n = odak() ?: return
-        if (Build.VERSION.SDK_INT >= 30) n.performAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_IME_ENTER.id)
-        else metin(n, (n.text?.toString() ?: "") + "\\n")
-      }
+// Ek buradan dokunuşları bekliyor (yarım saniye uzun yoklama). Başka uygulama sorarsa cevap yok: sadece
+// aynı anahtarla imzalanmış ek.
+class GirdiSaglayici : ContentProvider() {
+  override fun onCreate() = true
+
+  override fun call(method: String, arg: String?, extras: Bundle?): Bundle? {
+    val ctx = context ?: return null
+    val o = callingPackage ?: return null
+    if (o != KontrolEki.PAKET || ctx.packageManager.checkSignatures(ctx.packageName, o) != PackageManager.SIGNATURE_MATCH) return null
+    if (method != "bekle") return null
+    // Paylaşım yoksa ek beklemeyi bıraksın; paylaşım başlayınca haberVer ile yeniden gelir.
+    if (Ekran.durum != "acik") return Bundle().apply { putBoolean("bos", true) }
+    val j = try {
+      Ekran.girdiBekle()
+    } catch (_: Throwable) {
+      return null
     }
+    return Bundle().apply { putString("j", j) }
   }
 
-  private fun yaz(s: String) {
-    if (s.isEmpty()) return
-    val n = odak() ?: return
-    // İpucu yazısı (hint) gerçek metin değil; boşsa üstüne yazmasın.
-    val eski = if (n.isShowingHintText) "" else (n.text?.toString() ?: "")
-    metin(n, eski + s)
-  }
-
-  private fun odak(): AccessibilityNodeInfo? = try { rootInActiveWindow?.findFocus(AccessibilityNodeInfo.FOCUS_INPUT) } catch (_: Exception) { null }
-
-  private fun metin(n: AccessibilityNodeInfo, t: String) {
-    val b = Bundle().apply { putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, t) }
-    n.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, b)
-  }
+  override fun query(uri: Uri, p: Array<out String>?, s: String?, a: Array<out String>?, o: String?): Cursor? = null
+  override fun getType(uri: Uri): String? = null
+  override fun insert(uri: Uri, v: ContentValues?): Uri? = null
+  override fun delete(uri: Uri, s: String?, a: Array<out String>?): Int = 0
+  override fun update(uri: Uri, v: ContentValues?, s: String?, a: Array<out String>?): Int = 0
 }
 """,
     encoding="utf-8",
@@ -501,7 +383,20 @@ class MainActivity : TauriActivity() {
     // Uzaktan kontrol için erişilebilirlik servisi açık mı? Kullanıcı Ayarlar'dan kendisi açıyor;
     // biz sadece bakıyoruz ve o sayfayı açıyoruz.
     @JavascriptInterface
-    fun kontrolServisiAcik(): Boolean = KontrolServisi.acik(this@MainActivity)
+    fun kontrolServisiAcik(): Boolean = KontrolEki.acik(this@MainActivity)
+
+    // Uzaktan kontrol ayrı bir ekte; kurulu değilse arayüz indirme düğmesi gösteriyor.
+    @JavascriptInterface
+    fun kontrolEkiKurulu(): Boolean = KontrolEki.kurulu(this@MainActivity)
+
+    @JavascriptInterface
+    fun kontrolEkiIndir() {
+      runOnUiThread {
+        try {
+          startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://github.com/Watercityli/rustsync/releases/latest/download/RustSync-Kontrol.apk")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        } catch (_: Exception) {}
+      }
+    }
 
     @JavascriptInterface
     fun kontrolAyarlari() {
@@ -885,6 +780,12 @@ import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.hardware.display.DisplayManager
 import android.hardware.display.VirtualDisplay
+import android.Manifest
+import android.content.pm.PackageManager
+import android.media.AudioAttributes
+import android.media.AudioFormat
+import android.media.AudioPlaybackCaptureConfiguration
+import android.media.AudioRecord
 import android.media.MediaCodec
 import android.media.MediaCodecInfo
 import android.media.MediaFormat
@@ -902,6 +803,7 @@ import androidx.core.app.ServiceCompat
 // Rust tarafı (ekran.rs). durum: yok, izin, acik, hata. Arayüz bunu okuyup düğmeyi gösteriyor.
 object Ekran {
   @JvmStatic external fun basladi(w: Int, h: Int, fps: Int, profil: Int): Boolean
+  @JvmStatic external fun ses(veri: ByteArray)
   @JvmStatic external fun kare(key: Boolean, ts: Long, veri: ByteArray): Boolean
   @JvmStatic external fun anahtarIstendi(): Boolean
   @JvmStatic external fun atilan(): Long
@@ -920,6 +822,7 @@ class EkranServisi : Service() {
   private var kod: MediaCodec? = null
   private var yuzey: Surface? = null
   private var is_: Thread? = null
+  private var sesIs: Thread? = null
   @Volatile private var calis = false
   private var kapandi = false
 
@@ -987,7 +890,96 @@ class EkranServisi : Service() {
     vd = p.createVirtualDisplay("RustSync", w, h, dm.densityDpi, DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR, y, null, null)
     calis = true
     Ekran.durum = "acik"
+    KontrolEki.haberVer(this)
     is_ = Thread { cek(c, w, h, fps) }.also { it.start() }
+    sesBasla(p)
+  }
+
+  // Yayın sesi: telefonda çalan ses (video, oyun, müzik) izleyenlere gidiyor. Android 10 ve üstü; uygulama
+  // izin vermediyse (bazı uygulamalar yakalanmayı kapatıyor) o uygulamanın sesi gelmiyor, görüntü yine gider.
+  // Kendi sesimiz (ses kanalındakilerin konuşması) hariç, yoksa herkes kendini yankı gibi duyardı.
+  private fun sesBasla(p: MediaProjection) {
+    if (Build.VERSION.SDK_INT < 29) return
+    if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) return
+    sesIs = Thread {
+      try {
+        if (Build.VERSION.SDK_INT >= 29) sesCek(p)
+      } catch (_: Throwable) {
+      }
+    }.also { it.start() }
+  }
+
+  // 48 kHz tek kanal, 20 ms'lik Opus parçaları: bilgisayardaki yayın sesiyle aynı biçim, izleyen taraf
+  // aynı çözücüyle çalıyor.
+  @android.annotation.SuppressLint("MissingPermission")
+  @androidx.annotation.RequiresApi(29)
+  private fun sesCek(p: MediaProjection) {
+    if (Build.VERSION.SDK_INT < 29) return
+    val ayar = AudioPlaybackCaptureConfiguration.Builder(p)
+      .addMatchingUsage(AudioAttributes.USAGE_MEDIA)
+      .addMatchingUsage(AudioAttributes.USAGE_GAME)
+      .addMatchingUsage(AudioAttributes.USAGE_UNKNOWN)
+      .excludeUid(android.os.Process.myUid())
+      .build()
+    val bicim = AudioFormat.Builder()
+      .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
+      .setSampleRate(48000)
+      .setChannelMask(AudioFormat.CHANNEL_IN_MONO)
+      .build()
+    val parca = ByteArray(960 * 2)
+    val enaz = AudioRecord.getMinBufferSize(48000, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT)
+    val kayit = AudioRecord.Builder().setAudioFormat(bicim).setBufferSizeInBytes(maxOf(enaz, parca.size * 4)).setAudioPlaybackCaptureConfig(ayar).build()
+    val kod = MediaCodec.createEncoderByType(MediaFormat.MIMETYPE_AUDIO_OPUS)
+    try {
+      val f = MediaFormat.createAudioFormat(MediaFormat.MIMETYPE_AUDIO_OPUS, 48000, 1).apply {
+        setInteger(MediaFormat.KEY_BIT_RATE, 64_000)
+      }
+      kod.configure(f, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
+      kod.start()
+      kayit.startRecording()
+      val bilgi = MediaCodec.BufferInfo()
+      var ts = 0L
+      while (calis) {
+        var n = 0
+        while (n < parca.size && calis) {
+          val r = kayit.read(parca, n, parca.size - n)
+          if (r < 0) return
+          n += r
+        }
+        if (!calis) break
+        val i = kod.dequeueInputBuffer(10_000)
+        if (i >= 0) {
+          val b = kod.getInputBuffer(i)
+          if (b != null) {
+            b.clear()
+            b.put(parca)
+            kod.queueInputBuffer(i, 0, parca.size, ts, 0)
+          } else {
+            kod.queueInputBuffer(i, 0, 0, ts, 0)
+          }
+          ts += 20_000
+        }
+        while (true) {
+          val o = kod.dequeueOutputBuffer(bilgi, 0)
+          if (o < 0) break
+          val b = kod.getOutputBuffer(o)
+          // İlk çıkan Opus başlığı (yapılandırma), paket değil; onu göndermiyoruz.
+          if (b != null && bilgi.size > 0 && (bilgi.flags and MediaCodec.BUFFER_FLAG_CODEC_CONFIG) == 0) {
+            val v = ByteArray(bilgi.size)
+            b.position(bilgi.offset)
+            b.limit(bilgi.offset + bilgi.size)
+            b.get(v)
+            Ekran.ses(v)
+          }
+          kod.releaseOutputBuffer(o, false)
+        }
+      }
+    } finally {
+      try { kayit.stop() } catch (_: Exception) {}
+      try { kayit.release() } catch (_: Exception) {}
+      try { kod.stop() } catch (_: Exception) {}
+      try { kod.release() } catch (_: Exception) {}
+    }
   }
 
   // Uzun kenar en çok 1280; kodlayıcı çift boyut istiyor. Gerçek ekran boyutu (gezinme çubuğu dahil):
@@ -1179,6 +1171,10 @@ class EkranServisi : Service() {
     } catch (_: Exception) {
     }
     try {
+      sesIs?.join(300)
+    } catch (_: Exception) {
+    }
+    try {
       vd?.release()
     } catch (_: Exception) {
     }
@@ -1276,3 +1272,388 @@ class SenkronServisi : Service() {
     encoding="utf-8",
 )
 print("ağ ve arka plan servisi yazıldı")
+
+# ---- RustSync Kontrol eki (ayrı APK) ----
+# Telefonu uzaktan kontrol için erişilebilirlik servisi. Ana uygulamadan ayrı tutuyoruz: Play Protect,
+# internetten kurulan ve erişilebilirlik isteyen uygulamayı engelliyor. Böylece RustSync her telefona
+# kurulabiliyor, kontrol isteyen bu küçük eki ayrıca kuruyor. Java ile yazdık, Kotlin ayarlarıyla uğraşmasın.
+import json as _json
+
+ek = root / "kontrol"
+ek_java = ek / "src/main/java/dev/egun/rustsync/kontrol"
+ek_res = ek / "src/main/res"
+ek_java.mkdir(parents=True, exist_ok=True)
+(ek_res / "xml").mkdir(parents=True, exist_ok=True)
+(ek_res / "values").mkdir(parents=True, exist_ok=True)
+
+uygulama_gradle = (root / "app/build.gradle.kts").read_text(encoding="utf-8")
+def _sayi(ad, varsayilan):
+    m = re.search(ad + r"\s*=\s*(\d+)", uygulama_gradle)
+    return int(m.group(1)) if m else varsayilan
+compile_sdk = _sayi("compileSdk", 34)
+target_sdk = _sayi("targetSdk", compile_sdk)
+surum = _json.loads((root.parent.parent / "tauri.conf.json").read_text(encoding="utf-8"))["version"]
+ma, mi, ya = (int(x) for x in surum.split("."))
+surum_kodu = ma * 1_000_000 + mi * 1_000 + ya
+
+(ek / "build.gradle.kts").write_text(
+    f"""plugins {{
+    id("com.android.application")
+}}
+
+android {{
+    namespace = "dev.egun.rustsync.kontrol"
+    compileSdk = {compile_sdk}
+    defaultConfig {{
+        applicationId = "dev.egun.rustsync.kontrol"
+        minSdk = 26
+        targetSdk = {target_sdk}
+        versionCode = {surum_kodu}
+        versionName = "{surum}"
+    }}
+    buildTypes {{
+        getByName("release") {{
+            isMinifyEnabled = false
+        }}
+    }}
+    compileOptions {{
+        sourceCompatibility = JavaVersion.VERSION_1_8
+        targetCompatibility = JavaVersion.VERSION_1_8
+    }}
+}}
+""",
+    encoding="utf-8",
+)
+for ad in ("settings.gradle.kts", "settings.gradle"):
+    f = root / ad
+    if f.exists():
+        t = f.read_text(encoding="utf-8")
+        if ":kontrol" not in t:
+            f.write_text(t.rstrip() + '\ninclude(":kontrol")\n', encoding="utf-8")
+        break
+
+(ek / "src/main/AndroidManifest.xml").write_text(
+    """<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <queries>
+        <package android:name="dev.egun.rustsync" />
+    </queries>
+    <application
+        android:label="RustSync Kontrol"
+        android:icon="@android:drawable/ic_menu_share"
+        android:allowBackup="false">
+        <activity
+            android:name=".Ac"
+            android:exported="true"
+            android:theme="@android:style/Theme.NoDisplay">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+        <service
+            android:name=".KontrolServisi"
+            android:exported="false"
+            android:label="RustSync uzaktan kontrol"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.accessibilityservice"
+                android:resource="@xml/rustsync_kontrol" />
+        </service>
+    </application>
+</manifest>
+""",
+    encoding="utf-8",
+)
+(ek_res / "xml/rustsync_kontrol.xml").write_text(
+    """<?xml version="1.0" encoding="utf-8"?>
+<accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
+    android:description="@string/aciklama"
+    android:accessibilityEventTypes="typeWindowStateChanged"
+    android:accessibilityFeedbackType="feedbackGeneric"
+    android:notificationTimeout="100"
+    android:canPerformGestures="true"
+    android:canRetrieveWindowContent="true" />
+""",
+    encoding="utf-8",
+)
+(ek_res / "values/metinler.xml").write_text(
+    """<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="aciklama">RustSync ekranını paylaşırken, senin izin verdiğin ekip üyesinin bu telefona dokunabilmesi ve yazı yazabilmesi için. Sadece RustSync'te ekranını paylaşırken ve uzaktan kontrole izin verdiysen çalışır; istediğin an kapatabilirsin.</string>
+</resources>
+""",
+    encoding="utf-8",
+)
+# Simgeye basınca Erişilebilirlik ayarları açılsın; ekin kendi ekranı yok.
+(ek_java / "Ac.java").write_text(
+    """package dev.egun.rustsync.kontrol;
+
+import android.app.Activity;
+import android.content.Intent;
+import android.os.Bundle;
+import android.provider.Settings;
+
+public class Ac extends Activity {
+  @Override
+  protected void onCreate(Bundle b) {
+    super.onCreate(b);
+    try {
+      startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS));
+    } catch (Exception e) {
+      // ayar ekranı yoksa sessizce kapan
+    }
+    finish();
+  }
+}
+""",
+    encoding="utf-8",
+)
+(ek_java / "KontrolServisi.java").write_text(
+    """package dev.egun.rustsync.kontrol;
+
+import android.accessibilityservice.AccessibilityService;
+import android.accessibilityservice.GestureDescription;
+import android.content.BroadcastReceiver;
+import android.content.Context;
+import android.content.Intent;
+import android.content.IntentFilter;
+import android.graphics.Path;
+import android.hardware.display.DisplayManager;
+import android.net.Uri;
+import android.os.Build;
+import android.os.Bundle;
+import android.util.DisplayMetrics;
+import android.view.Display;
+import android.view.accessibility.AccessibilityEvent;
+import android.view.accessibility.AccessibilityNodeInfo;
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+// Telefonu uzaktan kontrol. Kontrol edenin fare/dokunma olayları RustSync'ten geliyor (izni orada çekirdek
+// denetledi); biz Android'in erişilebilirlik hareketleriyle ekrana uyguluyoruz. Koordinatlar 0..1 arası,
+// paylaşılan görüntüye göre; telefonun gerçek ekran boyutuyla çarpıyoruz.
+public class KontrolServisi extends AccessibilityService {
+  private static final Uri KAYNAK = Uri.parse("content://dev.egun.rustsync.girdi");
+  private volatile boolean calis = false;
+  private boolean dinliyor = false;
+
+  private boolean basili = false;
+  private Path yol = null;
+  private long basla = 0;
+  private float sonX = 0, sonY = 0, ilkX = 0, ilkY = 0;
+
+  // RustSync paylaşımı başlatınca haber veriyor; o zamana kadar boşuna sormuyoruz (pil).
+  private final BroadcastReceiver alici = new BroadcastReceiver() {
+    @Override
+    public void onReceive(Context c, Intent i) {
+      dinle();
+    }
+  };
+
+  @Override
+  protected void onServiceConnected() {
+    calis = true;
+    IntentFilter f = new IntentFilter("dev.egun.rustsync.kontrol.BASLA");
+    if (Build.VERSION.SDK_INT >= 33) registerReceiver(alici, f, Context.RECEIVER_EXPORTED);
+    else registerReceiver(alici, f);
+    dinle();
+  }
+
+  private void dinle() {
+    synchronized (this) {
+      if (dinliyor || !calis) return;
+      dinliyor = true;
+    }
+    new Thread(() -> {
+      try {
+        while (calis) {
+          Bundle b;
+          try {
+            b = getContentResolver().call(KAYNAK, "bekle", null, null);
+          } catch (Exception e) {
+            b = null;
+          }
+          // RustSync kapalı ya da paylaşım yok: haber gelene kadar dur.
+          if (b == null || b.getBoolean("bos", false)) break;
+          String j = b.getString("j");
+          if (j == null) continue;
+          try {
+            uygula(new JSONArray(j));
+          } catch (Exception e) {
+            // bozuk olay: geç
+          }
+        }
+      } finally {
+        synchronized (this) {
+          dinliyor = false;
+        }
+      }
+    }).start();
+  }
+
+  @Override
+  public void onAccessibilityEvent(AccessibilityEvent event) {}
+
+  @Override
+  public void onInterrupt() {}
+
+  @Override
+  public void onDestroy() {
+    calis = false;
+    try {
+      unregisterReceiver(alici);
+    } catch (Exception e) {
+      // kayıtlı değildi
+    }
+    super.onDestroy();
+  }
+
+  // Gerçek ekran boyutu (gezinme çubuğu dahil); paylaşılan görüntü de bununla kuruluyor.
+  private float[] ekran() {
+    DisplayMetrics m = new DisplayMetrics();
+    try {
+      Display d = getSystemService(DisplayManager.class).getDisplay(Display.DEFAULT_DISPLAY);
+      d.getRealMetrics(m);
+    } catch (Exception e) {
+      m.setTo(getResources().getDisplayMetrics());
+    }
+    return new float[] {m.widthPixels, m.heightPixels};
+  }
+
+  private static float sinirla(float v, float en) {
+    return Math.max(0f, Math.min(en, v));
+  }
+
+  private void uygula(JSONArray a) throws Exception {
+    float[] e0 = ekran();
+    float w = e0[0], h = e0[1];
+    for (int i = 0; i < a.length(); i++) {
+      JSONObject e = a.getJSONObject(i);
+      switch (e.optString("t")) {
+        case "move":
+          sonX = sinirla((float) e.optDouble("x", 0) * w, w - 1);
+          sonY = sinirla((float) e.optDouble("y", 0) * h, h - 1);
+          if (basili && yol != null) yol.lineTo(sonX, sonY);
+          break;
+        case "btn": {
+          int b = e.optInt("b");
+          boolean down = e.optBoolean("down");
+          if (b == 0) {
+            if (down) {
+              basili = true;
+              basla = System.currentTimeMillis();
+              ilkX = sonX;
+              ilkY = sonY;
+              yol = new Path();
+              yol.moveTo(sonX, sonY);
+            } else if (basili) {
+              basili = false;
+              Path p = yol;
+              yol = null;
+              if (p == null) break;
+              // Neredeyse kıpırdamadıysa yerinde dokunma (uzun tuttuysa uzun basma).
+              long sure = Math.max(40L, Math.min(3000L, System.currentTimeMillis() - basla));
+              if (Math.hypot(sonX - ilkX, sonY - ilkY) < 12) {
+                p.reset();
+                p.moveTo(ilkX, ilkY);
+              }
+              hareket(p, sure);
+            }
+          } else if (down && b == 1) {
+            performGlobalAction(GLOBAL_ACTION_BACK);
+          }
+          break;
+        }
+        case "wheel": {
+          // 120 = bir çentik, yaklaşık ekranın sekizde biri.
+          int dy = e.optInt("dy"), dx = e.optInt("dx");
+          Path p = new Path();
+          p.moveTo(sonX, sonY);
+          p.lineTo(sinirla(sonX - dx / 120f * w / 8f, w - 1), sinirla(sonY - dy / 120f * h / 8f, h - 1));
+          hareket(p, 120);
+          break;
+        }
+        case "key":
+          if (e.optBoolean("down")) tus(e.optString("code"));
+          break;
+        case "text":
+          yaz(e.optString("s"));
+          break;
+        default:
+          break;
+      }
+    }
+  }
+
+  private void hareket(Path p, long sure) {
+    try {
+      GestureDescription g = new GestureDescription.Builder().addStroke(new GestureDescription.StrokeDescription(p, 0, sure)).build();
+      dispatchGesture(g, null, null);
+    } catch (Exception e) {
+      // ekran kilitliyse vs.
+    }
+  }
+
+  private void tus(String code) {
+    switch (code) {
+      case "Escape":
+      case "BrowserBack":
+        performGlobalAction(GLOBAL_ACTION_BACK);
+        break;
+      case "Home":
+      case "MetaLeft":
+      case "MetaRight":
+        performGlobalAction(GLOBAL_ACTION_HOME);
+        break;
+      case "Backspace": {
+        AccessibilityNodeInfo n = odak();
+        if (n == null || n.getText() == null) return;
+        String t = n.getText().toString();
+        if (!t.isEmpty()) metin(n, t.substring(0, t.offsetByCodePoints(t.length(), -1)));
+        break;
+      }
+      case "Enter":
+      case "NumpadEnter": {
+        AccessibilityNodeInfo n = odak();
+        if (n == null) return;
+        if (Build.VERSION.SDK_INT >= 30) n.performAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_IME_ENTER.getId());
+        else metin(n, (n.getText() == null ? "" : n.getText().toString()) + "\\n");
+        break;
+      }
+      default:
+        break;
+    }
+  }
+
+  private void yaz(String s) {
+    if (s.isEmpty()) return;
+    AccessibilityNodeInfo n = odak();
+    if (n == null) return;
+    // İpucu yazısı gerçek metin değil; boşsa üstüne yazmasın.
+    String eski = n.isShowingHintText() || n.getText() == null ? "" : n.getText().toString();
+    metin(n, eski + s);
+  }
+
+  private AccessibilityNodeInfo odak() {
+    try {
+      AccessibilityNodeInfo k = getRootInActiveWindow();
+      return k == null ? null : k.findFocus(AccessibilityNodeInfo.FOCUS_INPUT);
+    } catch (Exception e) {
+      return null;
+    }
+  }
+
+  private void metin(AccessibilityNodeInfo n, String t) {
+    Bundle b = new Bundle();
+    b.putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, t);
+    n.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, b);
+  }
+}
+""",
+    encoding="utf-8",
+)
+print("kontrol eki yazıldı:", surum, surum_kodu)

@@ -6,7 +6,7 @@
   import { m } from "./state.svelte";
   import { camera } from "../../../desktop/src/lib/camera.svelte";
   import Stage from "./Stage.svelte";
-  import { canShareScreen, screenShareStart, screenShareState, screenShareStop, canPhoneControl, phoneControlServiceOn, openAccessibilitySettings, type ScreenState } from "./android";
+  import { canShareScreen, screenShareStart, screenShareState, screenShareStop, canPhoneControl, phoneControlServiceOn, phoneControlAddonInstalled, downloadControlAddon, openAccessibilitySettings, type ScreenState } from "./android";
   import { invoke } from "@tauri-apps/api/core";
   import type { ControlState } from "../../../desktop/src/lib/api";
 
@@ -27,6 +27,7 @@
   const KONTROL = "rustsync.telefon.kontrol";
   let ctlWant = $state(localStorage.getItem(KONTROL) === "1");
   let ctlService = $state(canPhoneControl() && phoneControlServiceOn());
+  let ctlAddon = $state(phoneControlAddonInstalled());
   let ctl = $state<ControlState>({ requests: [], controller: null, requested: null, controlling: null });
   const ctlOn = $derived(ctlWant && ctlService);
   $effect(() => {
@@ -57,7 +58,10 @@
         if (mine === "hata") m.notify(t("Ekran paylaşımı başlatılamadı. Ses kanalında olduğundan emin ol, tekrar dene."), "error");
         m.refresh();
       }
-      if (canPhoneControl()) ctlService = phoneControlServiceOn();
+      if (canPhoneControl()) {
+        ctlService = phoneControlServiceOn();
+        ctlAddon = phoneControlAddonInstalled();
+      }
       if (mine === "acik" && ctlOn) ctl = (await invoke<ControlState>("control_state").catch(() => ctl)) ?? ctl;
       else if (ctl.requests.length || ctl.controller) ctl = { requests: [], controller: null, requested: null, controlling: null };
     }, 700);
@@ -120,10 +124,12 @@
           <li class="ctl">
             <span class="nm">
               {t("Uzaktan kontrole izin ver")}
-              <small class="faint">{ctlService ? t("Açıkken izin verdiğin kişi ekranına dokunup yazabilir; her istek sorulur.") : t("Önce Android'in Erişilebilirlik ayarlarından \"RustSync uzaktan kontrol\"ü aç. Sadece ekranını paylaşırken ve burası açıkken çalışır.")}</small>
+              <small class="faint">{ctlService ? t("Açıkken izin verdiğin kişi ekranına dokunup yazabilir; her istek sorulur.") : !ctlAddon ? t("Uzaktan kontrol küçük bir ekle çalışıyor: RustSync Kontrol. İndirip kur, sonra Erişilebilirlik'ten aç.") : t("Önce Android'in Erişilebilirlik ayarlarından \"RustSync Kontrol\"ü aç. Sadece ekranını paylaşırken ve burası açıkken çalışır.")}</small>
             </span>
             {#if ctlService}
               <button class="toggle" class:on={ctlWant} role="switch" aria-checked={ctlWant} onclick={toggleCtl}><span class="knob"></span>{ctlWant ? t("Açık") : t("Kapalı")}</button>
+            {:else if !ctlAddon}
+              <button class="mini" onclick={downloadControlAddon}>{t("Eki indir")}</button>
             {:else}
               <button class="mini" onclick={openAccessibilitySettings}>{t("Ayarları aç")}</button>
             {/if}

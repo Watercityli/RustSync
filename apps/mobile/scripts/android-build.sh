@@ -30,7 +30,14 @@ fi
 "$BT/zipalign" -p -f 4 "$APK" aligned.apk
 "$BT/apksigner" sign --ks ks.p12 --ks-type PKCS12 --ks-pass env:KS_PASS --out RustSync-Android.apk aligned.apk
 "$BT/apksigner" verify --print-certs RustSync-Android.apk | head -n 3
-rm -f ks.p12 aligned.apk
+
+# Uzaktan kontrol eki: aynı anahtarla imzalanmalı, ana uygulama sadece aynı imzalı eke dokunuş veriyor.
+(cd src-tauri/gen/android && ./gradlew :kontrol:assembleRelease --no-daemon -q)
+EK=$(find src-tauri/gen/android/kontrol/build/outputs/apk -name '*release-unsigned.apk' | head -n 1)
+"$BT/zipalign" -p -f 4 "$EK" aligned-ek.apk
+"$BT/apksigner" sign --ks ks.p12 --ks-type PKCS12 --ks-pass env:KS_PASS --out RustSync-Kontrol.apk aligned-ek.apk
+rm -f ks.p12 aligned.apk aligned-ek.apk
+"$BT/aapt" dump badging RustSync-Kontrol.apk | grep -E "^(package|uses-permission)" || true
 # İzinler ve en düşük Android sürümü (günlükte görünsün)
 "$BT/aapt" dump badging RustSync-Android.apk | grep -E "^(package|sdkVersion|targetSdkVersion|uses-permission|native-code)" || true
-ls -la RustSync-Android.apk
+ls -la RustSync-Android.apk RustSync-Kontrol.apk

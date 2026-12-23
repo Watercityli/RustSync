@@ -129,6 +129,17 @@ mod jni_ucu {
         JNI_TRUE
     }
 
+    /// Yayın sesinin bir Opus parçası (telefonda çalan ses). İzleyen yoksa motor zaten atıyor.
+    #[no_mangle]
+    pub extern "system" fn Java_dev_egun_rustsync_Ekran_ses(env: JNIEnv, _c: JClass, veri: JByteArray) {
+        let Some(m) = crate::ag::motor() else { return };
+        if m.screen_watched() {
+            if let Ok(v) = env.convert_byte_array(&veri) {
+                m.screen_audio_send(&v);
+            }
+        }
+    }
+
     #[no_mangle]
     pub extern "system" fn Java_dev_egun_rustsync_Ekran_anahtarIstendi(_env: JNIEnv, _c: JClass) -> jboolean {
         b(ANAHTAR.swap(false, Ordering::SeqCst))

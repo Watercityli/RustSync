@@ -154,4 +154,6 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: RustSync-Android
-          path: apps/mobile/RustSync-Android.apk
+          path: |
+            apps/mobile/RustSync-Android.apk
+            apps/mobile/RustSync-Kontrol.apk

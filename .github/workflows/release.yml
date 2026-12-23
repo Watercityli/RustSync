@@ -137,4 +137,4 @@ jobs:
       - name: Sürüme ekle
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: gh release upload "${{ inputs.tag || github.ref_name }}" apps/mobile/RustSync-Android.apk --clobber
+        run: gh release upload "${{ inputs.tag || github.ref_name }}" apps/mobile/RustSync-Android.apk apps/mobile/RustSync-Kontrol.apk --clobber

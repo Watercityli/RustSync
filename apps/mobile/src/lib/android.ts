@@ -17,6 +17,8 @@ type Bridge = {
   ekranDurum?: () => string;
   tamEkran?: (acik: boolean, yatay: boolean) => void;
   kontrolServisiAcik?: () => boolean;
+  kontrolEkiKurulu?: () => boolean;
+  kontrolEkiIndir?: () => void;
   kontrolAyarlari?: () => void;
 };
 
@@ -173,6 +175,25 @@ export function phoneControlServiceOn(): boolean {
     return !!bridge()?.kontrolServisiAcik?.();
   } catch {
     return false;
+  }
+}
+
+/** 0.9.99'dan beri uzaktan kontrol ayrı bir ekte (RustSync Kontrol). Eski APK'da hep içerideydi. */
+export function phoneControlAddonInstalled(): boolean {
+  try {
+    const f = bridge()?.kontrolEkiKurulu;
+    return f ? !!f() : true;
+  } catch {
+    return true;
+  }
+}
+
+/** Eki tarayıcıda indirir (son sürümün RustSync-Kontrol.apk'sı). */
+export function downloadControlAddon() {
+  try {
+    bridge()?.kontrolEkiIndir?.();
+  } catch {
+    /* eski APK */
   }
 }
 
