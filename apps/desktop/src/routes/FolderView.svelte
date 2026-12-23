@@ -64,9 +64,17 @@
   $effect(() => {
     const el = tabsEl;
     if (!el) return;
-    const ro = new ResizeObserver(() => sigdir());
+    // ölçmeyi bir sonraki kareye bırakıyoruz; gözlemcinin içinde düzeni değiştirmek tarayıcıya döngü uyarısı verdiriyor
+    let kare = 0;
+    const ro = new ResizeObserver(() => {
+      cancelAnimationFrame(kare);
+      kare = requestAnimationFrame(sigdir);
+    });
     ro.observe(el);
-    return () => ro.disconnect();
+    return () => {
+      cancelAnimationFrame(kare);
+      ro.disconnect();
+    };
   });
   // çakışma rozeti çıkınca ya da dil değişince sekme genişliği değişiyor
   $effect(() => {

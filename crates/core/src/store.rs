@@ -636,7 +636,10 @@ impl Store {
 
     fn changes_of(&self, c: &git2::Commit) -> Result<Vec<FileChange>> {
         let parent_tree = if c.parent_count() > 0 { Some(c.parent(0)?.tree()?) } else { None };
-        self.changes_between_opt(parent_tree.as_ref(), &c.tree()?, true)
+        let mut v = self.changes_between_opt(parent_tree.as_ref(), &c.tree()?, true)?;
+        // geçmişte ve etkinlikte dosyalar Gezgin'deki gibi sıralı görünsün (not2, not10'dan önce)
+        v.sort_by(|a, b| crate::sira::dogal(&a.path.to_string_lossy(), &b.path.to_string_lossy()));
+        Ok(v)
     }
 
     /// Birleştirmede iki ebeveynden de farklı olan dosyalar (elle çözülen çakışmalar), ilk ebeveyne göre.

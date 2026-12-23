@@ -6,6 +6,9 @@ import { app } from "./lib/state.svelte";
 
 // Arayüzde yakalanmayan hatalar da hata izlemeye düşsün.
 window.addEventListener("error", (e) => {
+  // Tarayıcının "ResizeObserver loop …" uyarısı hata değil (bir sonraki karede yine haber veriliyor);
+  // sekmeler sığdırılırken çıkıyordu ve kullanıcıya kırmızı "yeni hata" diye görünüyordu.
+  if (/^ResizeObserver loop/.test(e.message ?? "")) return;
   app.logError(e.message || String(e.error), "arayüz", e.error?.stack ?? `${e.filename}:${e.lineno}:${e.colno}`);
 });
 window.addEventListener("unhandledrejection", (e) => {
