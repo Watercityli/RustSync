@@ -58,7 +58,7 @@ OneDrive'a tek bir proje klasörünü paylaştırmak isterken o Masaüstü'nü, 
 <details open>
 <summary><b>0.9.96</b></summary>
 
-- 💬 **Hızlı yazılan mesajlar karışmıyor:** Aynı saniyede gönderilen mesajlar uygulama yeniden açılınca karışık sırada görünebiliyordu (5, 7, 6 gibi). Artık yazıldıkları sırada duruyorlar.
+- 💬 **Hızlı yazılan mesajlar karışmıyor:** Aynı saniyede gönderilen mesajlar uygulama yeniden açılınca karışık sırada görünebiliyordu (5, 7, 6 gibi). Artık yazıldıkları sırada duruyorlar. Pencere küçülünce de sohbet en altta kalıyor, son mesajlar alta gizlenmiyor.
 
 </details>
 

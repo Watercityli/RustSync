@@ -60,7 +60,7 @@ Ask OneDrive to share a single project folder and it starts backing up your Desk
 <details open>
 <summary><b>0.9.96</b></summary>
 
-- 💬 **Quickly sent messages stay in order:** Messages sent within the same second could show up out of order after reopening the app (5, 7, 6). They now stay in the order they were written.
+- 💬 **Quickly sent messages stay in order:** Messages sent within the same second could show up out of order after reopening the app (5, 7, 6). They now stay in the order they were written. Chat also stays at the bottom when the window gets smaller, so the latest messages aren't hidden.
 
 </details>
 

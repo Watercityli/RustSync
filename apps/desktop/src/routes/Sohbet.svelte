@@ -438,6 +438,17 @@
   $effect(() => {
     if (list) toBottom();
   });
+  // Pencere küçülünce ya da yazı alanı büyüyünce (yanıt çubuğu, eklenen dosya) liste kısalıyor; alttaysan
+  // son mesajlar alta gizleniyordu. Alttaysan altta kalsın.
+  $effect(() => {
+    const el = list;
+    if (!el) return;
+    const ro = new ResizeObserver(() => {
+      if (atBottom) el.scrollTop = el.scrollHeight;
+    });
+    ro.observe(el);
+    return () => ro.disconnect();
+  });
 
   function push(m: typeof app.chat[number]) {
     if (!app.chat.some((x) => x.id === m.id)) app.chat = [...app.chat, m];
