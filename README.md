@@ -14,7 +14,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Watercityli/rustsync/releases/latest"><img src="https://img.shields.io/badge/s%C3%BCr%C3%BCm-0.9.98-5b8cff" alt="Sürüm 0.9.98" /></a>
+  <a href="https://github.com/Watercityli/rustsync/releases/latest"><img src="https://img.shields.io/badge/s%C3%BCr%C3%BCm-0.9.99-5b8cff" alt="Sürüm 0.9.99" /></a>
   <img src="https://img.shields.io/badge/platform-Windows%20%C2%B7%20Linux%20%C2%B7%20macOS%20%C2%B7%20Android-5b8cff" alt="Platform: Windows · Linux · macOS · Android" />
   <img src="https://img.shields.io/badge/%C3%A7ekirdek-Rust-dea584" alt="Çekirdek: Rust" />
   <img src="https://img.shields.io/badge/aray%C3%BCz-Tauri%202%20%2B%20Svelte%205-24c8db" alt="Arayüz: Tauri 2 + Svelte 5" />
@@ -56,6 +56,16 @@ OneDrive'a tek bir proje klasörünü paylaştırmak isterken o Masaüstü'nü, 
 <summary><b>0.9'da gelenler</b></summary>
 
 <details open>
+<summary><b>0.9.99</b></summary>
+
+- 🛟 **Bir hata artık bütün uygulamayı kapatmıyor:** Eskiden ağ, ses ya da yayın tarafında en küçük bir hata uygulamayı iz bırakmadan kapatıyordu. Artık sadece o iş duruyor, uygulama açık kalıyor. Bir şey yine de patlarsa ne olduğu Hatalar ekranına yazılıyor (Windows'ta yerel çökmeler de, hangi parçada olduğuyla), uygulama kapansa bile bir sonraki açılışta orada görünüyor.
+- 🧵 **Olası bir çökme sebebi kapandı:** Bazı komutlar pencere iş parçacığında arka plan işi başlatmaya çalışınca uygulama kapanıyordu. Pencere iş parçacığı artık arka plan işlerini doğrudan başlatabiliyor.
+- 🔊 **Telefonun sesi de yayına gidiyor:** Telefondan ekran paylaşırken telefonda çalan ses (video, oyun, müzik) izleyenlere de gidiyor. Android 10 ve üstü. Ses kanalındakilerin konuşması karışmıyor, yankı olmuyor. Sesini yakalatmayan uygulamaların sesi gelmez.
+- 🛡️ **Play Protect artık kurulumu engellemiyor olmalı:** Telefonu uzaktan kontrol ettirmek için gereken erişilebilirlik izni ana uygulamadan çıktı, küçük bir eke taşındı (RustSync Kontrol). Play Protect internetten kurulan ve bu izni isteyen uygulamaları engelliyordu. Kontrol ettirmek isteyen telefonunda Ses ekranındaki «Eki indir» ile eki kurup Erişilebilirlik'ten açıyor.
+
+</details>
+
+<details>
 <summary><b>0.9.98</b></summary>
 
 - 🧠 **Büyük dosyalı klasörde bellek şişmiyor:** Klasörde yüzlerce MB'lık bir dosya varsa Etkinlik, Geçmiş ya da Son değişiklikler açılınca dosyanın tamamı satır saymak için belleğe okunuyordu; 400 MB'lık dosyada uygulama 1 GB bellek kullandı. Artık büyük dosyaların sadece boyuna bakılıyor, bellek 270 MB'ta kalıyor. Seçici senkronda geri alınan ya da izleyici rolünde geri döndürülen dosyalar da artık karşılaştırılırken belleğe okunmuyor.
@@ -1387,7 +1397,7 @@ rustsync/
 
 ## Durum
 
-Sürüm **0.9.98**. 200'den fazla otomatik test her gönderimde Linux'ta, Windows'ta ve macOS'ta çalışır; Windows, Linux, macOS ve Android uygulamaları da her gönderimde derlenir. Neleri doğruladıkları:
+Sürüm **0.9.99**. 200'den fazla otomatik test her gönderimde Linux'ta, Windows'ta ve macOS'ta çalışır; Windows, Linux, macOS ve Android uygulamaları da her gönderimde derlenir. Neleri doğruladıkları:
 
 - **Veri bütünlüğü:** Her türden dosya (ikili, boş, büyük, Unicode adlı, 260 karakteri aşan yollu) bit bit aynı gider. Yarıda kopan aktarım, uygulama yeniden açılınca kaldığı yerden bozulmadan tamamlanır. Aynı anda yapılan değişikliklerin hiçbiri kaybolmaz; Windows'ta kilitli dosyaya gelen sürüm kilit kalkınca yazılır.
 - **Senkron:** Birleştirme, çakışma, yarıda kesilen ve eşzamanlı senkron, eski sürümler temizlendikten sonra senkron, 2 ve 3 cihazlı rastgele stres testleri (herkes aynı sonuca varır, hiçbir sürüm kaybolmaz) ve üç motorun gerçek ağ üzerinden uçtan uca ekip senkronu. Stres testleri istenirse daha çok senaryoyla çalıştırılabilir (`FUZZ_SEEDS=1000 cargo test --release -p rustsync-core --test fuzz`).

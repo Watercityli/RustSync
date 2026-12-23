@@ -14,7 +14,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Watercityli/rustsync/releases/latest"><img src="https://img.shields.io/badge/version-0.9.98-5b8cff" alt="Version 0.9.98" /></a>
+  <a href="https://github.com/Watercityli/rustsync/releases/latest"><img src="https://img.shields.io/badge/version-0.9.99-5b8cff" alt="Version 0.9.99" /></a>
   <img src="https://img.shields.io/badge/platform-Windows%20%C2%B7%20Linux%20%C2%B7%20macOS%20%C2%B7%20Android-5b8cff" alt="Platform: Windows · Linux · macOS · Android" />
   <img src="https://img.shields.io/badge/core-Rust-dea584" alt="Core: Rust" />
   <img src="https://img.shields.io/badge/UI-Tauri%202%20%2B%20Svelte%205-24c8db" alt="UI: Tauri 2 + Svelte 5" />
@@ -58,6 +58,16 @@ Ask OneDrive to share a single project folder and it starts backing up your Desk
 <summary><b>New in 0.9</b></summary>
 
 <details open>
+<summary><b>0.9.99</b></summary>
+
+- 🛟 **One error no longer closes the whole app:** Before, the smallest error in networking, audio or streaming closed the app without a trace. Now only that job stops and the app stays open. If something still crashes, what happened is written to the Errors screen (on Windows native crashes too, with the part it happened in), and it shows there on the next start even if the app closed.
+- 🧵 **A possible cause of crashes is gone:** Some commands closed the app when they tried to start background work on the window thread. The window thread can now start background work directly.
+- 🔊 **The phone's sound goes into the stream too:** When sharing the phone's screen, what plays on the phone (video, games, music) also goes to viewers. Android 10 and later. Voice chat isn't mixed in, so there's no echo. Apps that don't allow capture aren't heard.
+- 🛡️ **Play Protect should no longer block the install:** The accessibility permission needed to let someone control the phone moved out of the main app into a small add-on (RustSync Kontrol). Play Protect blocks apps installed from the internet that ask for it. To allow control, install the add-on with «Get add-on» on the Voice screen and turn it on in Accessibility.
+
+</details>
+
+<details>
 <summary><b>0.9.98</b></summary>
 
 - 🧠 **No memory spike with big files:** If a folder had a file of hundreds of MB, opening Activity, History or Recent changes read the whole file into memory to count lines; with a 400 MB file the app used 1 GB. Big files now only have their size checked, and memory stays at 270 MB. Files brought back by selective sync, or reverted for a viewer, are no longer read into memory just to compare them.
@@ -1319,7 +1329,7 @@ rustsync/
 
 ## Status
 
-Version **0.9.98**. More than 200 automated tests run on Linux, Windows and macOS for every push, and the Windows, Linux, macOS and Android apps are built on every push too. What they verify:
+Version **0.9.99**. More than 200 automated tests run on Linux, Windows and macOS for every push, and the Windows, Linux, macOS and Android apps are built on every push too. What they verify:
 
 - **Data integrity:** Every kind of file (binary, empty, large, Unicode-named, paths over 260 characters) arrives bit for bit. A transfer cut off midway completes intact after the app reopens. Simultaneous edits are never lost; an update to a locked file on Windows is written once the lock is released.
 - **Sync:** Merging, conflicts, interrupted and concurrent syncs, syncing after old versions are cleaned up, randomized stress tests on 2 and 3 devices (everyone converges, no version is lost) and end-to-end team sync between three engines over a real network. The stress tests can run with more scenarios on demand (`FUZZ_SEEDS=1000 cargo test --release -p rustsync-core --test fuzz`).
