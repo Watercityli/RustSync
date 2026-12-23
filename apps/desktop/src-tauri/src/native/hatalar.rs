@@ -42,6 +42,17 @@ pub fn ekle(source: &str, message: &str) {
     });
 }
 
+/// Çökme anında: liste o an tutuluyorsa beklemiyoruz (aynı iş parçacığı tutuyorsa kilitlenirdi), `false` dönüyoruz.
+pub fn ekle_dene(source: &str, message: &str) -> bool {
+    let Ok(mut g) = LISTE.try_lock() else { return false };
+    let l = g.get_or_insert_with(|| std::fs::read(dosya()).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default());
+    l.push(Hata { at: chrono::Utc::now().timestamp_millis(), source: source.into(), message: message.into() });
+    let fazla = l.len().saturating_sub(EN_COK);
+    l.drain(..fazla);
+    yaz(l);
+    true
+}
+
 pub fn sayi() -> usize {
     ile(|l| l.len())
 }

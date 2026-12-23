@@ -150,3 +150,26 @@ fn thumbnails_are_quick_and_skip_our_own_window() {
         let _ = c.kill();
     }
 }
+
+/// Yayın sesi gerçek Windows'ta açılıp kapanabiliyor mu (Eren yayın açınca çökme yaşadı; ses de o an açılıyor).
+/// Ses aygıtı olmayan makinede açılmayabilir, o zaman sadece yazıyoruz; asıl derdimiz çökmemesi.
+#[test]
+fn yayin_sesi_acilip_kapaniyor() {
+    use rustsync_capture::sound::SystemAudio;
+    for tur in 0..3 {
+        let n = Arc::new(AtomicUsize::new(0));
+        let n2 = n.clone();
+        match SystemAudio::start(move |pcm| {
+            n2.fetch_add(pcm.len(), Ordering::Relaxed);
+        }) {
+            Ok(a) => {
+                std::thread::sleep(Duration::from_millis(700));
+                let t = Instant::now();
+                drop(a);
+                println!("yayın sesi {tur}: {} örnek, kapatma {:?}", n.load(Ordering::Relaxed), t.elapsed());
+                assert!(t.elapsed() < Duration::from_secs(2), "yayın sesini kapatmak takıldı");
+            }
+            Err(e) => println!("yayın sesi açılamadı: {e}"),
+        }
+    }
+}

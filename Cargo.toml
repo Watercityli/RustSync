@@ -7,7 +7,9 @@ lto = true
 codegen-units = 1
 opt-level = "s"
 strip = true
-panic = "abort"
+# Eskiden "abort"tu: herhangi bir iş parçacığında (ağ, ses, yayın) en küçük panik bütün uygulamayı kapatıyordu.
+# "unwind"da sadece o iş durur, uygulama açık kalır; kancası da hatayı Hatalar ekranına yazar.
+panic = "unwind"
 
 # Uygulama küçük kalsın diye "s"; sık çalışan hash, şifreleme ve git kısmı hız için tam optimize.
 [profile.release.package.blake3]

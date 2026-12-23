@@ -1,5 +1,6 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod cokme;
 mod commands;
 mod explorer;
 mod profile;
@@ -622,6 +623,12 @@ pub(crate) fn update_tray(app: &AppHandle, ev: &EngineEvent) {
 }
 
 fn main() {
+    cokme::kur();
+    // Ana iş parçacığı da tokio'ya bağlı olsun. Senkron komutlar ve yerel pencerenin geri çağrıları burada
+    // koşuyor; içlerinden biri tokio::spawn'a varınca "çalışma zamanı yok" paniğiyle bütün uygulama
+    // kapanıyordu (ekran paylaşımındaki eski çökme de buydu). Bekçi uygulama boyunca yaşıyor.
+    let rt = tauri::async_runtime::handle().inner().clone();
+    let _tokio = rt.enter();
     let app = tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|app, args, _cwd| {
             // Gezginden "sürüm geçmişi" ile gelindiyse doğrudan o ekranı aç; önce yereli gösterince
