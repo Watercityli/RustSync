@@ -853,6 +853,26 @@ pub fn read_chat_raw(root: &Path) -> Vec<ChatMessage> {
             }
         }
     }
-    all.sort_by(|a, b| (a.at, &a.id).cmp(&(b.at, &b.id)));
-    all
+    // Aynı saniyede yazılanlar eskiden rastgele kimliğe göre diziliyordu: hızlı yazınca "5, 7, 6" gibi
+    // karışık görünüyordu. Artık aynı saniyede aynı kişinin mesajları dosyadaki (yazılış) sırasıyla.
+    let mut sirali: Vec<(usize, ChatMessage)> = all.into_iter().enumerate().collect();
+    sirali.sort_by(|(i, a), (j, b)| (a.at, a.from, *i).cmp(&(b.at, b.from, *j)));
+    sirali.into_iter().map(|(_, m)| m).collect()
+}
+
+#[cfg(test)]
+mod sira_testi {
+    use super::*;
+
+    #[test]
+    fn ayni_saniyedeki_mesajlar_yazilis_sirasinda() {
+        let d = tempfile::tempdir().unwrap();
+        let me = [7u8; 32];
+        for i in 0..40 {
+            append_chat_with(d.path(), me, &format!("m{i}"), None, 1_000).unwrap();
+        }
+        let v: Vec<String> = read_chat_raw(d.path()).into_iter().map(|m| m.text).collect();
+        let beklenen: Vec<String> = (0..40).map(|i| format!("m{i}")).collect();
+        assert_eq!(v, beklenen);
+    }
 }

@@ -1,6 +1,6 @@
 [package]
 name = "rustsync"
-version = "0.9.95"
+version = "0.9.96"
 edition = "2021"
 license-file = "../../../LICENSE"
 repository = "https://github.com/Watercityli/rustsync"
