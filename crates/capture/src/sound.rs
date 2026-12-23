@@ -111,7 +111,12 @@ fn err(e: windows::core::Error) -> String {
 unsafe fn run(stop: &AtomicBool, tx: &mpsc::Sender<Result<(), String>>, on_pcm: &mut dyn FnMut(&[f32])) -> Result<(), String> {
     unsafe {
         // Kendi sürecimiz (ve WebView2 dahil alt süreçleri) hariç, bilgisayarın çaldığı her şey.
-        let params = AUDIOCLIENT_ACTIVATION_PARAMS {
+        // Dikkat: PROPVARIANT düşerken PropVariantClear çağrılıyor, o da VT_BLOB'un işaretçisini
+        // CoTaskMemFree ile serbest bırakmaya çalışıyor. Blob bizim (yığındaydı), Windows'un değil: her yayın
+        // sesi kapanışında yığın bozuluyordu ve uygulama STATUS_HEAP_CORRUPTION ile çöküyordu (Eren'in "yayın
+        // açınca çöküyo"su; CI'daki Windows testinde de yakaladık). Artık değişken hiç düşürülmüyor, blob
+        // da kutuda duruyor.
+        let params = Box::new(AUDIOCLIENT_ACTIVATION_PARAMS {
             ActivationType: AUDIOCLIENT_ACTIVATION_TYPE_PROCESS_LOOPBACK,
             Anonymous: AUDIOCLIENT_ACTIVATION_PARAMS_0 {
                 ProcessLoopbackParams: AUDIOCLIENT_PROCESS_LOOPBACK_PARAMS {
@@ -119,24 +124,27 @@ unsafe fn run(stop: &AtomicBool, tx: &mpsc::Sender<Result<(), String>>, on_pcm: 
                     ProcessLoopbackMode: PROCESS_LOOPBACK_MODE_EXCLUDE_TARGET_PROCESS_TREE,
                 },
             },
-        };
-        let mut pv = PROPVARIANT::default();
+        });
+        let mut pv = std::mem::ManuallyDrop::new(PROPVARIANT::default());
         {
             let inner = &mut *pv.Anonymous.Anonymous;
             inner.vt = VT_BLOB;
             inner.Anonymous.blob = BLOB {
                 cbSize: std::mem::size_of::<AUDIOCLIENT_ACTIVATION_PARAMS>() as u32,
-                pBlobData: &params as *const _ as *mut u8,
+                pBlobData: &*params as *const AUDIOCLIENT_ACTIVATION_PARAMS as *mut u8,
             };
         }
 
         let ready = Ev(CreateEventW(None, false, false, None).map_err(err)?);
         let handler: IActivateAudioInterfaceCompletionHandler = Done(ready.0).into();
-        let op = ActivateAudioInterfaceAsync(VIRTUAL_AUDIO_DEVICE_PROCESS_LOOPBACK, &IAudioClient::IID, Some(&pv), &handler).map_err(|e| {
+        let op = ActivateAudioInterfaceAsync(VIRTUAL_AUDIO_DEVICE_PROCESS_LOOPBACK, &IAudioClient::IID, Some(&*pv), &handler).map_err(|e| {
             // Windows 10 2004'ten eskiyse bu çağrı yok ya da desteklenmiyor.
             format!("Bu Windows sürümü yayın sesini desteklemiyor ({})", e.message())
         })?;
         if WaitForSingleObject(ready.0, 5000) != WAIT_OBJECT_0 {
+            // Windows sonradan cevap verirse bunlara dokunacak: bırakmıyoruz (küçük bir sızıntı, çökmeden iyi).
+            std::mem::forget(params);
+            std::mem::forget(ready);
             return Err("bilgisayar sesi açılamadı (Windows cevap vermedi)".into());
         }
         let mut hr = HRESULT(0);
