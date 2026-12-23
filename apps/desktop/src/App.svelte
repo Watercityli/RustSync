@@ -741,10 +741,10 @@
   .small { font-size: 12px; }
   button.small { padding: 4px 10px; font-size: 12.5px; }
   .badge { background: var(--bad); color: #1a0d0d; font-size: 11px; font-weight: 700; border-radius: 10px; padding: 0 6px; line-height: 17px; }
-  /* Kaydırma çubuğunun yeri hep ayrılıyor ve sağ boşluk o kadar az: içerik kaysa da kaymasa da yerel
+  /* Kaydırma çubuğunun yeri hep ayrılıyor (overflow-y: scroll; scrollbar-gutter'ı bilmeyen WebKitGTK için de) ve sağ boşluk o kadar az: içerik kaysa da kaymasa da yerel
      penceredeki gibi sağdan 40 px içeride bitiyor (eskiden kaydırma çıkınca 10 px daralıyordu, klasörün
      Genel'inden Dosyalar'a geçince başlıktaki düğmeler sola kayıyordu). */
-  main { flex: 1; overflow: auto; scrollbar-gutter: stable; padding: 14px 30px 40px 40px; min-width: 0; position: relative; }
+  main { flex: 1; overflow-x: auto; overflow-y: scroll; scrollbar-gutter: stable; padding: 14px 30px 40px 40px; min-width: 0; position: relative; }
   main.watching { overflow: hidden; }
   /* 0.9.50'de buraya üst kenar solması (mask-image) koymuştum; ama maske, içerideki sabit konumlu pencereleri
      (açılır listeler, sağ tık menüsü, onay pencereleri) de ana alanın sınırında kesiyordu. Geri aldım. */
