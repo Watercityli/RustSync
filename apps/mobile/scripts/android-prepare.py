@@ -1383,7 +1383,7 @@ for ad in ("settings.gradle.kts", "settings.gradle"):
 (ek_res / "values/metinler.xml").write_text(
     """<?xml version="1.0" encoding="utf-8"?>
 <resources>
-  <string name="aciklama">RustSync ekranını paylaşırken, senin izin verdiğin ekip üyesinin bu telefona dokunabilmesi ve yazı yazabilmesi için. Sadece RustSync'te ekranını paylaşırken ve uzaktan kontrole izin verdiysen çalışır; istediğin an kapatabilirsin.</string>
+  <string name="aciklama">RustSync ekranını paylaşırken, senin izin verdiğin ekip üyesinin bu telefona dokunabilmesi ve yazı yazabilmesi için. Sadece RustSync\\'te ekranını paylaşırken ve uzaktan kontrole izin verdiysen çalışır; istediğin an kapatabilirsin.</string>
 </resources>
 """,
     encoding="utf-8",
