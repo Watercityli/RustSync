@@ -60,7 +60,7 @@ Ask OneDrive to share a single project folder and it starts backing up your Desk
 <details open>
 <summary><b>0.9.98</b></summary>
 
-- 🧠 **No memory spike with big files:** If a folder had a file of hundreds of MB, opening Activity, History or Recent changes read the whole file into memory to count lines; with a 400 MB file the app used 1 GB. Big files now only have their size checked, and memory stays at 270 MB.
+- 🧠 **No memory spike with big files:** If a folder had a file of hundreds of MB, opening Activity, History or Recent changes read the whole file into memory to count lines; with a 400 MB file the app used 1 GB. Big files now only have their size checked, and memory stays at 270 MB. Files brought back by selective sync, or reverted for a viewer, are no longer read into memory just to compare them.
 
 </details>
 

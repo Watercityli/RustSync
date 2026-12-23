@@ -58,7 +58,7 @@ OneDrive'a tek bir proje klasörünü paylaştırmak isterken o Masaüstü'nü, 
 <details open>
 <summary><b>0.9.98</b></summary>
 
-- 🧠 **Büyük dosyalı klasörde bellek şişmiyor:** Klasörde yüzlerce MB'lık bir dosya varsa Etkinlik, Geçmiş ya da Son değişiklikler açılınca dosyanın tamamı satır saymak için belleğe okunuyordu; 400 MB'lık dosyada uygulama 1 GB bellek kullandı. Artık büyük dosyaların sadece boyuna bakılıyor, bellek 270 MB'ta kalıyor.
+- 🧠 **Büyük dosyalı klasörde bellek şişmiyor:** Klasörde yüzlerce MB'lık bir dosya varsa Etkinlik, Geçmiş ya da Son değişiklikler açılınca dosyanın tamamı satır saymak için belleğe okunuyordu; 400 MB'lık dosyada uygulama 1 GB bellek kullandı. Artık büyük dosyaların sadece boyuna bakılıyor, bellek 270 MB'ta kalıyor. Seçici senkronda geri alınan ya da izleyici rolünde geri döndürülen dosyalar da artık karşılaştırılırken belleğe okunmuyor.
 
 </details>
 

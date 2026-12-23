@@ -2828,6 +2828,13 @@ async fn commit_pending(inner: &Inner, f: &Folder) {
     }
 }
 
+/// Diskteki dosya depodaki nesneyle aynı mı. Eskiden ikisi de baştan sona belleğe okunup karşılaştırılıyordu
+/// (400 MB'lık dosyada 800 MB); şimdi boy nesnenin başlığından, içerik dosyanın git özetinden (akıtarak).
+fn ayni_icerik(m: &std::fs::Metadata, abs: &Path, odb: &git2::Odb, id: git2::Oid) -> bool {
+    let Ok((boy, _)) = odb.read_header(id) else { return false };
+    m.len() == boy as u64 && git2::Oid::hash_file(git2::ObjectType::Blob, abs).map(|h| h == id).unwrap_or(false)
+}
+
 /// Seçici senkronda geri alınan yolları HEAD'deki hâliyle yazar. Eksik dosyalar yazılır; mevcut ve farklı
 /// olanlar yalnızca dışarıda bırakıldıktan sonra burada değiştirilmemişse güncellenir.
 fn materialize(store: &Store, sw: &SelfWrites, items: &[crate::config::LocalExclude]) -> Result<()> {
@@ -2846,16 +2853,14 @@ fn materialize(store: &Store, sw: &SelfWrites, items: &[crate::config::LocalExcl
         }
         git2::TreeWalkResult::Ok
     })?;
+    let odb = repo.odb()?;
     for (rel, oid, at, exec) in todo {
         if crate::writer::validate_path(Path::new(&rel)).is_err() || store.is_local_excluded(Path::new(&rel)) {
             continue;
         }
         let abs = root.join(&rel);
-        let blob = repo.find_blob(oid)?;
-        let data = blob.content();
         if let Ok(m) = std::fs::metadata(&abs) {
-            // Boy farklıysa içerik de farklı: koca dosyayı boşuna okuyup karşılaştırmayalım.
-            if !m.is_file() || (m.len() == data.len() as u64 && std::fs::read(&abs).map(|b| b == data).unwrap_or(false)) {
+            if !m.is_file() || ayni_icerik(&m, &abs, &odb, oid) {
                 continue;
             }
             let modified = m.modified().ok().and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok()).map(|d| d.as_secs() as i64).unwrap_or(i64::MAX);
@@ -2864,6 +2869,8 @@ fn materialize(store: &Store, sw: &SelfWrites, items: &[crate::config::LocalExcl
                 continue;
             }
         }
+        let blob = repo.find_blob(oid)?;
+        let data = blob.content();
         if let Some(dir) = abs.parent() {
             std::fs::create_dir_all(dir)?;
         }
@@ -2919,6 +2926,7 @@ fn revert_local(store: &Store, sw: &SelfWrites, paths: &[PathBuf], rescan: bool)
     let Some(head) = store.head() else { return Ok((vec![], vec![])) };
     let repo = store.repo();
     let tree = repo.find_commit(head)?.tree()?;
+    let odb = repo.odb()?;
     let root = store.root().to_path_buf();
     let mut todo: Vec<String> = Vec::new();
     if rescan {
@@ -2940,12 +2948,10 @@ fn revert_local(store: &Store, sw: &SelfWrites, paths: &[PathBuf], rescan: bool)
         if entry.kind() != Some(git2::ObjectType::Blob) {
             continue;
         }
-        let blob = repo.find_blob(entry.id())?;
-        let data = blob.content();
         let abs = root.join(&rel);
         match std::fs::symlink_metadata(&abs) {
             Ok(m) if m.is_file() => {
-                if m.len() == data.len() as u64 && std::fs::read(&abs).map(|b| b == data).unwrap_or(false) {
+                if ayni_icerik(&m, &abs, &odb, entry.id()) {
                     continue;
                 }
                 // Kullanıcının hâlini sakla.
@@ -2967,6 +2973,8 @@ fn revert_local(store: &Store, sw: &SelfWrites, paths: &[PathBuf], rescan: bool)
             Ok(_) => continue, // klasör ya da bağlantı olmuş: dokunmuyoruz
             Err(_) => {}       // silinmiş: geri koyacağız
         }
+        let blob = repo.find_blob(entry.id())?;
+        let data = blob.content();
         if let Some(dir) = abs.parent() {
             std::fs::create_dir_all(dir)?;
         }
