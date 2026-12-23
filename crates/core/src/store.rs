@@ -607,6 +607,19 @@ impl Store {
             diff = self.repo.diff_tree_to_tree(old, Some(new), Some(&mut DiffOptions::new()))?;
         }
         let mut v = Vec::new();
+        // Ağaçtan ağaca farkta libgit2 dosya boyunu bilmiyor (0 diyor); "büyük mü" sorusu hep hayır çıkıyor,
+        // 400 MB'lık bir dosyanın satırları sayılmak için tamamı belleğe alınıyordu (Etkinlik açılınca bellek
+        // 1 GB'a çıktı, Linux'ta ölçtüm). Boyu nesnenin başlığından okuyoruz; içerik okunmuyor.
+        let odb = if stats { Some(self.repo.odb()?) } else { None };
+        let boy = |f: git2::DiffFile| -> u64 {
+            if f.id().is_zero() {
+                return 0;
+            }
+            if f.size() > 0 {
+                return f.size();
+            }
+            odb.as_ref().and_then(|o| o.read_header(f.id()).ok()).map(|(n, _)| n as u64).unwrap_or(u64::MAX)
+        };
         for (i, d) in diff.deltas().enumerate() {
             let newp = d.new_file().path().map(Path::to_path_buf);
             let oldp = d.old_file().path().map(Path::to_path_buf);
@@ -618,7 +631,7 @@ impl Store {
             };
             let (additions, deletions) = if stats {
                 // Çok büyük dosyalarda satır sayımı geçmiş ekranını yavaşlatır.
-                let big = d.old_file().size() > MAX_STATS_BYTES || d.new_file().size() > MAX_STATS_BYTES;
+                let big = boy(d.old_file()) > MAX_STATS_BYTES || boy(d.new_file()) > MAX_STATS_BYTES;
                 match if big { None } else { git2::Patch::from_diff(&diff, i).ok().flatten() } {
                     Some(p) if !d.flags().is_binary() => {
                         let (_, a, del) = p.line_stats()?;
