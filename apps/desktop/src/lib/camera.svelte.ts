@@ -16,7 +16,8 @@ const BITRATE = 1_400_000;
 /** Bu kadar karede bir anahtar kare: kare kaybolursa görüntü en geç birkaç saniyede düzelsin. */
 const KEY_EVERY = FPS * 4;
 
-type Remote = { dec: VideoDecoder | null; codec: string; waitKey: boolean; lastKeyAsk: number };
+// soft/errs: donanım çözücü bu kamerayı çözemezse (iki hata, arada kare yok) yazılımla çöz.
+type Remote = { dec: VideoDecoder | null; codec: string; waitKey: boolean; lastKeyAsk: number; soft?: boolean; errs?: number };
 type Surface = { canvas: HTMLCanvasElement; ctx: CanvasRenderingContext2D | null };
 
 class Camera {
@@ -255,11 +256,13 @@ class Camera {
           error: () => {
             // Eski çözücünün geç gelen hatası yenisini kapatmasın.
             if (r.dec !== d) return;
+            r.errs = (r.errs ?? 0) + 1;
+            if (r.errs >= 2) r.soft = true;
             this.closeDecoder(r);
             this.askKey(peer, r);
           },
         });
-        d.configure({ codec, optimizeForLatency: true } as VideoDecoderConfig);
+        d.configure({ codec, optimizeForLatency: true, ...(r.soft ? { hardwareAcceleration: "prefer-software" } : {}) } as VideoDecoderConfig);
         r.dec = d;
         r.codec = codec;
       } catch {
@@ -279,6 +282,8 @@ class Camera {
   }
 
   private draw(peer: string, f: VideoFrame) {
+    const r = this.remotes.get(peer);
+    if (r) r.errs = 0;
     try {
       const s = this.surfaces.get(peer);
       if (!this.live[peer]) this.live[peer] = true;

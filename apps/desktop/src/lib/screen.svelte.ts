@@ -64,6 +64,10 @@ class Screen {
   private subscribed = false;
   private decoder: VideoDecoder | null = null;
   private decCodec = "";
+  /** Donanım çözücü bu yayını çözemedi (bazı telefonların görüntüsü, tuhaf boyutlar): yazılımla çöz.
+   *  Eskiden her anahtar karede aynı hata tekrar ediyordu, izleyen hiç görüntü göremiyordu. */
+  private softDecode = false;
+  private decErrors = 0;
   private canvas: HTMLCanvasElement | null = null;
   private ctx2d: CanvasRenderingContext2D | null = null;
   private miniCanvas: HTMLCanvasElement | null = null;
@@ -428,6 +432,8 @@ class Screen {
     if (peer === this.watching) return;
     this.closeDecoder();
     this.watching = peer;
+    this.softDecode = false;
+    this.decErrors = 0;
     this.viewStats = { fps: 0, kbps: 0, w: info?.width ?? 0, h: info?.height ?? 0 };
     if (peer) {
       await this.subscribe();
@@ -462,13 +468,15 @@ class Screen {
         error: () => {
           // Eski bir çözücünün geç gelen hatası yenisini kapatmasın (ör. kodek değişince).
           if (this.decoder !== d) return;
+          // Arada hiç kare çıkmadan iki kez hata verdiyse donanım bu akışı çözemiyor: yazılıma geç.
+          if (!this.softDecode && ++this.decErrors >= 2) this.softDecode = true;
           // Bozuk akış: temiz anahtar kare iste.
           this.closeDecoder();
           this.waitingKey = true;
           invoke("screen_request_key").catch(() => {});
         },
       });
-      d.configure({ codec, optimizeForLatency: true } as VideoDecoderConfig);
+      d.configure({ codec, optimizeForLatency: true, ...(this.softDecode ? { hardwareAcceleration: "prefer-software" } : {}) } as VideoDecoderConfig);
       this.decoder = d;
       this.decCodec = codec;
       return true;
@@ -525,6 +533,7 @@ class Screen {
   }
 
   private draw(f: VideoFrame) {
+    this.decErrors = 0;
     try {
       const c = this.canvas;
       if (c && this.ctx2d) {

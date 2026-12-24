@@ -982,13 +982,16 @@ class EkranServisi : Service() {
     }
   }
 
-  // Uzun kenar en çok 1280; kodlayıcı çift boyut istiyor. Gerçek ekran boyutu (gezinme çubuğu dahil):
-  // yoksa görüntünün altı kesilip oranı kayıyordu, uzaktan dokunuşlar da yanlış yere düşüyordu.
+  // Uzun kenar en çok 1280; boyutlar 16'nın katı: bazı telefonların kodlayıcısı başka boyutta ya hiç
+  // açılmıyor ya da bilgisayardaki donanım çözücünün çözemediği akış üretiyordu (izleyen boş ekran görüyordu).
+  // Oran en fazla %1-2 kayıyor, dokunuşlar 0..1 koordinatla gittiği için yerinden kaymıyor.
+  // Gerçek ekran boyutu (gezinme çubuğu dahil): yoksa görüntünün altı kesilip oranı kayıyordu.
   // Telefon yan dönünce bu da dönüyor, cek() buna bakıp kodlayıcıyı yeni boyutla kuruyor.
   private fun boyut(): Pair<Int, Int> {
     val dm = gercekOlcu(this)
     val k = minOf(1f, 1280f / maxOf(dm.widthPixels, dm.heightPixels))
-    return Pair(((dm.widthPixels * k).toInt() / 2) * 2, ((dm.heightPixels * k).toInt() / 2) * 2)
+    val hiza = { v: Float -> maxOf(16, ((v + 8f).toInt() / 16) * 16) }
+    return Pair(hiza(dm.widthPixels * k), hiza(dm.heightPixels * k))
   }
 
   private fun kodlayici(w: Int, h: Int, fps: Int): Pair<MediaCodec, Surface> {
