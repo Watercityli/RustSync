@@ -23,7 +23,9 @@ fn yaz(mesaj: &str) {
 pub fn kur() {
     // Önceki açılışta yedeğe düşenler Hatalar ekranına geçsin.
     #[cfg(not(target_os = "macos"))]
-    if let Ok(s) = std::fs::read_to_string(yedek()) {
+    if let Ok(b) = std::fs::read(yedek()) {
+        // Çökme anında yazılan satır yarım kalmış olabilir; bozuk harf yüzünden hepsini kaybetmeyelim.
+        let s = String::from_utf8_lossy(&b);
         for l in s.lines().filter(|l| !l.trim().is_empty()).take(20) {
             crate::native::hatalar::ekle("uygulama", l);
         }
@@ -46,42 +48,90 @@ pub fn kur() {
 
 #[cfg(windows)]
 mod yerel {
+    use std::fmt::Write as _;
+    use std::sync::OnceLock;
+
     use windows::core::PCWSTR;
-    use windows::Win32::Foundation::HMODULE;
+    use windows::Win32::Foundation::{CloseHandle, HMODULE};
+    use windows::Win32::Storage::FileSystem::{CreateFileW, WriteFile, FILE_APPEND_DATA, FILE_ATTRIBUTE_NORMAL, FILE_SHARE_READ, OPEN_ALWAYS};
     use windows::Win32::System::Diagnostics::Debug::{SetUnhandledExceptionFilter, EXCEPTION_POINTERS};
     use windows::Win32::System::LibraryLoader::{
         GetModuleFileNameW, GetModuleHandleExW, GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS, GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
     };
 
+    /// cokme.log'un yolu, baştan hazır (UTF-16, sonu 0). Çökme anında bellek ayırmıyoruz: yığın bozulmuşsa
+    /// ayırma kilitlenip uygulamayı kapanmak yerine askıda bırakabilirdi.
+    static YOL: OnceLock<Vec<u16>> = OnceLock::new();
+
     pub fn kur() {
+        let y = super::yedek();
+        let _ = YOL.set(y.as_os_str().encode_wide_z());
         // SAFETY: süreç genelinde tek süzgeç; öncekini bilerek eziyoruz (Tauri/WebView2 kendi süzgecini kurmuyor).
         unsafe {
             SetUnhandledExceptionFilter(Some(suzgec));
         }
     }
 
-    /// Erişim ihlali gibi yerel bir çökme: kodu ve hangi DLL'in içinde olduğunu yazıyoruz. Süreci
-    /// kurtarmaya çalışmıyoruz, Windows yine kapatır (0 = EXCEPTION_CONTINUE_SEARCH).
+    trait Genis {
+        fn encode_wide_z(&self) -> Vec<u16>;
+    }
+    impl Genis for std::ffi::OsStr {
+        fn encode_wide_z(&self) -> Vec<u16> {
+            use std::os::windows::ffi::OsStrExt;
+            self.encode_wide().chain(std::iter::once(0)).collect()
+        }
+    }
+
+    /// Yığında duran küçük metin tamponu (fmt::Write); sığmayanı kesiyor.
+    struct Tampon {
+        b: [u8; 600],
+        n: usize,
+    }
+    impl std::fmt::Write for Tampon {
+        fn write_str(&mut self, s: &str) -> std::fmt::Result {
+            let k = s.len().min(self.b.len() - self.n);
+            self.b[self.n..self.n + k].copy_from_slice(&s.as_bytes()[..k]);
+            self.n += k;
+            Ok(())
+        }
+    }
+
+    /// Erişim ihlali gibi yerel bir çökme: kodu ve hangi DLL'in içinde olduğunu cokme.log'a yazıyoruz, bir
+    /// sonraki açılışta Hatalar ekranına geçiyor. Süreci kurtarmaya çalışmıyoruz, Windows yine kapatır
+    /// (0 = EXCEPTION_CONTINUE_SEARCH).
     unsafe extern "system" fn suzgec(p: *const EXCEPTION_POINTERS) -> i32 {
         // SAFETY: Windows geçerli bir işaretçi veriyor; yine de boşsa dokunmuyoruz.
         let Some(k) = (unsafe { p.as_ref() }).and_then(|e| unsafe { e.ExceptionRecord.as_ref() }) else { return 0 };
+        let Some(yol) = YOL.get() else { return 0 };
         let kod = k.ExceptionCode.0 as u32;
         let adres = k.ExceptionAddress as usize;
+        let mut t = Tampon { b: [0; 600], n: 0 };
+        let _ = write!(t, "Uygulama çöktü ({} sürümü): Windows hata kodu {kod:#010X}, ", env!("CARGO_PKG_VERSION"));
         let mut m = HMODULE::default();
-        let mut yer = format!("{adres:#x}");
         // SAFETY: adres bir kod adresi; bayraklarla sadece hangi modüle ait olduğunu soruyoruz, sayaç artmıyor.
         let tamam = unsafe {
             GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT, PCWSTR(adres as *const u16), &mut m)
         };
-        if tamam.is_ok() {
-            let mut ad = [0u16; 260];
-            // SAFETY: tampon bizim, uzunluğu dilimden geliyor.
-            let n = unsafe { GetModuleFileNameW(Some(m), &mut ad) } as usize;
-            let yol = String::from_utf16_lossy(&ad[..n.min(ad.len())]);
-            let dosya = yol.rsplit(['\\', '/']).next().unwrap_or(&yol).to_string();
-            yer = format!("{dosya}+{:#x}", adres.wrapping_sub(m.0 as usize));
+        let mut ad = [0u16; 260];
+        // SAFETY: tampon bizim, uzunluğu dilimden geliyor.
+        let n = if tamam.is_ok() { (unsafe { GetModuleFileNameW(Some(m), &mut ad) }) as usize } else { 0 };
+        if n > 0 {
+            let ad = &ad[..n.min(260)];
+            let bas = ad.iter().rposition(|&c| c == b'\\' as u16 || c == b'/' as u16).map_or(0, |i| i + 1);
+            for c in char::decode_utf16(ad[bas..].iter().copied()) {
+                let _ = t.write_char(c.unwrap_or('?'));
+            }
+            let _ = write!(t, "+{:#x}\r\n", adres.wrapping_sub(m.0 as usize));
+        } else {
+            let _ = write!(t, "{adres:#x}\r\n");
         }
-        super::yaz(&format!("Uygulama çöktü ({} sürümü): Windows hata kodu {kod:#010X}, {yer}", env!("CARGO_PKG_VERSION")));
+        // SAFETY: yol 0 ile bitiyor; dosya tutamacı sadece burada kullanılıp kapanıyor.
+        unsafe {
+            if let Ok(h) = CreateFileW(PCWSTR(yol.as_ptr()), FILE_APPEND_DATA.0, FILE_SHARE_READ, None, OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL, None) {
+                let _ = WriteFile(h, Some(&t.b[..t.n]), None, None);
+                let _ = CloseHandle(h);
+            }
+        }
         0
     }
 }
