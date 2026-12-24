@@ -89,6 +89,36 @@ fn allow_media(w: &tauri::WebviewWindow) {
             use webview2_com::PermissionRequestedEventHandler;
             if let Ok(core) = pw.controller().CoreWebView2() {
                 let mut token = Default::default();
+                // Pencerenin içindeki tarayıcı süreci çökerse (yayın çözerken ekran kartı sürücüsü vb.) pencere
+                // boş kalıyordu; kullanıcı uygulamayı kapatıp açmak zorundaydı. Şimdi sayfayı yeniden yüklüyoruz
+                // ve ne olduğunu Hatalar ekranına yazıyoruz. Ekran kartı süreci çökmesini WebView2 kendisi toparlıyor.
+                {
+                    use webview2_com::Microsoft::Web::WebView2::Win32::{
+                        COREWEBVIEW2_PROCESS_FAILED_KIND, COREWEBVIEW2_PROCESS_FAILED_KIND_RENDER_PROCESS_EXITED,
+                        COREWEBVIEW2_PROCESS_FAILED_KIND_RENDER_PROCESS_UNRESPONSIVE,
+                    };
+                    use webview2_com::ProcessFailedEventHandler;
+                    let mut t = Default::default();
+                    let _ = core.add_ProcessFailed(
+                        &ProcessFailedEventHandler::create(Box::new(|wv, args| {
+                            let (Some(wv), Some(args)) = (wv, args) else { return Ok(()) };
+                            let mut kind = COREWEBVIEW2_PROCESS_FAILED_KIND::default();
+                            args.ProcessFailedKind(&mut kind)?;
+                            let ne = if kind == COREWEBVIEW2_PROCESS_FAILED_KIND_RENDER_PROCESS_EXITED {
+                                "kapandı"
+                            } else if kind == COREWEBVIEW2_PROCESS_FAILED_KIND_RENDER_PROCESS_UNRESPONSIVE {
+                                "cevap vermiyor"
+                            } else {
+                                native::hatalar::ekle("uygulama", &format!("Pencerenin tarayıcı bileşeninde sorun (tür {}), kendisi toparlıyor", kind.0));
+                                return Ok(());
+                            };
+                            native::hatalar::ekle("uygulama", &format!("Pencerenin içi {ne}, yeniden yüklendi"));
+                            let _ = wv.Reload();
+                            Ok(())
+                        })),
+                        &mut t,
+                    );
+                }
                 let _ = core.add_PermissionRequested(
                     &PermissionRequestedEventHandler::create(Box::new(|_, args| {
                         let Some(args) = args else { return Ok(()) };
