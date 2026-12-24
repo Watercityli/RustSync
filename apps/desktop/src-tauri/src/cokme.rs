@@ -26,7 +26,7 @@ pub fn kur() {
     if let Ok(b) = std::fs::read(yedek()) {
         // Çökme anında yazılan satır yarım kalmış olabilir; bozuk harf yüzünden hepsini kaybetmeyelim.
         let s = String::from_utf8_lossy(&b);
-        for l in s.lines().filter(|l| !l.trim().is_empty()).take(20) {
+        for l in s.lines().map(|l| l.trim_end_matches('\u{FFFD}')).filter(|l| !l.trim().is_empty()).take(20) {
             crate::native::hatalar::ekle("uygulama", l);
         }
         let _ = std::fs::remove_file(yedek());
