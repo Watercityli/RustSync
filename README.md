@@ -58,6 +58,7 @@ OneDrive'a tek bir proje klasörünü paylaştırmak isterken o Masaüstü'nü, 
 <details open>
 <summary><b>0.9.101</b></summary>
 
+- ⏹️ **Paylaşımı durdurmak takılmıyor:** Bilgisayar sesiyle paylaşırken durdurmak ya da başka pencereye geçmek bazen 4 saniye kadar bekliyordu; Windows ses bağlantısını kapatırken oyalanıyordu. Artık beklemeden kapanıyor, ses bağlantısı arkada kendi kapanıyor.
 - 🪟 **Pencerenin içi boş kalmıyor:** Windows'ta pencerenin içindeki tarayıcı bileşeni çökerse (örneğin yayın çözerken ekran kartı sürücüsü yüzünden) pencere boş kalıyor, uygulamayı kapatıp açmak gerekiyordu. Artık sayfa kendiliğinden yeniden yükleniyor, ne olduğu da Hatalar ekranına yazılıyor.
 - 🕒 **Çökmeler doğru saatle görünüyor:** Önceki açılışta olan bir çökme Hatalar ekranında artık bir sonraki açılışın değil, çökmenin olduğu saatle görünüyor.
 

@@ -60,6 +60,7 @@ Ask OneDrive to share a single project folder and it starts backing up your Desk
 <details open>
 <summary><b>0.9.101</b></summary>
 
+- ⏹️ **Stopping a share no longer hangs:** When sharing with computer sound, stopping or switching to another window sometimes waited about 4 seconds while Windows closed the audio connection. Now it stops right away and the audio connection closes in the background.
 - 🪟 **The window no longer goes blank:** On Windows, if the browser component inside the window crashed (for example because of the graphics driver while decoding a stream), the window stayed blank until the app was restarted. Now the page reloads by itself and what happened is written to the Errors screen.
 - 🕒 **Crashes show the right time:** A crash from the previous run now shows on the Errors screen with the time it happened, not the time of the next start.
 

@@ -74,8 +74,12 @@ impl SystemAudio {
 }
 
 impl Drop for SystemAudio {
+    // Beklemeden bırakıyoruz: Windows ses istemcisini kapatırken bazen 4 saniye kadar oyalanıyor (CI'daki
+    // Windows'ta ölçtük). Beklersek paylaşımı durdurmak ya da kaynak değiştirmek o kadar takılıyordu. İş
+    // parçacığı her şeyi kendisi tutuyor, durma işaretini görünce 200 ms içinde döngüden çıkıp kendi kapanıyor.
     fn drop(&mut self) {
-        self.halt();
+        self.stop.store(true, Ordering::SeqCst);
+        self.th.take();
     }
 }
 
