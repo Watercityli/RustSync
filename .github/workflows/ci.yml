@@ -111,6 +111,8 @@ jobs:
           $bmp.Save("acilis\ekran.png")
           Get-Process | Where-Object { $_.ProcessName -match 'rustsync|msedgewebview2' } | Format-Table ProcessName,Id,WorkingSet64,MainWindowTitle
           Get-Content acilis\stderr.txt -ErrorAction SilentlyContinue
+          # Açılışta bir panik ya da yerel çökme olduysa çökme kaydı buraya düşer; günlükte görünsün.
+          Get-Content "$env:APPDATA\RustSync\native-hatalar.json","$env:APPDATA\RustSync\cokme.log" -ErrorAction SilentlyContinue
           if ($p.HasExited) { throw ("Uygulama açılışta kapandı, kod {0:X}" -f $p.ExitCode) }
           Stop-Process -Id $p.Id -Force
       - uses: actions/upload-artifact@v4
