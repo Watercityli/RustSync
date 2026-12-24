@@ -27,7 +27,13 @@ pub fn kur() {
         // Çökme anında yazılan satır yarım kalmış olabilir; bozuk harf yüzünden hepsini kaybetmeyelim.
         let s = String::from_utf8_lossy(&b);
         for l in s.lines().map(|l| l.trim_end_matches('\u{FFFD}')).filter(|l| !l.trim().is_empty()).take(20) {
-            crate::native::hatalar::ekle("uygulama", l);
+            // Satır "@<ms> mesaj" diye başlıyorsa o an çöktü; yoksa (eski kayıt) şimdiki zaman.
+            let (at, m) = l
+                .strip_prefix('@')
+                .and_then(|r| r.split_once(' '))
+                .and_then(|(z, m)| z.parse::<i64>().ok().map(|z| (z, m)))
+                .unwrap_or((chrono::Utc::now().timestamp_millis(), l));
+            crate::native::hatalar::ekle_zamanla("uygulama", m, at);
         }
         let _ = std::fs::remove_file(yedek());
     }
@@ -55,6 +61,7 @@ mod yerel {
     use windows::Win32::Foundation::{CloseHandle, HMODULE};
     use windows::Win32::Storage::FileSystem::{CreateFileW, WriteFile, FILE_APPEND_DATA, FILE_ATTRIBUTE_NORMAL, FILE_SHARE_READ, OPEN_ALWAYS};
     use windows::Win32::System::Diagnostics::Debug::{SetUnhandledExceptionFilter, EXCEPTION_POINTERS};
+    use windows::Win32::System::SystemInformation::GetSystemTimeAsFileTime;
     use windows::Win32::System::LibraryLoader::{
         GetModuleFileNameW, GetModuleHandleExW, GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS, GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
     };
@@ -106,7 +113,11 @@ mod yerel {
         let kod = k.ExceptionCode.0 as u32;
         let adres = k.ExceptionAddress as usize;
         let mut t = Tampon { b: [0; 600], n: 0 };
-        let _ = write!(t, "Uygulama çöktü ({} sürümü): Windows hata kodu {kod:#010X}, ", env!("CARGO_PKG_VERSION"));
+        // Çökme anı (1601'den beri 100 ns → 1970'ten beri ms); bellek ayırmayan bir çağrı.
+        // SAFETY: sadece saat okuyor.
+        let ft = unsafe { GetSystemTimeAsFileTime() };
+        let ms = (((ft.dwHighDateTime as u64) << 32 | ft.dwLowDateTime as u64) / 10_000).saturating_sub(11_644_473_600_000);
+        let _ = write!(t, "@{ms} Uygulama çöktü ({} sürümü): Windows hata kodu {kod:#010X}, ", env!("CARGO_PKG_VERSION"));
         let mut m = HMODULE::default();
         // SAFETY: adres bir kod adresi; bayraklarla sadece hangi modüle ait olduğunu soruyoruz, sayaç artmıyor.
         let tamam = unsafe {

@@ -34,8 +34,13 @@ fn yaz(l: &[Hata]) {
 
 /// Hata ekler. `source`: "uygulama" ya da "senkron" (web tarafındaki türlerle aynı).
 pub fn ekle(source: &str, message: &str) {
+    ekle_zamanla(source, message, chrono::Utc::now().timestamp_millis());
+}
+
+/// Zamanı belli bir hata (ör. önceki açılışta olan çökme: listeye bu açılışta giriyor ama zamanı o anki).
+pub fn ekle_zamanla(source: &str, message: &str, at: i64) {
     ile(|l| {
-        l.push(Hata { at: chrono::Utc::now().timestamp_millis(), source: source.into(), message: message.into() });
+        l.push(Hata { at, source: source.into(), message: message.into() });
         let fazla = l.len().saturating_sub(EN_COK);
         l.drain(..fazla);
         yaz(l);
