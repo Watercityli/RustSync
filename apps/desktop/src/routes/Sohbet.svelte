@@ -402,7 +402,8 @@
     for (const m of app.chat) {
       const day = dayLabel(m.at);
       const prev = out.at(-1);
-      if (prev && prev.from === m.from && m.at - prev.items.at(-1)!.at < 300 && day === lastDay) {
+      // Blok en çok 10 dakika sürer: art arda saatlerce yazınca hepsi ilk mesajın saatiyle görünüyordu.
+      if (prev && prev.from === m.from && m.at - prev.items.at(-1)!.at < 300 && m.at - prev.at < 600 && day === lastDay) {
         prev.items.push(m);
       } else {
         out.push({ day: day !== lastDay ? day : undefined, from: m.from, name: m.name, mine: m.mine, at: m.at, items: [m] });
