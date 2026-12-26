@@ -58,6 +58,7 @@ OneDrive'a tek bir proje klasörünü paylaştırmak isterken o Masaüstü'nü, 
 <details open>
 <summary><b>0.9.102</b></summary>
 
+- 📱 **Telefonda uzaktan kontrol açıklaması okunuyor:** Ses ekranındaki «Uzaktan kontrole izin ver» satırının açıklaması tek satıra sığdırılıp kesiliyordu, ne yapılacağı okunamıyordu. Artık satır kaydırıyor.
 - 🖤 **Sohbet, Etkinlik ya da Ayarlar'a ilk geçişte siyah ekran yok:** Bilgisayar yeni açılmışken ya da uygulama güncellendikten sonraki ilk geçişte bu ekranların penceresi geç yükleniyordu. Eskiden 4 saniye sonra yine de öne alınıyordu, kullanıcı bir süre simsiyah bir pencereye bakıyordu. Artık sayfa yüklenene kadar ana pencere ekranda kalıyor.
 - 🧪 **Çakışmalarda veri kaybı olmadığı testlerle kanıtlandı:** İki cihaz aynı satırı değiştirince, biri silip öbürü değiştirince, biri klasörü taşırken öbürü içini değiştirince ve biri uzun süre duraklatılmışken iki taraf da çalışınca hiçbir içeriğin kaybolmadığını iki gerçek motorla deneyen 5 yeni test eklendi. Hepsi geçiyor.
 

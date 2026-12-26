@@ -60,6 +60,7 @@ Ask OneDrive to share a single project folder and it starts backing up your Desk
 <details open>
 <summary><b>0.9.102</b></summary>
 
+- 📱 **The phone remote control hint is readable:** The hint under «Allow remote control» on the Voice screen was squeezed into one line and cut off. It now wraps.
 - 🖤 **No black screen when first opening Chat, Activity or Settings:** Right after the computer started or the app updated, the window for these screens loaded slowly. Before, it was brought forward after 4 seconds anyway and you looked at a black window for a while. Now the main window stays until the page has loaded.
 - 🧪 **Tests prove conflicts lose no data:** 5 new tests with two real engines check that nothing is lost when two devices change the same line, one deletes while the other edits, one moves a folder while the other edits inside it, and both work while one has been paused for a long time. All pass.
 

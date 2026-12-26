@@ -196,7 +196,8 @@
 {#if stage}<Stage peer={stage.peer} onclose={() => (stage = null)} />{/if}
 
 <style>
-  .ctl .nm { display: flex; flex-direction: column; gap: 3px; }
+  /* .nm tek satır ve ... ile kesiliyor; buradaki açıklama okunmalı, satır kaydırsın. */
+  .ctl .nm { display: flex; flex-direction: column; gap: 3px; white-space: normal; }
   .ctl small { font-size: 12px; line-height: 1.4; }
   .ctl .toggle { flex: none; }
   .ctl-banner { position: fixed; left: 12px; right: 12px; top: calc(env(safe-area-inset-top, 0px) + 10px); z-index: 60; display: flex; align-items: center; gap: 10px; justify-content: space-between; padding: 10px 10px 10px 14px; border-radius: 14px; background: rgba(22, 60, 140, 0.96); color: #fff; font-size: 13.5px; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35); }
