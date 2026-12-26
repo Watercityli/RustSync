@@ -78,6 +78,10 @@
   }
 
   async function saveDebounce() {
+    // Kutu boş bırakılınca ya da 2.5 gibi küsuratlı yazılınca Rust tarafı kabul etmiyor, hata çıkıyordu.
+    // Sınırlar da arka taraftakiyle aynı: 3–600 sn. Bildirimde de gerçekten kaydedilen sayı yazsın.
+    const n = Number(debounce);
+    debounce = Number.isFinite(n) && n > 0 ? Math.min(600, Math.max(3, Math.round(n))) : folder!.debounce_secs;
     await api.setDebounce(folder!.id, debounce);
     await app.reload();
     app.notify(t("Değişiklikten {n} sn sonra senkronlanacak.", { n: debounce }));
