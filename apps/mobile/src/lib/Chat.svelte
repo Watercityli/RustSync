@@ -200,6 +200,22 @@
   async function picked() {
     const files = [...(picker?.files ?? [])];
     if (picker) picker.value = "";
+    await dosyalariGonder(files);
+  }
+
+  // Uzun yazı yapıştırınca kutu 2000 karakterde sessizce kesiyordu. Sığmayacaksa metin dosyası olarak gönder.
+  function pasted(e: ClipboardEvent) {
+    const yazi = e.clipboardData?.getData("text") ?? "";
+    const el = e.currentTarget as HTMLInputElement;
+    const secili = (el.selectionEnd ?? 0) - (el.selectionStart ?? 0);
+    if (yazi.length <= 2000 - (text.length - secili)) return;
+    e.preventDefault();
+    const ad = `metin-${new Date().toISOString().slice(11, 19).replaceAll(":", "")}.txt`;
+    m.notify(t("Yapıştırdığın yazı bir mesaja sığmıyor (en fazla 2000 karakter); dosya olarak eklendi."));
+    dosyalariGonder([new File([yazi], ad, { type: "text/plain" })]);
+  }
+
+  async function dosyalariGonder(files: File[]) {
     let caption = text.trim();
     for (const f of files) {
       const name = f.name || "dosya";
@@ -369,7 +385,7 @@
       </button>
       <input bind:this={picker} type="file" multiple hidden onchange={picked} />
     {/if}
-    <input bind:this={input} bind:value={text} placeholder={t("Mesaj yaz…")} maxlength="2000" enterkeyhint="send" autocomplete="off" />
+    <input bind:this={input} bind:value={text} onpaste={pasted} placeholder={t("Mesaj yaz…")} maxlength="2000" enterkeyhint="send" autocomplete="off" />
     <button class="primary" type="submit" disabled={(!text.trim() && !editing?.attachment) || sending} aria-label={editing ? t("Kaydet") : t("Gönder")}>
       <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
     </button>
