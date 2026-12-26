@@ -92,14 +92,28 @@ impl IgnoreMatcher {
         }
         for name in [LEGACY_IGNORE_FILE, IGNORE_FILE] {
             let user = self.root.join(name);
-            if user.exists() {
-                if let Some(e) = b.add(&user) {
-                    return Err(e.into());
-                }
+            let Ok(text) = std::fs::read_to_string(&user) else { continue };
+            // Satır satır ekliyoruz: eskiden tek bir bozuk kural ("a[" gibi) bütün dosyayı geçersiz
+            // sayıyordu, klasör açılışta hiç yüklenmiyordu ya da yeni kurallar sessizce uygulanmıyordu.
+            // Bozuk satırı atlayıp gerisini uyguluyoruz.
+            for line in text.lines() {
+                // Bozuk satır sessizce atlanıyor; kaydederken arayüz zaten uyarıyor (hatali_satirlar).
+                let _ = b.add_line(Some(user.clone()), line);
             }
         }
         self.gi = b.build()?;
         Ok(())
+    }
+
+    /// Kural metnindeki geçersiz satırlar (kaydetmeden önce kullanıcıya söylemek için).
+    pub fn hatali_satirlar(text: &str) -> Vec<String> {
+        text.lines()
+            .filter(|l| {
+                let mut b = GitignoreBuilder::new("/");
+                b.add_line(None, l).is_err() || b.build().is_err()
+            })
+            .map(|l| l.trim().to_string())
+            .collect()
     }
 
     /// Seçici senkron listesini ayarlar (kural dosyası yeniden yüklenince korunur).
@@ -187,5 +201,21 @@ mod tests {
         std::fs::write(dir.path().join(".otonomsyncignore"), "").unwrap();
         m.reload().unwrap();
         assert!(!m.is_ignored(Path::new("out.log"), false));
+    }
+}
+
+#[cfg(test)]
+mod hatali_kural {
+    use super::*;
+    #[test]
+    fn bozuk_satir_digerlerini_bozmaz() {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::write(dir.path().join(IGNORE_FILE), "*.log\na[\n**/{x\nout/\n").unwrap();
+        let m = IgnoreMatcher::new(dir.path());
+        assert!(m.is_ok(), "bozuk tek satır yüzünden klasör açılamıyor: {:?}", m.err());
+        let m = m.unwrap();
+        assert!(m.is_ignored(Path::new("a.log"), false));
+        assert!(m.is_ignored(Path::new("out"), true));
+        assert_eq!(IgnoreMatcher::hatali_satirlar("*.log\na[\n**/{x\nout/"), vec!["**/{x".to_string()]);
     }
 }

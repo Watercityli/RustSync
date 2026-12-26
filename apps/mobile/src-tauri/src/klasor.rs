@@ -506,6 +506,10 @@ pub fn m_get_ignore(app: State<'_, App>, folder_id: String) -> CmdResult<String>
 #[tauri::command(async)]
 pub fn m_set_ignore(app: State<'_, App>, folder_id: String, text: String) -> CmdResult<()> {
     let root = app.engine.folder_root(uuid(&folder_id)?).map_err(err)?;
+    let bozuk = rustsync_core::ignore::IgnoreMatcher::hatali_satirlar(&text);
+    if !bozuk.is_empty() {
+        return Err(format!("Şu kurallar geçersiz, düzeltip tekrar kaydet: {}", bozuk.join(", ")));
+    }
     std::fs::write(rustsync_core::ignore::ignore_file_for(&root), text).map_err(err)
 }
 

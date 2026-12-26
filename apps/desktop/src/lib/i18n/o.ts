@@ -74,6 +74,7 @@ export default {
   "geçersiz yol": "Invalid path",
   "{p} okunamadı: {e}": "{p} couldn't be read: {e}",
   "{p} kaydedilemedi: {e}": "{p} couldn't be saved: {e}",
+  "Şu kurallar geçersiz, düzeltip tekrar kaydet: {r}": "These rules are invalid, fix them and save again: {r}",
   // Telefonun arka tarafı
   "Bu dosya telefonda açmak için çok büyük (2 GB üstü).": "This file is too large to open on the phone (over 2 GB).",
   "Bu ekipte dosya değiştirme iznin yok (izleyicisin).": "You're not allowed to change files in this team (you're a viewer).",
