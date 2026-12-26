@@ -67,9 +67,16 @@
       busy = false;
     }
   }
+  let sonAd = "";
   function rename() {
-    if (!teamName.trim() || teamName === team.name) return;
-    run(() => api.renameTeam(teamName.trim()), t("Ekip adı değişti."));
+    // Kutu boşaltılıp çıkılınca ad boş görünüyordu; eski ad geri gelsin.
+    if (!teamName.trim()) { teamName = team.name; return; }
+    const ad = teamName.trim();
+    // Enter'a basınca hem Enter hem ardından odaktan çıkma aynı adı iki kez kaydediyordu.
+    if (ad === team.name || ad === sonAd) return;
+    sonAd = ad;
+    setTimeout(() => (sonAd = ""), 2000);
+    run(() => api.renameTeam(ad), t("Ekip adı değişti."));
   }
   function setRole(m: Member, role: Role) {
     menu = null;
