@@ -1186,7 +1186,7 @@ To send a file to someone who isn't on the team:
 - **Edit together:** In a folder downloaded to the phone, a text file's **⋯** menu has **Edit together**. You join the same session as on the computer; even if you both type at once no letter is lost, and the file saves itself. **Undo** and **Redo** are at the bottom, and who's in is shown at the top. With the viewer role it opens as **Watch live** and you can't type.
 - **Team:** The same as Team settings on the computer. **Invite** creates the RS code; copy it or send it with Android's **Share** menu (WhatsApp, Telegram…). Tap a member to make them an admin or remove them from the team (depending on your role). Change the team name, whether members can invite, and how many old versions are kept.
 
-The phone can't be remote-controlled; people watching a phone's screen don't see **Request control**. In-app updates exist since 0.9.46; update 0.9.45 or older by hand once. APKs older than 0.9.45 were signed with a temporary key, so uninstall those first.
+The phone can be remote-controlled since 0.9.51. Since 0.9.99 this needs a small separate add-on (RustSync Kontrol, so Play Protect doesn't block the main app): install it with **Get add-on** on the Voice screen, turn on "RustSync Kontrol" in Android's Accessibility settings and turn on **Allow remote control** on the Voice screen; otherwise people watching the phone's screen don't see **Request control**. In-app updates exist since 0.9.46; update 0.9.45 or older by hand once. APKs older than 0.9.45 were signed with a temporary key, so uninstall those first.
 
 ### File locks
 
