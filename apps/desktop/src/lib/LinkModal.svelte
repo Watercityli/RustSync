@@ -2,7 +2,7 @@
   import { odakla } from "./odak";
   import { api, bytes, type LinkInfo, type SelectEntry } from "./api";
   import { app } from "./state.svelte";
-  import { t } from "./i18n.svelte";
+  import { t, i18n } from "./i18n.svelte";
 
   let { folder, entry, onclose }: { folder: string; entry: SelectEntry; onclose: () => void } = $props();
 
@@ -41,7 +41,7 @@
     app.notify(t("Bağlantı iptal edildi."), "ok");
     onclose();
   }
-  const until = $derived(link ? new Date(link.expires * 1000).toLocaleString() : "");
+  const until = $derived(link ? new Date(link.expires * 1000).toLocaleString(i18n.locale) : "");
 </script>
 
 <div class="backdrop" role="presentation" onclick={onclose}>

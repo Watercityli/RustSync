@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { t } from "../../../desktop/src/lib/i18n.svelte";
+  import { t, i18n } from "../../../desktop/src/lib/i18n.svelte";
   import { api, bytes, type LinkInfo } from "./api";
   import { m } from "./state.svelte";
   import { androidShare, canShare } from "./android";
@@ -70,7 +70,7 @@
     await api.linkForget(id).catch((e) => m.notify(String(e), "error"));
     load();
   }
-  const when = (s: number) => new Date(s * 1000).toLocaleString();
+  const when = (s: number) => new Date(s * 1000).toLocaleString(i18n.locale);
   const STATE: Record<LinkInfo["state"], string> = {
     waiting: "Bekliyor",
     sending: "Gönderiliyor",
