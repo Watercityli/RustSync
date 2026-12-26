@@ -29,6 +29,9 @@ fn sozluk() {
             _ => continue,
         };
         let lits = literals(body);
+        // Tek sayıda dizgi: bir anahtar ya da değer okunamamış, çiftler kayar. Sessizce yanlış çeviri
+        // göstermektense derleme dursun.
+        assert!(lits.len() % 2 == 0, "{}: sözlük okunamadı (tek sayıda metin, {} tane)", f.display(), lits.len());
         for pair in lits.chunks_exact(2) {
             out.push_str(&format!("    ({:?}, {:?}),\n", pair[0], pair[1]));
         }
@@ -67,6 +70,26 @@ fn literals(s: &str) -> Vec<String> {
                     }
                 }
                 out.push(cur);
+            }
+            // Tırnaksız anahtar (`dinliyor: "listening"`): JS'de geçerli. Eskiden atlanıyordu, sadece değeri
+            // alınınca o dosyadaki sonraki bütün çiftler bir kayıyordu ve yerel pencerede yanlış ya da
+            // Türkçe metinler çıkıyordu (0.9.49'dan beri, n.ts'te).
+            c if c.is_alphabetic() || c == '_' || c == '$' => {
+                let mut id = String::from(c);
+                while let Some(&d) = it.peek() {
+                    if d.is_alphanumeric() || d == '_' || d == '$' {
+                        id.push(d);
+                        it.next();
+                    } else {
+                        break;
+                    }
+                }
+                while it.peek().is_some_and(|d| *d == ' ' || *d == '\t') {
+                    it.next();
+                }
+                if it.peek() == Some(&':') {
+                    out.push(id);
+                }
             }
             _ => {}
         }

@@ -140,7 +140,7 @@ const en: Record<string, string> = {
   "Uzaktan kontrol küçük bir ekle çalışıyor: RustSync Kontrol. İndirip kur, sonra Erişilebilirlik'ten aç.": "Remote control works through a small add-on: RustSync Kontrol. Download and install it, then turn it on in Accessibility.",
   "Eki indir": "Get add-on",
   "telefonunu kontrol ediyor.": "is controlling your phone.",
-  "Geri al": "Take back",
+  "Kontrolü geri al": "Take back control",
   "{name} telefonunu kontrol etmek istiyor": "{name} wants to control your phone",
   "İzin verirsen ekranına dokunup yazabilir. İstediğin an geri alırsın.": "If you allow it, they can tap and type on your screen. You can take it back any time.",
   // Yerel (Slint) pencerede kullanılıp sözlükte unutulanlar.

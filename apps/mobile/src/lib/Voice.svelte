@@ -173,7 +173,7 @@
 {#if mine === "acik" && ctl.controller}
   <div class="ctl-banner" role="status">
     <span><b>{nameOf(ctl.controller)}</b> {t("telefonunu kontrol ediyor.")}</span>
-    <button class="primary" onclick={revoke}>{t("Geri al")}</button>
+    <button class="primary" onclick={revoke}>{t("Kontrolü geri al")}</button>
   </div>
 {/if}
 {#if mine === "acik"}
