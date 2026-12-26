@@ -14,7 +14,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Watercityli/rustsync/releases/latest"><img src="https://img.shields.io/badge/version-0.9.107-5b8cff" alt="Version 0.9.107" /></a>
+  <a href="https://github.com/Watercityli/rustsync/releases/latest"><img src="https://img.shields.io/badge/version-0.9.108-5b8cff" alt="Version 0.9.108" /></a>
   <img src="https://img.shields.io/badge/platform-Windows%20%C2%B7%20Linux%20%C2%B7%20macOS%20%C2%B7%20Android-5b8cff" alt="Platform: Windows · Linux · macOS · Android" />
   <img src="https://img.shields.io/badge/core-Rust-dea584" alt="Core: Rust" />
   <img src="https://img.shields.io/badge/UI-Tauri%202%20%2B%20Svelte%205-24c8db" alt="UI: Tauri 2 + Svelte 5" />
@@ -58,6 +58,15 @@ Ask OneDrive to share a single project folder and it starts backing up your Desk
 <summary><b>New in 0.9</b></summary>
 
 <details open>
+<summary><b>0.9.108</b></summary>
+
+- 🚫 **A broken exclude rule no longer stops the folder:** One broken rule (like `**/{x`) in the "Files not to sync" list kept the folder from loading at startup. The list is shared with the team, so one person's broken rule could stop the folder for everyone. The broken line is now skipped and the rest applies; saving tells you which rule is broken (on the computer and the phone).
+- 🌐 **The remaining error messages in English too:** 32 more messages, like receiving a file by link, switching teams, opening File Explorer or the browser, stayed in Turkish with English selected; they're translated now. Titles in the Errors list are translated too.
+- 🔕 **No fake update error:** While a new version was being published, "Couldn't check for updates: … platforms" landed in the Errors list for a few minutes (the files upload one after another). That's not an error and is no longer logged.
+
+</details>
+
+<details>
 <summary><b>0.9.107</b></summary>
 
 - 🔌 **Settings survive a power cut:** If the computer shut down while a settings file was being written, the file could end up empty or half-written and the app wouldn't open again (with a broken device file it closed without showing any window). Files are now fully written to disk before they replace the old one, and the last good copy is kept as a backup. If one still breaks, the app opens from the backup; if the device file has no backup, your identity is rebuilt from your team profiles so you stay in the team. The broken file isn't deleted, it's set aside. If nothing can recover it, the app no longer closes silently; it says why and where the data folder is.
@@ -1402,7 +1411,7 @@ rustsync/
 
 ## Status
 
-Version **0.9.107**. More than 200 automated tests run on Linux, Windows and macOS for every push, and the Windows, Linux, macOS and Android apps are built on every push too. What they verify:
+Version **0.9.108**. More than 200 automated tests run on Linux, Windows and macOS for every push, and the Windows, Linux, macOS and Android apps are built on every push too. What they verify:
 
 - **Data integrity:** Every kind of file (binary, empty, large, Unicode-named, paths over 260 characters) arrives bit for bit. A transfer cut off midway completes intact after the app reopens. Simultaneous edits are never lost; an update to a locked file on Windows is written once the lock is released.
 - **Sync:** Merging, conflicts, interrupted and concurrent syncs, syncing after old versions are cleaned up, randomized stress tests on 2 and 3 devices (everyone converges, no version is lost) and end-to-end team sync between three engines over a real network. The stress tests can run with more scenarios on demand (`FUZZ_SEEDS=1000 cargo test --release -p rustsync-core --test fuzz`).

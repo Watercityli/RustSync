@@ -14,7 +14,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Watercityli/rustsync/releases/latest"><img src="https://img.shields.io/badge/s%C3%BCr%C3%BCm-0.9.107-5b8cff" alt="Sürüm 0.9.107" /></a>
+  <a href="https://github.com/Watercityli/rustsync/releases/latest"><img src="https://img.shields.io/badge/s%C3%BCr%C3%BCm-0.9.108-5b8cff" alt="Sürüm 0.9.108" /></a>
   <img src="https://img.shields.io/badge/platform-Windows%20%C2%B7%20Linux%20%C2%B7%20macOS%20%C2%B7%20Android-5b8cff" alt="Platform: Windows · Linux · macOS · Android" />
   <img src="https://img.shields.io/badge/%C3%A7ekirdek-Rust-dea584" alt="Çekirdek: Rust" />
   <img src="https://img.shields.io/badge/aray%C3%BCz-Tauri%202%20%2B%20Svelte%205-24c8db" alt="Arayüz: Tauri 2 + Svelte 5" />
@@ -56,6 +56,15 @@ OneDrive'a tek bir proje klasörünü paylaştırmak isterken o Masaüstü'nü, 
 <summary><b>0.9'da gelenler</b></summary>
 
 <details open>
+<summary><b>0.9.108</b></summary>
+
+- 🚫 **Bozuk hariç tutma kuralı klasörü durdurmuyor:** "Senkronlanmayacak dosyalar" listesinde tek bir bozuk kural (`**/{x` gibi) olunca o klasör açılışta hiç yüklenmiyordu. Bu liste ekiple paylaşıldığı için bir kişinin yazdığı bozuk kural herkeste klasörü durdurabiliyordu. Artık bozuk satır atlanıyor, gerisi uygulanıyor; kaydederken de hangi kuralın bozuk olduğu söyleniyor (bilgisayarda ve telefonda).
+- 🌐 **Kalan hata mesajları da İngilizce:** Bağlantıyla dosya alma, ekip değiştirme, Dosya Gezgini ve tarayıcı açma gibi 32 mesaj daha İngilizce seçiliyken Türkçe çıkıyordu; çevrildi. Hatalar listesindeki başlıklar da çevriliyor.
+- 🔕 **Sahte güncelleme hatası yok:** Yeni sürüm yayınlanırken birkaç dakika boyunca "Güncelleme denetlenemedi: … platforms" hatası Hatalar listesine düşüyordu (dosyalar sırayla yükleniyor). Bu hata değil, artık yazılmıyor.
+
+</details>
+
+<details>
 <summary><b>0.9.107</b></summary>
 
 - 🔌 **Elektrik kesilince ayarlar bozulmuyor:** Ayar dosyaları yazılırken bilgisayar kapanırsa dosya boş ya da yarım kalabiliyordu ve uygulama bir daha açılmıyordu (cihaz dosyası bozulunca hiç pencere çıkmadan kapanıyordu). Artık dosya diske tam inmeden yerine konmuyor, sağlam eski hali yedekte duruyor. Yine de bozulursa yedekten açılıyor; cihaz dosyasının yedeği de yoksa kimlik ekip profillerinden geri kuruluyor, ekipten düşmüyorsun. Bozuk dosya silinmiyor, kenara alınıyor. Hiçbir yoldan kurtarılamazsa uygulama artık sessizce kapanmıyor, nedenini ve veri klasörünün yerini söylüyor.
@@ -1470,7 +1479,7 @@ rustsync/
 
 ## Durum
 
-Sürüm **0.9.107**. 200'den fazla otomatik test her gönderimde Linux'ta, Windows'ta ve macOS'ta çalışır; Windows, Linux, macOS ve Android uygulamaları da her gönderimde derlenir. Neleri doğruladıkları:
+Sürüm **0.9.108**. 200'den fazla otomatik test her gönderimde Linux'ta, Windows'ta ve macOS'ta çalışır; Windows, Linux, macOS ve Android uygulamaları da her gönderimde derlenir. Neleri doğruladıkları:
 
 - **Veri bütünlüğü:** Her türden dosya (ikili, boş, büyük, Unicode adlı, 260 karakteri aşan yollu) bit bit aynı gider. Yarıda kopan aktarım, uygulama yeniden açılınca kaldığı yerden bozulmadan tamamlanır. Aynı anda yapılan değişikliklerin hiçbiri kaybolmaz; Windows'ta kilitli dosyaya gelen sürüm kilit kalkınca yazılır.
 - **Senkron:** Birleştirme, çakışma, yarıda kesilen ve eşzamanlı senkron, eski sürümler temizlendikten sonra senkron, 2 ve 3 cihazlı rastgele stres testleri (herkes aynı sonuca varır, hiçbir sürüm kaybolmaz) ve üç motorun gerçek ağ üzerinden uçtan uca ekip senkronu. Stres testleri istenirse daha çok senaryoyla çalıştırılabilir (`FUZZ_SEEDS=1000 cargo test --release -p rustsync-core --test fuzz`).
