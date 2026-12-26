@@ -167,6 +167,8 @@ pub fn new_short_code() -> String {
 pub fn normalize_short_code(code: &str) -> Option<String> {
     let s: String = code
         .chars()
+        // Türkçe klavyedeki "İ" ve "ı" da 1 sayılsın; eskiden atılıyordu, kod eksik kalıyordu.
+        .map(|c| if matches!(c, 'İ' | 'ı') { 'I' } else { c })
         .filter(|c| c.is_ascii_alphanumeric())
         .map(|c| match c.to_ascii_uppercase() {
             'O' => '0',
@@ -175,6 +177,19 @@ pub fn normalize_short_code(code: &str) -> Option<String> {
         })
         .collect();
     (s.len() == SHORT_LEN && s.starts_with("RS") && s.bytes().all(|b| SHORT_ALPHABET.contains(&b))).then_some(s)
+}
+
+#[cfg(test)]
+mod turkce_kod {
+    #[test]
+    fn turkce_i_harfleri_bir_sayilir() {
+        let a = super::normalize_short_code("RS1AB-CDEFG-HJKMN-PQRST-VWXYZ");
+        let b = super::normalize_short_code("rsİab-cdefg-hjkmn-pqrst-vwxyz");
+        let c = super::normalize_short_code("rsıab cdefg hjkmn pqrst vwxyz");
+        assert!(a.is_some());
+        assert_eq!(a, b);
+        assert_eq!(a, c);
+    }
 }
 
 /// Kısa kodu 5'li gruplara böler (gösterim için).

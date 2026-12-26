@@ -19,6 +19,8 @@
   let legacy = $state("");
   function norm(v: string) {
     return v
+      // Türkçe klavyede "i/ı" büyüyünce "İ" ya da "I" oluyor; "İ" eskiden atılıyordu, kod eksik kalıyordu.
+      .replace(/[iıİ]/g, "I")
       .toUpperCase()
       .replace(/O/g, "0")
       .replace(/[IL]/g, "1")
