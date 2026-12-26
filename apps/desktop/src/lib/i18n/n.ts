@@ -143,5 +143,20 @@ const en: Record<string, string> = {
   "Geri al": "Take back",
   "{name} telefonunu kontrol etmek istiyor": "{name} wants to control your phone",
   "İzin verirsen ekranına dokunup yazabilir. İstediğin an geri alırsın.": "If you allow it, they can tap and type on your screen. You can take it back any time.",
+  // Yerel (Slint) pencerede kullanılıp sözlükte unutulanlar.
+  "\"{dir}\" klasöründeki {n} dosya sürekli değişiyor (önbellek ya da geçici dosya olabilir). Senkrondan hariç tutmak ister misin?": "{n} files in \"{dir}\" keep changing (could be a cache or temporary files). Exclude them from sync?",
+  "\"{name}\" ekiple paylaşıldı.": "\"{name}\" is shared with the team.",
+  "\"{name}\" klasörüne katıldın; dosyalar iniyor.": "You joined \"{name}\"; files are downloading.",
+  "\"{path}\" sürekli değişiyor (önbellek ya da geçici dosya olabilir). Senkrondan hariç tutmak ister misin?": "\"{path}\" keeps changing (could be a cache or temporary file). Exclude it from sync?",
+  "Ekip değiştiriliyor, birkaç saniye sonra tekrar dene.": "Switching team, try again in a few seconds.",
+  "Güncelleme aranıyor…": "Checking for updates…",
+  "Klasör RustSync'ten kaldırıldı. Dosyalar bilgisayarında duruyor.": "Folder removed from RustSync. The files are still on your computer.",
+  "Klasörü aç": "Open folder",
+  "Klasörün kurulacağı yeri seç": "Choose where to put the folder",
+  "Paylaşılacak klasörü seç": "Choose a folder to share",
+  "RustSync {v} kurulmaya hazır": "RustSync {v} is ready to install",
+  "Sadece sen": "Only you",
+  "{name} ekibine geçiliyor…": "Switching to {name}…",
+  "dinliyor": "listening",
 };
 export default en;
