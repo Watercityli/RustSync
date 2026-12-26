@@ -1,6 +1,6 @@
 <script lang="ts">
   import { app, type ErrorEntry } from "./state.svelte";
-  import { t, i18n } from "./i18n.svelte";
+  import { t, i18n, hataMetni } from "./i18n.svelte";
 
   let filter = $state<"all" | ErrorEntry["source"]>("all");
   let open = $state<number | null>(null);
@@ -58,7 +58,7 @@
         <li class:openrow={open === e.id}>
           <button class="row" onclick={() => (open = open === e.id ? null : e.id)} aria-expanded={open === e.id}>
             <span class="src s-{e.source === 'arayüz' ? 'ui' : e.source}">{t(SOURCE[e.source])}</span>
-            <span class="msg">{e.message}</span>
+            <span class="msg">{hataMetni(e.message)}</span>
             {#if e.count && e.count > 1}<span class="count">×{e.count}</span>{/if}
             <time class="faint">{when(e.at)}</time>
           </button>
