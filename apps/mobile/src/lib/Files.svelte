@@ -1,6 +1,6 @@
 <script lang="ts">
   import { Channel, convertFileSrc } from "@tauri-apps/api/core";
-  import { t } from "../../../desktop/src/lib/i18n.svelte";
+  import { t, katla } from "../../../desktop/src/lib/i18n.svelte";
   import { api, bytes, isText, mime, upLocked, type FileHit, type RemoteEntry, type TeamFolder } from "./api";
   import { m } from "./state.svelte";
   import LocalFolderView from "./LocalFolder.svelte";
@@ -102,7 +102,7 @@
     void folder;
     limit = STEP;
   });
-  const shown = $derived(entries.filter((e) => !filter || e.name.toLocaleLowerCase("tr").includes(filter.toLocaleLowerCase("tr"))));
+  const shown = $derived(entries.filter((e) => !filter || katla(e.name).includes(katla(filter))));
   // Klasörü tutan çevrimiçi üye sayısı.
   const holders = (f: TeamFolder) => m.team?.members.filter((x) => !x.me && x.folders.includes(f.id) && x.online) ?? [];
 

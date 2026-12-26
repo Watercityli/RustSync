@@ -3,7 +3,7 @@
   // eklenir, silinir; geçmiş, çakışmalar ve "telefona inenler" de burada. Senkronu motor yapıyor; bu ekran
   // sadece dosya sistemine dokunuyor, değişikliği motor görüp herkese gönderiyor.
   import { convertFileSrc } from "@tauri-apps/api/core";
-  import { t, i18n } from "../../../desktop/src/lib/i18n.svelte";
+  import { t, i18n, katla } from "../../../desktop/src/lib/i18n.svelte";
   import { api, bytes, isText, mime, upLocked, type BrowseEntry, type ConflictItem, type LocalFolder } from "./api";
   import { m } from "./state.svelte";
   import { canOpenFiles, openWith, shareFile } from "./android";
@@ -24,7 +24,7 @@
   let filter = $state("");
   let seq = 0;
   const crumbs = $derived(dir ? dir.split("/") : []);
-  const shown = $derived(entries.filter((e) => !e.ignored && (!filter || e.name.toLocaleLowerCase("tr").includes(filter.toLocaleLowerCase("tr")))));
+  const shown = $derived(entries.filter((e) => !e.ignored && (!filter || katla(e.name).includes(katla(filter)))));
   const STEP = 200;
   let limit = $state(STEP);
 

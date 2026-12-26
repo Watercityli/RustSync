@@ -3,7 +3,7 @@
   // önceki hâliyle geri koyar (bir sürüme dönmek gibi; hiçbir şey silinmez, sonuç ekibe gider).
   import { api, bytes, dayLabel, stateKey, type DeletedFile } from "../lib/api";
   import { app } from "../lib/state.svelte";
-  import { t, i18n } from "../lib/i18n.svelte";
+  import { t, i18n, katla } from "../lib/i18n.svelte";
 
   const folderId = $derived(app.selected);
   let list = $state<DeletedFile[]>([]);
@@ -34,7 +34,7 @@
   });
 
   const time = (at: number) => new Date(at * 1000).toLocaleTimeString(i18n.locale, { hour: "2-digit", minute: "2-digit" });
-  const shown = $derived(list.filter((d) => !filter || d.path.toLocaleLowerCase("tr").includes(filter.toLocaleLowerCase("tr"))));
+  const shown = $derived(list.filter((d) => !filter || katla(d.path).includes(katla(filter))));
   const chosen = $derived(shown.filter((d) => picked[d.path] && d.available));
   const groups = $derived.by(() => {
     const out: { day: string; items: DeletedFile[] }[] = [];

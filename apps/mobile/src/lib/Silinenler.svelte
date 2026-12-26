@@ -2,7 +2,7 @@
   // Silinenler: klasörde silinmiş ve şu an olmayan dosyalar, tek dokunuşla geri gelir. Geri getirmek bir
   // sürüme dönmektir; hiçbir şeyi silmez, dosya silinmeden önceki hâliyle döner ve herkese gider.
   import { onMount } from "svelte";
-  import { t, i18n } from "../../../desktop/src/lib/i18n.svelte";
+  import { t, i18n, katla } from "../../../desktop/src/lib/i18n.svelte";
   import { dayLabel } from "../../../desktop/src/lib/api";
   import { api, bytes, type DeletedFile } from "./api";
   import { m } from "./state.svelte";
@@ -33,7 +33,7 @@
     window.addEventListener("rustsync-back", back);
     return () => window.removeEventListener("rustsync-back", back);
   });
-  const shown = $derived((list ?? []).filter((d) => !filter || d.path.toLocaleLowerCase("tr").includes(filter.toLocaleLowerCase("tr"))));
+  const shown = $derived((list ?? []).filter((d) => !filter || katla(d.path).includes(katla(filter))));
 
   async function bring(d: DeletedFile, quiet = false) {
     busy = d.path;

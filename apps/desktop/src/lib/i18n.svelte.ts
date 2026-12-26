@@ -94,3 +94,9 @@ export function t(s: string, vars?: Record<string, string | number>): string {
   if (vars) out = out.replace(/\{(\w+)\}/g, (m, k) => (k in vars ? String(vars[k]) : m));
   return out;
 }
+
+/** Aramada büyük/küçük harf ve Türkçe harf farkını yok sayar: "Image" de "image" de "ımage" de aynı.
+ *  Eskiden toLocaleLowerCase("tr") kullanılıyordu; o "I"yı "ı" yapıyor, "image" araması "Image.png"yi bulamıyordu. */
+export function katla(s: string): string {
+  return s.toLocaleLowerCase("tr").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/ı/g, "i");
+}

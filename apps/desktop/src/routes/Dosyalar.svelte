@@ -1,7 +1,7 @@
 <script lang="ts">
   import { api, bytes, type LinkInfo, type SelectEntry } from "../lib/api";
   import { app } from "../lib/state.svelte";
-  import { t } from "../lib/i18n.svelte";
+  import { t, katla } from "../lib/i18n.svelte";
   import LinkModal from "../lib/LinkModal.svelte";
   import ReceiveLinkModal from "../lib/ReceiveLinkModal.svelte";
   import { looksText } from "../lib/looksText";
@@ -45,7 +45,7 @@
   const shown = $derived(
     entries
       .filter((e) => e.on_disk && !e.excluded)
-      .filter((e) => !filter || e.name.toLocaleLowerCase("tr").includes(filter.toLocaleLowerCase("tr")))
+      .filter((e) => !filter || katla(e.name).includes(katla(filter)))
       // numeric: "not2" "not10"dan önce gelsin (Gezgin'deki gibi)
       .sort((a, b) => Number(b.is_dir) - Number(a.is_dir) || a.name.localeCompare(b.name, "tr", { numeric: true })),
   );
