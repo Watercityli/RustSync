@@ -48,7 +48,7 @@ const en: Record<string, string> = {
   "Wi-Fi bekleniyor": "Waiting for Wi-Fi",
   "Wi-Fi bekleniyor, gönderilmedi": "Waiting for Wi-Fi, not sent",
   "Mobil veriyle senkronla": "Sync over mobile data",
-  "Mobil veride {size} inecek ({n} dosya). İndirilsin mi?": "{size} will download over mobile data ({n} files). Download?",
+  "Mobil veride {size} inecek ({n} dosya). İndirilsin mi?": "{size} will download over mobile data ({n} file). Download?|{size} will download over mobile data ({n} files). Download?",
   "Mobil veride senkronlansın mı? İnecek boyut öğrenilemedi (bilgisayar açık değil ya da eski sürüm).": "Sync over mobile data? Couldn't find out the download size (computer is off or on an older version).",
   "İndir": "Download",
   "Şimdi değil": "Not now",
@@ -144,7 +144,7 @@ const en: Record<string, string> = {
   "{name} telefonunu kontrol etmek istiyor": "{name} wants to control your phone",
   "İzin verirsen ekranına dokunup yazabilir. İstediğin an geri alırsın.": "If you allow it, they can tap and type on your screen. You can take it back any time.",
   // Yerel (Slint) pencerede kullanılıp sözlükte unutulanlar.
-  "\"{dir}\" klasöründeki {n} dosya sürekli değişiyor (önbellek ya da geçici dosya olabilir). Senkrondan hariç tutmak ister misin?": "{n} files in \"{dir}\" keep changing (could be a cache or temporary files). Exclude them from sync?",
+  "\"{dir}\" klasöründeki {n} dosya sürekli değişiyor (önbellek ya da geçici dosya olabilir). Senkrondan hariç tutmak ister misin?": "{n} file in \"{dir}\" keeps changing (could be a cache or temporary file). Exclude it from sync?|{n} files in \"{dir}\" keep changing (could be a cache or temporary files). Exclude them from sync?",
   "\"{name}\" ekiple paylaşıldı.": "\"{name}\" is shared with the team.",
   "\"{name}\" klasörüne katıldın; dosyalar iniyor.": "You joined \"{name}\"; files are downloading.",
   "\"{path}\" sürekli değişiyor (önbellek ya da geçici dosya olabilir). Senkrondan hariç tutmak ister misin?": "\"{path}\" keeps changing (could be a cache or temporary file). Exclude it from sync?",

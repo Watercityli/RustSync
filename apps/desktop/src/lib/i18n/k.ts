@@ -61,7 +61,7 @@ const en: Record<string, string> = {
   "{name} ekiple paylaşıldı. + ile telefondan dosya ekle.": "{name} is shared with the team. Add files from the phone with +.",
   "{name} silindi. Geçmişte duruyor, istersen geri getirebilirsin.": "{name} was deleted. It's kept in history; you can bring it back.",
   "{name} telefona iniyor. Uygulama açıkken senkron sürer.": "{name} is coming to the phone. Sync runs while the app is open.",
-  "{n} klasör ve {size} dosya seçili": "{n} folders and {size} of files selected",
+  "{n} klasör ve {size} dosya seçili": "{n} folder and {size} of files selected|{n} folders and {size} of files selected",
   "{size} dosya seçili": "{size} of files selected",
   "Çakışma var": "Conflict",
   "Çakışma çözüldü; sonuç ekibe gidiyor.": "Conflict resolved; the result is going to the team.",

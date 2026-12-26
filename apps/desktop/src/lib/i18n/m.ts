@@ -5,7 +5,7 @@ const en: Record<string, string> = {
   "Ben kapatana kadar rahatsız etme": "Do not disturb until I turn it off",
   "Bildirimler": "Notifications",
   "Bu klasörde silinen her dosya burada görünür; tek tıkla silinmeden önceki hâliyle geri gelir.": "Every file deleted in this folder shows up here; one click brings it back as it was before deletion.",
-  "Emin misin? {n} dosya geri gelecek": "Sure? {n} files will come back",
+  "Emin misin? {n} dosya geri gelecek": "Sure? {n} file will come back|Sure? {n} files will come back",
   "Geri getir": "Restore",
   "Hepsini geri getir": "Restore all",
   "Karşılaştır": "Compare",
