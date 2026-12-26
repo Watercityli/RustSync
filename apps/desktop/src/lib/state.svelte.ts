@@ -3,7 +3,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { api, bytes, type ProfileInfo, type ChatMsg, type EngineEvent, type FolderState, type Invite, type Settings, type Skipped, type Team, type Transfer, type PauseInfo } from "./api";
 import { checkForUpdate, installUpdate, currentVersion, type UpdateState } from "./update";
 import { dnd } from "./dnd.svelte";
-import { t, i18n } from "./i18n.svelte";
+import { t, i18n, hataMetni } from "./i18n.svelte";
 import { canli, yerliYenile, yerliHatalar } from "./canli";
 
 export type Notice = { id: number; key?: string; text: string; tone: "info" | "warn" | "error" | "ok" | "sync"; action?: { label: string; run: () => void } };
@@ -287,6 +287,8 @@ class AppState {
     // Canlı pencerede motor olaylarının bildirimlerini ve hata kaydını yerel pencere yapıyor; iki kere çıkmasın.
     if (this.olayda) return;
     if (tone === "error" && log) this.logError(text, "uygulama");
+    // Rust'tan gelen hata metinleri Türkçe; İngilizce seçiliyse çevrilsin (kayda aslı düşüyor).
+    if (tone === "error") text = hataMetni(text);
     const old = key ? this.notices.find((n) => n.key === key) : undefined;
     const id = old?.id ?? ++this.seq;
     const n: Notice = { id, key, text, tone, action };

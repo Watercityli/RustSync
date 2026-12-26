@@ -81,6 +81,81 @@ fn tekil_cogul(out: String, n: Option<&str>) -> String {
     }
 }
 
+/// Arka taraftan gelen hata metnini çevirir: önce birebir, sonra "{p} az önce değişti" gibi kalıplarla.
+/// Türkçe seçiliyse olduğu gibi döner.
+pub fn hata(s: &str) -> String {
+    if !ingilizce() {
+        return s.to_string();
+    }
+    let ham = s.trim();
+    if let Some(x) = harita().get(ham) {
+        return x.to_string();
+    }
+    // Birden çok kalıp uyabilir ("{name} kilitledi" ve "{who} bu dosyayı kilitledi"): sabit kısmı en
+    // uzun olan, yani en özel kalıp kazansın.
+    let mut en_iyi: Option<(usize, &str, Vec<(String, String)>)> = None;
+    for (k, en) in harita().iter() {
+        if let Some(v) = kalip_eslestir(k, ham) {
+            let sabit = k.chars().count() - v.iter().map(|(a, _)| a.chars().count() + 2).sum::<usize>();
+            if en_iyi.as_ref().is_none_or(|(n, _, _)| sabit > *n) {
+                en_iyi = Some((sabit, en, v));
+            }
+        }
+    }
+    match en_iyi {
+        Some((_, en, v)) => {
+            let mut out = en.to_string();
+            for (ad, deger) in v {
+                out = out.replace(&format!("{{{ad}}}"), &deger);
+            }
+            out
+        }
+        None => s.to_string(),
+    }
+}
+
+/// "{p} az önce değişti" kalıbını metne uydurur; uyarsa (ad, değer) listesi döner.
+/// Sabit kısımda en az 4 harf yoksa denemiyoruz, yoksa "{role}: {perm}" gibisi her şeye uyar.
+fn kalip_eslestir(k: &str, s: &str) -> Option<Vec<(String, String)>> {
+    if !k.contains('{') {
+        return None;
+    }
+    let mut sabit = Vec::new();
+    let mut adlar = Vec::new();
+    let mut kalan = k;
+    while let Some(a) = kalan.find('{') {
+        let b = kalan[a..].find('}')? + a;
+        sabit.push(&kalan[..a]);
+        adlar.push(kalan[a + 1..b].to_string());
+        kalan = &kalan[b + 1..];
+    }
+    sabit.push(kalan);
+    if sabit.iter().flat_map(|p| p.chars()).filter(|c| c.is_alphabetic()).count() < 4 {
+        return None;
+    }
+    let mut rest = s.strip_prefix(sabit[0])?;
+    let mut out = Vec::new();
+    for (i, ad) in adlar.iter().enumerate() {
+        let sonraki = sabit[i + 1];
+        let deger;
+        if i + 1 == adlar.len() {
+            // Son yer tutucu: geri kalan, son sabitle bitmeli.
+            let d = rest.strip_suffix(sonraki)?;
+            deger = d;
+            rest = "";
+        } else {
+            let j = if sonraki.is_empty() { return None } else { rest.find(sonraki)? };
+            deger = &rest[..j];
+            rest = &rest[j + sonraki.len()..];
+        }
+        if deger.is_empty() {
+            return None;
+        }
+        out.push((ad.clone(), deger.to_string()));
+    }
+    Some(out)
+}
+
 /// `{ad}` yer tutucularını doldurarak çevirir: tv("{n} üye", &[("n", "4")])
 pub fn tv(s: &str, vars: &[(&str, &str)]) -> String {
     let n = vars.iter().find(|(k, _)| *k == "n").map(|(_, v)| *v);
@@ -111,6 +186,10 @@ mod tests {
         assert_eq!(super::tv("{n} çakışma", &[("n", "1")]), "1 conflict");
         assert_eq!(super::tek("{n} yeni hata", "1"), "1 new error");
         assert_eq!(super::tek("{n} yeni hata", "4"), "4 new errors");
+        assert_eq!(super::hata("bir ekipte değilsin"), "You're not in a team");
+        assert_eq!(super::hata("Ayşe bu dosyayı kilitledi"), "Ayşe locked this file");
+        assert_eq!(super::hata("not.txt az önce değişti, tekrar dene"), "not.txt just changed, try again");
+        assert_eq!(super::hata("bilinmeyen bir şey"), "bilinmeyen bir şey");
         assert_eq!(super::t("böyle bir metin yok"), "böyle bir metin yok");
         super::INGILIZCE.store(false, std::sync::atomic::Ordering::Relaxed);
         assert_eq!(super::tv("{n} çakışma", &[("n", "3")]), "3 çakışma");

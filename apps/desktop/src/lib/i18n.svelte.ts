@@ -61,6 +61,29 @@ export function yuzde(n: number): string {
  * Metni seçili dile çevirir. `{ad}` biçimindeki yer tutucular `vars` ile doldurulur:
  * t("{n} üye", { n: 4 }) → "4 üye" / "4 members".
  */
+// Arka taraftan gelen hata metnini İngilizceye çevirir: önce birebir, sonra {..} kalıplarıyla.
+let kaliplar: { re: RegExp; adlar: string[]; en: string; sabit: number }[] | null = null;
+export function hataMetni(s: string): string {
+  if (i18n.lang !== "en") return s;
+  const ham = s.replace(/^Error:\s*/, "").trim();
+  if (dict[ham]) return dict[ham];
+  kaliplar ??= Object.entries(dict)
+    // En az birkaç harf sabit olsun; yoksa "{role}: {perm}" gibi kalıplar her şeye uyar.
+    .filter(([k]) => /\{\w*\}/.test(k) && k.replace(/\{\w*\}/g, "").replace(/[^\p{L}]/gu, "").length >= 4)
+    .map(([k, en]) => {
+      const adlar: string[] = [];
+      const kacis = k.split(/\{(\w*)\}/).map((p, i) => (i % 2 ? (adlar.push(p), "(.+?)") : p.replace(/[.*+?^$()|[\]\\]/g, "\\$&"))).join("");
+      return { re: new RegExp(`^${kacis}$`, "s"), adlar, en, sabit: k.replace(/\{\w*\}/g, "").length };
+    })
+    // Birden çok kalıp uyabilir; sabit kısmı en uzun olan (en özel) önce denensin.
+    .sort((a, b) => b.sabit - a.sabit);
+  for (const k of kaliplar) {
+    const m = ham.match(k.re);
+    if (m) return k.en.replace(/\{(\w*)\}/g, (x, ad) => { const i = k.adlar.indexOf(ad); return i >= 0 ? m[i + 1] : x; });
+  }
+  return s;
+}
+
 export function t(s: string, vars?: Record<string, string | number>): string {
   let out = i18n.lang === "en" ? (dict[s] ?? s) : s;
   // "{n} new error|{n} new errors": İngilizcede tekil/çoğul ayrımı. n 1 ise soldaki, değilse sağdaki.

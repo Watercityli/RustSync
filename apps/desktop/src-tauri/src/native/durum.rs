@@ -580,6 +580,8 @@ impl Durum {
             super::hatalar::ekle("uygulama", &yazi);
             self.yeni_hata += 1;
         }
+        // Rust'tan gelen hata metinleri Türkçe; İngilizce seçiliyse ekranda çevrilmiş hali görünsün.
+        let yazi = if ton == 2 { super::ceviri::hata(&yazi) } else { yazi };
         let sure = if eylem.is_some() { 12 } else if ton == 2 { 9 } else { 6 };
         let bitis = Instant::now() + Duration::from_secs(sure);
         if let Some(n) = anahtar.as_ref().and_then(|a| self.notlar.iter_mut().find(|n| n.anahtar.as_ref() == Some(a))) {

@@ -1,7 +1,7 @@
 import { listen } from "@tauri-apps/api/event";
 import { api, type Approval, type Chat, type FolderState, type Invite, type LocalFolder, type NetSettings, type Status } from "./api";
 import { androidBackground } from "./android";
-import { t } from "../../../desktop/src/lib/i18n.svelte";
+import { t, hataMetni } from "../../../desktop/src/lib/i18n.svelte";
 import { dnd } from "../../../desktop/src/lib/dnd.svelte";
 
 export type Tab = "dosyalar" | "sohbet" | "ses" | "ekip";
@@ -197,6 +197,8 @@ class MobileState {
   }
 
   notify(text: string, kind: "ok" | "error" = "ok") {
+    // Telefonun arka tarafından gelen hatalar Türkçe; İngilizce seçiliyse çevrilsin.
+    if (kind === "error") text = hataMetni(text);
     this.toast = { text, kind };
     clearTimeout(this.toastTimer);
     this.toastTimer = setTimeout(() => (this.toast = null), kind === "error" ? 5000 : 2500);
