@@ -188,3 +188,33 @@ async fn farkli_satirlar_kendiliginden_birlesir() {
     assert!(a.engine.conflicts(id).unwrap_or_default().is_empty() && b.engine.conflicts(id).unwrap_or_default().is_empty(), "farklı satırlar çakışma sayılmamalı");
     drop((a.rx, b.rx));
 }
+
+#[tokio::test]
+async fn duraklatilmisken_iki_taraf_degistirince_hicbiri_kaybolmaz() {
+    let (a, b, id, _ta, da, _tb, db) = kur(&[("plan.txt", "baslik\n"), ("sil.txt", "silinecek\n")]).await;
+    // B uzun süre "çevrimdışı" gibi: senkron duraklatıldı. Bu arada iki taraf da çalışıyor.
+    b.engine.pause_sync(0).unwrap();
+    tokio::time::sleep(Duration::from_millis(500)).await;
+    std::fs::write(da.join("plan.txt"), "baslik\nA'nın satırı\n").unwrap();
+    std::fs::remove_file(da.join("sil.txt")).unwrap();
+    std::fs::write(da.join("yeni-a.txt"), "A yeni\n").unwrap();
+    std::fs::write(db.join("plan.txt"), "B'nin başlığı\n").unwrap();
+    std::fs::write(db.join("sil.txt"), "silinecek ama B düzeltti\n").unwrap();
+    std::fs::write(db.join("yeni-b.txt"), "B yeni\n").unwrap();
+    tokio::time::sleep(Duration::from_secs(6)).await;
+    // Geri gelince her şey buluşmalı.
+    b.engine.resume_sync().unwrap();
+    for _ in 0..6 {
+        tokio::time::sleep(Duration::from_secs(3)).await;
+        cakismayi_coz(&a.engine, id).await;
+        cakismayi_coz(&b.engine, id).await;
+    }
+    let gerek = ["A'nın satırı", "B'nin başlığı", "B düzeltti", "A yeni", "B yeni"];
+    until(60, "iki tarafın bütün yazıları iki tarafta da", || {
+        let ca = icerikler(&da).join("\n");
+        let cb = icerikler(&db).join("\n");
+        gerek.iter().all(|g| ca.contains(g) && cb.contains(g))
+    })
+    .await;
+    drop((a.rx, b.rx));
+}
