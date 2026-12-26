@@ -218,3 +218,105 @@ async fn duraklatilmisken_iki_taraf_degistirince_hicbiri_kaybolmaz() {
     .await;
     drop((a.rx, b.rx));
 }
+
+/// Basit, tekrar edilebilir rastgele sayı (dış paket gerekmesin diye).
+struct Zar(u64);
+impl Zar {
+    fn sayi(&mut self, n: u64) -> u64 {
+        self.0 = self.0.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+        (self.0 >> 33) % n
+    }
+}
+
+/// Bir klasörde rastgele işler: dosyaya satır ekle, yeni dosya, sil, yeniden adlandır.
+/// Dönen: bu turda yazılan ve aynı taraf sonradan silmediği satırlar (bunlar kaybolmamalı).
+fn rastgele_isler(z: &mut Zar, d: &std::path::Path, kim: &str, tur: usize) -> Vec<String> {
+    let mut yazilan: Vec<(PathBuf, String)> = Vec::new();
+    let kac = std::env::var("RS_IS").ok().and_then(|s| s.parse().ok()).unwrap_or(4);
+    for i in 0..kac {
+        let dosyalar = walk(d);
+        match z.sayi(10) {
+            0..=4 if !dosyalar.is_empty() => {
+                let f = &dosyalar[z.sayi(dosyalar.len() as u64) as usize];
+                let s = format!("{kim}-{tur}-{i}");
+                let mut eski = std::fs::read_to_string(f).unwrap_or_default();
+                eski.push_str(&s);
+                eski.push('\n');
+                std::fs::write(f, eski).unwrap();
+                yazilan.push((f.clone(), s));
+            }
+            5 if !dosyalar.is_empty() => {
+                let f = dosyalar[z.sayi(dosyalar.len() as u64) as usize].clone();
+                std::fs::remove_file(&f).unwrap();
+                yazilan.retain(|(p, _)| p != &f);
+            }
+            6 if !dosyalar.is_empty() => {
+                let f = dosyalar[z.sayi(dosyalar.len() as u64) as usize].clone();
+                let yeni = d.join(format!("ad-{kim}-{tur}-{i}.txt"));
+                std::fs::rename(&f, &yeni).unwrap();
+                for (p, _) in yazilan.iter_mut() {
+                    if *p == f {
+                        *p = yeni.clone();
+                    }
+                }
+            }
+            _ => {
+                let alt = if z.sayi(2) == 0 { d.to_path_buf() } else { d.join("alt") };
+                std::fs::create_dir_all(&alt).unwrap();
+                let f = alt.join(format!("yeni-{kim}-{tur}-{i}.txt"));
+                let s = format!("{kim}-{tur}-{i}");
+                std::fs::write(&f, format!("{s}\n")).unwrap();
+                yazilan.push((f, s));
+            }
+        }
+    }
+    yazilan.into_iter().map(|(_, s)| s).collect()
+}
+
+fn esit(da: &std::path::Path, db: &std::path::Path) -> bool {
+    let liste = |d: &std::path::Path| {
+        let mut v: Vec<(String, String)> = walk(d)
+            .into_iter()
+            .map(|p| (p.strip_prefix(d).unwrap().to_string_lossy().into_owned(), std::fs::read_to_string(&p).unwrap_or_default()))
+            .collect();
+        v.sort();
+        v
+    };
+    liste(da) == liste(db)
+}
+
+#[tokio::test]
+async fn rastgele_turlarda_iki_taraf_bulusur_ve_yazi_kaybolmaz() {
+    let ilk: Vec<(String, String)> = (0..5).map(|i| (format!("d{i}.txt"), format!("ilk {i}\n"))).collect();
+    let ilk_ref: Vec<(&str, &str)> = ilk.iter().map(|(a, b)| (a.as_str(), b.as_str())).collect();
+    let (a, b, id, _ta, da, _tb, db) = kur(&ilk_ref).await;
+    let tohum = std::env::var("RS_TOHUM").ok().and_then(|s| s.parse().ok()).unwrap_or(7u64);
+    let mut z = Zar(tohum);
+    let turlar = std::env::var("RS_TUR").ok().and_then(|s| s.parse().ok()).unwrap_or(5);
+    for tur in 0..turlar {
+        // İki taraf aynı anda, birbirini görmeden çalışıyor.
+        let mut gerek = rastgele_isler(&mut z, &da, "A", tur);
+        gerek.extend(rastgele_isler(&mut z, &db, "B", tur));
+        let mut tamam = false;
+        for _ in 0..60 {
+            tokio::time::sleep(Duration::from_secs(1)).await;
+            let n = a.engine.conflicts(id).map(|c| c.len()).unwrap_or(0) + b.engine.conflicts(id).map(|c| c.len()).unwrap_or(0);
+            if n > 0 {
+                eprintln!("tur {tur}: {n} çakışma çözülüyor");
+            }
+            cakismayi_coz(&a.engine, id).await;
+            cakismayi_coz(&b.engine, id).await;
+            if esit(&da, &db) {
+                let hepsi = icerikler(&da).join("\n");
+                if gerek.iter().all(|g| hepsi.contains(g.as_str())) {
+                    tamam = true;
+                    break;
+                }
+            }
+        }
+        let hepsi = icerikler(&da).join("\n");
+        let eksik: Vec<_> = gerek.iter().filter(|g| !hepsi.contains(g.as_str())).collect();
+        assert!(tamam, "tohum {tohum} tur {tur}: eşit={} eksik={eksik:?}", esit(&da, &db));
+    }
+    drop((a.rx, b.rx));
+}
