@@ -64,6 +64,7 @@ Ask OneDrive to share a single project folder and it starts backing up your Desk
 - 🎙️ **Clear message when there's no microphone:** Joining voice with no microphone plugged in said "OverconstrainedError: Invalid constraint". It now says no microphone was found and to plug one in or pick another input.
 - 🔤 **Singular and plural in English:** Texts like "1 new errors", "1 members" and "1 conflict(s)" are fixed; 20 texts now read "1 new error" / "3 new errors" by count.
 - ⏱️ **Wait time box:** Leaving the folder wait time empty or typing a fraction like 2.5 and pressing Save showed an error. It's now rounded into 3–600 seconds and saved.
+- ✏️ **Team name:** Clearing the team name in settings and clicking away left it blank; the old name now comes back. Pressing Enter saved the name twice; that's fixed too.
 - 📱 **Tab name on the phone:** The bottom tab said "Files" while its page said "Folders"; the tab now says "Folders" too.
 - 🧪 **New sync tests:** Rounds where two devices add, delete and rename files at random at the same time, plus Turkish/emoji names, empty and binary files, now run on every push.
 

@@ -62,6 +62,7 @@ OneDrive'a tek bir proje klasörünü paylaştırmak isterken o Masaüstü'nü, 
 - 🎙️ **Mikrofon yokken anlaşılır uyarı:** Hiç mikrofon takılı değilken sese girince "OverconstrainedError: Invalid constraint" yazıyordu. Artık "Mikrofon bulunamadı, bir mikrofon tak ya da ses ayarlarından başka bir giriş seç" diyor.
 - 🔤 **İngilizcede tekil/çoğul:** "1 new errors", "1 members", "1 conflict(s)" gibi yazılar düzeldi; 20 metin sayıya göre "1 new error" / "3 new errors" diye çıkıyor.
 - ⏱️ **Bekleme süresi kutusu:** Klasör ayarlarında bekleme süresini boş bırakıp ya da 2,5 gibi küsuratlı yazıp Kaydet'e basınca hata çıkıyordu. Artık 3–600 saniye arasına yuvarlanıp kaydediliyor.
+- ✏️ **Ekip adı:** Ayarlarda ekip adını silip başka yere tıklayınca ad boş görünüyordu; artık eski ad geri geliyor. Enter'a basınca ad iki kez kaydediliyordu, o da düzeldi.
 - 📱 **Telefonda sekme adı:** Alt menüde "Dosyalar" yazan sekmenin sayfası "Klasörler" diyordu; sekme de artık "Klasörler".
 - 🧪 **Yeni senkron denemeleri:** İki cihazın aynı anda rastgele dosya ekleyip silip yeniden adlandırdığı turlar ve Türkçe/emojili adlı, boş ve ikili dosyalar her gönderimde deneniyor.
 
