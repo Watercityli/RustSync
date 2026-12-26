@@ -17,7 +17,9 @@ export type ErrorEntry = { id: number; at: number; source: "uygulama" | "senkron
 function loadErrors(): ErrorEntry[] {
   try {
     const v = JSON.parse(localStorage.getItem(ERRORS_KEY) ?? "[]");
-    return Array.isArray(v) ? v.slice(-MAX_ERRORS) : [];
+    // 0.9.95'ten önce zararsız tarayıcı uyarısı (ResizeObserver) hata diye kaydediliyordu; listede
+    // sonsuza dek "hata" gibi durmasın.
+    return Array.isArray(v) ? v.filter((e: ErrorEntry) => !/^ResizeObserver loop/.test(e?.message ?? "")).slice(-MAX_ERRORS) : [];
   } catch {
     return [];
   }
