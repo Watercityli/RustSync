@@ -14,7 +14,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Watercityli/rustsync/releases/latest"><img src="https://img.shields.io/badge/version-0.9.108-5b8cff" alt="Version 0.9.108" /></a>
+  <a href="https://github.com/Watercityli/rustsync/releases/latest"><img src="https://img.shields.io/badge/version-0.9.109-5b8cff" alt="Version 0.9.109" /></a>
   <img src="https://img.shields.io/badge/platform-Windows%20%C2%B7%20Linux%20%C2%B7%20macOS%20%C2%B7%20Android-5b8cff" alt="Platform: Windows · Linux · macOS · Android" />
   <img src="https://img.shields.io/badge/core-Rust-dea584" alt="Core: Rust" />
   <img src="https://img.shields.io/badge/UI-Tauri%202%20%2B%20Svelte%205-24c8db" alt="UI: Tauri 2 + Svelte 5" />
@@ -58,6 +58,14 @@ Ask OneDrive to share a single project folder and it starts backing up your Desk
 <summary><b>New in 0.9</b></summary>
 
 <details open>
+<summary><b>0.9.109</b></summary>
+
+- 📁 **Nested folders can't be added:** A folder inside a synced folder (or a parent folder containing one) could be added separately. The same files went into two separate histories and were sent twice, and a file deleted in one could come back from the other. Adding one now says nested folders can't be synced (on the computer and the phone). Folders added before are left as they are.
+- 📋 **Long pastes aren't lost:** Pasting text longer than 2000 characters into chat silently cut off the end. The text is now attached to the message as a text file, and you're told.
+
+</details>
+
+<details>
 <summary><b>0.9.108</b></summary>
 
 - 🚫 **A broken exclude rule no longer stops the folder:** One broken rule (like `**/{x`) in the "Files not to sync" list kept the folder from loading at startup. The list is shared with the team, so one person's broken rule could stop the folder for everyone. The broken line is now skipped and the rest applies; saving tells you which rule is broken (on the computer and the phone).
@@ -1411,7 +1419,7 @@ rustsync/
 
 ## Status
 
-Version **0.9.108**. More than 200 automated tests run on Linux, Windows and macOS for every push, and the Windows, Linux, macOS and Android apps are built on every push too. What they verify:
+Version **0.9.109**. More than 200 automated tests run on Linux, Windows and macOS for every push, and the Windows, Linux, macOS and Android apps are built on every push too. What they verify:
 
 - **Data integrity:** Every kind of file (binary, empty, large, Unicode-named, paths over 260 characters) arrives bit for bit. A transfer cut off midway completes intact after the app reopens. Simultaneous edits are never lost; an update to a locked file on Windows is written once the lock is released.
 - **Sync:** Merging, conflicts, interrupted and concurrent syncs, syncing after old versions are cleaned up, randomized stress tests on 2 and 3 devices (everyone converges, no version is lost) and end-to-end team sync between three engines over a real network. The stress tests can run with more scenarios on demand (`FUZZ_SEEDS=1000 cargo test --release -p rustsync-core --test fuzz`).
