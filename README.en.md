@@ -14,7 +14,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Watercityli/rustsync/releases/latest"><img src="https://img.shields.io/badge/version-0.9.101-5b8cff" alt="Version 0.9.101" /></a>
+  <a href="https://github.com/Watercityli/rustsync/releases/latest"><img src="https://img.shields.io/badge/version-0.9.102-5b8cff" alt="Version 0.9.102" /></a>
   <img src="https://img.shields.io/badge/platform-Windows%20%C2%B7%20Linux%20%C2%B7%20macOS%20%C2%B7%20Android-5b8cff" alt="Platform: Windows · Linux · macOS · Android" />
   <img src="https://img.shields.io/badge/core-Rust-dea584" alt="Core: Rust" />
   <img src="https://img.shields.io/badge/UI-Tauri%202%20%2B%20Svelte%205-24c8db" alt="UI: Tauri 2 + Svelte 5" />
@@ -58,6 +58,14 @@ Ask OneDrive to share a single project folder and it starts backing up your Desk
 <summary><b>New in 0.9</b></summary>
 
 <details open>
+<summary><b>0.9.102</b></summary>
+
+- 🖤 **No black screen when first opening Chat, Activity or Settings:** Right after the computer started or the app updated, the window for these screens loaded slowly. Before, it was brought forward after 4 seconds anyway and you looked at a black window for a while. Now the main window stays until the page has loaded.
+- 🧪 **Tests prove conflicts lose no data:** 5 new tests with two real engines check that nothing is lost when two devices change the same line, one deletes while the other edits, one moves a folder while the other edits inside it, and both work while one has been paused for a long time. All pass.
+
+</details>
+
+<details>
 <summary><b>0.9.101</b></summary>
 
 - ⏹️ **Stopping a share no longer hangs:** When sharing with computer sound, stopping or switching to another window sometimes waited about 4 seconds while Windows closed the audio connection. Now it stops right away and the audio connection closes in the background.
@@ -1346,7 +1354,7 @@ rustsync/
 
 ## Status
 
-Version **0.9.101**. More than 200 automated tests run on Linux, Windows and macOS for every push, and the Windows, Linux, macOS and Android apps are built on every push too. What they verify:
+Version **0.9.102**. More than 200 automated tests run on Linux, Windows and macOS for every push, and the Windows, Linux, macOS and Android apps are built on every push too. What they verify:
 
 - **Data integrity:** Every kind of file (binary, empty, large, Unicode-named, paths over 260 characters) arrives bit for bit. A transfer cut off midway completes intact after the app reopens. Simultaneous edits are never lost; an update to a locked file on Windows is written once the lock is released.
 - **Sync:** Merging, conflicts, interrupted and concurrent syncs, syncing after old versions are cleaned up, randomized stress tests on 2 and 3 devices (everyone converges, no version is lost) and end-to-end team sync between three engines over a real network. The stress tests can run with more scenarios on demand (`FUZZ_SEEDS=1000 cargo test --release -p rustsync-core --test fuzz`).
