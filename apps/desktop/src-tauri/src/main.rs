@@ -661,6 +661,23 @@ pub(crate) fn update_tray(app: &AppHandle, ev: &EngineEvent) {
     let _ = tray.icon.set_tooltip(Some(tip));
 }
 
+/// Açılış hatasını kullanıcıya göster. Kurulum kancası ana iş parçacığında çalışıyor; eklentinin
+/// bekleyen diyaloğu orada kilitleniyordu, o yüzden Windows'ta doğrudan sistemin kutusunu açıyoruz.
+fn acilis_hatasi_goster(yazi: &str) {
+    eprintln!("{yazi}");
+    #[cfg(windows)]
+    {
+        #[link(name = "user32")]
+        extern "system" {
+            fn MessageBoxW(hwnd: isize, text: *const u16, caption: *const u16, kind: u32) -> i32;
+        }
+        let w = |s: &str| s.encode_utf16().chain(std::iter::once(0)).collect::<Vec<u16>>();
+        let (metin, baslik) = (w(yazi), w("RustSync"));
+        // 0x10: hata simgesi
+        unsafe { MessageBoxW(0, metin.as_ptr(), baslik.as_ptr(), 0x10) };
+    }
+}
+
 fn main() {
     cokme::kur();
     deneme::baslat();
@@ -779,7 +796,26 @@ fn main() {
             // Seçili ekibin motoru (gerekirse eski tek ekipli veri ilk profile taşınır). Yerel pencereden
             // ÖNCE: arayüz iş parçacığı açılır açılmaz EngineSlot'a bakıyor, yoksa Windows'ta yarış kaybedip
             // "state() called before manage()" diye çöküyordu (0.9.32'de açılmama sebebi buydu).
-            profile::start(app.handle(), rename::data_dir()).map_err(|e| e.to_string())?;
+            if let Err(e) = profile::start(app.handle(), rename::data_dir()) {
+                // Eskiden burada hiç pencere çıkmadan kapanıyordu; kullanıcı neden açılmadığını bilmiyordu.
+                // En azından ne olduğunu ve verinin nerede durduğunu söyleyelim, sonra kapanalım.
+                let yer = rename::data_dir();
+                // macOS'ta yerel pencere (ve dil ayarı) yok; orada dil dosyasına kendimiz bakıyoruz.
+                #[cfg(not(target_os = "macos"))]
+                let ing = {
+                    native::ceviri::yukle();
+                    native::ceviri::ingilizce()
+                };
+                #[cfg(target_os = "macos")]
+                let ing = std::fs::read_to_string(yer.join("dil")).is_ok_and(|s| s.trim() == "en");
+                let yazi = if ing {
+                    format!("RustSync couldn't open its settings: {e:#}\n\nYour files and history weren't touched. The data folder is:\n{}", yer.display())
+                } else {
+                    format!("RustSync ayarlarını açamadı: {e:#}\n\nDosyalarına ve geçmişine dokunulmadı. Veri klasörü:\n{}", yer.display())
+                };
+                acilis_hatasi_goster(&yazi);
+                return Err(e.to_string().into());
+            }
 
             #[cfg(not(target_os = "macos"))]
             {

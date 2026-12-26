@@ -106,7 +106,7 @@ pub fn load_or_migrate(root: &Path) -> Result<Device> {
         let raw = match crate::config::oku_yedekli(&file) {
             Ok(v) => v,
             Err(e) => {
-                let Some(d) = profillerden_kur(root) else { return Err(e.context("device.json okunamadı")) };
+                let Some(d) = profillerden_kur(root) else { return Err(e) };
                 let _ = std::fs::rename(&file, root.join("device.json.bozuk"));
                 save(root, &d)?;
                 return Ok(d);
