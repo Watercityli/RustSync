@@ -1,6 +1,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod cokme;
+mod deneme;
 mod commands;
 mod explorer;
 mod profile;
@@ -662,6 +663,7 @@ pub(crate) fn update_tray(app: &AppHandle, ev: &EngineEvent) {
 
 fn main() {
     cokme::kur();
+    deneme::baslat();
     // Ana iş parçacığı da tokio'ya bağlı olsun. Senkron komutlar ve yerel pencerenin geri çağrıları burada
     // koşuyor; içlerinden biri tokio::spawn'a varınca "çalışma zamanı yok" paniğiyle bütün uygulama
     // kapanıyordu (ekran paylaşımındaki eski çökme de buydu). Bekçi uygulama boyunca yaşıyor.

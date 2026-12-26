@@ -115,6 +115,25 @@ jobs:
           Get-Content "$env:APPDATA\RustSync\native-hatalar.json","$env:APPDATA\RustSync\cokme.log" -ErrorAction SilentlyContinue
           if ($p.HasExited) { throw ("Uygulama açılışta kapandı, kod {0:X}" -f $p.ExitCode) }
           Stop-Process -Id $p.Id -Force
+      # Uygulamanın kendi sürecinde yayın denemesi: ekran yakalama + kodlama + bilgisayar sesi iki kez aç-kapa,
+      # sonra bilerek bir panik. Uygulama ayakta kalmalı, panik Hatalar kaydına düşmeli (src/deneme.rs).
+      - name: Yayın denemesi (uygulamanın içinde)
+        shell: pwsh
+        run: |
+          $exe = Get-ChildItem "$env:LOCALAPPDATA\RustSync" -Filter "rustsync.exe" | Select-Object -First 1
+          Start-Sleep 3
+          $env:RUSTSYNC_DENEME = "yayin"
+          $p = Start-Process $exe.FullName -PassThru -RedirectStandardError acilis\yayin-stderr.txt -RedirectStandardOutput acilis\yayin-stdout.txt
+          Start-Sleep 30
+          $p.Refresh()
+          $err = Get-Content acilis\yayin-stderr.txt -Raw -ErrorAction SilentlyContinue
+          $err
+          $kayit = Get-Content "$env:APPDATA\RustSync\native-hatalar.json" -Raw -ErrorAction SilentlyContinue
+          $kayit
+          if ($p.HasExited) { throw ("Uygulama yayın denemesinde kapandı, kod {0:X}" -f $p.ExitCode) }
+          if ($err -notmatch "yayin denemesi bitti") { throw "Yayın denemesi bitmedi" }
+          if ($kayit -notmatch "deneme paniği") { throw "Panik Hatalar kaydına düşmedi" }
+          Stop-Process -Id $p.Id -Force
       - uses: actions/upload-artifact@v4
         if: always()
         with:
