@@ -61,7 +61,12 @@ pub async fn denetle(app: &AppHandle, sessiz: bool) {
         Ok(None) => bildir(Durum::Yok),
         Err(e) if sessiz => {
             // Ağ yoksa ya da GitHub'a ulaşılamadıysa sessizce geç; hata listesine yine de düşsün.
-            super::hatalar::ekle("uygulama", &format!("Güncelleme denetlenemedi: {e}"));
+            // Yeni sürüm yayınlanırken önce Windows dosyaları çıkıyor; o arada Linux'ta "bu platform için
+            // dosya yok" diyor. Bu hata değil, dosya birkaç dakikada geliyor: listeye yazmayalım.
+            let m = e.to_string();
+            if !m.contains("`platforms`") {
+                super::hatalar::ekle("uygulama", &format!("Güncelleme denetlenemedi: {e}"));
+            }
             if !matches!(son(), Durum::Hazir { .. }) {
                 bildir(Durum::Yok);
             }
