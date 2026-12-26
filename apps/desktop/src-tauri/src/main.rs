@@ -326,11 +326,7 @@ pub(crate) fn canli_ac(app: &AppHandle, rota: &str) {
                 *CANLI_SONRAKI.lock().unwrap() = Some(rota.to_string());
             }
             CANLI_BEKLIYOR.store(true, std::sync::atomic::Ordering::SeqCst);
-            let h = app.clone();
-            std::thread::spawn(move || {
-                std::thread::sleep(std::time::Duration::from_secs(4));
-                canli_goster(&h);
-            });
+            canli_yedek(app.clone(), 3);
             return;
         }
         #[cfg(not(target_os = "macos"))]
@@ -364,11 +360,7 @@ pub(crate) fn canli_ac(app: &AppHandle, rota: &str) {
         }
         CANLI_BEKLIYOR.store(true, std::sync::atomic::Ordering::SeqCst);
         // Web arayüzü bir sebeple haber vermezse kullanıcı boşlukta kalmasın.
-        let h = app.clone();
-        std::thread::spawn(move || {
-            std::thread::sleep(std::time::Duration::from_secs(4));
-            canli_goster(&h);
-        });
+        canli_yedek(app.clone(), 3);
     }
     #[cfg(target_os = "macos")]
     if let Some(w) = app.get_webview_window("canli") {
@@ -415,6 +407,22 @@ pub(crate) fn canli_isit(app: &AppHandle, rota: &str) {
     }
     #[cfg(target_os = "macos")]
     let _ = (app, rota);
+}
+
+/// Canlı pencere haber vermezse yedek: 4 saniyede bir bakıyoruz. Sayfa daha yüklenmediyse (bilgisayar
+/// yeni açılmış, WebView ilk kez kalkıyor) bekliyoruz, yerel pencere ekranda kalıyor. Eskiden 4. saniyede
+/// boş pencereyi öne alıp yereli gizliyorduk: kullanıcı birkaç saniye simsiyah bir pencereye bakıyordu.
+/// En çok `kalan` kez daha bekleyip yine de gösteriyoruz (hiç yüklenmezse boşlukta kalmasın).
+#[cfg(not(target_os = "macos"))]
+fn canli_yedek(h: AppHandle, kalan: u32) {
+    std::thread::spawn(move || {
+        std::thread::sleep(std::time::Duration::from_secs(4));
+        if kalan > 0 && !CANLI_YUKLENDI.load(std::sync::atomic::Ordering::SeqCst) && CANLI_BEKLIYOR.load(std::sync::atomic::Ordering::SeqCst) {
+            canli_yedek(h, kalan - 1);
+        } else {
+            canli_goster(&h);
+        }
+    });
 }
 
 /// Bekleyen canlı pencereyi gösterir ve yereli gizler (bir kere).
