@@ -159,5 +159,6 @@ const en: Record<string, string> = {
   "{name} ekibine geçiliyor…": "Switching to {name}…",
   // Yüzde: Türkçede işaret önde.
   "%{n}": "{n}%",
+  "Yapıştırdığın yazı bir mesaja sığmıyor (en fazla 2000 karakter); dosya olarak eklendi.": "The text you pasted doesn't fit in one message (2000 characters at most); it was attached as a file.",
 };
 export default en;

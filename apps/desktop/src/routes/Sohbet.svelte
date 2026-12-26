@@ -310,6 +310,18 @@
       e.preventDefault();
       const ext = (f.type.split("/")[1] || "png").replace("jpeg", "jpg");
       stage(f, f.name && f.name !== "image.png" ? f.name : `pano-${new Date().toISOString().slice(11, 19).replaceAll(":", "")}.${ext}`);
+      return;
+    }
+    // Uzun yazı yapıştırınca kutu 2000 karakterde sessizce kesiyordu, sonu kayboluyordu. Sığmayacaksa
+    // haber verelim: istersen dosya olarak gönderebilirsin.
+    const yazi = e.clipboardData?.getData("text") ?? "";
+    const ta = e.currentTarget as HTMLTextAreaElement;
+    const kalan = 2000 - (text.length - (ta.selectionEnd - ta.selectionStart));
+    if (yazi.length > kalan) {
+      e.preventDefault();
+      const ad = `metin-${new Date().toISOString().slice(11, 19).replaceAll(":", "")}.txt`;
+      stage(new File([yazi], ad, { type: "text/plain" }), ad);
+      app.notify(t("Yapıştırdığın yazı bir mesaja sığmıyor (en fazla 2000 karakter); dosya olarak eklendi."));
     }
   }
 
