@@ -60,7 +60,7 @@ Ask OneDrive to share a single project folder and it starts backing up your Desk
 <details open>
 <summary><b>0.9.107</b></summary>
 
-- 🔌 **Settings survive a power cut:** If the computer shut down while a settings file was being written, the file could end up empty or half-written and the app wouldn't open again (with a broken device file it closed without showing any window). Files are now fully written to disk before they replace the old one, and the last good copy is kept as a backup. If one still breaks, the app opens from the backup; if the device file has no backup, your identity is rebuilt from your team profiles so you stay in the team. The broken file isn't deleted, it's set aside.
+- 🔌 **Settings survive a power cut:** If the computer shut down while a settings file was being written, the file could end up empty or half-written and the app wouldn't open again (with a broken device file it closed without showing any window). Files are now fully written to disk before they replace the old one, and the last good copy is kept as a backup. If one still breaks, the app opens from the backup; if the device file has no backup, your identity is rebuilt from your team profiles so you stay in the team. The broken file isn't deleted, it's set aside. If nothing can recover it, the app no longer closes silently; it says why and where the data folder is.
 - 🌐 **Error messages in English too:** 88 error messages from the app's back end, like "locked this file", "the transfer was interrupted" or "you're not in a team", stayed in Turkish with English selected. They're now translated on the computer, in the native window and on the phone.
 
 </details>

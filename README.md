@@ -58,7 +58,7 @@ OneDrive'a tek bir proje klasörünü paylaştırmak isterken o Masaüstü'nü, 
 <details open>
 <summary><b>0.9.107</b></summary>
 
-- 🔌 **Elektrik kesilince ayarlar bozulmuyor:** Ayar dosyaları yazılırken bilgisayar kapanırsa dosya boş ya da yarım kalabiliyordu ve uygulama bir daha açılmıyordu (cihaz dosyası bozulunca hiç pencere çıkmadan kapanıyordu). Artık dosya diske tam inmeden yerine konmuyor, sağlam eski hali yedekte duruyor. Yine de bozulursa yedekten açılıyor; cihaz dosyasının yedeği de yoksa kimlik ekip profillerinden geri kuruluyor, ekipten düşmüyorsun. Bozuk dosya silinmiyor, kenara alınıyor.
+- 🔌 **Elektrik kesilince ayarlar bozulmuyor:** Ayar dosyaları yazılırken bilgisayar kapanırsa dosya boş ya da yarım kalabiliyordu ve uygulama bir daha açılmıyordu (cihaz dosyası bozulunca hiç pencere çıkmadan kapanıyordu). Artık dosya diske tam inmeden yerine konmuyor, sağlam eski hali yedekte duruyor. Yine de bozulursa yedekten açılıyor; cihaz dosyasının yedeği de yoksa kimlik ekip profillerinden geri kuruluyor, ekipten düşmüyorsun. Bozuk dosya silinmiyor, kenara alınıyor. Hiçbir yoldan kurtarılamazsa uygulama artık sessizce kapanmıyor, nedenini ve veri klasörünün yerini söylüyor.
 - 🌐 **İngilizcede hata mesajları da İngilizce:** "Bu dosyayı kilitledi", "Aktarım kesildi", "Bir ekipte değilsin" gibi uygulamanın arka tarafından gelen 88 hata mesajı İngilizce seçiliyken Türkçe çıkıyordu. Artık bilgisayarda, yerel pencerede ve telefonda çevriliyor.
 
 </details>
