@@ -74,4 +74,18 @@ export default {
   "geçersiz yol": "Invalid path",
   "{p} okunamadı: {e}": "{p} couldn't be read: {e}",
   "{p} kaydedilemedi: {e}": "{p} couldn't be saved: {e}",
+  // Telefonun arka tarafı
+  "Bu dosya telefonda açmak için çok büyük (2 GB üstü).": "This file is too large to open on the phone (over 2 GB).",
+  "Bu ekipte dosya değiştirme iznin yok (izleyicisin).": "You're not allowed to change files in this team (you're a viewer).",
+  "Dosya önizleme için çok büyük.": "The file is too large to preview.",
+  "Resim telefonda göstermek için çok büyük.": "The image is too large to show on the phone.",
+  "Telefonda geçici dosya açılamadı (yer dolmuş olabilir).": "Couldn't open a temporary file on the phone (storage may be full).",
+  "Telefonda henüz ekibe gitmemiş değişiklik olabilir. Senkronun bitmesini bekle ya da kopyayı silmeden bırak.": "The phone may have changes that haven't reached the team yet. Wait for sync to finish or keep the copy.",
+  "Telefonda klasör açılamadı (yer dolmuş olabilir).": "Couldn't open the folder on the phone (storage may be full).",
+  "Telefonda yer kalmadı.": "The phone is out of storage.",
+  "bu klasör telefonda yok": "This folder isn't on the phone",
+  "dosya beklenenden büyük geldi": "The file came in larger than expected",
+  "dosya telefonda tam okunamadı": "The file couldn't be fully read on the phone",
+  "klasör ekipte bulunamadı": "Folder not found in the team",
+  "klasörün kendisi silinemez": "The folder itself can't be deleted",
 };
