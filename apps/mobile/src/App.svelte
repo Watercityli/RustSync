@@ -52,7 +52,7 @@
 
   // en: İngilizcede sekmeye özel ad ("Ses" sözlükte ses dosyası için "Audio"; sekme için "Voice" doğru)
   const TABS: { id: Tab; label: string; en?: string; icon: string }[] = [
-    { id: "dosyalar", label: "Dosyalar", icon: "M3 6h6l2 2h10v11H3z" },
+    { id: "dosyalar", label: "Klasörler", en: "Folders", icon: "M3 6h6l2 2h10v11H3z" },
     { id: "sohbet", label: "Sohbet", icon: "M4 5h16v11H9l-5 4z" },
     { id: "ses", label: "Ses", en: "Voice", icon: "M12 3a3 3 0 0 1 3 3v5a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3zM5 11a7 7 0 0 0 14 0M12 18v3" },
     { id: "ekip", label: "Ekip", icon: "M16 20v-2a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4v2M9.5 10a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM21 20v-2a4 4 0 0 0-3-3.9M16 3.1a3.5 3.5 0 0 1 0 6.8" },
