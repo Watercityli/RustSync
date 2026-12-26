@@ -82,7 +82,7 @@ impl Settings {
     pub fn load_or_create(dir: &Path) -> Result<Settings> {
         let file = dir.join("settings.json");
         if file.exists() {
-            let raw: serde_json::Value = serde_json::from_slice(&std::fs::read(&file)?)?;
+            let raw = oku_yedekli(&file)?;
             let migrate = crate::keyguard::needs_migration(&raw);
             let s: Settings = serde_json::from_value(raw)?;
             // Eski sürümden kalan düz anahtarı hemen şifreli yaz; okunan değer aynı kalır, kimse ekipten düşmez.
@@ -104,17 +104,66 @@ impl Settings {
 
     pub fn save(&self, dir: &Path) -> Result<()> {
         std::fs::create_dir_all(dir)?;
-        let tmp = dir.join("settings.json.tmp");
-        std::fs::write(&tmp, serde_json::to_vec_pretty(self)?)?;
-        // Linux ve macOS'ta cihaz anahtarı şifresiz duruyor (DPAPI yok): dosyayı sadece kullanıcının kendisi okuyabilsin.
-        #[cfg(unix)]
-        {
-            use std::os::unix::fs::PermissionsExt;
-            std::fs::set_permissions(&tmp, std::fs::Permissions::from_mode(0o600))?;
-        }
-        std::fs::rename(&tmp, dir.join("settings.json"))?;
-        Ok(())
+        yaz_yedekli(&dir.join("settings.json"), &serde_json::to_vec_pretty(self)?)
     }
+}
+
+/// Ayar dosyasını güvenle yazar. Eskiden geçici dosyaya yazıp adını değiştiriyorduk ama diske
+/// gerçekten yazılmasını beklemiyorduk: elektrik o an kesilirse dosya boş ya da yarım kalabiliyor ve
+/// uygulama bir daha açılmıyordu. Şimdi önce diske iniyor, sağlam eski hali de `.bak` olarak duruyor.
+/// İçinde cihaz anahtarı olduğu için Linux/macOS'ta sadece kullanıcı okuyabiliyor.
+pub fn yaz_yedekli(file: &Path, data: &[u8]) -> Result<()> {
+    use std::io::Write;
+    let ad = file.file_name().and_then(|n| n.to_str()).unwrap_or("dosya");
+    let dir = file.parent().unwrap_or(Path::new("."));
+    let tmp = dir.join(format!("{ad}.tmp"));
+    {
+        let mut f = std::fs::File::create(&tmp)?;
+        f.write_all(data)?;
+        f.sync_all()?;
+    }
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        std::fs::set_permissions(&tmp, std::fs::Permissions::from_mode(0o600))?;
+    }
+    // Şu anki dosya sağlamsa yedeğe kopyala; bozuksa eski (sağlam) yedeği ezmeyelim.
+    if let Ok(eski) = std::fs::read(file) {
+        if serde_json::from_slice::<serde_json::Value>(&eski).is_ok() {
+            let bak = dir.join(format!("{ad}.bak"));
+            if std::fs::write(&bak, &eski).is_ok() {
+                #[cfg(unix)]
+                {
+                    use std::os::unix::fs::PermissionsExt;
+                    let _ = std::fs::set_permissions(&bak, std::fs::Permissions::from_mode(0o600));
+                }
+            }
+        }
+    }
+    std::fs::rename(&tmp, file)?;
+    #[cfg(unix)]
+    if let Ok(d) = std::fs::File::open(dir) {
+        let _ = d.sync_all();
+    }
+    Ok(())
+}
+
+/// Ayar dosyasını okur; bozuksa (boş, yarım) `.bak` yedeğine döner ve sağlam hali yerine koyar.
+/// Bozuk dosya silinmez, `.bozuk` adıyla kenara alınır.
+pub fn oku_yedekli(file: &Path) -> Result<serde_json::Value> {
+    let ad = file.file_name().and_then(|n| n.to_str()).unwrap_or("dosya").to_string();
+    let hata = match std::fs::read(file).map_err(anyhow::Error::from).and_then(|b| Ok(serde_json::from_slice::<serde_json::Value>(&b)?)) {
+        Ok(v) => return Ok(v),
+        Err(e) => e,
+    };
+    let bak = file.with_file_name(format!("{ad}.bak"));
+    let yedek = std::fs::read(&bak).ok().and_then(|b| serde_json::from_slice::<serde_json::Value>(&b).ok().map(|v| (b, v)));
+    let Some((bayt, v)) = yedek else {
+        return Err(anyhow::anyhow!("{ad} okunamadı: {hata}"));
+    };
+    let _ = std::fs::rename(file, file.with_file_name(format!("{ad}.bozuk")));
+    std::fs::write(file, &bayt)?;
+    Ok(v)
 }
 
 #[cfg(test)]
