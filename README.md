@@ -14,7 +14,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Watercityli/rustsync/releases/latest"><img src="https://img.shields.io/badge/s%C3%BCr%C3%BCm-0.9.103-5b8cff" alt="Sürüm 0.9.103" /></a>
+  <a href="https://github.com/Watercityli/rustsync/releases/latest"><img src="https://img.shields.io/badge/s%C3%BCr%C3%BCm-0.9.104-5b8cff" alt="Sürüm 0.9.104" /></a>
   <img src="https://img.shields.io/badge/platform-Windows%20%C2%B7%20Linux%20%C2%B7%20macOS%20%C2%B7%20Android-5b8cff" alt="Platform: Windows · Linux · macOS · Android" />
   <img src="https://img.shields.io/badge/%C3%A7ekirdek-Rust-dea584" alt="Çekirdek: Rust" />
   <img src="https://img.shields.io/badge/aray%C3%BCz-Tauri%202%20%2B%20Svelte%205-24c8db" alt="Arayüz: Tauri 2 + Svelte 5" />
@@ -56,6 +56,16 @@ OneDrive'a tek bir proje klasörünü paylaştırmak isterken o Masaüstü'nü, 
 <summary><b>0.9'da gelenler</b></summary>
 
 <details open>
+<summary><b>0.9.104</b></summary>
+
+- 🔣 **İngilizcede yüzdeler doğru yazılıyor:** Ses düzeyleri ve aktarım ilerlemesi İngilizcede de Türkçedeki gibi "%80" yazılıyordu; artık "80%".
+- 👤 **İngilizce çakışma metninde kişinin adı görünüyor:** "Sen bu dosyayı sildin, Ali değiştirdi" İngilizcede "the other member" diye geçiyordu; artık adıyla.
+- 🧹 **Hata listesinde eski boş uyarılar kalmıyor:** 0.9.95'ten önce yanlışlıkla hata diye kaydedilen zararsız tarayıcı uyarıları Hatalar ekranından kendiliğinden temizleniyor.
+- ✂️ **Kenar çubuğundaki İngilizce yazı kesilmiyor:** "No other members in the team" sığmıyordu; artık "No other members yet".
+
+</details>
+
+<details>
 <summary><b>0.9.103</b></summary>
 
 - 🌐 **İngilizce ana pencere doğru metinleri gösteriyor:** 0.9.49'dan beri ana penceredeki bazı İngilizce metinler kaymıştı: bir kısmı yanlış cümleyle çıkıyor, bir kısmı Türkçe kalıyordu (örneğin "Sadece sen"). Sebebi çeviri dosyasındaki tırnaksız tek bir anahtardı; okuyucu onu atlayınca sonraki bütün çiftler bir kayıyordu. Okuyucu düzeldi, böyle bir kayma olursa artık derleme duruyor. Eksik kalan 14 çeviri de eklendi.
@@ -1431,7 +1441,7 @@ rustsync/
 
 ## Durum
 
-Sürüm **0.9.103**. 200'den fazla otomatik test her gönderimde Linux'ta, Windows'ta ve macOS'ta çalışır; Windows, Linux, macOS ve Android uygulamaları da her gönderimde derlenir. Neleri doğruladıkları:
+Sürüm **0.9.104**. 200'den fazla otomatik test her gönderimde Linux'ta, Windows'ta ve macOS'ta çalışır; Windows, Linux, macOS ve Android uygulamaları da her gönderimde derlenir. Neleri doğruladıkları:
 
 - **Veri bütünlüğü:** Her türden dosya (ikili, boş, büyük, Unicode adlı, 260 karakteri aşan yollu) bit bit aynı gider. Yarıda kopan aktarım, uygulama yeniden açılınca kaldığı yerden bozulmadan tamamlanır. Aynı anda yapılan değişikliklerin hiçbiri kaybolmaz; Windows'ta kilitli dosyaya gelen sürüm kilit kalkınca yazılır.
 - **Senkron:** Birleştirme, çakışma, yarıda kesilen ve eşzamanlı senkron, eski sürümler temizlendikten sonra senkron, 2 ve 3 cihazlı rastgele stres testleri (herkes aynı sonuca varır, hiçbir sürüm kaybolmaz) ve üç motorun gerçek ağ üzerinden uçtan uca ekip senkronu. Stres testleri istenirse daha çok senaryoyla çalıştırılabilir (`FUZZ_SEEDS=1000 cargo test --release -p rustsync-core --test fuzz`).
