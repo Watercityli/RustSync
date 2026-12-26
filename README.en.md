@@ -14,7 +14,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Watercityli/rustsync/releases/latest"><img src="https://img.shields.io/badge/version-0.9.105-5b8cff" alt="Version 0.9.105" /></a>
+  <a href="https://github.com/Watercityli/rustsync/releases/latest"><img src="https://img.shields.io/badge/version-0.9.106-5b8cff" alt="Version 0.9.106" /></a>
   <img src="https://img.shields.io/badge/platform-Windows%20%C2%B7%20Linux%20%C2%B7%20macOS%20%C2%B7%20Android-5b8cff" alt="Platform: Windows · Linux · macOS · Android" />
   <img src="https://img.shields.io/badge/core-Rust-dea584" alt="Core: Rust" />
   <img src="https://img.shields.io/badge/UI-Tauri%202%20%2B%20Svelte%205-24c8db" alt="UI: Tauri 2 + Svelte 5" />
@@ -58,6 +58,17 @@ Ask OneDrive to share a single project folder and it starts backing up your Desk
 <summary><b>New in 0.9</b></summary>
 
 <details open>
+<summary><b>0.9.106</b></summary>
+
+- 🖱️ **Right-click and F5 no longer reload the app:** Right-clicking an empty spot in chat or settings showed the browser's own menu (Back, Reload, Print), and Reload or F5 reloaded the window. That menu and those keys are now off; text boxes and selected text keep their copy/paste menu.
+- 🎙️ **Clear message when there's no microphone:** Joining voice with no microphone plugged in said "OverconstrainedError: Invalid constraint". It now says no microphone was found and to plug one in or pick another input.
+- 🔤 **Singular and plural in English:** Texts like "1 new errors", "1 members" and "1 conflict(s)" are fixed; 20 texts now read "1 new error" / "3 new errors" by count.
+- 📱 **Tab name on the phone:** The bottom tab said "Files" while its page said "Folders"; the tab now says "Folders" too.
+- 🧪 **New sync tests:** Rounds where two devices add, delete and rename files at random at the same time, plus Turkish/emoji names, empty and binary files, now run on every push.
+
+</details>
+
+<details>
 <summary><b>0.9.105</b></summary>
 
 - 🕐 **Long chat streaks show the right time:** When the same person wrote for hours in a row, all messages sat in one block with the first message's time. A block now lasts at most 10 minutes, then a new time header starts. Tried with a 5000-message chat: it opens in a second and scrolls smoothly.
@@ -1381,7 +1392,7 @@ rustsync/
 
 ## Status
 
-Version **0.9.105**. More than 200 automated tests run on Linux, Windows and macOS for every push, and the Windows, Linux, macOS and Android apps are built on every push too. What they verify:
+Version **0.9.106**. More than 200 automated tests run on Linux, Windows and macOS for every push, and the Windows, Linux, macOS and Android apps are built on every push too. What they verify:
 
 - **Data integrity:** Every kind of file (binary, empty, large, Unicode-named, paths over 260 characters) arrives bit for bit. A transfer cut off midway completes intact after the app reopens. Simultaneous edits are never lost; an update to a locked file on Windows is written once the lock is released.
 - **Sync:** Merging, conflicts, interrupted and concurrent syncs, syncing after old versions are cleaned up, randomized stress tests on 2 and 3 devices (everyone converges, no version is lost) and end-to-end team sync between three engines over a real network. The stress tests can run with more scenarios on demand (`FUZZ_SEEDS=1000 cargo test --release -p rustsync-core --test fuzz`).
