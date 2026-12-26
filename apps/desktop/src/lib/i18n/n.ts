@@ -157,5 +157,7 @@ const en: Record<string, string> = {
   "RustSync {v} kurulmaya hazır": "RustSync {v} is ready to install",
   "Sadece sen": "Only you",
   "{name} ekibine geçiliyor…": "Switching to {name}…",
+  // Yüzde: Türkçede işaret önde.
+  "%{n}": "{n}%",
 };
 export default en;

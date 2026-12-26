@@ -52,6 +52,11 @@ const dict: Record<string, string> = Object.assign(
   ...Object.values(import.meta.glob<Record<string, string>>("./i18n/*.ts", { eager: true, import: "default" })),
 );
 
+/** Yüzde: Türkçede işaret önde (%80), İngilizcede arkada (80%). */
+export function yuzde(n: number): string {
+  return i18n.lang === "en" ? `${n}%` : `%${n}`;
+}
+
 /**
  * Metni seçili dile çevirir. `{ad}` biçimindeki yer tutucular `vars` ile doldurulur:
  * t("{n} üye", { n: 4 }) → "4 üye" / "4 members".

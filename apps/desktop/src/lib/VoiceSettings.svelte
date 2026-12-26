@@ -5,7 +5,7 @@
   import { app } from "./state.svelte";
   import { voice, BT_MIC, LOOPBACK, MIC_WORD } from "./voice.svelte";
   import Avatar from "./Avatar.svelte";
-  import { t } from "./i18n.svelte";
+  import { t, yuzde } from "./i18n.svelte";
 
   const s = $derived(voice.settings);
   const MIN_DB = -80;
@@ -119,11 +119,11 @@
       <Secim label={t("Çıkış aygıtı (hoparlör / kulaklık)")} value={s.outputId} options={(voice.outputs.length ? voice.outputs : [{ id: "default", label: t("Varsayılan") }]).map((d) => ({ value: d.id, label: d.label }))} onchange={(v) => voice.update({ outputId: v })} />
     </div>
     <label class="field">
-      <span class="label">{t("Giriş ses düzeyi")} <span class="num val">%{s.inputVolume}</span></span>
+      <span class="label">{t("Giriş ses düzeyi")} <span class="num val">{yuzde(s.inputVolume)}</span></span>
       <input type="range" min="0" max="200" step="5" value={s.inputVolume} oninput={(e) => voice.update({ inputVolume: +e.currentTarget.value })} />
     </label>
     <label class="field">
-      <span class="label">{t("Çıkış ses düzeyi")} <span class="num val">%{s.outputVolume}</span></span>
+      <span class="label">{t("Çıkış ses düzeyi")} <span class="num val">{yuzde(s.outputVolume)}</span></span>
       <input type="range" min="0" max="200" step="5" value={s.outputVolume} oninput={(e) => voice.update({ outputVolume: +e.currentTarget.value })} />
     </label>
   </div>
@@ -222,7 +222,7 @@
             <Avatar id={m.id} name={m.name} size={24} speaking={!!voice.speaking[m.id]} />
             <span class="pname">{m.name}</span>
             <input type="range" min="0" max="200" step="5" value={voice.peerVolume(m.id)} oninput={(e) => voice.setPeerVolume(m.id, +e.currentTarget.value)} aria-label={t("{name} ses düzeyi", { name: m.name })} />
-            <span class="num val w">%{voice.peerVolume(m.id)}</span>
+            <span class="num val w">{yuzde(voice.peerVolume(m.id))}</span>
           </li>
         {/each}
       </ul>

@@ -237,7 +237,7 @@ component Pano inherits VerticalLayout {
                 if Klasor.aktarim >= 0: HorizontalLayout {
                     spacing: 10px;
                     Cubuk { y: (parent.height - 4px) / 2; oran: Klasor.aktarim; horizontal-stretch: 1; }
-                    Text { text: "%" + floor(Klasor.aktarim * 100); color: Tema.muted; font-size: 12px; }
+                    Text { text: Dil.t1("%{n}", floor(Klasor.aktarim * 100)); color: Tema.muted; font-size: 12px; }
                 }
                 if Klasor.duraklatildi: HorizontalLayout {
                     alignment: start;

@@ -3,7 +3,7 @@
   import { app, pauseClock } from "../lib/state.svelte";
   import Avatar from "../lib/Avatar.svelte";
   import Orb from "./Orb.svelte";
-  import { t, i18n } from "../lib/i18n.svelte";
+  import { t, i18n, yuzde } from "../lib/i18n.svelte";
 
   const folder = $derived(app.settings?.folders.find((f) => f.id === app.selected) ?? null);
   const st = $derived(folder ? app.states[folder.id] : undefined);
@@ -132,7 +132,7 @@
       {#if xfer !== null}
         <div class="xfer" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow={Math.floor(xfer * 100)} aria-label={t("Aktarım")}>
           <span class="xfer-track"><i style="width: {xfer * 100}%"></i></span>
-          <span class="num">%{Math.floor(xfer * 100)}</span>
+          <span class="num">{yuzde(Math.floor(xfer * 100))}</span>
         </div>
       {/if}
       {#if st?.type === "Paused"}<button class="outline resume" onclick={() => app.resumeSync()}>{t("Senkronu sürdür")}</button>{/if}

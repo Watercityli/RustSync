@@ -4,7 +4,7 @@
   import { screenShare } from "./screen.svelte";
   import { camera } from "./camera.svelte";
   import Avatar from "./Avatar.svelte";
-  import { t } from "./i18n.svelte";
+  import { t, yuzde } from "./i18n.svelte";
 
   const inside = $derived(app.team?.members.filter((m) => m.in_voice || (m.me && voice.joined)) ?? []);
   const me = $derived(app.team?.members.find((m) => m.me));
@@ -130,7 +130,7 @@
             {:else if m.me && voice.settings.pttMode}<span class="tag" class:ptt={voice.pttDown} title={t("Bas-konuş: {key}", { key: voice.settings.pttLabel })}>{voice.pttDown ? t("konuşuyor") : voice.settings.pttLabel}</span>
             {:else if voice.speaking[m.id]}<span class="wave" aria-label={t("konuşuyor")}><i></i><i></i><i></i></span>
             {:else if !m.me && voice.joined && !m.voice_connected}<span class="tag warn" title={t("Ses bağlantısı kuruluyor")}>{t("bağlanıyor")}</span>
-            {:else if !m.me && voice.peerVolume(m.id) !== 100}<span class="tag num">%{voice.peerVolume(m.id)}</span>{/if}
+            {:else if !m.me && voice.peerVolume(m.id) !== 100}<span class="tag num">{yuzde(voice.peerVolume(m.id))}</span>{/if}
           </button>
           {#if m.screen && voice.joined}
             {#if m.me}
@@ -169,7 +169,7 @@
           {#if volFor === m.id}
             <div class="vol">
               <input type="range" min="0" max="200" step="5" value={voice.peerVolume(m.id)} oninput={(e) => voice.setPeerVolume(m.id, +e.currentTarget.value)} aria-label={t("{name} ses düzeyi", { name: m.name })} />
-              <span class="num small">%{voice.peerVolume(m.id)}</span>
+              <span class="num small">{yuzde(voice.peerVolume(m.id))}</span>
             </div>
           {/if}
         </li>
