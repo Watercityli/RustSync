@@ -35,7 +35,7 @@ const en: Record<string, string> = {
   "içeriği yok": "no content",
   "{name} geri geldi.": "{name} is back.",
   "{name} sildi": "deleted by {name}",
-  "{n} dosya geri geldi.": "{n} files are back.",
+  "{n} dosya geri geldi.": "{n} file is back.|{n} files are back.",
   "{time}'e kadar": "until {time}",
   "Önce": "Before",
   "Üst üste": "Overlay",

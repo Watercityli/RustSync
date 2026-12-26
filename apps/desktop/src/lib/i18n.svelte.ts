@@ -63,6 +63,11 @@ export function yuzde(n: number): string {
  */
 export function t(s: string, vars?: Record<string, string | number>): string {
   let out = i18n.lang === "en" ? (dict[s] ?? s) : s;
+  // "{n} new error|{n} new errors": İngilizcede tekil/çoğul ayrımı. n 1 ise soldaki, değilse sağdaki.
+  if (out.includes("|")) {
+    const [bir, cok] = out.split("|");
+    out = vars && Number(vars.n) === 1 ? bir : cok;
+  }
   if (vars) out = out.replace(/\{(\w+)\}/g, (m, k) => (k in vars ? String(vars[k]) : m));
   return out;
 }
