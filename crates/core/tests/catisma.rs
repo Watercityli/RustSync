@@ -320,3 +320,28 @@ async fn rastgele_turlarda_iki_taraf_bulusur_ve_yazi_kaybolmaz() {
     }
     drop((a.rx, b.rx));
 }
+
+#[tokio::test]
+async fn turkce_adlar_bos_ve_ikili_dosyalar_bozulmadan_gider() {
+    let (a, b, _id, _ta, da, _tb, db) = kur(&[("başla.txt", "x\n")]).await;
+    let ikili: Vec<u8> = (0..300_000u32).map(|i| (i.wrapping_mul(2654435761) >> 13) as u8).collect();
+    std::fs::create_dir_all(da.join("Ödevler/Şubat Ayı")).unwrap();
+    std::fs::write(da.join("Ödevler/Şubat Ayı/çalışma notları.txt"), "ığüşöç İĞÜŞÖÇ\r\nwindows satırı\r\n").unwrap();
+    std::fs::write(da.join("boş.txt"), "").unwrap();
+    std::fs::write(da.join("resim (1).bin"), &ikili).unwrap();
+    std::fs::write(da.join("emoji 🎉.md"), "# 🎉\n").unwrap();
+    until(60, "hepsi B'de aynı", || {
+        std::fs::read(db.join("resim (1).bin")).ok().as_deref() == Some(ikili.as_slice())
+            && std::fs::read(db.join("Ödevler/Şubat Ayı/çalışma notları.txt")).ok().as_deref() == Some("ığüşöç İĞÜŞÖÇ\r\nwindows satırı\r\n".as_bytes())
+            && std::fs::read(db.join("boş.txt")).ok().is_some_and(|v| v.is_empty())
+            && std::fs::read_to_string(db.join("emoji 🎉.md")).ok().as_deref() == Some("# 🎉\n")
+    })
+    .await;
+    // B'den ikili dosyayı değiştir, A'ya aynen dönmeli.
+    let mut v2 = ikili.clone();
+    v2[12345] ^= 0xff;
+    v2.extend_from_slice(&[0, 0, 0]);
+    std::fs::write(db.join("resim (1).bin"), &v2).unwrap();
+    until(60, "ikili değişiklik A'da", || std::fs::read(da.join("resim (1).bin")).ok().as_deref() == Some(v2.as_slice())).await;
+    drop((a.rx, b.rx));
+}
