@@ -57,7 +57,7 @@ const en: Record<string, string> = {
   "Kapat": "Close",
   "Yükleniyor…": "Loading…",
   "Ekipte çevrim içi üyeler": "Team members online",
-  "Ekipte başka üye yok": "No other members in the team",
+  "Ekipte başka üye yok": "No other members yet",
   "Ses kanalında, mikrofon kapalı": "In voice channel, mic muted",
   "Ses kanalında": "In voice channel",
   "Uçtan uca şifreli": "End-to-end encrypted",
