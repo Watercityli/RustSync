@@ -107,9 +107,14 @@ function micError(e: unknown): string {
   const name = (e as { name?: string })?.name ?? "";
   if (name === "NotAllowedError" || String(e).includes("NotAllowed"))
     return osText.micDenied();
-  if (name === "NotFoundError") return t("Mikrofon bulunamadı. Bir mikrofon tak ya da ses ayarlarından başka bir giriş seç.");
+  // OverconstrainedError: hiç mikrofon yokken de bu geliyor (istenen aygıt/ayar bulunamadı); kullanıcıya
+  // "Invalid constraint" demek bir şey anlatmıyordu.
+  if (name === "NotFoundError" || name === "OverconstrainedError")
+    return t("Mikrofon bulunamadı. Bir mikrofon tak ya da ses ayarlarından başka bir giriş seç.");
   if (name === "NotReadableError") return t("Mikrofon açılamadı: başka bir uygulama kullanıyor olabilir.");
-  return t("Mikrofon açılamadı: {error}", { error: String(e) });
+  // Arkasına başka cümle ekleniyor; nokta olmazsa iki cümle birbirine yapışıyordu.
+  const m = t("Mikrofon açılamadı: {error}", { error: String(e) });
+  return /[.!?]$/.test(m) ? m : `${m}.`;
 }
 
 export type Device = { id: string; label: string };
