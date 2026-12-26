@@ -1020,8 +1020,19 @@ impl Engine {
             if s.folders.iter().any(|f| f.id == cfg.id) {
                 anyhow::bail!("bu klasör zaten ekli");
             }
-            if s.folders.iter().any(|f| f.path == path) {
+            if s.folders.iter().any(|f| crate::profiles::same_path(&f.path, &path)) {
                 anyhow::bail!("bu klasör zaten senkronlanıyor");
+            }
+            // İç içe klasör: aynı dosyalar iki ayrı geçmişe girip iki kere gidiyordu, birinin silmesi
+            // öbürünün "geri getirmesi" gibi döngülere ve çakışmalara yol açabiliyordu. Hiç izin vermiyoruz.
+            let tam = |p: &Path| std::fs::canonicalize(p).unwrap_or_else(|_| p.to_path_buf());
+            let yeni = tam(&path);
+            if let Some(f) = s.folders.iter().find(|f| {
+                let eski = tam(&f.path);
+                yeni.starts_with(&eski) || eski.starts_with(&yeni)
+            }) {
+                let ad = f.path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_else(|| f.path.display().to_string());
+                anyhow::bail!("Bu klasör senkronlanan \"{ad}\" klasörünün içinde ya da onu içeriyor. İç içe klasörler senkronlanamaz.");
             }
         }
         if !as_source {

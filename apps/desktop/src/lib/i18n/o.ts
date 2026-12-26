@@ -97,6 +97,7 @@ export default {
   "\"{p}\" okunamadı (başka bir program kilitlemiş ya da dosya henüz bilgisayara inmemiş olabilir)": "\"{p}\" couldn't be read (another program may have locked it, or the file hasn't downloaded to this computer yet)",
   "\"{p}\" okunamadı": "\"{p}\" couldn't be read",
   "klasör okunamadı: {e}": "The folder couldn't be read: {e}",
+  "Bu klasör senkronlanan \"{ad}\" klasörünün içinde ya da onu içeriyor. İç içe klasörler senkronlanamaz.": "This folder is inside the synced \"{ad}\" folder or contains it. Nested folders can't be synced.",
   // Bilgisayar
   "Dosya Gezgini açılamadı: {e}": "Couldn't open File Explorer: {e}",
   "Tarayıcı açılamadı: {e}": "Couldn't open the browser: {e}",

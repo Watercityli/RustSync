@@ -1058,3 +1058,26 @@ async fn trusted_member_gets_control_without_prompt() {
     next_control(&mut ev_a, |c| c.requests == vec![b_id.clone()]).await;
     assert!(a.engine.control_state().controller.is_none());
 }
+
+#[tokio::test]
+async fn ic_ice_klasor_eklenemez() {
+    let data = tempfile::tempdir().unwrap();
+    let (engine, _rx) = rustsync_core::engine::Engine::start(data.path().to_path_buf(), rustsync_core::net::NetMode::LocalOnly).await.unwrap();
+    let t = tempfile::tempdir().unwrap();
+    let ust = t.path().join("ust");
+    let alt = ust.join("alt");
+    std::fs::create_dir_all(&alt).unwrap();
+    std::fs::write(alt.join("a.txt"), "x").unwrap();
+    engine.add_folder(ust.clone(), true, None).await.unwrap();
+    let e = engine.add_folder(alt.clone(), true, None).await.unwrap_err().to_string();
+    assert!(e.contains("İç içe"), "{e}");
+    // Tersi de: önce alt eklenmiş olsaydı üst eklenemez.
+    let t2 = tempfile::tempdir().unwrap();
+    let u2 = t2.path().join("u");
+    std::fs::create_dir_all(u2.join("a")).unwrap();
+    engine.add_folder(u2.join("a"), true, None).await.unwrap();
+    assert!(engine.add_folder(u2.clone(), true, None).await.is_err());
+    // Yan yana olanlar sorun değil (adı önekle başlasa da: "u" ve "u2" gibi).
+    std::fs::create_dir_all(t2.path().join("ua")).unwrap();
+    engine.add_folder(t2.path().join("ua"), true, None).await.unwrap();
+}
