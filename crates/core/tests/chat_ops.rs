@@ -269,3 +269,56 @@ async fn edit_delete_reply_react_across_team() {
     until(25, "B, sahibin sildiğini görür", || bb.chat(20).iter().any(|m| m.id == spam.id && m.deleted)).await;
     let _ = b.rx.try_recv();
 }
+
+#[tokio::test]
+async fn iki_taraf_ayni_anda_yazinca_hicbir_mesaj_kaybolmaz_sira_ayni() {
+    let mut a = engine().await;
+    let b = engine().await;
+    let inv = a.engine.create_invite().await.unwrap();
+    b.engine.join(&inv.ticket).await.unwrap();
+    tokio::time::timeout(Duration::from_secs(10), async {
+        loop {
+            if matches!(a.rx.recv().await, Some(EngineEvent::InviteAccepted { .. })) {
+                break;
+            }
+        }
+    })
+    .await
+    .expect("davet kabul edilmedi");
+    let (aa, bb) = (a.engine.clone(), b.engine.clone());
+    until(15, "iki üye", || aa.team().is_some_and(|t| t.members.len() == 2)).await;
+    // İki taraf da birbirini beklemeden art arda 25'er mesaj atıyor, arada tepki de bırakıyor.
+    let ya = tokio::spawn({
+        let e = aa.clone();
+        async move {
+            for i in 0..25 {
+                let m = e.send_chat(&format!("A{i}")).await.unwrap();
+                if i % 5 == 0 {
+                    e.react_chat(&m.id, "👍", true).await.unwrap();
+                }
+            }
+        }
+    });
+    let yb = tokio::spawn({
+        let e = bb.clone();
+        async move {
+            for i in 0..25 {
+                e.send_chat(&format!("B{i}")).await.unwrap();
+            }
+        }
+    });
+    ya.await.unwrap();
+    yb.await.unwrap();
+    let metinler = |e: &Engine| e.chat(200).into_iter().map(|m| m.text).filter(|t| t.starts_with('A') || t.starts_with('B')).collect::<Vec<_>>();
+    until(60, "iki tarafta 50 mesaj", || metinler(&aa).len() == 50 && metinler(&bb).len() == 50).await;
+    tokio::time::sleep(Duration::from_secs(2)).await;
+    let (ma, mb) = (metinler(&aa), metinler(&bb));
+    assert_eq!(ma, mb, "iki tarafta sıra farklı");
+    // Kendi mesajları kendi içinde sırayla.
+    let a_sira: Vec<_> = ma.iter().filter(|t| t.starts_with('A')).cloned().collect();
+    assert_eq!(a_sira, (0..25).map(|i| format!("A{i}")).collect::<Vec<_>>());
+    let b_sira: Vec<_> = ma.iter().filter(|t| t.starts_with('B')).cloned().collect();
+    assert_eq!(b_sira, (0..25).map(|i| format!("B{i}")).collect::<Vec<_>>());
+    let tepki = bb.chat(200).into_iter().filter(|m| !m.reactions.is_empty()).count();
+    assert_eq!(tepki, 5, "tepkiler B'ye ulaşmadı");
+}
